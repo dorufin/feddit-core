@@ -41,6 +41,9 @@ jobs:
       DATABASE_URL: postgres://feddit-core:feddit-core@127.0.0.1:5432/feddit-core
       PUBLIC_ORIGIN: https://ci.feddit-core.test
       SMTP_URL: smtp://127.0.0.1:18425
+      # The UI lane's component gallery at /kit answers 404 without it; Playwright's
+      # webServer.env is merged over this environment, so the e2e server sees it too.
+      FEDDIT_CORE_UI_KIT: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
