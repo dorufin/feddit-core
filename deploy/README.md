@@ -79,5 +79,5 @@ docker run --rm --network feddit-core-dev_default \
 docker run -d --name feddit-core-web --network feddit-core-dev_default -p 127.0.0.1:18300:3000 \
   -e DATABASE_URL=postgres://feddit-core:feddit-core@postgres:5432/feddit_core_g0 feddit-core:local
 curl http://127.0.0.1:18300/healthz
-BASE_URL=http://127.0.0.1:18300 pnpm e2e
+BASE_URL=http://127.0.0.1:18300 pnpm e2e   # needs no DATABASE_URL; the lifecycle specs skip
 ```
