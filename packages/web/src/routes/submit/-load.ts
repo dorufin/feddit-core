@@ -1,6 +1,7 @@
 import { followedCommunities } from '@feddit-core/core/follows/read';
 import { listLocalCommunities, listModerators, readCommunity } from '@feddit-core/core/communities/read';
 import { localHandles } from '@feddit-core/core/identity/handles';
+import { showNsfw } from '@feddit-core/core/communities/gate';
 import { readPost } from '@feddit-core/core/posts/read';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { Uuid } from '@feddit-core/schema/ids';
@@ -97,7 +98,7 @@ async function editTarget(
   id: string,
   viewer: SessionView,
 ): Promise<EditTarget | 'not-found' | 'not-author' | 'deleted' | 'removed' | 'gated'> {
-  const page = await readPost(id, { actorId: viewer.actorId, siteRole: viewer.siteRole });
+  const page = await readPost(id, { actorId: viewer.actorId, siteRole: viewer.siteRole }, undefined, showNsfw);
   if (!page) return 'not-found';
   const { view } = page;
   // Someone else's post is not the viewer's to see in an edit form, whatever the page shows them.
