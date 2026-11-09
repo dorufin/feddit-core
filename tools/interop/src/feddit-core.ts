@@ -16,7 +16,7 @@ import { banFromCommunity, unbanFromCommunity } from '@feddit-core/core/moderati
 import { lockPost, unlockPost } from '@feddit-core/core/moderation/lock';
 import { pinPost, unpinPost } from '@feddit-core/core/moderation/pin';
 import { removeContent, restoreContent } from '@feddit-core/core/moderation/remove';
-import { createPostAs, deletePostAs, removePostAs, updatePostAs } from '@feddit-core/core/posts/actions';
+import { createPostAs, deletePostAs, updatePostAs } from '@feddit-core/core/posts/actions';
 import { voteAs } from '@feddit-core/core/votes/service';
 import { resolveRemoteActor } from '@feddit-core/federation/actors/resolve';
 import { mirrorNow } from '@feddit-core/federation/inbound/moderators/refresh';
@@ -206,7 +206,8 @@ export const fedditCore = {
     return pinned ? pinPost(await grant('mod.pin', me, { postId }), {}) : unpinPost(await grant('mod.unpin', me, { postId }), {});
   },
   async removePost(who: string, postId: Uuid, reason = 'lab') {
-    return value('mod.remove', await removePostAs(await as(who), postId, reason));
+    const me = await as(who);
+    return removeContent(await grant('mod.remove', me, { target: { kind: 'post', id: postId } }), { reason });
   },
   async restorePost(who: string, postId: Uuid, reason = 'lab') {
     const me = await as(who);
