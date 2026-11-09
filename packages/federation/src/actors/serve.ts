@@ -1,3 +1,4 @@
+import { freshModerator } from '@feddit-core/core/authz/roles';
 import type { Queryable } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { posts } from '@feddit-core/core/db/tables/content';
@@ -171,7 +172,7 @@ async function collectionDocument(db: Queryable, origin: string, actor: ActorRow
           .select({ apId: actors.apId })
           .from(communityModerators)
           .innerJoin(actors, eq(actors.id, communityModerators.moderatorId))
-          .where(and(eq(communityModerators.communityId, actor.id), isNull(actors.deletedAt)))
+          .where(and(eq(communityModerators.communityId, actor.id), isNull(actors.deletedAt), freshModerator))
           .orderBy(desc(communityModerators.role), communityModerators.createdAt);
         return toWire({ kind: 'moderators', moderators: { apId: url, moderatorApIds: rows.map((row) => row.apId) } });
       }
