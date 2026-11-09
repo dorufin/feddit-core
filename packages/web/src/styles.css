@@ -1,16 +1,11 @@
-@import '@feddit-core/ui/styles.css';
-
-@layer app {
-  .shell {
-    display: grid;
-    gap: 16px;
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 24px 16px 96px;
-  }
-
-  .shell h1 {
-    margin: 0;
-    font-size: 24px;
-  }
-}
+/* The app's stylesheet, linked after Mux UI's (packages/ui/src/styles.css) so the budget check
+   measures Mux's alone. Same layer order as there; the first statement that names the layers wins. */
+@layer reset, muxui.tokens, muxui.components, muxui.utilities, app;
+@import '@feddit-core/ui/tokens/tokens.css';
+@import '@feddit-core/ui/density/density-control.css';
+@import '@feddit-core/ui/components/vote-control.css';
+@import '@feddit-core/ui/components/post-card.css';
+@import '@feddit-core/ui/components/comment-thread.css';
+@import '@feddit-core/ui/components/reply-bar.css';
+@import '@feddit-core/ui/components/prose.css';
+@import './shell/shell.css';
