@@ -6,6 +6,7 @@ import { maxUploadBytes } from '@feddit-core/core/media/save';
 import { uploadImage } from '@feddit-core/core/media/upload';
 import { createPostAs, updatePostAs } from '@feddit-core/core/posts/actions';
 import { NewPost, normalizeTitle, PostEdit } from '@feddit-core/core/posts/input';
+import { showNsfw } from '@feddit-core/core/communities/gate';
 import { readPost, type Viewer } from '@feddit-core/core/posts/read';
 import { readSetting } from '@feddit-core/core/settings/read';
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
@@ -150,7 +151,7 @@ const defaults: Deps = {
   upload: uploadImage,
   origin: async () => (await localHandles()).origin,
   current: async (postId, viewer) => {
-    const page = await readPost(postId, viewer);
+    const page = await readPost(postId, viewer, undefined, showNsfw);
     return page ? { url: page.view.url } : null;
   },
   createPost: createPostAs,
