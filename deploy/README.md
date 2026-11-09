@@ -115,6 +115,15 @@ It refuses once an admin exists (`admin.exists`). It marks the email verified an
 16+ declaration. Then sign in and turn on two-factor at `/settings/security`: every admin
 action refuses an admin without it.
 
+## Staging
+
+Run a private staging instance as its own project before production, built from a branch of
+this repository the same way as production, behind basic auth on the `web` domain. Give it
+its own database, bucket and domain, a sandbox mail sender with no public domain,
+`MEDIASCAN_LOCAL_ONLY=1` while the media-scanning account is pending, and the
+`delivery.enabled` and `registration.enabled` switches off, so staging never federates or
+takes sign-ups. `uploads.enabled` stays off outside a test.
+
 ## Health and federation endpoints
 
 - `/healthz` is liveness: the process answers, without touching the database, so a
