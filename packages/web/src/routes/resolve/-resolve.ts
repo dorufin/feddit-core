@@ -1,7 +1,7 @@
 import { attempt } from '@feddit-core/core/identity/throttle';
 import { hostBlocked } from '@feddit-core/core/resolve/blocked';
 import { findHeld, pointsHere } from '@feddit-core/core/resolve/local';
-import type { Held, Lookup, ResolveError } from '@feddit-core/core/resolve/outcome';
+import { maxLookupLength, type Held, type Lookup, type ResolveError } from '@feddit-core/core/resolve/outcome';
 import { parseLookup } from '@feddit-core/core/resolve/parse';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { resolveLookup } from '@feddit-core/federation/resolve/web';
@@ -24,6 +24,24 @@ export function pageOf(held: Held): string {
       return postPath(held.postId);
     case 'comment':
       return commentPath(held.postId, held.commentId);
+  }
+}
+
+/** The most a lookup form may weigh: the one field is at most 500 characters. */
+const maxFormBytes = 4096;
+
+/**
+ * What was typed in a request's form: the `q` field, cut a character past the limit so that a
+ * too-long lookup still fails to parse. A body that is too big, or no form, is nothing typed.
+ */
+export async function readLookupText(request: Request): Promise<string> {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > maxFormBytes) return '';
+  try {
+    const q = (await request.formData()).get('q');
+    return typeof q === 'string' ? q.slice(0, maxLookupLength + 1) : '';
+  } catch {
+    return '';
   }
 }
 
