@@ -4,10 +4,12 @@ COMPOSE := docker compose
 COMPOSE_ALL := $(COMPOSE) --profile host --profile tools
 PEERS ?= lemmy piefed mbin
 PROJECT := feddit-lab
-# The four hosts that federate; the rogue (rogue.lab.test) is on no allowlist, on purpose.
+# The hosts that federate; the rogue (rogue.lab.test) is on no allowlist, on purpose.
 LAB_HOSTS := piefed.lab.test lemmy.lab.test mbin.lab.test feddit-core.lab.test
+# Lemmy opens one outbound worker per federating instance it has met (feddit-core, PieFed).
+LEMMY_WORKERS := 2
 
-.PHONY: up ports down reset ps logs stats guard
+.PHONY: up ports down reset ps logs stats guard seed interop interop-slow
 
 # Refuses to start when containers of this project are running from another worktree's lab/:
 # two labs would fight over the same volumes, network and names.
@@ -18,9 +20,9 @@ guard:
 	  echo "The lab is running from another worktree: $$other"; \
 	  echo "Stop it there first (make down), then run make up here."; exit 1; fi
 
-## Build the feddit-core image (and PieFed once), start every service (no host ports).
+## Build the feddit-core and runner images (and PieFed once), start every service (no host ports).
 up: guard
-	$(COMPOSE) build feddit-core-migrate
+	$(COMPOSE) build feddit-core-migrate rogue
 	# PieFed is built from Codeberg once; later runs reuse the local image.
 	@docker image inspect feddit-lab/piefed:1.8.11 >/dev/null 2>&1 || $(COMPOSE) build piefed-web
 	$(COMPOSE) up -d
@@ -34,6 +36,7 @@ up: guard
 	$(COMPOSE) restart piefed-web piefed-celery
 	$(COMPOSE) up -d --wait
 	@echo "All lab networks are internal. For host access: make ports"
+	@echo "Next: make seed"
 
 ## Opt-in host access through the host-ports forwarder (127.0.0.1 only).
 ports:
@@ -49,6 +52,33 @@ down:
 reset: guard
 	$(COMPOSE_ALL) down -v --remove-orphans
 	rm -rf data
+
+## Peers' users and communities; feddit-core's admin (through the image's own admin.mjs), alice, bob and !lab.
+seed:
+	@mkdir -p data/results
+	# The first admin proves the image bootstraps itself; it refuses when one exists, which is fine.
+	@printf '%s' lab-password-1 | $(COMPOSE) exec -T feddit-core-web node /app/processes/admin.mjs labadmin labadmin@feddit-core.lab.test || echo "(admin exists)"
+	$(COMPOSE) run --rm runner node src/seed.ts
+	# Lemmy starts its outbound worker for a newly seen instance on a 60 s timer, and that worker
+	# skips every activity queued before it started. Wait for the lab peers' workers.
+	@echo "Waiting for Lemmy's outbound workers for the lab peers (up to about 60 s)..."
+	@until [ "$$($(COMPOSE) exec -T lemmy-db psql -U lemmy -At -c 'select count(*) from federation_queue_state')" -ge $(LEMMY_WORKERS) ]; do sleep 5; done
+	$(COMPOSE) cp caddy:/data/caddy/pki/authorities/local/root.crt data/lab-ca.crt
+	@echo "Lab CA written to lab/data/lab-ca.crt"
+
+## Run the scenarios: make interop [PEERS="lemmy piefed mbin"] [ONLY=F1,P1].
+# PieFed caps posts by accounts it first saw under 24 h ago (can_create_post, hard-coded), so
+# remote accounts are aged first. This is a peer-side lab setting; feddit-core has none.
+interop:
+	@mkdir -p data/results
+	$(COMPOSE) exec -T piefed-db psql -U piefed -q -c \
+	  "update \"user\" set created = now() - interval '2 days' where instance_id <> 1"
+	$(COMPOSE) run --rm runner node src/run.ts $(PEERS) $(if $(ONLY),--only=$(ONLY),)
+
+## The slow tier: the Follow resend at 5 and 15 minutes (F3).
+interop-slow:
+	@mkdir -p data/results
+	$(COMPOSE) run --rm runner node src/run.ts $(PEERS) --slow --only=F3
 
 ps:
 	$(COMPOSE) ps
