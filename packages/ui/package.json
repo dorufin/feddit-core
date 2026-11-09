@@ -13,9 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@muxui/react": "0.1.0-rc.5",
-    "@feddit-core/schema": "workspace:*",
-    "react-aria-components": "1.20.0"
+    "@muxui/react": "file:../../vendor/muxui/muxui-react-0.1.0-rc.6.tgz",
+    "@feddit-core/schema": "workspace:*"
   },
   "peerDependencies": {
     "react": "19.2.9",

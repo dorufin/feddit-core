@@ -13,6 +13,7 @@
   "dependencies": {
     "@fedify/fedify": "2.4.5",
     "@feddit-core/core": "workspace:*",
-    "@feddit-core/schema": "workspace:*"
+    "@feddit-core/schema": "workspace:*",
+    "arktype": "2.2.9"
   }
 }
