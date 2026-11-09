@@ -2,15 +2,18 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { db } from '@feddit-core/core/db/read';
 import { activities } from '@feddit-core/core/db/tables/federation';
 import { deliveries } from '@feddit-core/core/delivery/tables';
+import { writer } from '@feddit-core/core/db/write';
+import { peerControls } from '@feddit-core/core/peers/tables';
 import { createReportAs } from '@feddit-core/core/reports/actions';
 import type { ReportCategory } from '@feddit-core/core/reports/categories';
 import { truncateAll } from '@feddit-core/core/testing/db';
 import { localUser, seedActor, seedInstance } from '@feddit-core/core/testing/seed';
 import { outboxEvents, seedPost } from '@feddit-core/core/testing/seed-az';
-import { seedLocalInstance, seedSigningKey } from '@feddit-core/core/testing/seed-fed-a';
+import { seedLocalInstance, seedSigningKey, stubFetch } from '@feddit-core/core/testing/seed-fed-a';
 import { tx } from '@feddit-core/core/tx/tx';
 import type { OutboxEvent } from '@feddit-core/schema/events';
 import { readFixture } from '../../test/manifest.ts';
+import { deliverDue } from '../run.ts';
 import { consumer } from './consumer.ts';
 
 // A local report with `forward` becomes one Flag signed as the reporter, queued for the remote
@@ -126,5 +129,19 @@ describe('who gets it', () => {
     const remote = await seedPost(w.lemmy, w.lab, w.rex);
     expect(await forwarded(w, remote, 'child_safety', true)).toBe('report.forward_unavailable');
     expect(await queued()).toEqual([]);
+  });
+
+  test('an author’s instance blocked after the report was filed gets no Flag; the community’s still does', async () => {
+    const w = await world();
+    const post = await seedPost(w.lemmy, w.lab, w.olga);
+    expect(await forwarded(w, post, 'hate', true)).toMatchObject({ ok: true });
+    await writer().insert(peerControls).values({ instanceId: w.other.id, blocked: true });
+    const { fetch, requests } = stubFetch({ 'https://lemmy.test/inbox': { status: 202 } });
+    expect(await deliverDue({ fetch, refreshSoftware: async () => {} })).toMatchObject({ delivered: 1, skipped: 1 });
+    expect(requests.map((request) => request.url)).toEqual(['https://lemmy.test/inbox']);
+    expect((await queued()).map((row) => [row.inboxUrl, row.state])).toEqual([
+      ['https://lemmy.test/inbox', 'delivered'],
+      ['https://other.test/inbox', 'skipped'],
+    ]);
   });
 });
