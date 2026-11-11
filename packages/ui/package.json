@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@muxui/react": "file:../../vendor/muxui/muxui-react-0.1.0-rc.6.tgz",
-    "@feddit-core/schema": "workspace:*"
+    "@feddit-core/schema": "workspace:*",
+    "lucide-react": "1.37.0"
   },
   "peerDependencies": {
     "react": "19.2.9",
