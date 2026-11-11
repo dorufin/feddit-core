@@ -4,6 +4,7 @@ import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { CommentThread } from '@feddit-core/ui/components/comment-thread';
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { Link } from '@feddit-core/ui/components/link';
+import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Menu } from '@feddit-core/ui/components/menu';
 import { PostCard, type Density } from '@feddit-core/ui/components/post-card';
 import { Prose } from '@feddit-core/ui/components/prose';
@@ -11,6 +12,7 @@ import { Quote } from '@feddit-core/ui/components/quote';
 import { ReplyBar } from '@feddit-core/ui/components/reply-bar';
 import { Select } from '@feddit-core/ui/components/select';
 import { Separator } from '@feddit-core/ui/components/separator';
+import { Tabs } from '@feddit-core/ui/components/tabs';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextAreaField } from '@feddit-core/ui/components/text-area';
 import { TextField } from '@feddit-core/ui/components/text-field';
@@ -47,6 +49,7 @@ export const Route = createFileRoute('/kit/')({
 });
 
 const densities: readonly Density[] = ['card', 'classic', 'compact'];
+const tabSamples = ['Posts', 'Comments', 'About'];
 
 // Toasts need a provider above the page that raises them; the shell has none, because Mux
 // UI's toast code costs about 50 kB gzip on every route that loads it.
@@ -322,6 +325,28 @@ function KitPage() {
             </Menu.Popup>
           </Menu.Root>
         </div>
+      </section>
+
+      <section aria-labelledby="kit-tabs">
+        <Text as="h2" variant="heading" size="sm" className="kit-heading" id="kit-tabs">
+          Tabs
+        </Text>
+        {/* Mux Tabs (buttons, for panels) beside LinkTabs (links, for pages): they should look the same. */}
+        {(['underline', 'segment'] as const).map((variant) => (
+          <div key={variant} className="kit-tabs" data-testid={`kit-tabs-${variant}`}>
+            <Tabs
+              aria-label={`Mux Tabs, ${variant}`}
+              variant={variant}
+              keyboardActivation="manual"
+              items={tabSamples.map((label) => ({ id: label, label, panel: null }))}
+            />
+            <LinkTabs
+              aria-label={`LinkTabs, ${variant}`}
+              variant={variant}
+              items={tabSamples.map((label, index) => ({ to: `/kit?tab=${label}`, label, active: index === 0 }))}
+            />
+          </div>
+        ))}
       </section>
 
       <section aria-labelledby="kit-surfaces">
