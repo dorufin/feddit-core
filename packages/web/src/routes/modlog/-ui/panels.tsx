@@ -2,8 +2,8 @@ import { Button } from '@feddit-core/ui/components/button';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { Disclosure } from '@feddit-core/ui/components/disclosure';
 import { Input } from '@feddit-core/ui/components/input';
+import { Notice } from '@feddit-core/ui/components/notice';
 import { Select } from '@feddit-core/ui/components/select';
-import { Text } from '@feddit-core/ui/components/text';
 import { TextAreaField } from '@feddit-core/ui/components/text-area';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { type } from 'arktype';
@@ -129,9 +129,9 @@ export function Panel({
           <HiddenFields fields={{ intent, back, ...fields }} />
           {children}
           {error && (
-            <Text as="p" size="sm" className="mod-error" role="alert">
+            <Notice tone="danger" role="alert">
               {t('modlog', errorKey(error))}
-            </Text>
+            </Notice>
           )}
           <div className="mod-actions">
             <Button
