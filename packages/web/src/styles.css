@@ -2,6 +2,7 @@
    measures Mux's alone. Same layer order as there; the first statement that names the layers wins. */
 @layer reset, muxui.tokens, muxui.components, muxui.utilities, app;
 @import '@feddit-core/ui/tokens/tokens.css';
+@import '@feddit-core/ui/components/link.css';
 @import '@feddit-core/ui/density/density-control.css';
 @import '@feddit-core/ui/components/vote-control.css';
 @import '@feddit-core/ui/components/post-card.css';
