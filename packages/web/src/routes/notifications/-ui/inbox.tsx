@@ -5,7 +5,7 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
-import { Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { BidiText, Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Notice } from '@feddit-core/ui/components/notice';
@@ -211,7 +211,9 @@ function NoticeRow({
           {!account && (
             <>
               {' '}
-              {target && <Link href={target}>{item.postTitle ?? t('notifications', 'open')}</Link>}
+              {target && (
+                <Link href={target}>{item.postTitle !== null ? <BidiText text={item.postTitle} /> : t('notifications', 'open')}</Link>
+              )}
               {community && (
                 <Text color="muted">
                   {' '}
