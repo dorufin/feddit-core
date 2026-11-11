@@ -12,6 +12,7 @@
 @import './shell/shell.css';
 @import '@feddit-core/ui/components/badge.css';
 @import '@feddit-core/ui/components/notice.css';
+@import '@feddit-core/ui/components/quote.css';
 @import '@feddit-core/ui/components/link-tabs.css';
 @import '@feddit-core/ui/components/pager.css';
 @import '@feddit-core/ui/components/fact-list.css';
