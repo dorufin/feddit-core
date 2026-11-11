@@ -17,3 +17,5 @@
 @import '@feddit-core/ui/components/pager.css';
 @import '@feddit-core/ui/components/fact-list.css';
 @import '@feddit-core/ui/components/empty-state.css';
+@import '@feddit-core/ui/components/linked-disclosure.css';
+@import '@feddit-core/ui/components/button-link.css';
