@@ -1,4 +1,5 @@
 import { Handle } from '@feddit-core/ui/components/handle';
+import { Notice } from '@feddit-core/ui/components/notice';
 import { RadioField } from '@feddit-core/ui/components/radio-field';
 import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { Text } from '@feddit-core/ui/components/text';
@@ -96,9 +97,9 @@ export function CommunityPicker({
         </Text>
       )}
       {communities.length === 0 && error !== undefined && (
-        <p className="cmp__error" role="alert">
+        <Notice tone="danger" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
     </div>
   );
