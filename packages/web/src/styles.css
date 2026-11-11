@@ -8,6 +8,7 @@
 @import '@feddit-core/ui/components/comment-thread.css';
 @import '@feddit-core/ui/components/reply-bar.css';
 @import '@feddit-core/ui/components/prose.css';
+@import '@feddit-core/ui/components/native-state.css';
 @import './shell/shell.css';
 @import '@feddit-core/ui/components/badge.css';
 @import '@feddit-core/ui/components/notice.css';
