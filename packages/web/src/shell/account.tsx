@@ -1,6 +1,7 @@
 import type { SessionView } from '@feddit-core/schema/session';
 import { Avatar } from '@feddit-core/ui/components/avatar';
 import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { LogInIcon, UserPlusIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { Menu } from '@feddit-core/ui/components/menu';
@@ -65,10 +66,10 @@ export function Account({ session }: { session: SessionView | null }) {
           <LogInIcon />
           <span className="pb-action__label">{t('shell', 'account.signIn')}</span>
         </Link>
-        <Link className="pb-cta" href="/auth/sign-up">
+        <ButtonLink className="pb-cta" href="/auth/sign-up" size="sm">
           <UserPlusIcon />
           <span className="pb-action__label">{t('shell', 'account.signUp')}</span>
-        </Link>
+        </ButtonLink>
       </nav>
     );
   }
