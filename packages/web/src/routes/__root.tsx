@@ -2,6 +2,7 @@ import { FieldLabelsProvider } from '@feddit-core/ui/components/field-problem';
 import { ProseLabelsProvider } from '@feddit-core/ui/components/prose';
 import { ToastProvider } from '@feddit-core/ui/components/toast';
 import { LocaleProvider } from '@feddit-core/ui/locale';
+import { typedTextScript } from '@feddit-core/ui/components/kept-value.ts';
 import { rootThemeAttributes, systemSchemeScript } from '@feddit-core/ui/theme/root';
 import muxCss from '@feddit-core/ui/styles.css?url';
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanstack/react-router';
@@ -61,6 +62,8 @@ function RootDocument({ children }: { children: ReactNode }) {
     <html lang={data?.locale ?? DEFAULT_LOCALE} {...rootThemeAttributes(scheme)} suppressHydrationWarning>
       <head>
         {scheme === 'system' && <script dangerouslySetInnerHTML={{ __html: systemSchemeScript }} />}
+        {/* What is typed into a text area before the page hydrates (kept-value.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: typedTextScript }} />
         <HeadContent />
       </head>
       <body>
