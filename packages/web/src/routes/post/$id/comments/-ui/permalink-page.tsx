@@ -1,5 +1,6 @@
 import { Breadcrumbs } from '@feddit-core/ui/components/breadcrumbs';
 import { Button } from '@feddit-core/ui/components/button';
+import { DangerTextButton } from '@feddit-core/ui/components/danger-text-button';
 import { Group } from '@feddit-core/ui/components/group';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
@@ -80,9 +81,9 @@ export function PermalinkPage({
             </form>
           </LinkedDisclosure>
           <form method="post" action={formAction(thread.own.id)}>
-            <Button type="submit" name="intent" value="delete" variant="danger-neutral">
+            <DangerTextButton type="submit" name="intent" value="delete">
               {t('comments', 'own.delete')}
-            </Button>
+            </DangerTextButton>
           </form>
         </Group>
       )}
