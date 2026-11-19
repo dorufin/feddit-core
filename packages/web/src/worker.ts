@@ -2,6 +2,7 @@ import { shutdown } from '@feddit-core/core/lifecycle';
 import { assertRunnable } from '@feddit-core/core/outbox/consumers';
 import { assertJobsRunnable, runJobs } from '@feddit-core/core/outbox/jobs';
 import { runOutboxWorker } from '@feddit-core/core/outbox/worker';
+import { setOutboxConsumers } from '@feddit-core/core/remote/prune-run';
 import { consumers } from '@feddit-core/core/registry/consumers.gen';
 import { jobs } from '@feddit-core/core/registry/jobs.gen';
 import { federationConsumers } from '@feddit-core/federation/registry/consumers.gen';
@@ -26,6 +27,8 @@ try {
   // Before either loop starts, so a name clash refuses the start with nothing written.
   assertRunnable(allConsumers);
   assertJobsRunnable(allJobs, allConsumers);
+  // The outbox prune keeps every event one of these has not handled yet.
+  setOutboxConsumers(allConsumers.map(({ name }) => name));
   const results = await Promise.allSettled([
     runOutboxWorker({
       signal: controller.signal,
