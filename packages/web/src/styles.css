@@ -37,3 +37,6 @@
 @import '@feddit-core/ui/components/community-list.css';
 /* The inbox's row (inbox lane). */
 @import '@feddit-core/ui/components/inbox-row.css';
+/* The staff pages' pieces (staff-pages lane). */
+@import '@feddit-core/ui/components/section-tabs.css';
+@import '@feddit-core/ui/components/rail-links.css';
