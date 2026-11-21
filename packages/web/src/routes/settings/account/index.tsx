@@ -3,7 +3,6 @@ import { deleteAccountAs } from '@feddit-core/core/identity/delete';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { attempt } from '@feddit-core/core/identity/throttle';
 import { Button } from '@feddit-core/ui/components/button';
-import { Card } from '@feddit-core/ui/components/card';
 import { Link } from '@feddit-core/ui/components/link';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute, redirect } from '@tanstack/react-router';
@@ -45,6 +44,7 @@ export const Route = createFileRoute('/settings/account/')({
   validateSearch: Search,
   loader: () => loadAccount(),
   head: settingsHead,
+  staticData: { viewHeader: 'own' },
   component: Account,
   server: {
     handlers: {
@@ -85,8 +85,8 @@ function Account() {
   useRouteHydrated();
   return (
     <SettingsLayout admin={account.admin} title={t('settings', 'account.title')}>
-      <Card.Root className="settings__section">
-        <Card.Body className="settings__body">
+      <div className="settings__section">
+        <div className="settings__body">
           <FactList
             items={[
               { label: t('settings', 'account.username'), value: <Text variant="mono">@{account.handle}</Text> },
@@ -119,8 +119,8 @@ function Account() {
               {t('settings', 'account.signOut')}
             </Button>
           </form>
-        </Card.Body>
-      </Card.Root>
+        </div>
+      </div>
       <SettingsSection id="delete" title={t('settings', 'account.deleteTitle')}>
         <Text as="p" color="muted">
           {t('settings', 'account.deleteBody')}
