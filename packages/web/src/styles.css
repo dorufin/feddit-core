@@ -11,7 +11,9 @@
 @import '@feddit-core/ui/components/edge-toggle.css';
 @import '@feddit-core/ui/density/density-control.css';
 @import '@feddit-core/ui/components/vote-control.css';
-@import '@feddit-core/ui/components/post-card.css';
+@import '@feddit-core/ui/components/post-row.css';
+@import '@feddit-core/ui/components/link-preview.css';
+@import '@feddit-core/ui/components/nsfw-cover.css';
 @import '@feddit-core/ui/components/comment-thread.css';
 @import '@feddit-core/ui/components/reply-bar.css';
 @import '@feddit-core/ui/components/prose.css';
