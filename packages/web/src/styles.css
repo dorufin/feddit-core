@@ -35,3 +35,5 @@
 /* The community page and the directory (community-directory lane). */
 @import '@feddit-core/ui/components/join-button.css';
 @import '@feddit-core/ui/components/community-list.css';
+/* The inbox's row (inbox lane). */
+@import '@feddit-core/ui/components/inbox-row.css';
