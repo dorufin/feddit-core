@@ -3,6 +3,7 @@
 @layer reset, muxui.tokens, muxui.components, muxui.utilities, app;
 @import '@feddit-core/ui/tokens/tokens.css';
 @import '@feddit-core/ui/components/link.css';
+@import '@feddit-core/ui/brand/brand.css';
 @import '@feddit-core/ui/components/sidebar.css';
 @import '@feddit-core/ui/density/density-control.css';
 @import '@feddit-core/ui/components/vote-control.css';
