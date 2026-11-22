@@ -1,5 +1,6 @@
 import type { SessionView } from '@feddit-core/schema/session';
 import { Avatar } from '@feddit-core/ui/components/avatar';
+import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { CheckIcon, LogInIcon, UserPlusIcon } from '@feddit-core/ui/components/icons';
@@ -41,7 +42,7 @@ function AccountName({ name, label }: { name: string; label: string }) {
   return (
     <>
       <Avatar.Root size="sm" aria-hidden="true">
-        <Avatar.Fallback>{name.slice(0, 1).toUpperCase()}</Avatar.Fallback>
+        <Avatar.Fallback>{avatarInitial(name, '')}</Avatar.Fallback>
       </Avatar.Root>
       <Text className="pb-sr">
         {label}: {name}
