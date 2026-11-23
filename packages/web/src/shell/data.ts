@@ -6,7 +6,7 @@ import { readSetting } from '@feddit-core/core/settings/read';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { SiteBanner } from '@feddit-core/schema/banner';
 import type { SiteBrand, SiteWidth } from '@feddit-core/schema/site-settings';
-import type { ActorRef } from '@feddit-core/schema/views';
+import type { ShellCommunity } from '@feddit-core/schema/views';
 
 /**
  * What the sidebar shows beyond its fixed links. The root loader fetches it once per
@@ -25,8 +25,8 @@ export interface ShellData {
   banner: SiteBanner | null;
   /** The centre column's width preset (site setting site.width), the frame's `data-width`. */
   width: SiteWidth;
-  local: ActorRef[];
-  remote: ActorRef[];
+  local: ShellCommunity[];
+  remote: ShellCommunity[];
   /** How many communities the viewer moderates; the Moderating feed link shows when above 0. */
   moderating: number;
   /** The viewer's unread notices for the Inbox badge (lane E2), at most unreadCap; 0 when signed out. */
