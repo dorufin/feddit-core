@@ -6,12 +6,12 @@ import { readSetting } from '@feddit-core/core/settings/read';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { SiteBanner } from '@feddit-core/schema/banner';
 import type { SiteBrand, SiteWidth } from '@feddit-core/schema/site-settings';
-import type { ActorRef } from '@feddit-core/schema/views';
+import type { ShellCommunity } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { communityLabel } from './community-label.ts';
 
 /** A community in the sidebar, with the initial its row draws (worked out here, on the server: avatar-initial.ts). */
-export type SidebarCommunity = ActorRef & { initial: string };
+export type SidebarCommunity = ShellCommunity & { initial: string };
 
 /**
  * What the sidebar shows beyond its fixed links, and the viewer's avatar initial. The root loader fetches it once per
@@ -67,7 +67,10 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
   ]);
   const staff = session !== null && (communities.moderating > 0 || session.siteRole === 'admin');
   const reportCount = staff ? await openReportCount({ actorId: session.actorId, siteRole: session.siteRole }) : null;
-  const withInitial = (community: ActorRef): SidebarCommunity => ({ ...community, initial: avatarInitial(communityLabel(community), '') });
+  const withInitial = (community: ShellCommunity): SidebarCommunity => ({
+    ...community,
+    initial: avatarInitial(communityLabel(community), ''),
+  });
   return {
     siteName: name || host(),
     brand,
