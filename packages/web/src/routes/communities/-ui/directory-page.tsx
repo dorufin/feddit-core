@@ -1,6 +1,5 @@
 import { directoryHref, directorySorts, nsfwModes, scopes, type DirectoryQuery } from '@feddit-core/core/directory/input';
 import type { DirectoryRow } from '@feddit-core/core/directory/read';
-import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { CommunityList, CommunityViewControl, type CommunityListItem, type CommunityView } from '@feddit-core/ui/components/community-list';
@@ -98,7 +97,7 @@ export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryDat
       href: communityPath(actor),
       linkId,
       title: <BidiText text={actor.displayName ?? actor.name} />,
-      initial: avatarInitial(actor.displayName ?? actor.name, '?'),
+      initial: row.initial,
       meta: (
         <>
           <Handle prefix="!" handle={actor.handle} />
