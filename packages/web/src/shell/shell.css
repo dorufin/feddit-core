@@ -487,8 +487,17 @@
     max-block-size: calc(100dvh - var(--pb-top-h));
     padding: var(--muxui-semantic-layout-inset-medium);
     overflow-y: auto;
-    border-inline-start: 1px solid var(--pb-rule);
     scrollbar-width: thin;
+  }
+
+  /* The rule between the centre and the rail is the frame's, so it runs the frame's whole height as the
+     frame's own outer rule does, not just the rail's (the rail is only as tall as its panels). */
+  .pb-frame:has(> .pb-rail)::after {
+    content: '';
+    grid-column: 2;
+    grid-row: 1 / -1;
+    border-inline-start: 1px solid var(--pb-rule);
+    pointer-events: none;
   }
 
   /* Too narrow for the centre and the rail side by side: the rail gives way, before the phone layout
@@ -500,7 +509,8 @@
       border-inline-end: 1px solid var(--pb-rule);
     }
 
-    .pb-rail {
+    .pb-rail,
+    .pb-frame:has(> .pb-rail)::after {
       display: none;
     }
   }
@@ -515,7 +525,8 @@
         border-inline-end: 1px solid var(--pb-rule);
       }
 
-      .pb-frame[data-centre='wide'] > .pb-rail {
+      .pb-frame[data-centre='wide'] > .pb-rail,
+      .pb-frame[data-centre='wide']:has(> .pb-rail)::after {
         display: none;
       }
     }
