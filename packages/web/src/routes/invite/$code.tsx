@@ -27,6 +27,8 @@ const loadInvite = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/invite/$code')({
+  // Never fetched ahead: a code that matches no invite spends this client's lookup budget (shell/client-links.ts).
+  preload: false,
   loader: ({ params }) => loadInvite({ data: { code: params.code } }),
   head: authHead,
   component: InviteLanding,

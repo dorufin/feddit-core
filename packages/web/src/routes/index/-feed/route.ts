@@ -5,7 +5,7 @@ import feedCss from './feed.css?url';
 import { feedPending } from './feed-pending.tsx';
 import { loadFeed } from './load.ts';
 import { defaultPageSize } from '@feddit-core/core/feeds/input';
-import { isGrowth, startRead } from './reads.ts';
+import { isGrowth, keptHolds, landedDepth, startRead } from './reads.ts';
 import { depth, parseFeedSearch, resolveFeedSearch, type FeedSearch } from './search.ts';
 import { askedNow } from './votes.ts';
 
@@ -22,9 +22,12 @@ export type FeedRoute = 'home' | 'local' | 'all' | 'popular' | 'moderating';
  * shows that the server has not just sent, and the router puts the scroll position back once they are all
  * there. The router's abort signal goes with the request, so a load the reader has left is given up.
  *
- * Any navigation that lands on the entry reads it again (`shouldReload`), also one the router would keep the
- * page for (a quick Back while a post it opened still loads, the sidebar's link to the feed shown), but the
- * list's own growth of `n`. While a read of the list is out, the list draws none of its rows (reads.ts).
+ * Which navigations read the list again (`shouldReload`): never the list's own growth of `n`; always the entry
+ * shown, opened again (the sidebar's link to the feed shown, a quick Back while a post it opened still loads);
+ * and another entry only when the router's kept or preloaded answer for it (router.tsx) is no longer fresh or
+ * holds fewer rows than its address asks for, since `n` is not a dep and a Back to an entry the list grew must
+ * draw every row it had. While a read of the list is out, the list draws none of its rows (reads.ts); a preload
+ * (shell/client-links.ts) is not such a read, as it is never for the list on screen.
  */
 export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
   return {
@@ -33,23 +36,33 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
     shouldReload: ({
       deps,
       location,
+      cause,
     }: {
       deps: ReturnType<typeof resolveFeedSearch>;
       location: { pathname: string; search: { n?: unknown } };
-    }) => !isGrowth(location.pathname, deps, depth(location.search.n) ?? defaultPageSize),
+      cause: 'enter' | 'stay' | 'preload';
+    }) => {
+      const n = depth(location.search.n) ?? defaultPageSize;
+      if (isGrowth(location.pathname, deps, n)) return false;
+      if (cause === 'stay') return true;
+      // Undefined: the router's own rule, by the kept answer's age (staleTime, preloadStaleTime).
+      return keptHolds(location.pathname, deps, n) ? undefined : true;
+    },
     loader: {
       handler: async ({
         deps,
         location,
         abortController,
+        preload,
       }: {
         deps: ReturnType<typeof resolveFeedSearch>;
         location: { pathname: string; search: { n?: unknown } };
         abortController: AbortController;
+        preload: boolean;
       }) => {
         const asked = askedNow();
         const n = depth(location.search.n);
-        const end = startRead(location.pathname, deps, asked);
+        const end = preload ? () => undefined : startRead(location.pathname, deps, asked);
         try {
           const data = await loadFeed({
             data: { feed, sort: deps.sort, period: deps.period, ...(deps.cursor ? { cursor: deps.cursor } : {}), ...(n ? { n } : {}) },
@@ -57,6 +70,7 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
           });
           // A read the reader has left lands nowhere: the list it was for keeps no wait for it.
           end(!abortController.signal.aborted);
+          if (!abortController.signal.aborted) landedDepth(location.pathname, deps, n ?? defaultPageSize);
           // When it was asked for: a vote acknowledged after that may be missing from it (votes.ts).
           return { ...data, asked };
         } finally {

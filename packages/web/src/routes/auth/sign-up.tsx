@@ -51,6 +51,8 @@ const loadSignUp = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/auth/sign-up')({
+  // Never fetched ahead: with ?invite its loader spends this client's invite lookup budget (shell/client-links.ts).
+  preload: false,
   validateSearch: Search,
   loaderDeps: ({ search }) => ({ invite: search.invite }),
   loader: ({ deps }) => loadSignUp({ data: deps.invite ? { invite: deps.invite } : {} }),

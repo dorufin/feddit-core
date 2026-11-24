@@ -39,6 +39,8 @@ const loadVerify = createServerFn({ method: 'POST' })
   });
 
 export const Route = createFileRoute('/auth/verify')({
+  // Never fetched ahead: with ?token its loader applies the emailed link (shell/client-links.ts).
+  preload: false,
   validateSearch: Search,
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ deps }) => loadVerify({ data: deps.token ? { token: deps.token } : {} }),

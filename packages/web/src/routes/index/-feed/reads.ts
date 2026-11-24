@@ -66,3 +66,14 @@ export function grow(path: string, position: FeedPosition, n: number): () => voi
 }
 
 export const isGrowth = (path: string, position: FeedPosition, n: number) => growth === `${listOf(path, position)} ${n}`;
+
+/** How many rows each list's newest answer was read for, a preload's too: the answer the router keeps for it holds that many. */
+const depths = new Map<string, number>();
+
+/** An answer for the list, read for `n` rows, landed; the router keeps it (route.ts). Nothing on the server. */
+export function landedDepth(path: string, position: FeedPosition, n: number): void {
+  if (typeof window !== 'undefined') depths.set(listOf(path, position), n);
+}
+
+/** Whether the list's kept answer holds the `n` rows an address asks for, so it can serve that address. */
+export const keptHolds = (path: string, position: FeedPosition, n: number) => (depths.get(listOf(path, position)) ?? 0) >= n;
