@@ -264,24 +264,6 @@
     outline-offset: 2px;
   }
 
-  /* Appearance in the account menu: the current choice is ticked (and called so, hidden). */
-  .pb-account__choice {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--muxui-semantic-layout-action-gap);
-  }
-
-  .pb-account__choice-label {
-    color: inherit;
-    font: inherit;
-  }
-
-  .pb-account__check {
-    flex: none;
-  }
-
   /* Sidebar (Mux Sidebar): flush left under the header, as tall as the window below it, scrolling on
      its own. The column follows the sidebar's own width, which Mux animates as it folds. */
   .pb-app__side {

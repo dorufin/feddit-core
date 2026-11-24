@@ -32,9 +32,19 @@ export function SettingsLayout({ admin, title, children }: { admin: boolean; tit
 }
 
 /** One settings section, flat on the page and named by its heading; a rule sets it off from the one before. */
-export function SettingsSection({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
+export function SettingsSection({
+  id,
+  title,
+  className,
+  children,
+}: {
+  id: string;
+  title: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <section aria-labelledby={`${id}-title`} id={id} className="settings__section">
+    <section aria-labelledby={`${id}-title`} id={id} className={['settings__section', className].filter(Boolean).join(' ')}>
       <Text as="h2" variant="title" size="sm" id={`${id}-title`}>
         {title}
       </Text>

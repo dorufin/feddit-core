@@ -127,7 +127,7 @@ export function InboxLink({ unread, current }: { unread: number; current: boolea
 /**
  * The desktop header (Commons): Mux HeaderNav on the page's own surface across the full width, a hairline
  * under it. The brand at the start, the finder in the middle of the window, and at the end Create post,
- * the inbox and the account menu (which holds Appearance); a visitor gets Appearance, Sign in and Sign up.
+ * the inbox and the account menu; a visitor gets Appearance, Sign in and Sign up.
  * Below 860 px the phone's top and bottom bars take its place (shell.css).
  */
 export function TopHeader({

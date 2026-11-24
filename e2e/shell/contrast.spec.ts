@@ -11,7 +11,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // (Commons). Text needs 4.5:1 (WCAG AA), the nav icons 3:1 (non-text).
 test.use({ viewport: { width: 1280, height: 800 } });
 
-/** Appearance is a visitor's own control in the header, and a signed-in viewer's in the account menu. */
+/** Appearance is a visitor's own control in the header, and a signed-in viewer's on the Account settings tab. */
 async function choose(page: Page, scheme: 'Light' | 'Dark') {
   const banner = page.getByRole('banner');
   if (await banner.getByRole('button', { name: 'Appearance' }).count()) {
@@ -19,8 +19,12 @@ async function choose(page: Page, scheme: 'Light' | 'Dark') {
     await page.getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio', { name: scheme }).click();
     await page.keyboard.press('Escape');
   } else {
-    await banner.getByRole('button', { name: /^Account:/ }).click();
-    await page.getByRole('menu').getByRole('menuitem', { name: scheme }).click();
+    const back = page.url();
+    await gotoHydrated(page, '/settings/account');
+    const choice = page.getByRole('main').getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio', { name: scheme });
+    await choice.click();
+    await expect(choice).toBeChecked();
+    await gotoHydrated(page, back);
   }
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', scheme.toLowerCase());
   // Mux eases Button colours on a scheme change (a resting Link no longer since rc.7): measure once

@@ -108,8 +108,7 @@ export const LogInIcon = icon(LogIn);
 export const UserPlusIcon = icon(UserPlus);
 
 // The Commons frame (packages/web/src/shell): Create post, Back, the sidebar's fold, the moderation
-// queue, the site's own pages, the account's pages in the phone drawer and the current appearance in
-// the account menu.
+// queue, the site's own pages and the account's pages in the phone drawer.
 export const SquarePenIcon = icon(SquarePen);
 export const UserRoundIcon = icon(UserRound);
 export const SettingsIcon = icon(Settings);

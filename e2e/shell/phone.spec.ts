@@ -142,7 +142,8 @@ test("signed in, the bottom bar's fifth is You, the inbox tab says how many are 
   await expect(account).toBeVisible();
   expect((await size(account)).height).toBeGreaterThanOrEqual(44);
   await expect(drawer(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
-  await expect(drawer(page).getByRole('button', { name: 'Appearance' })).toBeVisible();
+  // A signed-in person's Appearance is on the Account settings tab, which Settings opens.
+  await expect(drawer(page).getByRole('button', { name: 'Appearance' })).toHaveCount(0);
 });
 
 test('a drawer link moves focus into the new page, Back then shows in the top bar, and Back with the drawer open closes it', async ({

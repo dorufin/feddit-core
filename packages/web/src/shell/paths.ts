@@ -44,7 +44,7 @@ export const inboxPath = '/notifications';
 export const savedPath = '/saved';
 export const instancesPath = '/instances';
 
-/** The You page (Commons' You tab): the viewer, their account's pages, Appearance and the site's pages. */
+/** The You page (Commons' You tab): the viewer, their account's pages and the site's pages. */
 export const youPath = '/you';
 
 /** The admin tabs (admin-tabs), in their order; each tab's lane owns its route directory. */

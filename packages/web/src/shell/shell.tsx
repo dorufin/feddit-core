@@ -115,7 +115,7 @@ const accountIcons: Record<string, ComponentType<IconProps>> = {
 
 /**
  * The phone drawer (Mux's Sidebar.MobileTrigger): the sidebar's navigation, then the account's pages
- * (or Sign in and Sign up for a visitor), with Sign out and Appearance at its foot. It stays until the
+ * (or Sign in and Sign up for a visitor), with Sign out (or a visitor's Appearance) at its foot. It stays until the
  * bottom bar's You page holds the account and the site's pages. Keyed by the page, so a navigation (a
  * link tap in the drawer, Back or Forward) closes it.
  */
@@ -140,12 +140,14 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
     <Sidebar.MobileTrigger key={pathname}>
       <Navigation session={session} shell={shell} pathname={pathname} extra={account} />
       <div className="pb-app__drawer-foot">
-        {session && (
+        {/* A signed-in person's Appearance is on the Account settings tab. */}
+        {session ? (
           <Button type="submit" form={signOutFormId} variant="neutral" size="sm">
             {t('shell', 'account.signOut')}
           </Button>
+        ) : (
+          <ThemeMenu />
         )}
-        <ThemeMenu />
       </div>
     </Sidebar.MobileTrigger>
   );

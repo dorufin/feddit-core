@@ -77,7 +77,6 @@
     "tabs.label": "Sections",
     "tab.home": "Home",
     "tab.create": "Create",
-    "theme.current": "current",
     "rail.label": "About this place",
     "bar.label": "Page"
   },
@@ -159,7 +158,6 @@
     "tabs.label": "Bereiche",
     "tab.home": "Start",
     "tab.create": "Erstellen",
-    "theme.current": "aktuell",
     "rail.label": "Über diesen Ort",
     "bar.label": "Seite"
   }

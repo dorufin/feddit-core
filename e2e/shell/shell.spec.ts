@@ -267,7 +267,7 @@ test("the site's pages at the sidebar's foot can be reached on a short window", 
   await page.waitForURL('**/terms');
 });
 
-test('signed in, the header has Create post, the inbox with its unread count said in words, and an account menu holding Appearance', async ({
+test('signed in, the header has Create post, the inbox with its unread count said in words, and an account menu without Appearance', async ({
   page,
 }) => {
   test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -288,13 +288,10 @@ test('signed in, the header has Create post, the inbox with its unread count sai
   await banner.getByRole('button', { name: `Account: ${people[0]}` }).click();
   const menu = page.getByRole('menu', { name: 'Account' });
   await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  // Appearance lives in the account menu: the current choice is ticked and described so.
-  await expect(menu.getByRole('menuitem', { name: 'System' })).toHaveAccessibleDescription('current');
-  await expect(menu.getByRole('menuitem', { name: 'Dark' })).toHaveAccessibleDescription('');
-  await menu.getByRole('menuitem', { name: 'Dark' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');
-  await banner.getByRole('button', { name: `Account: ${people[0]}` }).click();
-  await expect(page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Dark' })).toHaveAccessibleDescription('current');
+  // Appearance is on the Account settings tab: not in the menu, nor in the header beside it.
+  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Security', 'Sign out']);
+  await page.keyboard.press('Escape');
+  await expect(banner.getByRole('button', { name: 'Appearance' })).toHaveCount(0);
 });
 
 test('an unknown address answers with the frame and a page not found message', async ({ page }) => {
@@ -333,7 +330,9 @@ test.describe('in German', () => {
   });
 });
 
-test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button, with Appearance at its foot", async ({ page }) => {
+test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button, with a visitor's Appearance at its foot", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await gotoHydrated(page, '/');
   await expect(sidebar(page)).toBeHidden();

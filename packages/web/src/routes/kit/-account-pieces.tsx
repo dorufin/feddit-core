@@ -2,11 +2,13 @@ import { Button } from '@feddit-core/ui/components/button';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Link } from '@feddit-core/ui/components/link';
 import { Text } from '@feddit-core/ui/components/text';
-import type { ReactNode } from 'react';
+import type { Scheme } from '@feddit-core/ui/theme/root';
+import { useId, useState, type ReactNode } from 'react';
 import authCss from '../auth/-ui/auth.css?url';
 import { AuthForm, Field } from '../auth/-ui/form.tsx';
 import { FormActions } from '../auth/-ui/page.tsx';
 import settingsCss from '../settings/-ui/settings.css?url';
+import { AppearanceChoice } from '../settings/account/-appearance.tsx';
 import submitCss from '../submit/-ui/submit.css?url';
 import { CommunityRules } from '../submit/-ui/community-aside.tsx';
 import type { CommunityPanel } from '../submit/-types.ts';
@@ -77,6 +79,16 @@ function Tabs({ current }: { current?: string }) {
   );
 }
 
+/** Appearance on the Account tab, with its own state so the gallery's scheme stays as it is. */
+function Appearance({ initial = 'system', disabled }: { initial?: Scheme; disabled?: boolean }) {
+  const [scheme, setScheme] = useState<Scheme>(initial);
+  return (
+    <Styled page="settings">
+      <AppearanceChoice id={`appearance${useId()}`} value={scheme} onChange={setScheme} disabled={disabled} />
+    </Styled>
+  );
+}
+
 const panel: CommunityPanel = {
   id: 'sample',
   handle: 'bushwalking',
@@ -114,6 +126,10 @@ export const accountPieces: Readonly<Record<string, Composition>> = {
   'settings-tabs': {
     name: 'Settings tabs',
     states: { rest: () => <Tabs />, selected: () => <Tabs current="Security" /> },
+  },
+  'settings-appearance': {
+    name: 'Appearance on the Account tab',
+    states: { rest: () => <Appearance />, selected: () => <Appearance initial="dark" />, disabled: () => <Appearance disabled /> },
   },
   'community-rules': {
     name: 'Community rules on Create post',

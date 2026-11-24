@@ -28,6 +28,7 @@ import { useDate } from '../../auth/-ui/page.tsx';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { settingsHead } from '../-head.ts';
+import { AppearanceSection } from './-appearance.tsx';
 import { SettingsLayout, SettingsSection } from './-nav.tsx';
 
 const Search = type({ 'error?': SearchText });
@@ -133,6 +134,7 @@ function Account() {
           </Button>
         </AuthForm>
       </SettingsSection>
+      <AppearanceSection />
     </SettingsLayout>
   );
 }
