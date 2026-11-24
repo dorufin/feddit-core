@@ -487,7 +487,7 @@
     max-block-size: calc(100dvh - var(--pb-top-h));
     padding: var(--muxui-semantic-layout-inset-medium);
     overflow-y: auto;
-    border-inline: 1px solid var(--pb-rule);
+    border-inline-start: 1px solid var(--pb-rule);
     scrollbar-width: thin;
   }
 
