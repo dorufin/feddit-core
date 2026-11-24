@@ -4,9 +4,11 @@ import { createServerEntry, createStartHandler, defaultStreamHandler } from '@ta
 import { getServerFnById } from '#tanstack-start-server-fn-resolver';
 import { getRouter } from './router.tsx';
 import { withClientAborts } from './server/client-gone.ts';
+import { withCompression } from './server/compress.ts';
 import { withRequestEndpoint } from './server/endpoint.ts';
 import { withFederation } from './server/federation.ts';
 import { withSecurityHeaders } from './server/headers.ts';
+import { timedRender, withServerTiming } from './server/timing.ts';
 
 // The server entry (TanStack Start picks up src/server.ts): federation first, then the UI;
 // HTML responses get the security baseline. The handler is built here rather than taken from
@@ -14,9 +16,11 @@ import { withSecurityHeaders } from './server/headers.ts';
 // catch: withClientAborts must see an error first, so a client that left mid-request is not
 // logged while every other error still reaches that catch (createServerEntry) and its log line.
 // Outside it all, each request runs with its endpoint (method and route template) known to the
-// log boundary, so every line it logs, Start's included, names the page without its path.
+// log boundary, so every line it logs, Start's included, names the page without its path. Around the entry: each
+// request is timed (a Server-Timing header on pages and server functions, server/timing.ts, its render from the
+// stream handler's call) and its text answer compressed by what the request accepts (server/compress.ts).
 const entry = createServerEntry({
-  fetch: withClientAborts(withSecurityHeaders(withFederation(createStartHandler(defaultStreamHandler)))),
+  fetch: withClientAborts(withSecurityHeaders(withFederation(createStartHandler(timedRender(defaultStreamHandler))))),
 });
 
 /** The router, for matching a path to its route template only. */
@@ -36,4 +40,4 @@ async function functionOf(id: string): Promise<string | null> {
     : null;
 }
 
-export default { fetch: withRequestEndpoint(entry.fetch, routeOf, functionOf) };
+export default { fetch: withRequestEndpoint(withServerTiming(withCompression(entry.fetch)), routeOf, functionOf) };
