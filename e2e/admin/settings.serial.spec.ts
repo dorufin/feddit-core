@@ -33,6 +33,23 @@ test('the settings page loads for an admin, in the shell, with no hydration prob
   expect(console.hydrationProblems()).toEqual([]);
 });
 
+test('at 1028px wide no field or section rule reaches past the column', async () => {
+  const before = page.viewportSize();
+  await page.setViewportSize({ width: 1028, height: 900 });
+  try {
+    await gotoHydrated(page, '/admin/settings');
+    const past = await page.locator('main .pb-page').evaluate((column) => {
+      const edge = column.getBoundingClientRect().right - parseFloat(getComputedStyle(column).paddingRight);
+      return [...column.querySelectorAll('input:not([type="hidden"]), textarea, select, .adm-section')]
+        .filter((field) => field.getBoundingClientRect().width > 0 && field.getBoundingClientRect().right > edge + 0.5)
+        .map((field) => field.getAttribute('name') || field.id || field.className);
+    });
+    expect(past).toEqual([]);
+  } finally {
+    if (before) await page.setViewportSize(before);
+  }
+});
+
 test('the saved name is the sidebar brand and the title suffix, and the software name appears nowhere', async () => {
   await gotoHydrated(page, '/admin/settings');
   await page.getByLabel('Site name').fill('Test Feddit');

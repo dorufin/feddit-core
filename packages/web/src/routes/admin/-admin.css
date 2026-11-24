@@ -15,7 +15,16 @@
     padding-block-start: var(--muxui-semantic-layout-inset-large);
   }
 
-  /* An admin page: its notices, then sections separated by Mux's section gap. */
+  /* An admin page: its notices, then sections separated by Mux's section gap. Its grids (page, section, form)
+     each take one column the width of the column it sits in: an auto column would grow to fit its widest item's
+     intrinsic width (a pair's, below, counts each of its fr tracks at its widest field's one-line width) and push
+     every field past the page's edge. */
+  .adm-page,
+  .adm-section,
+  .adm-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .adm-page {
     display: grid;
     gap: var(--muxui-semantic-layout-section-gap);
@@ -196,10 +205,10 @@
     border-block-start: 1px solid var(--muxui-semantic-border-subtle);
   }
 
-  /* Two short fields side by side where there is room. */
+  /* Two short fields side by side where there is room, stacked where there is not; never wider than the form. */
   .adm-pair {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
     gap: var(--muxui-semantic-layout-section-gap) var(--muxui-semantic-layout-group-gap);
     align-items: start;
   }
