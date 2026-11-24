@@ -121,6 +121,8 @@ function Account() {
           </form>
         </div>
       </div>
+      {/* Delete account stays the tab's last section. */}
+      <AppearanceSection />
       <SettingsSection id="delete" title={t('settings', 'account.deleteTitle')}>
         <Text as="p" color="muted">
           {t('settings', 'account.deleteBody')}
@@ -134,7 +136,6 @@ function Account() {
           </Button>
         </AuthForm>
       </SettingsSection>
-      <AppearanceSection />
     </SettingsLayout>
   );
 }
