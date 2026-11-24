@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { seedWorld, signedInAdmin } from '../modlog/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The frame's loading hosts (packages/web/src/shell/pending.tsx), as Commons has them: a page whose data comes
@@ -7,7 +8,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // so the frame's default bar never stands in for it. Only a navigation in the browser can show one.
 test.use({ viewport: { width: 1440, height: 900 } });
 
-/** The router's data requests answer late, past its pending delay (a second), so the host shows. */
+/** The router's data requests answer late, well past its pending delay (150 ms), so the host shows. */
 const slowData = (page: Page) =>
   page.route('**/_serverFn/**', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 2500));
@@ -54,4 +55,19 @@ test("a slow post shows the post and the first of its thread as shapes, with the
   await expect(busy(page)).toHaveCount(0, { timeout: 10_000 });
   await expect(page.locator('#pb-main main.post-page')).toBeVisible();
   await expect(bar.getByRole('link', { name: /^Post in !/ })).toBeVisible();
+});
+
+test("a slow admin tab shows its skeleton under the tab's header and the admin tabs, then the tab", async ({ page }) => {
+  test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
+  await signedInAdmin(page, seedWorld());
+  await gotoHydrated(page, '/admin/settings');
+  await slowData(page);
+  const tabs = page.getByRole('navigation', { name: 'Admin sections' });
+  await tabs.getByRole('link', { name: 'Peers' }).click();
+  await expect(busy(page).getByRole('status')).toHaveText('Loading the page');
+  await expect(busy(page).getByRole('heading', { level: 1, name: 'Peers' })).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Peers' })).toHaveAttribute('aria-current', 'page');
+  await expect(defaultBar(page)).toHaveCount(0);
+  await expect(busy(page)).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator('#pb-main main.adm-main')).toBeVisible();
 });

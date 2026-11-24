@@ -29,7 +29,7 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { settingsHead } from '../-head.ts';
 import { AppearanceSection } from './-appearance.tsx';
-import { SettingsLayout, SettingsSection } from './-nav.tsx';
+import { SettingsLayout, SettingsSection, settingsPending } from './-nav.tsx';
 
 const Search = type({ 'error?': SearchText });
 const Body = type({ intent: "'delete'", confirm: 'string', password: 'string' });
@@ -45,6 +45,7 @@ export const Route = createFileRoute('/settings/account/')({
   validateSearch: Search,
   loader: () => loadAccount(),
   head: settingsHead,
+  pendingComponent: settingsPending((t) => t('settings', 'account.title')),
   component: Account,
   server: {
     handlers: {

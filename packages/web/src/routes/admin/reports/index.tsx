@@ -26,6 +26,7 @@ import { QueueGroups } from './-ui/groups.tsx';
 import queueCss from './-ui/queue.css?url';
 import { headTitle } from '../../../shell/title.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { adminPending } from '../-pending.tsx';
 
 // /admin/reports: the report queue, open to moderators (their communities' groups, and their
 // own escalations read only) and to admins (everything). The admin layout draws the tab bar and
@@ -74,6 +75,7 @@ export const Route = createFileRoute('/admin/reports/')({
   },
   head: (context) => ({ meta: headTitle(context, 'reports', 'queue.title'), links: [{ rel: 'stylesheet', href: queueCss }] }),
   staticData: ownHeaderWide,
+  pendingComponent: adminPending((t) => t('reports', 'queue.title'), 'list', { root: true }),
   component: Queue,
   server: {
     handlers: {

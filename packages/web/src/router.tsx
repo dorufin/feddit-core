@@ -44,7 +44,15 @@ export function getRouter() {
     document.dispatchEvent(new Event('scroll'));
     return false;
   };
-  const router = createRouter({ routeTree, scrollRestoration, defaultErrorComponent: PageError });
+  const router = createRouter({
+    routeTree,
+    scrollRestoration,
+    defaultErrorComponent: PageError,
+    // A page whose data is not back within 150 ms shows its loading host (a skeleton in the frame) at once, and
+    // keeps it at least 200 ms once shown, so a load that ends just after it appears does not flash it.
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 200,
+  });
   if (router.isServer) hideServerErrors(Object.values(router.routesById));
   return router;
 }

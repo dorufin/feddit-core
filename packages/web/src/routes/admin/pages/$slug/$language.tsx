@@ -28,6 +28,7 @@ import { SearchText } from '../../../auth/-route.ts';
 import { accessOf } from '../../settings/-access.ts';
 import { adminHead } from '../../settings/-head.ts';
 import { AdminPage, ownHeader } from '../../-page.tsx';
+import { adminPending } from '../../-pending.tsx';
 import { AccessNotice, SectionTitle } from '../../settings/-ui.tsx';
 import { StatusCell } from '../-status.tsx';
 import { input } from '../../../../server/input.ts';
@@ -87,6 +88,7 @@ export const Route = createFileRoute('/admin/pages/$slug/$language')({
   },
   head: adminHead('pages.title'),
   staticData: ownHeader,
+  pendingComponent: adminPending((t) => t('admin', 'pages.title'), 'form'),
   component: Editor,
   server: {
     handlers: {

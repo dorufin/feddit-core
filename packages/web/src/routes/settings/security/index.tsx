@@ -21,7 +21,7 @@ import { AuthForm, Field } from '../../auth/-ui/form.tsx';
 import { SearchText } from '../../auth/-route.ts';
 import { QrCode } from '../../auth/-ui/qr.tsx';
 import { settingsHead } from '../-head.ts';
-import { SettingsLayout, SettingsSection } from '../account/-nav.tsx';
+import { SettingsLayout, SettingsSection, settingsPending } from '../account/-nav.tsx';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Notice } from '@feddit-core/ui/components/notice';
 
@@ -64,6 +64,7 @@ export const Route = createFileRoute('/settings/security/')({
   validateSearch: Search,
   loader: () => loadSecurity(),
   head: settingsHead,
+  pendingComponent: settingsPending((t) => t('settings', 'security.title')),
   component: Security,
   server: {
     handlers: {

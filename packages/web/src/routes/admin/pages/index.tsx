@@ -21,6 +21,7 @@ import { accessOf } from '../settings/-access.ts';
 import { StatusCell } from './-status.tsx';
 import { adminHead } from '../settings/-head.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { adminPending } from '../-pending.tsx';
 import { AccessNotice } from '../settings/-ui.tsx';
 import { shippedPages } from './-bundled.ts';
 import { TableCard } from '../-table-card.tsx';
@@ -55,6 +56,7 @@ export const Route = createFileRoute('/admin/pages/')({
   loader: () => loadPages(),
   head: adminHead('pages.title'),
   staticData: ownHeaderWide,
+  pendingComponent: adminPending((t) => t('admin', 'pages.title'), 'list'),
   component: Pages,
   server: {
     handlers: {

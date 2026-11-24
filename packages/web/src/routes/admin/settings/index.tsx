@@ -22,6 +22,7 @@ import { BannerSection, WidthSection } from './-banner-width.tsx';
 import { bannerPatch, savePatch, switchPatch, widthPatch } from './-form.ts';
 import { adminHead } from './-head.ts';
 import { AdminPage, ownHeader } from '../-page.tsx';
+import { adminPending } from '../-pending.tsx';
 import { AccessNotice, AreaField, SectionTitle } from './-ui.tsx';
 
 // /admin/settings (R2 pick admin-tabs, its Site tab): identity, the operator's details that fill
@@ -57,6 +58,7 @@ export const Route = createFileRoute('/admin/settings/')({
   loader: () => loadSettings(),
   head: adminHead('settings.title'),
   staticData: ownHeader,
+  pendingComponent: adminPending((t) => t('admin', 'settings.title'), 'form'),
   component: Settings,
   server: {
     handlers: {

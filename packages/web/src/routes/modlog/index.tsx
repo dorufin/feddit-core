@@ -7,6 +7,7 @@ import { RailLinks } from '@feddit-core/ui/components/rail-links';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
 import { Time } from '@feddit-core/ui/components/time';
+import { ListSkeleton, RailSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
@@ -67,8 +68,28 @@ export const Route = createFileRoute('/modlog/')({
   },
   head: (context) => ({ meta: headTitle(context, 'modlog', 'title'), links: [{ rel: 'stylesheet', href: modlogCss }] }),
   staticData: ownHeader,
+  pendingComponent: ModlogPending,
   component: ModlogPage,
 });
+
+/** The modlog's loading host: its header, rows for its lines, and the rail's blocks. */
+function ModlogPending() {
+  const { t } = useTranslate();
+  const label = t('shell', 'loading.page');
+  return (
+    <>
+      <main className="modlog-main" aria-busy="true">
+        <PageHeader title={t('modlog', 'title')} />
+        <div className="pb-page modlog">
+          <ListSkeleton label={label} />
+        </div>
+      </main>
+      <Rail label={label}>
+        <RailSkeleton />
+      </Rail>
+    </>
+  );
+}
 
 const groupOrder: ActionGroup[] = ['removals', 'bans', 'locks', 'community', 'site'];
 

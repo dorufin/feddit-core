@@ -31,6 +31,7 @@ import { useDate } from '../../auth/-ui/page.tsx';
 import { Denial } from '../-denial.tsx';
 import { accessOf } from '../settings/-access.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
 
 // `usedBy`: the invite whose "used by" list the server renders open, for its link without scripts.
@@ -65,6 +66,7 @@ export const Route = createFileRoute('/admin/registration/')({
   validateSearch: Search,
   loader: () => loadRegistration(),
   staticData: ownHeaderWide,
+  pendingComponent: adminPending((t) => t('invites', 'admin.title'), 'list'),
   component: Registration,
   server: {
     handlers: {

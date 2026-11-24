@@ -28,6 +28,7 @@ import { loadPeers } from './-load.ts';
 import peersCss from './-ui/peers.css?url';
 import { headTitle } from '../../../shell/title.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
 
 // /admin/peers: the Peers tab (R2 pick admin-tabs). Every instance we know of, with what this
@@ -50,6 +51,7 @@ export const Route = createFileRoute('/admin/peers/')({
   loader: () => loadPeers(),
   head: (context) => ({ meta: headTitle(context, 'peers', 'title'), links: [{ rel: 'stylesheet', href: peersCss }] }),
   staticData: ownHeaderWide,
+  pendingComponent: adminPending((t) => t('peers', 'title'), 'list'),
   component: Peers,
   server: {
     middleware: [privateResponses],

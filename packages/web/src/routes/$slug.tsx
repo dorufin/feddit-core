@@ -1,5 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
+import { PageSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { DEFAULT_LOCALE } from '../i18n/negotiate.ts';
+import { useTranslate } from '../i18n/use-translate.ts';
 import { headTitle, ownTitle, rootTitleData } from '../shell/title.ts';
 import { LegalPage } from './-legal/legal-page.tsx';
 import legalCss from './-legal/legal.css?url';
@@ -27,8 +29,19 @@ export const Route = createFileRoute('/$slug')({
         : [];
     return { meta: title, links: [{ rel: 'stylesheet', href: legalCss }] };
   },
+  pendingComponent: LegalPending,
   component: Legal,
 });
+
+/** The page's loading host: its title and paragraphs, in the page's own column. */
+function LegalPending() {
+  const { t } = useTranslate();
+  return (
+    <main className="pb-page legal-page" aria-busy="true">
+      <PageSkeleton label={t('shell', 'loading.page')} />
+    </main>
+  );
+}
 
 function Legal() {
   return <LegalPage data={Route.useLoaderData()} />;

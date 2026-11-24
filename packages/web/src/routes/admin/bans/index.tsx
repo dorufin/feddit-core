@@ -23,6 +23,7 @@ import { type BansData, loadBans } from './-load.ts';
 import bansCss from './-ui/bans.css?url';
 import { headTitle } from '../../../shell/title.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
 
 // /admin/bans: the Bans tab (R2 pick admin-tabs). Who is banned from this instance, a form to
@@ -50,6 +51,7 @@ export const Route = createFileRoute('/admin/bans/')({
   loader: ({ deps }) => loadBans({ data: deps }),
   head: (context) => ({ meta: headTitle(context, 'bans', 'title'), links: [{ rel: 'stylesheet', href: bansCss }] }),
   staticData: ownHeaderWide,
+  pendingComponent: adminPending((t) => t('bans', 'title'), 'list'),
   component: Bans,
   server: {
     handlers: {

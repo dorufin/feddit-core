@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { settingsHead } from '../-head.ts';
+import { settingsPending } from '../account/-nav.tsx';
 import { loadBlocks } from './-load.ts';
 import { handleBlocksPost } from './-post.ts';
 import { parseBlocksSearch, type BlockTab } from './-tabs.ts';
@@ -15,6 +16,7 @@ export const Route = createFileRoute('/settings/blocks/')({
   loaderDeps: ({ search }) => ({ tab: search.tab ?? ('people' as BlockTab), just: search.just }),
   loader: ({ deps }) => loadBlocks({ data: { tab: deps.tab, ...(deps.just ? { just: deps.just } : {}) } }),
   head: () => ({ links: [...settingsHead().links, { rel: 'stylesheet', href: blocksCss }] }),
+  pendingComponent: settingsPending((t) => t('blocks', 'title')),
   component: Blocks,
   server: { handlers: { POST: ({ request }) => handleBlocksPost(request) } },
 });

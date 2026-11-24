@@ -1,6 +1,7 @@
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
+import { FormSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { Text } from '@feddit-core/ui/components/text';
-import { useLocation } from '@tanstack/react-router';
+import { getRouteApi, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { PageTitle } from '../../auth/-ui/page.tsx';
@@ -8,13 +9,14 @@ import { PageTitle } from '../../auth/-ui/page.tsx';
 /**
  * A settings page in the Commons frame's centre column: the page's name, then Account, Security, Blocks,
  * and Invites for admins, as tabs that are real links (so they work before hydration), then its sections.
+ * `busy` while its loading host stands in for it (settingsPending).
  */
-export function SettingsLayout({ admin, title, children }: { admin: boolean; title: string; children: ReactNode }) {
+export function SettingsLayout({ admin, title, busy, children }: { admin: boolean; title: string; busy?: boolean; children: ReactNode }) {
   const { t } = useTranslate();
   const { pathname } = useLocation();
   const item = (to: string, label: string) => ({ to, label, active: pathname.replace(/\/+$/, '') === to });
   return (
-    <main className="pb-page settings settings__page">
+    <main className="pb-page settings settings__page" aria-busy={busy || undefined}>
       <PageTitle>{title}</PageTitle>
       <LinkTabs
         aria-label={t('settings', 'nav.label')}
@@ -51,4 +53,23 @@ export function SettingsSection({
       <div className="settings__body">{children}</div>
     </section>
   );
+}
+
+const root = getRouteApi('__root__');
+type Translate = ReturnType<typeof useTranslate>['t'];
+
+/**
+ * A settings tab's loading host (the route's pendingComponent): the page's name and the settings tabs stay in
+ * place, and a form's fields stand in for its sections until the data comes.
+ */
+export function settingsPending(title: (t: Translate) => string) {
+  return function SettingsPending() {
+    const { t } = useTranslate();
+    const { session } = root.useLoaderData();
+    return (
+      <SettingsLayout admin={session?.siteRole === 'admin'} title={title(t)} busy>
+        <FormSkeleton label={t('shell', 'loading.page')} />
+      </SettingsLayout>
+    );
+  };
 }

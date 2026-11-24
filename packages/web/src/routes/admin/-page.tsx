@@ -72,21 +72,24 @@ function AdminTabs() {
 
 /**
  * An admin page in the frame: its <main> holds the view header with the page's name, the admin tabs
- * under it, then the page (`pb-page`, with the page's own class for its styles). `root` on the queue.
+ * under it, then the page (`pb-page`, with the page's own class for its styles). `root` on the queue;
+ * `busy` while its loading host stands in for it (-pending.tsx).
  */
 export function AdminPage({
   title,
   className,
   root: top,
+  busy,
   children,
 }: {
   title: string;
   className: string;
   root?: boolean;
+  busy?: boolean;
   children: ReactNode;
 }) {
   return (
-    <main className="adm-main">
+    <main className="adm-main" aria-busy={busy || undefined}>
       <PageHeader title={title} root={top} />
       <AdminTabs />
       <div className={`pb-page ${className}`}>{children}</div>
