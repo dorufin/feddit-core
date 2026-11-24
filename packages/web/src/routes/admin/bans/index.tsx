@@ -25,6 +25,7 @@ import { headTitle } from '../../../shell/title.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
+import { alwaysFresh } from '../../../shell/kept-pages.ts';
 
 // /admin/bans: the Bans tab (R2 pick admin-tabs). Who is banned from this instance, a form to
 // ban someone by handle (a person of ours, or one of a peer we hold) that first shows what the
@@ -48,6 +49,8 @@ const parseSearch = (raw: Record<string, unknown>): Search => {
 export const Route = createFileRoute('/admin/bans/')({
   validateSearch: parseSearch,
   loaderDeps: ({ search }) => (search.person === undefined ? {} : { person: search.person }),
+  // Always fresh (shell/kept-pages.ts): every arrival asks for the bans as they are now.
+  ...alwaysFresh,
   loader: ({ deps }) => loadBans({ data: deps }),
   head: (context) => ({ meta: headTitle(context, 'bans', 'title'), links: [{ rel: 'stylesheet', href: bansCss }] }),
   staticData: ownHeaderWide,

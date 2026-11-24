@@ -27,6 +27,7 @@ import queueCss from './-ui/queue.css?url';
 import { headTitle } from '../../../shell/title.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
+import { alwaysFresh } from '../../../shell/kept-pages.ts';
 
 // /admin/reports: the report queue, open to moderators (their communities' groups, and their
 // own escalations read only) and to admins (everything). The admin layout draws the tab bar and
@@ -62,6 +63,8 @@ const Body = type({
 export const Route = createFileRoute('/admin/reports/')({
   validateSearch: Search,
   loaderDeps: ({ search }) => search,
+  // Always fresh (shell/kept-pages.ts): every arrival asks for the queue as it is now.
+  ...alwaysFresh,
   loader: async ({ deps }) => {
     const data = await loadQueue({ data: deps });
     if (data.access === 'signed-out') {

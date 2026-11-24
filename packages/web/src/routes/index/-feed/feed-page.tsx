@@ -56,7 +56,7 @@ import type { FeedItem } from './items.ts';
 import { loadFeed, type FeedData } from './load.ts';
 import { feedTitleKeys } from './names.ts';
 import { dropPlace, keepPlace, scrolledSinceTraversal, takePlace } from './places.ts';
-import { grow, isGrowth, isReading, noReads, readsNow, subscribeReads } from './reads.ts';
+import { grow, isGrowth, isReading, noReads, onScreen, readsNow, subscribeReads } from './reads.ts';
 import type { FeedRoute } from './route.ts';
 import { depth, feedHref, resolveFeedSearch, type FeedPosition, type FeedSearch } from './search.ts';
 import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, withVotes } from './votes.ts';
@@ -353,6 +353,9 @@ export function FeedCards({
   // A read of this very list is out (a return to it): none of the rows from before are drawn until its answer is the data.
   const reads = useSyncExternalStore(subscribeReads, readsNow, noReads);
   const reading = more !== undefined && isReading(reads, path, search, data.asked ?? Number.POSITIVE_INFINITY);
+  // While it is drawn, a navigation back to the list reads it again rather than drawing the router's kept answer (route.ts).
+  const { sort, period, cursor } = search;
+  useEffect(() => (more ? onScreen(path, { sort, period, cursor }) : undefined), [more, path, sort, period, cursor]);
 
   // Each answer's rows in order, a post an earlier one holds left out (a ranking can move a post across a
   // cursor), each with a vote acknowledged since it was asked for. Without `asked` (a community page) the

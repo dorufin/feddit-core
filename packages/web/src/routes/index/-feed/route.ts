@@ -5,8 +5,9 @@ import feedCss from './feed.css?url';
 import { feedPending } from './feed-pending.tsx';
 import { loadFeed } from './load.ts';
 import { defaultPageSize } from '@feddit-core/core/feeds/input';
-import { isGrowth, keptHolds, landedDepth, startRead } from './reads.ts';
+import { isGrowth, isOnScreen, keptHolds, landedDepth, startRead } from './reads.ts';
 import { depth, parseFeedSearch, resolveFeedSearch, type FeedSearch } from './search.ts';
+import { alwaysFresh } from '../../../shell/kept-pages.ts';
 import { askedNow } from './votes.ts';
 
 // What the five feed routes share, so each route file is its path, its feed and its title.
@@ -22,8 +23,8 @@ export type FeedRoute = 'home' | 'local' | 'all' | 'popular' | 'moderating';
  * shows that the server has not just sent, and the router puts the scroll position back once they are all
  * there. The router's abort signal goes with the request, so a load the reader has left is given up.
  *
- * Which navigations read the list again (`shouldReload`): never the list's own growth of `n`; always the entry
- * shown, opened again (the sidebar's link to the feed shown, a quick Back while a post it opened still loads);
+ * Which navigations read the list again (`shouldReload`): never the list's own growth of `n`; always the list
+ * on screen, opened again (the sidebar's link to the feed shown, a quick Back while a post it opened still loads);
  * and another entry only when the router's kept or preloaded answer for it (router.tsx) is no longer fresh or
  * holds fewer rows than its address asks for, since `n` is not a dep and a Back to an entry the list grew must
  * draw every row it had. While a read of the list is out, the list draws none of its rows (reads.ts); a preload
@@ -44,7 +45,7 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
     }) => {
       const n = depth(location.search.n) ?? defaultPageSize;
       if (isGrowth(location.pathname, deps, n)) return false;
-      if (cause === 'stay') return true;
+      if (cause === 'stay' || isOnScreen(location.pathname, deps)) return true;
       // Undefined: the router's own rule, by the kept answer's age (staleTime, preloadStaleTime).
       return keptHolds(location.pathname, deps, n) ? undefined : true;
     },
@@ -88,6 +89,8 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
       };
     },
     pendingComponent: feedPending(feed),
+    // A moderator's working list always loads fresh (shell/kept-pages.ts); its loader already waits for its answer.
+    ...(feed === 'moderating' ? alwaysFresh : {}),
     // The feed draws its own view header, with its name and the Sort and View menus (feed-page.tsx).
     staticData: { viewHeader: 'own' as const },
   };

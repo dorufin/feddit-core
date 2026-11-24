@@ -35,8 +35,8 @@ const SCROLL_QUIET_MS = 200;
 
 /**
  * The address to fetch ahead for `link`, or null: another page of the app's, none of whose routes opts out
- * (`preload: false`, for a loader that writes or spends something: verify, invite, sign-up with a code). The
- * route's beforeLoad would run for a preload even then, so it is refused here, before the router is asked.
+ * (`preload: false`, from takesOnce in kept-pages.ts: a loader that uses up or spends something). The route's
+ * beforeLoad would run for a preload even then, so it is refused here, before the router is asked.
  */
 function preloadable(router: AnyRouter, link: HTMLAnchorElement): URL | null {
   const url = new URL(link.href);

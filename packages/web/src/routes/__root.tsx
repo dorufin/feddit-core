@@ -16,6 +16,7 @@ import { PrefsProvider } from '../shell/prefs.tsx';
 import { getRootData } from '../shell/root-data.ts';
 import { Shell } from '../shell/shell.tsx';
 import { titleForMatches } from '../shell/title.ts';
+import { useForgetKeptAfterChanges, useScrollKeptThroughLoading } from '../shell/kept-pages.ts';
 import { useViewerSync } from '../shell/viewer-sync.ts';
 import appCss from '../styles.css?url';
 
@@ -93,6 +94,8 @@ function RootComponent() {
   const fieldLabels = useFieldLabels();
   const navigate = useCallback((href: string) => openInRouter(router, href), [router]);
   useClientLinks();
+  useForgetKeptAfterChanges();
+  useScrollKeptThroughLoading();
   useViewerSync(session?.actorId ?? '');
 
   // Shell marker only; the page marker comes from route content (shell/hydration.ts).

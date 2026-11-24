@@ -35,6 +35,7 @@ import { authHead, SearchText } from './-route.ts';
 import { AuthPage, FormActions } from './-ui/page.tsx';
 import { input } from '../../server/input.ts';
 import { errorLine } from '@feddit-core/core/error-line';
+import { takesOnce } from '../../shell/kept-pages.ts';
 
 const Search = type({ 'error?': SearchText, 'invite?': SearchText, 'username?': SearchText });
 
@@ -51,8 +52,8 @@ const loadSignUp = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/auth/sign-up')({
-  // Never fetched ahead: with ?invite its loader spends this client's invite lookup budget (shell/client-links.ts).
-  preload: false,
+  // Never fetched ahead or kept: with ?invite its loader spends this client's invite lookup budget (shell/kept-pages.ts).
+  ...takesOnce,
   validateSearch: Search,
   loaderDeps: ({ search }) => ({ invite: search.invite }),
   loader: ({ deps }) => loadSignUp({ data: deps.invite ? { invite: deps.invite } : {} }),

@@ -77,3 +77,20 @@ export function landedDepth(path: string, position: FeedPosition, n: number): vo
 
 /** Whether the list's kept answer holds the `n` rows an address asks for, so it can serve that address. */
 export const keptHolds = (path: string, position: FeedPosition, n: number) => (depths.get(listOf(path, position)) ?? 0) >= n;
+
+/** The lists drawn now, by how many of the page's lists draw each: a feed's, from its first render until it unmounts. */
+const shown = new Map<string, number>();
+
+/** A list is drawn (FeedCards); call what this returns when it no longer is. */
+export function onScreen(path: string, position: FeedPosition): () => void {
+  const list = listOf(path, position);
+  shown.set(list, (shown.get(list) ?? 0) + 1);
+  return () => {
+    const left = (shown.get(list) ?? 1) - 1;
+    if (left > 0) shown.set(list, left);
+    else shown.delete(list);
+  };
+}
+
+/** Whether the list is drawn now: also while the router heads elsewhere (a post opened from it still loading). */
+export const isOnScreen = (path: string, position: FeedPosition) => shown.has(listOf(path, position));

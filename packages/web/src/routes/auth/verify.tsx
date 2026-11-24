@@ -18,6 +18,7 @@ import { authHead, SearchText } from './-route.ts';
 import { AuthPage, FormActions } from './-ui/page.tsx';
 import { input } from '../../server/input.ts';
 import { errorLine } from '@feddit-core/core/error-line';
+import { takesOnce } from '../../shell/kept-pages.ts';
 
 const Search = type({ 'error?': SearchText, 'token?': SearchText, 'sent?': SearchText });
 
@@ -39,8 +40,8 @@ const loadVerify = createServerFn({ method: 'POST' })
   });
 
 export const Route = createFileRoute('/auth/verify')({
-  // Never fetched ahead: with ?token its loader applies the emailed link (shell/client-links.ts).
-  preload: false,
+  // Never fetched ahead or kept: with ?token its loader applies the emailed link (shell/kept-pages.ts).
+  ...takesOnce,
   validateSearch: Search,
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ deps }) => loadVerify({ data: deps.token ? { token: deps.token } : {} }),

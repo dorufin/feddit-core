@@ -30,6 +30,7 @@ import { headTitle } from '../../../shell/title.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
+import { alwaysFresh } from '../../../shell/kept-pages.ts';
 
 // /admin/peers: the Peers tab (R2 pick admin-tabs). Every instance we know of, with what this
 // server does about it: its media (quarantined until approved, approved, purged), its inbox
@@ -48,6 +49,8 @@ const Search = (raw: Record<string, unknown>): { error?: string; peer?: string }
 
 export const Route = createFileRoute('/admin/peers/')({
   validateSearch: Search,
+  // Always fresh (shell/kept-pages.ts): every arrival asks for the peers as they are now.
+  ...alwaysFresh,
   loader: () => loadPeers(),
   head: (context) => ({ meta: headTitle(context, 'peers', 'title'), links: [{ rel: 'stylesheet', href: peersCss }] }),
   staticData: ownHeaderWide,

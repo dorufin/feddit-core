@@ -20,6 +20,7 @@ import mediaCss from './-ui/media.css?url';
 import { headTitle } from '../../../shell/title.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
+import { takesOnce } from '../../../shell/kept-pages.ts';
 
 // The admin Media tab (R2b pick media-split): scanner status, the quarantine review with one
 // shared decision control, the blocked-image list, failed scans, evidence manifests. Admins only
@@ -97,7 +98,9 @@ const page = (section: Section, extra: Record<string, string | undefined> = {}) 
 
 export const Route = createFileRoute('/admin/media/')({
   validateSearch: Search,
-  loader: () => loadMedia(),
+  // Never fetched ahead or kept: its loader takes the one-time notice an action left (shell/kept-pages.ts).
+  ...takesOnce,
+  loader: { handler: () => loadMedia(), staleReloadMode: 'blocking' },
   head: (context) => ({ meta: headTitle(context, 'mediascan', 'media.title'), links: [{ rel: 'stylesheet', href: mediaCss }] }),
   staticData: ownHeaderWide,
   pendingComponent: adminPending((t) => t('mediascan', 'media.title'), 'list'),

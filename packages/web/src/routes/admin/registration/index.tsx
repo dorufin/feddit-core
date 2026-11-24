@@ -33,6 +33,7 @@ import { accessOf } from '../settings/-access.ts';
 import { AdminPage, ownHeaderWide } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
+import { takesOnce } from '../../../shell/kept-pages.ts';
 
 // `usedBy`: the invite whose "used by" list the server renders open, for its link without scripts.
 const Search = type({ 'error?': SearchText, 'usedBy?': SearchText });
@@ -64,7 +65,9 @@ const days = { '7': 7, '30': 30, '90': 90, never: null } as const;
 
 export const Route = createFileRoute('/admin/registration/')({
   validateSearch: Search,
-  loader: () => loadRegistration(),
+  // Never fetched ahead or kept: its loader takes the one-time notice an action left (shell/kept-pages.ts).
+  ...takesOnce,
+  loader: { handler: () => loadRegistration(), staleReloadMode: 'blocking' },
   staticData: ownHeaderWide,
   pendingComponent: adminPending((t) => t('invites', 'admin.title'), 'list'),
   component: Registration,

@@ -24,6 +24,7 @@ import { settingsHead } from '../-head.ts';
 import { SettingsLayout, SettingsSection, settingsPending } from '../account/-nav.tsx';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Notice } from '@feddit-core/ui/components/notice';
+import { takesOnce } from '../../../shell/kept-pages.ts';
 
 const Search = type({ 'error?': SearchText, 'form?': SearchText, 'saved?': SearchText });
 const Body = type({ intent: "'password'", current: 'string', next: 'string' })
@@ -62,7 +63,9 @@ function pageError(code: string | undefined): FormError {
 
 export const Route = createFileRoute('/settings/security/')({
   validateSearch: Search,
-  loader: () => loadSecurity(),
+  // Never fetched ahead or kept: its loader takes the recovery codes, shown once (shell/kept-pages.ts).
+  ...takesOnce,
+  loader: { handler: () => loadSecurity(), staleReloadMode: 'blocking' },
   head: settingsHead,
   pendingComponent: settingsPending((t) => t('settings', 'security.title')),
   component: Security,
