@@ -239,6 +239,59 @@ test("folded into the rail, the site's pages are one menu at the rail's foot, na
   await landed(page, '**/privacy');
 });
 
+test("the sidebar's own parts fold on Mux's clock: mid-fold the first row, the site's section and the foot are on their way", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoHydrated(page, '/');
+  const measure = () =>
+    page.evaluate(() => {
+      const site = document.querySelector('.pb-nav__site')!;
+      return {
+        row: document.querySelector('.pb-side .muxui-sidebar__nav-link')!.getBoundingClientRect().top,
+        site: site.getBoundingClientRect().height,
+        siteOpacity: Number(getComputedStyle(site).opacity),
+        foot: Number(getComputedStyle(document.querySelector('.pb-side__foot')!).opacity),
+      };
+    });
+  const open = await measure();
+  // Fold, then pause every animation early in the spring, which has nearly settled by 200ms.
+  const paused = await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('.pb-app__fold button')!.click();
+    await new Promise(requestAnimationFrame);
+    const animations = document.getAnimations();
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = 80;
+    }
+    return animations.length;
+  });
+  expect(paused).toBeGreaterThan(0);
+  const mid = await measure();
+  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
+  await expect(page.locator('.pb-side')).toHaveAttribute('data-muxui-collapsed', '');
+  const folded = await measure();
+  // The list drops below the round toggle; the site's section closes and fades; the foot fades in.
+  expect(mid.row).toBeGreaterThan(open.row);
+  expect(mid.row).toBeLessThan(folded.row);
+  expect(mid.site).toBeGreaterThan(folded.site);
+  expect(mid.site).toBeLessThan(open.site);
+  expect(folded.site).toBe(0);
+  expect(mid.siteOpacity).toBeGreaterThan(0);
+  expect(mid.siteOpacity).toBeLessThan(1);
+  expect(mid.foot).toBeGreaterThan(0);
+  expect(mid.foot).toBeLessThan(1);
+  // Folded, the faded section's rows take no focus.
+  const focusable = await page
+    .locator('.pb-nav__site a')
+    .first()
+    .evaluate((link: HTMLElement) => {
+      link.focus();
+      return document.activeElement === link;
+    });
+  expect(focusable).toBe(false);
+});
+
 test('the right rail a route puts beside its main sits beside the centre, and gives way where the page is narrower than 62rem', async ({
   page,
 }) => {
@@ -435,7 +488,7 @@ test.describe('with reduced motion', () => {
     await fold(page).click();
     const width = await page.locator('.pb-side').evaluate((side) => Math.round(side.getBoundingClientRect().width));
     expect(width).toBeLessThan(80);
-    expect(await page.locator('.pb-side').evaluate((side) => side.getAnimations().length)).toBe(0);
+    expect(await page.locator('.pb-side').evaluate((side) => side.getAnimations({ subtree: true }).length)).toBe(0);
   });
 });
 

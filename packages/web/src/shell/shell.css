@@ -353,7 +353,12 @@
   }
 
   /* Folded, the site's section gives way to the foot's menu; with scripts off the menu cannot open, so
-     the rail keeps the section's icons and has no foot. */
+     the rail keeps the section's icons and has no foot. The foot is always rendered beside the column's
+     list (sidebar.tsx) and is shown only in the rail. */
+  .pb-side:not([data-muxui-collapsed]) > .pb-side__foot {
+    display: none;
+  }
+
   @media (scripting: enabled) {
     .pb-side[data-muxui-collapsed] .pb-nav__site {
       display: none;
@@ -363,6 +368,79 @@
   @media (scripting: none) {
     .pb-side__foot {
       display: none;
+    }
+  }
+
+  /* On Mux's fold clock (--muxui-component-sidebar-fold-*, zero under reduced motion), as Mux's own parts
+     fold: the site's section fades as its heading and rows close up, and is hidden once it has faded; the
+     foot fades in over the list's last rows as it takes its room in the column, and fades out over them
+     again as it gives the room back. Without discrete transitions both swap at once, as above. */
+  @supports (transition-behavior: allow-discrete) {
+    @media (scripting: enabled) {
+      /* The section's heading (Mux closes it) and its rows, the second row of a grid that closes to nothing.
+         As a flex item of the list the grid has a set height, so its rows start at the top rather than
+         share the height the closing row leaves, which would push the rows down from the heading. */
+      .pb-side[data-muxui-foldable] .pb-nav__site {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        align-content: start;
+        transition:
+          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          grid-template-rows var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          overflow 0s var(--muxui-component-sidebar-fold-duration);
+        transition-behavior: allow-discrete;
+      }
+
+      /* Hidden, its rows take no focus and leave the accessibility tree. */
+      .pb-side[data-muxui-collapsed] .pb-nav__site {
+        display: grid;
+        grid-template-rows: auto minmax(0, 0fr);
+        overflow: clip;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          grid-template-rows var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      }
+
+      /* The rail's divider is for a section the rail keeps. */
+      .pb-side[data-muxui-foldable] .pb-nav__site::before {
+        display: none;
+      }
+
+      /* The foot's height (Mux's Footer padding around the rail row, .pb-side__site): pulled up by it, the foot
+         lies over the list's last rows and takes no room in the column. Its room opens and closes on the clock,
+         so a list scrolled to its end glides rather than jumps as it gains or loses the room. */
+      .pb-side > .pb-side__foot {
+        --pb-side-foot-h: calc(var(--muxui-control-size-md) + 2 * var(--muxui-semantic-layout-inset-medium));
+      }
+
+      /* Folded, it fades in over the list's last rows as it takes its room below the list. */
+      .pb-side[data-muxui-collapsed] > .pb-side__foot {
+        transition:
+          padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      }
+
+      /* Open, it gives up its room and fades over the list's foot, then is hidden: it takes no focus or
+         pointer, and leaves the accessibility tree. It stays rendered, so a page loaded folded shows it at once. */
+      .pb-side:not([data-muxui-collapsed]) > .pb-side__foot {
+        display: block;
+        margin-block-start: calc(-1 * var(--pb-side-foot-h));
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
+          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+      }
     }
   }
 
