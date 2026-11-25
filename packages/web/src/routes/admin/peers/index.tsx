@@ -33,9 +33,10 @@ import { TableCard } from '../-table-card.tsx';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
 
 // /admin/peers: the Peers tab (R2 pick admin-tabs). Every instance we know of, with what this
-// server does about it: its media (quarantined until approved, approved, purged), its inbox
-// (paused: the peer retries), blocked (everything stops). A new peer starts with its media
-// quarantined: its text shows, its images do not. Trusted-for-modlog is the settings tab's.
+// server does about it: its media (shown, quarantined until approved again, purged), its inbox
+// (paused: the peer retries), blocked (everything stops). A new peer's media is shown, as on
+// most fediverse servers, until an admin quarantines or purges it. Trusted-for-modlog is the
+// settings tab's.
 //
 // The table only reads; a peer's controls (a reason box and one button per change, as before)
 // open below it for the peer chosen with ?peer=<host>. A text field cannot sit in a Mux Table
@@ -164,7 +165,7 @@ function PeerControls({ peer }: { peer: PeerRow }) {
       <Card.Body>
         <PeerState peer={peer} />
         <PeerForm className="peers-form">
-          {/* Enter in the reason box presses nothing: the first button here would be Approve media. */}
+          {/* Enter in the reason box presses nothing: the first button here would be Quarantine media (Approve media once quarantined). */}
           <NoEnterSubmit />
           <input type="hidden" name="domain" value={peer.domain} />
           <TextField name="reason" label={t('peers', 'reason')} maxLength={10000} />

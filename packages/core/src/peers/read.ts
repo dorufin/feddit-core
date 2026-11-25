@@ -51,7 +51,7 @@ export async function listPeers(q: Queryable = readDb()): Promise<PeerRow[]> {
     people,
     lastHeardAt: instance.lastSeenAt?.toISOString() ?? null,
     dormant: health === 'dormant',
-    media: control?.media ?? 'quarantined',
+    media: control?.media ?? 'approved',
     inboxPaused: control?.inboxPaused ?? false,
     blocked: control?.blocked ?? false,
     reason: control?.reason ?? null,

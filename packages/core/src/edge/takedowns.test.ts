@@ -144,12 +144,10 @@ test("a peer's media quarantined, purged or the peer blocked owes its domain's t
   await expectOwed([hostTag('lemmy.test')]);
 });
 
-test('a host first seen as a new peer owes its tag in the transaction that writes its row; a known one owes nothing (item 7)', async () => {
+test('a host first seen as a new peer owes nothing: its media is shown, as it was while unknown', async () => {
   await world();
-  await tx((t) => ensureInstance(t.db, 'https://pics.example/u/x'));
-  expect((await owedRows(db())).map((row) => row.tag)).toEqual([hostTag('pics.example')]);
   await writer().delete(edgePurges);
-  await tx((t) => ensureInstance(t.db, 'https://pics.example/u/y'));
+  await tx((t) => ensureInstance(t.db, 'https://pics.example/u/x'));
   expect(await owedRows(db())).toEqual([]);
 });
 

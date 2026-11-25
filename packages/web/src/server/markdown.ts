@@ -26,7 +26,7 @@ export interface SiteMarkdown {
   proxy?: (url: string, content?: MediaContent | null) => string;
   /** Reads a proxy path this instance signed back to the URL it carries (siteMarkdown() sets it); without it such paths under this origin are dropped. */
   unwrap?: (url: URL) => string | null;
-  /** Peer domains whose media is denied (new peers are quarantined until approved); their images show as links. */
+  /** Peer domains whose media is denied (an admin quarantined or purged it, or blocked the peer); their images show as links. */
   deniedDomains?: readonly string[];
 }
 

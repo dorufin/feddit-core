@@ -5,10 +5,11 @@ import { writeModlog } from '../modlog/write.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { peerControls } from './tables.ts';
 
-// Lane MODF (M18). The admin changes what this server does about one peer: approve or
-// quarantine its media, purge it (deny plus a timestamp), pause its inbox, block it. A host
-// never seen is added to the instances first, so an admin can block one in advance. The change
-// is a non-public modlog row (peer.update) and a peer.updated event.
+// Lane MODF (M18). The admin changes what this server does about one peer: quarantine its
+// media or approve it again (shown, every peer's default), purge it (deny plus a timestamp),
+// pause its inbox, block it. A host never seen is added to the instances first, so an admin can
+// block one in advance. The change is a non-public modlog row (peer.update) and a peer.updated
+// event.
 
 export const PeerInput = type({
   'media?': "'approved' | 'quarantined'",
@@ -27,10 +28,11 @@ export const updatePeer = defineMutation({
   async run(t, grant, input: PeerInput) {
     const valid = PeerInput.assert(input);
     const { id: instanceId, domain, origin } = await ensureInstance(t.db, `https://${grant.subject.domain}`);
-    // A peer with no row gets its default row first (the same as no row), so there is always one
-    // to lock: two first updates at once then queue on it, instead of both reading "no row" and
-    // the later upsert writing the defaults over the earlier one's block.
-    await t.db.insert(peerControls).values({ instanceId }).onConflictDoNothing();
+    // A peer with no row gets its default row first (the same as no row: media shown), so there is
+    // always one to lock: two first updates at once then queue on it, instead of both reading "no
+    // row" and the later upsert writing the defaults over the earlier one's block. The media is
+    // written, not left to the column's default, so a database not yet migrated agrees.
+    await t.db.insert(peerControls).values({ instanceId, media: 'approved' }).onConflictDoNothing();
     const [before] = await t.db.select().from(peerControls).where(eq(peerControls.instanceId, instanceId)).for('no key update');
     if (!before) throw new Error(`peer controls for ${domain} vanished`);
     const was = { media: before.media, inboxPaused: before.inboxPaused, blocked: before.blocked };

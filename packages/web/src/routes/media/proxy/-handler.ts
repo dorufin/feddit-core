@@ -73,7 +73,7 @@ export type ProxyDeps = {
   /** The viewer's request signal: a request that gives up while queued for a turn is dropped. */
   signal?: AbortSignal;
   fetchImage?: (url: string, signal?: AbortSignal) => Promise<ProxyResult>;
-  /** Whether the image's host, and each host it redirects to, may be proxied (peers/gate.ts: a peer's media waits for an admin's approval). */
+  /** Whether the image's host, and each host it redirects to, may be proxied (peers/gate.ts: shown until an admin quarantines or purges a peer's media). */
   mediaAllowed?: (host: string) => Promise<boolean>;
   /** Whether images of content the peer at this host supplied may be proxied, wherever they are hosted (peers/gate.ts). */
   supplierAllowed?: (host: string) => Promise<boolean>;

@@ -296,7 +296,7 @@ just after another; at 5 a minute that is still inside the bucket of 25.
 The queue is bounded: more than 100 owed first sends become one purge of everything (`pbm`), and
 so do more than 100 owed repeats. At most one batch is in flight: up to 100 rows, or, when it
 purges everything, every row that was due (at most 200). So `edge_purges` holds at most 400 rows,
-plus one row for each transaction owing a purge at the same instant (a new peer's first sight, say). A repeat never
+plus one row for each transaction owing a purge at the same instant (a restore, say). A repeat never
 counts toward the collapse of first sends, so echoes cannot make a purge wider than the sends that
 caused them.
 

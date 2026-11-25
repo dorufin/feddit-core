@@ -12,7 +12,7 @@ import { derivedKey } from '../identity/auth.ts';
 // profile or community page), so the proxy can refuse it once that content is removed,
 // deleted or gated for the viewer (reference.ts): a saved URL dies with its content and no
 // list of revoked URLs is kept. It also names the peer that supplied that content, so a
-// quarantined or blocked peer's images are refused wherever they are hosted (peers/gate.ts). An image shown outside any content (a preview of a draft, a
+// quarantined, purged or blocked peer's images are refused wherever they are hosted (peers/gate.ts). An image shown outside any content (a preview of a draft, a
 // site page) gets a reference that expires instead, after one to two hours.
 
 export const PROXY_PATH = '/media/proxy';

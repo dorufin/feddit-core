@@ -70,16 +70,16 @@ test('peer.update: the instance may while importing (the cutover), and only then
 
 test('an unseen host is added, controls are upserted, and one non-public modlog row and one event record the change', async () => {
   const { avery, asAdmin } = await setup();
-  const approve = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), {
-    media: 'approved',
-    reason: 'known good',
+  const quarantine = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), {
+    media: 'quarantined',
+    reason: 'no moderation contact',
   });
   const row = await controls('lemmy.test');
   expect(row?.peer_controls).toMatchObject({
-    media: 'approved',
+    media: 'quarantined',
     inboxPaused: false,
     blocked: false,
-    reason: 'known good',
+    reason: 'no moderation contact',
     changedBy: avery.id,
   });
   expect(row?.instances).toMatchObject({ local: false, origin: 'https://lemmy.test' });
@@ -90,18 +90,18 @@ test('an unseen host is added, controls are upserted, and one non-public modlog 
   expect((await controls('lemmy.test'))?.peer_controls.purgedAt).toBeInstanceOf(Date);
 
   const log = await readModlog({}, { audience: 'staff' });
-  expect(log.map((entry) => entry.id)).toEqual([purge.modlogId, pause.modlogId, approve.modlogId]);
+  expect(log.map((entry) => entry.id)).toEqual([purge.modlogId, pause.modlogId, quarantine.modlogId]);
   expect(log[2]).toMatchObject({
     action: 'peer.update',
     public: false,
     communityId: null,
     targetApId: 'https://lemmy.test',
-    details: { public: false, changes: { media: { before: 'quarantined', after: 'approved' } } },
+    details: { public: false, changes: { media: { before: 'approved', after: 'quarantined' } } },
   });
   expect(await readModlog({}, { audience: 'public' })).toEqual([]);
   expect((await outboxEvents()).map((event) => event as { type: string; media: string; purged: boolean })).toMatchObject([
-    { type: 'peer.updated', media: 'approved', purged: false },
-    { type: 'peer.updated', media: 'approved', purged: false },
+    { type: 'peer.updated', media: 'quarantined', purged: false },
+    { type: 'peer.updated', media: 'quarantined', purged: false },
     { type: 'peer.updated', media: 'denied', purged: true },
   ]);
 });
@@ -121,8 +121,8 @@ test('two first updates of a peer at once: the second waits for the first and ke
   // A peer already known (ensureInstance inserts nothing) with no controls row yet.
   await seedInstance('lemmy.test', false);
   const blocking = await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' });
-  const approving = await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' });
-  // The block runs first and holds its transaction open until the approval waits on it.
+  const quarantining = await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' });
+  // The block runs first and holds its transaction open until the quarantine waits on it.
   const holding = gate();
   const release = gate();
   const block = tx(async (t) => {
@@ -131,14 +131,14 @@ test('two first updates of a peer at once: the second waits for the first and ke
     await release.opened;
   });
   await holding.opened;
-  const approve = updatePeer(approving, { media: 'approved' });
+  const quarantine = updatePeer(quarantining, { media: 'quarantined' });
   try {
     await expect.poll(someoneWaitsOnALock).toBe(true);
   } finally {
     release.open();
   }
   await block;
-  await approve;
-  expect((await controls('lemmy.test'))?.peer_controls).toMatchObject({ blocked: true, media: 'approved' });
+  await quarantine;
+  expect((await controls('lemmy.test'))?.peer_controls).toMatchObject({ blocked: true, media: 'quarantined' });
   expect((await outboxEvents()).map((event) => (event as { blocked?: boolean }).blocked)).toEqual([true, true]);
 });
