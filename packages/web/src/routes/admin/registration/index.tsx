@@ -30,7 +30,7 @@ import { SearchText } from '../../auth/-route.ts';
 import { useDate } from '../../auth/-ui/page.tsx';
 import { Denial } from '../-denial.tsx';
 import { accessOf } from '../settings/-access.ts';
-import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { AdminPage, ownHeader } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
@@ -68,7 +68,7 @@ export const Route = createFileRoute('/admin/registration/')({
   // Never fetched ahead or kept: its loader takes the one-time notice an action left (shell/kept-pages.ts).
   ...takesOnce,
   loader: { handler: () => loadRegistration(), staleReloadMode: 'blocking' },
-  staticData: ownHeaderWide,
+  staticData: ownHeader,
   pendingComponent: adminPending((t) => t('invites', 'admin.title'), 'list'),
   component: Registration,
   server: {

@@ -18,7 +18,7 @@ import { accessOf } from '../settings/-access.ts';
 import { Evidence, Failed, Hashes, Review, sections, Status, StatusStrip, SubNav, Warning, type Section } from './-ui/sections.tsx';
 import mediaCss from './-ui/media.css?url';
 import { headTitle } from '../../../shell/title.ts';
-import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { AdminPage, ownHeader } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
 
@@ -102,7 +102,7 @@ export const Route = createFileRoute('/admin/media/')({
   ...takesOnce,
   loader: { handler: () => loadMedia(), staleReloadMode: 'blocking' },
   head: (context) => ({ meta: headTitle(context, 'mediascan', 'media.title'), links: [{ rel: 'stylesheet', href: mediaCss }] }),
-  staticData: ownHeaderWide,
+  staticData: ownHeader,
   pendingComponent: adminPending((t) => t('mediascan', 'media.title'), 'list'),
   component: MediaTab,
   server: {

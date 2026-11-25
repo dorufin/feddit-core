@@ -20,7 +20,7 @@ import { SearchText } from '../../auth/-route.ts';
 import { accessOf } from '../settings/-access.ts';
 import { StatusCell } from './-status.tsx';
 import { adminHead } from '../settings/-head.ts';
-import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { AdminPage, ownHeader } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { AccessNotice } from '../settings/-ui.tsx';
 import { shippedPages } from './-bundled.ts';
@@ -55,7 +55,7 @@ export const Route = createFileRoute('/admin/pages/')({
   validateSearch: Search,
   loader: () => loadPages(),
   head: adminHead('pages.title'),
-  staticData: ownHeaderWide,
+  staticData: ownHeader,
   pendingComponent: adminPending((t) => t('admin', 'pages.title'), 'list'),
   component: Pages,
   server: {

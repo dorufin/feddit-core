@@ -323,11 +323,12 @@ async function frame(browser: Browser, path: string, width: number, selector = '
   return measured;
 }
 
-test("each width saved through the form is the frame's preset, and a staff table keeps its wide centre at every preset", async ({
+test("each width saved through the form is the frame's preset, and a staff table's page takes it as every page does", async ({
   browser,
 }) => {
   // The widths themselves are measured in e2e/shell/banner-width.serial.spec.ts.
-  const staff = new Set<number>();
+  const staff: Partial<Record<SiteWidth, number>> = {};
+  const feed: Partial<Record<SiteWidth, number>> = {};
   const composer: Partial<Record<SiteWidth, number>> = {};
   for (const width of ['narrow', 'default', 'wide'] as const) {
     await gotoHydrated(page, '/admin/settings');
@@ -341,10 +342,13 @@ test("each width saved through the form is the frame's preset, and a staff table
     const last = settingsLog().at(-1)!;
     if (width !== 'default')
       expect(last).toEqual({ public: false, changes: { 'site.width': { before: expect.anything(), after: width } } });
-    staff.add(await frame(browser, '/admin/reports', 1440));
+    // The queue and the feed both have a rail at 1440 with the sidebar folded.
+    staff[width] = await frame(browser, '/admin/reports', 1440);
+    feed[width] = await frame(browser, '/', 1440);
     composer[width] = await frame(browser, '/submit', 1440, '.cmp--page');
   }
-  expect(staff.size).toBe(1);
+  expect(staff).toEqual(feed);
+  expect(new Set(Object.values(staff)).size).toBe(3);
   // The full-page composer keeps Default's measure at Wide, as post text does; Narrow's column is narrower.
   expect(composer.wide).toBe(composer.default);
   expect(composer.narrow).toBeLessThan(composer.default!);

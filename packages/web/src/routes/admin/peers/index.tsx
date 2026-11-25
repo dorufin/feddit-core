@@ -27,7 +27,7 @@ import { changes, hostFrom, Body } from './-act.ts';
 import { loadPeers } from './-load.ts';
 import peersCss from './-ui/peers.css?url';
 import { headTitle } from '../../../shell/title.ts';
-import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { AdminPage, ownHeader } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { TableCard } from '../-table-card.tsx';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
@@ -53,7 +53,7 @@ export const Route = createFileRoute('/admin/peers/')({
   ...alwaysFresh,
   loader: () => loadPeers(),
   head: (context) => ({ meta: headTitle(context, 'peers', 'title'), links: [{ rel: 'stylesheet', href: peersCss }] }),
-  staticData: ownHeaderWide,
+  staticData: ownHeader,
   pendingComponent: adminPending((t) => t('peers', 'title'), 'list'),
   component: Peers,
   server: {

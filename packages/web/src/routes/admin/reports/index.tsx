@@ -25,7 +25,7 @@ import { queueHref, type QueueView } from './-href.ts';
 import { QueueGroups } from './-ui/groups.tsx';
 import queueCss from './-ui/queue.css?url';
 import { headTitle } from '../../../shell/title.ts';
-import { AdminPage, ownHeaderWide } from '../-page.tsx';
+import { AdminPage, ownHeader } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
 
@@ -77,7 +77,7 @@ export const Route = createFileRoute('/admin/reports/')({
     return data;
   },
   head: (context) => ({ meta: headTitle(context, 'reports', 'queue.title'), links: [{ rel: 'stylesheet', href: queueCss }] }),
-  staticData: ownHeaderWide,
+  staticData: ownHeader,
   pendingComponent: adminPending((t) => t('reports', 'queue.title'), 'list', { root: true }),
   component: Queue,
   server: {

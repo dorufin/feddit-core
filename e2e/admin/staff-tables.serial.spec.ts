@@ -4,8 +4,8 @@ import { seedWorld, signedInAdmin } from '../modlog/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The site pages table, populated, at the widths e2e/admin-safety/narrow.spec.ts holds the other staff
-// tables to: on a phone it scrolls inside its card, a named region and a keyboard stop, and the page never
-// scrolls sideways; on a computer it sits whole in the centre. Serial, after pages.serial.spec.ts: adding
+// tables to: wider than the column on a phone and on a computer, it scrolls inside its card, a named region
+// and a keyboard stop, and the page never scrolls sideways. Serial, after pages.serial.spec.ts: adding
 // the shipped drafts is a site-wide change, and that spec starts from a fresh instance with no pages.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -44,7 +44,7 @@ for (const width of [375, 320]) {
   });
 }
 
-test('on a computer the site pages table sits whole in the centre', async ({ browser }) => {
+test('on a computer the site pages table scrolls inside its named card, and the page never sideways', async ({ browser }) => {
   const page = await (await browser.newContext({ storageState: session, viewport: { width: 1440, height: 900 } })).newPage();
   const fold = async () => (await page.context().cookies()).find((cookie) => cookie.name === 'feddit_core_side')?.value ?? '';
   for (const width of [1440, 1280, 1100]) {
@@ -58,8 +58,9 @@ test('on a computer the site pages table sits whole in the centre', async ({ bro
       const table = document.querySelector('main .muxui-table')!.parentElement!;
       return { page: document.scrollingElement!.scrollWidth - window.innerWidth, card: table.scrollWidth - table.clientWidth };
     });
-    expect(geometry, `at ${width}px`).toEqual({ page: 0, card: 0 });
-    await expect(card, `at ${width}px`).not.toHaveAttribute('tabindex');
+    expect(geometry.page, `at ${width}px`).toBe(0);
+    expect(geometry.card, `at ${width}px`).toBeGreaterThan(0);
+    await expect(card, `at ${width}px`).toHaveAttribute('tabindex', '0');
   }
   await page.context().close();
 });

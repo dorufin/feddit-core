@@ -50,8 +50,8 @@
   }
 
   /* The admin's width preset (site.width, shell.tsx): the centre beside the rail's own 19.5rem, 35rem at
-     Narrow and 50rem at Wide (872 and 1112px with the rail, Default's 952 between them). A staff table's
-     wide centre (data-centre, below) wins at every preset, and a phone's frame is edge to edge at all. */
+     Narrow and 50rem at Wide (872 and 1112px with the rail, Default's 952 between them), on every page alike
+     (a staff table wider than the centre scrolls inside its card), and a phone's frame is edge to edge at all. */
   .pb-app[data-width='narrow'] {
     --pb-centre-w: 35rem;
   }
@@ -62,7 +62,7 @@
 
   /* At Wide, post and comment text, a card's excerpt and the full-page composer keep Default's measure (its
      centre less the gutters, 600px); media and rows take the width. */
-  .pb-app[data-width='wide'] .pb-frame:not([data-centre='wide']) :is(.pb-prose, .pb-post__excerpt, .cmp--page) {
+  .pb-app[data-width='wide'] .pb-frame :is(.pb-prose, .pb-post__excerpt, .cmp--page) {
     max-inline-size: calc(40rem - 2 * var(--pb-gutter));
   }
 
@@ -426,14 +426,6 @@
     border-inline-end: 0;
   }
 
-  /* A page that holds a staff table (staticData `centre: 'wide'`, shell.tsx): a centre as wide as the tables'
-     52rem in their outlined card (its small padding and hairlines) in the page's padding, so a table sits
-     whole on a computer rather than scrolling sideways. */
-  .pb-frame[data-centre='wide'] {
-    --pb-centre-w: calc(52rem + 2 * (var(--muxui-semantic-layout-inset-medium) + 1px + var(--muxui-semantic-layout-inset-large)));
-    --pb-page-max: calc(var(--pb-centre-w) + var(--pb-rail-w));
-  }
-
   /* A route's <main> keeps its own height: stretched to the frame's, a grid or flex main would spread
      its rows over the window. */
   .pb-frame > :not(.pb-rail) {
@@ -516,24 +508,6 @@
     .pb-rail,
     .pb-frame:has(> .pb-rail)::after {
       display: none;
-    }
-  }
-
-  /* Beside the wide centre the rail gives way sooner, where the two no longer fit (on a computer: the
-     phone's frame is edge to edge, and its rail gone, by the rules above and below). */
-  @media (min-width: 860px) {
-    @container page (width < 76rem) {
-      .pb-frame[data-centre='wide']:has(> .pb-rail) {
-        --pb-frame-w: calc(var(--pb-centre-w) + 2px);
-        grid-template-columns: minmax(0, 1fr);
-        max-inline-size: var(--pb-centre-w);
-        border-inline-end: 1px solid var(--pb-rule);
-      }
-
-      .pb-frame[data-centre='wide'] > .pb-rail,
-      .pb-frame[data-centre='wide']:has(> .pb-rail)::after {
-        display: none;
-      }
     }
   }
 
