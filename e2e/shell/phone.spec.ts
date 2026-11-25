@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { expectAccessibleOnPhone, landed, signIn } from '../auth/support.ts';
+import { headedPage } from '../support/headed-page.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The phone (below 860 px): the top bar (the frame's view header: the mark, the finder and Mux UI's
@@ -207,7 +208,9 @@ test('a bar the page docks at the foot of the window sits above the bottom bar',
 });
 
 test('a long page name in the top bar is cut short beside the mark, the finder and the menu, never over them', async ({ page }) => {
-  await gotoHydrated(page, '/about');
+  const path = await headedPage(page.request);
+  test.skip(!path, 'needs a community in the lane database');
+  await gotoHydrated(page, path!);
   await page.locator('#pb-main main').evaluate((main) => {
     const spacer = document.createElement('div');
     spacer.style.blockSize = '3000px';

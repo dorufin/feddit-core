@@ -459,6 +459,12 @@
     margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-large));
   }
 
+  /* A page that opens with its bar (PageHeader, view-header.tsx) keeps .pb-page's own top padding, whatever
+     more its layout gives a page without one (the auth and settings pages), so the bar meets the frame's top. */
+  .pb-page:has(> .pb-frame-vh:first-child) {
+    padding-block-start: var(--muxui-semantic-layout-inset-small);
+  }
+
   .pb-frame-vh__home,
   .pb-frame-vh__menu {
     display: none;

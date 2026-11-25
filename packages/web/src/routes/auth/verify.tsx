@@ -19,6 +19,7 @@ import { AuthPage, FormActions } from './-ui/page.tsx';
 import { input } from '../../server/input.ts';
 import { errorLine } from '@feddit-core/core/error-line';
 import { takesOnce } from '../../shell/kept-pages.ts';
+import { ownHeader } from '../../shell/view-header.tsx';
 
 const Search = type({ 'error?': SearchText, 'token?': SearchText, 'sent?': SearchText });
 
@@ -46,6 +47,7 @@ export const Route = createFileRoute('/auth/verify')({
   loaderDeps: ({ search }) => ({ token: search.token }),
   loader: ({ deps }) => loadVerify({ data: deps.token ? { token: deps.token } : {} }),
   head: authHead,
+  staticData: ownHeader,
   component: Verify,
   server: {
     handlers: {

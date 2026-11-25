@@ -36,6 +36,7 @@ import { AuthPage, FormActions } from './-ui/page.tsx';
 import { input } from '../../server/input.ts';
 import { errorLine } from '@feddit-core/core/error-line';
 import { takesOnce } from '../../shell/kept-pages.ts';
+import { ownHeader } from '../../shell/view-header.tsx';
 
 const Search = type({ 'error?': SearchText, 'invite?': SearchText, 'username?': SearchText });
 
@@ -58,6 +59,7 @@ export const Route = createFileRoute('/auth/sign-up')({
   loaderDeps: ({ search }) => ({ invite: search.invite }),
   loader: ({ deps }) => loadSignUp({ data: deps.invite ? { invite: deps.invite } : {} }),
   head: authHead,
+  staticData: ownHeader,
   component: SignUp,
   server: {
     handlers: {

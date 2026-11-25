@@ -24,6 +24,7 @@ import { previewBody } from '../../submit/-load.ts';
 import { useEditorLabels } from '../../submit/-ui/labels.ts';
 import { errorKey } from '../-errors.ts';
 import { communityRulesMax, formLanguages, problemsOf, readFormValues, type FieldProblem, type FormValues } from '../-form.ts';
+import { PageHeader } from '../../../shell/view-header.tsx';
 
 // The community form after the R2 mock community-form-page, in Mux UI: one page with a section
 // index, each section an outlined Card, and a sticky save bar, for a new community (admins) and
@@ -115,16 +116,12 @@ export function CommunityForm({ handle, initial, uploadsOff, error }: CommunityF
 
   return (
     <main className="cm-form" data-state={creating ? 'create' : 'edit'}>
-      <header className="cm-form-head">
-        <Text as="h1" variant="heading" size="md">
-          {message(creating ? 'form.title.create' : 'form.title.edit')}
+      <PageHeader title={message(creating ? 'form.title.create' : 'form.title.edit')} />
+      {handle !== null && (
+        <Text as="p" color="muted" className="cm-form-head">
+          !{handle}
         </Text>
-        {handle !== null && (
-          <Text as="p" color="muted">
-            !{handle}
-          </Text>
-        )}
-      </header>
+      )}
       <div className="cm-form-layout">
         <nav className="cm-index" aria-label={message('form.index')}>
           <ul>

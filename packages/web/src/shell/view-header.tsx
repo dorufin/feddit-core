@@ -103,6 +103,30 @@ export function ViewHeader({
   );
 }
 
+/** The route option for a page that draws its own view header (PageHeader below, or a ViewHeader of its own). */
+export const ownHeader = { viewHeader: 'own' } as const;
+
+/**
+ * The frame's view header with the page's name as its h1, centred in the bar as a feed's name is: for a page
+ * whose name is no part of its content (a settings tab, a form, an admin tab), so it is the page's one
+ * heading of that level and the body starts with what the page holds. The route sets `staticData: ownHeader`
+ * and renders this first in its <main>, and in its loading host if it has one. The name wraps rather than
+ * being cut short, so a long one can always be read whole. `root` for a top destination, which has no Back;
+ * `lang` when the name is in another language than the page around it.
+ */
+export function PageHeader({ title, root, lang }: { title: ReactNode; root?: boolean; lang?: string }) {
+  return (
+    <ViewHeader
+      root={root}
+      title={
+        <Text as="h1" variant="label" className="pb-frame-vh__title" lang={lang}>
+          {title}
+        </Text>
+      }
+    />
+  );
+}
+
 /** The page's title as the head shows it: the deepest route's, as TanStack's HeadContent picks it. */
 function headTitle(matches: readonly { meta?: readonly ({ title?: string } | undefined)[] }[]): string {
   for (const { meta } of matches.toReversed()) {

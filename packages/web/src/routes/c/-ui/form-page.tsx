@@ -1,12 +1,12 @@
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { Text } from '@feddit-core/ui/components/text';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath } from '../../../shell/paths.ts';
 import { errorKey } from '../-errors.ts';
 import type { FormData } from '../-form-load.ts';
 import { CommunityForm } from './community-form.tsx';
+import { PageHeader } from '../../../shell/view-header.tsx';
 
 /** The form, or why this viewer does not get it (their reason, in place: the page answered 403). */
 export function FormPage({ data, error, back }: { data: FormData; error: string | undefined; back?: string }) {
@@ -20,9 +20,7 @@ export function FormPage({ data, error, back }: { data: FormData; error: string 
   const reason = data.status === 'refused' ? data.reason : 'target.not_found';
   return (
     <main className="cm-form cm-refused" data-state="refused">
-      <Text as="h1" variant="heading" size="md">
-        {t('communities', 'form.refused')}
-      </Text>
+      <PageHeader title={t('communities', 'form.refused')} />
       <Notice
         tone="danger"
         role="alert"

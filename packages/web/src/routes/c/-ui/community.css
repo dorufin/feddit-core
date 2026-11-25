@@ -15,7 +15,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--muxui-semantic-layout-content-gap);
-    padding-block-start: var(--muxui-semantic-layout-group-gap);
+  }
+  /* The form's bar (PageHeader), and a phone's site banner under it, run the column's width through the form's
+     side padding, as on a .pb-page. */
+  .cm-form > :is(.pb-frame-vh:first-child, .pb-app__banner--view) {
+    margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-large));
   }
   .cm-banner {
     display: block;
@@ -194,12 +198,12 @@
     }
   }
 
-  /* The form. */
+  /* The form, a group gap under the bar: the community's handle first when it is edited. */
+  .cm-form > :is(.cm-form-head, :not(.cm-form-head) + .cm-form-layout) {
+    margin-block-start: var(--muxui-semantic-layout-group-gap);
+  }
   .cm-form-head {
-    display: flex;
-    flex-direction: column;
-    gap: var(--muxui-semantic-layout-micro-gap);
-    padding-block: var(--muxui-semantic-layout-group-gap) var(--muxui-semantic-layout-content-gap);
+    padding-block-end: var(--muxui-semantic-layout-content-gap);
   }
   .cm-form-layout {
     display: grid;

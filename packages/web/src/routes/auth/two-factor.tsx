@@ -12,6 +12,7 @@ import { asFormError } from './-ui/errors.ts';
 import { AuthForm, Field, Hidden } from './-ui/form.tsx';
 import { authHead, SearchText } from './-route.ts';
 import { AuthPage, FormActions } from './-ui/page.tsx';
+import { ownHeader } from '../../shell/view-header.tsx';
 
 const Search = type({ 'error?': SearchText, 'redirect?': SearchText, 'recovery?': SearchText });
 const Body = type({ code: 'string', method: "'totp' | 'recovery'", 'redirect?': 'string' });
@@ -22,6 +23,7 @@ const expiredCodes = new Set(['INVALID_TWO_FACTOR_COOKIE', 'TOO_MANY_ATTEMPTS_RE
 export const Route = createFileRoute('/auth/two-factor')({
   validateSearch: Search,
   head: authHead,
+  staticData: ownHeader,
   component: TwoFactor,
   server: {
     handlers: {

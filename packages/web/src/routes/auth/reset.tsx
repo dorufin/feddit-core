@@ -14,6 +14,7 @@ import { asFormError } from './-ui/errors.ts';
 import { AuthForm, Field, Hidden } from './-ui/form.tsx';
 import { authHead, SearchText } from './-route.ts';
 import { AuthPage, FormActions } from './-ui/page.tsx';
+import { ownHeader } from '../../shell/view-header.tsx';
 
 const Search = type({ 'error?': SearchText, 'token?': SearchText, 'sent?': SearchText });
 const Body = type({ intent: "'request'", email: 'string' }).or({ intent: "'reset'", token: 'string', password: 'string' });
@@ -21,6 +22,7 @@ const Body = type({ intent: "'request'", email: 'string' }).or({ intent: "'reset
 export const Route = createFileRoute('/auth/reset')({
   validateSearch: Search,
   head: authHead,
+  staticData: ownHeader,
   component: Reset,
   server: {
     handlers: {

@@ -1,35 +1,14 @@
 import { SectionTabs } from '@feddit-core/ui/components/section-tabs';
-import { Text } from '@feddit-core/ui/components/text';
 import { getRouteApi, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { adminPaths } from '../../shell/paths.ts';
-import { ViewHeader } from '../../shell/view-header.tsx';
+import { PageHeader } from '../../shell/view-header.tsx';
 
-// The staff pages in the Commons frame (the mock's page header): the page's name is the h1 in the
-// frame's view header, so a route that uses PageHeader sets `staticData: ownHeader` and the shell
-// leaves its default bar out. Used by the admin tabs, the report form and the modlog. The name wraps rather
-// than being cut short, so a long one (a page editor's) can always be read whole.
+export { ownHeader, PageHeader } from '../../shell/view-header.tsx';
 
-/** The route option for a page that draws its own view header (PageHeader). */
-export const ownHeader = { viewHeader: 'own' } as const;
-
-/**
- * The frame's view header with the page's name as its h1. `root` for a top destination (the report
- * queue), which has no Back. `lang` when the name is in another language than the page around it.
- */
-export function PageHeader({ title, root, lang }: { title: ReactNode; root?: boolean; lang?: string }) {
-  return (
-    <ViewHeader
-      root={root}
-      title={
-        <Text as="h1" variant="label" className="pb-frame-vh__title" lang={lang}>
-          {title}
-        </Text>
-      }
-    />
-  );
-}
+// The staff pages in the Commons frame: the page's name is the h1 in the frame's view header
+// (PageHeader, shell/view-header.tsx), with the admin tabs under it.
 
 const root = getRouteApi('__root__');
 

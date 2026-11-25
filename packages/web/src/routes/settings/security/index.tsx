@@ -25,6 +25,7 @@ import { SettingsLayout, SettingsSection, settingsPending } from '../account/-na
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { takesOnce } from '../../../shell/kept-pages.ts';
+import { ownHeader } from '../../../shell/view-header.tsx';
 
 const Search = type({ 'error?': SearchText, 'form?': SearchText, 'saved?': SearchText });
 const Body = type({ intent: "'password'", current: 'string', next: 'string' })
@@ -67,6 +68,7 @@ export const Route = createFileRoute('/settings/security/')({
   ...takesOnce,
   loader: { handler: () => loadSecurity(), staleReloadMode: 'blocking' },
   head: settingsHead,
+  staticData: ownHeader,
   pendingComponent: settingsPending((t) => t('settings', 'security.title')),
   component: Security,
   server: {

@@ -14,6 +14,7 @@ import { authHead } from '../auth/-route.ts';
 import { AuthPage, FormActions, useDate } from '../auth/-ui/page.tsx';
 import { input } from '../../server/input.ts';
 import { takesOnce } from '../../shell/kept-pages.ts';
+import { ownHeader } from '../../shell/view-header.tsx';
 
 const loadInvite = createServerFn({ method: 'GET' })
   .validator(input(type({ code: 'string' })))
@@ -32,6 +33,7 @@ export const Route = createFileRoute('/invite/$code')({
   ...takesOnce,
   loader: ({ params }) => loadInvite({ data: { code: params.code } }),
   head: authHead,
+  staticData: ownHeader,
   component: InviteLanding,
 });
 

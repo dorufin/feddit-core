@@ -14,6 +14,7 @@ import { asFormError } from './-ui/errors.ts';
 import { AuthForm, Field, Hidden } from './-ui/form.tsx';
 import { authHead, SearchText } from './-route.ts';
 import { AuthPage, FormActions } from './-ui/page.tsx';
+import { ownHeader } from '../../shell/view-header.tsx';
 
 const Search = type({ 'error?': SearchText, 'redirect?': SearchText, 'reset?': SearchText });
 const Body = type({ identifier: 'string', password: 'string', 'redirect?': 'string' });
@@ -21,6 +22,7 @@ const Body = type({ identifier: 'string', password: 'string', 'redirect?': 'stri
 export const Route = createFileRoute('/auth/sign-in')({
   validateSearch: Search,
   head: authHead,
+  staticData: ownHeader,
   component: SignIn,
   server: {
     handlers: {

@@ -169,6 +169,9 @@ export function Shell({ children }: { children: ReactNode }) {
   // the default bar never shows while it loads; a page that failed shows the error page, under the default bar.
   const ownHeader = useRouterState({
     select: (state) => {
+      // A not-found page is the root's, drawn under the default bar, though the deepest match (an unknown single
+      // segment matches /$slug, which draws its own) stays pending.
+      if (state.matches.some((match) => match._notFound)) return false;
       const last = state.matches.at(-1);
       return (last?.status === 'success' || last?.status === 'pending') && last.staticData.viewHeader === 'own';
     },
