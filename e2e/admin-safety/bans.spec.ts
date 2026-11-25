@@ -15,7 +15,9 @@ test.beforeAll(() => {
   world = seedWorld();
 });
 
-const banRow = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
+/** A ban's item in the list, by the banned handle. */
+const banRow = (page: Page, name: string) =>
+  page.getByRole('list', { name: 'Banned from this instance' }).getByRole('listitem').filter({ hasText: name });
 
 async function check(page: Page, name: string) {
   await page.getByLabel('Ban someone').fill(`@${name}`);
@@ -94,7 +96,7 @@ test('without scripts, Enter in the ban panel bans nobody and comes back to the 
     await expect(plain.getByTestId('ban-confirm'), field).toContainText(`Ban @${world.moderator.name} from this instance?`);
     expect(sent, field).toHaveLength(0);
   }
-  await expect(plain.getByRole('row').filter({ hasText: world.moderator.name })).toHaveCount(0);
+  await expect(banRow(plain, world.moderator.name)).toHaveCount(0);
   await plain.context().close();
 });
 
@@ -146,13 +148,13 @@ test('the address opens the Lift panel of one ban in the list and nothing else',
 
   // Two bans at once: nothing opens (the server reads them as one id with a comma, which matches none).
   await gotoHydrated(page, `/admin/bans?lift=${spammer}&lift=${author}`);
-  await expect(page.getByTestId('bans-table')).toBeVisible();
+  await expect(page.getByTestId('bans-list')).toBeVisible();
   await expect(lift).toHaveCount(0);
 
   // A lift and a refusal that disagree, an empty or an object selector: nothing opens, nothing is said.
   for (const search of [`lift=${spammer}&modFor=site_unban:${author}`, `lift=`, `lift[id]=${spammer}`]) {
     await gotoHydrated(page, `/admin/bans?${search}`);
-    await expect(page.getByTestId('bans-table')).toBeVisible();
+    await expect(page.getByTestId('bans-list')).toBeVisible();
     await expect(lift, search).toHaveCount(0);
     await expect(missing, search).toHaveCount(0);
   }

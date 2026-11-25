@@ -17,8 +17,7 @@ test.beforeAll(() => {
   two = seedWorld();
 });
 
-const peerRow = (page: Page, host: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: host, exact: true }) });
+const peerRow = (page: Page, host: string) => page.getByRole('list', { name: 'Peers' }).getByRole('listitem', { name: host, exact: true });
 const controlsHref = (host: string) => `/admin/peers?${new URLSearchParams({ peer: host })}`;
 
 test('Enter in a peer’s reason changes no media, with scripts on and off', async ({ page, browser }) => {

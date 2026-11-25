@@ -12,8 +12,9 @@ test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
 let world: World;
 
-/** A ban's row in the table, by the banned handle (the rows hold a link to the person). */
-const banRow = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
+/** A ban's item in the list, by the banned handle (the items hold a link to the person). */
+const banRow = (page: Page, name: string) =>
+  page.getByRole('list', { name: 'Banned from this instance' }).getByRole('listitem').filter({ hasText: name });
 test.beforeAll(() => {
   world = seedWorld();
 });

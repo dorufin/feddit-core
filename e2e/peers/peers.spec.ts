@@ -12,8 +12,7 @@ test.describe.configure({ mode: 'serial' });
 let world: World;
 
 /** A peer's row in the table, found by its host (the row header). */
-const peerRow = (page: Page, host: string) =>
-  page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: host, exact: true }) });
+const peerRow = (page: Page, host: string) => page.getByRole('list', { name: 'Peers' }).getByRole('listitem', { name: host, exact: true });
 test.beforeAll(() => {
   world = seedWorld();
 });

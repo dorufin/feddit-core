@@ -217,7 +217,7 @@ test('with scripts off an invite is created and revoked by plain posts', async (
   await plain.getByLabel('Label').fill(label);
   await plain.getByRole('button', { name: 'Create' }).click();
   await expect(plain.getByTestId('invite-code')).toBeVisible();
-  const row = () => plain.getByRole('row').filter({ hasText: label });
+  const row = () => plain.getByRole('list', { name: 'Invites' }).getByRole('listitem').filter({ hasText: label });
   await expect(row()).toContainText('Active');
   await row().getByRole('button', { name: 'Revoke' }).click();
   await expect(plain.getByTestId('invite-code')).toHaveCount(0);
@@ -226,7 +226,7 @@ test('with scripts off an invite is created and revoked by plain posts', async (
   await context.close();
 });
 
-test('a long invite label at phone width scrolls inside the table, never the page', async ({ browser }) => {
+test('a long invite label at phone width is cut short in its row, never widening the page', async ({ browser }) => {
   const context = await asAdmin(browser, { viewport: { width: 375, height: 800 } });
   const phone = await context.newPage();
   await gotoHydrated(phone, '/admin/registration');
@@ -234,7 +234,7 @@ test('a long invite label at phone width scrolls inside the table, never the pag
   await phone.getByLabel('Label').fill(label);
   await phone.getByRole('button', { name: 'Create' }).click();
   await expect(phone.getByTestId('invite-code')).toBeVisible();
-  await expect(phone.getByRole('row').filter({ hasText: label })).toBeAttached();
+  await expect(phone.getByRole('list', { name: 'Invites' }).getByRole('listitem').filter({ hasText: label })).toBeAttached();
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
   await context.close();

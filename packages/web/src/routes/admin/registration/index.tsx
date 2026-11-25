@@ -6,14 +6,13 @@ import { InviteCreateBody, type InviteRow, type InviteStatus } from '@feddit-cor
 import { Badge, type BadgeTone } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
-import { Handle } from '@feddit-core/ui/components/handle';
+import { BidiText, Handle } from '@feddit-core/ui/components/handle';
 import { Input } from '@feddit-core/ui/components/input';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkedDisclosure } from '@feddit-core/ui/components/linked-disclosure';
 import { Meter } from '@feddit-core/ui/components/meter';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Select } from '@feddit-core/ui/components/select';
-import { Table } from '@feddit-core/ui/components/table';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import { createFileRoute, redirect } from '@tanstack/react-router';
@@ -32,7 +31,7 @@ import { Denial } from '../-denial.tsx';
 import { accessOf } from '../settings/-access.ts';
 import { AdminPage, ownHeader } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
-import { TableCard } from '../-table-card.tsx';
+import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
 
 // `usedBy`: the invite whose "used by" list the server renders open, for its link without scripts.
@@ -190,7 +189,7 @@ function Registration() {
         </Button>
       </form>
       {data.created && <CreatedInvite created={data.created} origin={data.origin} />}
-      <InvitesTable invites={data.invites} open={search.usedBy} />
+      <InvitesList invites={data.invites} open={search.usedBy} />
     </AdminPage>
   );
 }
@@ -230,78 +229,76 @@ function CreatedInvite({ created, origin }: { created: { code: string; maxUses: 
 }
 
 /** `open`: the invite whose "used by" list the address asks to show. */
-function InvitesTable({ invites, open }: { invites: InviteRow[]; open: string | undefined }) {
+function InvitesList({ invites, open }: { invites: InviteRow[]; open: string | undefined }) {
   const { t } = useTranslate();
   const date = useDate();
   if (invites.length === 0) return <EmptyState title={t('invites', 'admin.empty')} />;
-  const actions = t('invites', 'admin.colActions');
   return (
-    <TableCard label={t('invites', 'admin.title')} className="adm-table">
+    <>
       {/* One form for every Revoke button: each submits it with its invite's id. */}
       <form id={revokeForm} method="post" action={path} hidden>
         <Input.Input type="hidden" name="intent" value="revoke" />
       </form>
-      <Table
-        aria-label={t('invites', 'admin.title')}
-        columns={[
-          { id: 'invite', label: t('invites', 'admin.colInvite'), isRowHeader: true },
-          { id: 'referrer', label: t('invites', 'admin.colReferrer') },
-          { id: 'uses', label: t('invites', 'admin.colUses') },
-          { id: 'expires', label: t('invites', 'admin.colExpires') },
-          { id: 'status', label: t('invites', 'admin.colStatus') },
-          { id: 'usedBy', label: t('invites', 'admin.colUsedBy') },
-          { id: 'actions', label: <span className="pb-sr">{actions}</span>, textValue: actions },
-        ]}
-        rows={invites.map((invite) => ({
-          id: invite.id,
-          values: {
-            invite: invite.label ?? <Text color="muted">{t('invites', 'admin.noLabel')}</Text>,
-            referrer: invite.referrer ? <Handle prefix="@" handle={invite.referrer.handle} /> : '',
-            uses: `${invite.uses} / ${invite.maxUses}`,
-            expires: invite.expiresAt ? date(invite.expiresAt) : t('invites', 'admin.neverShort'),
-            status: <Badge tone={statusTone[invite.status]}>{t('invites', `admin.status.${invite.status}`)}</Badge>,
-            usedBy:
-              invite.usedBy.length === 0 ? (
-                <Text color="muted">{t('invites', 'admin.nobody')}</Text>
-              ) : (
-                <LinkedDisclosure
-                  id={`used-by-${invite.id}`}
-                  title={
-                    invite.usedBy.length === 1
-                      ? t('invites', 'admin.peopleOne')
-                      : t('invites', 'admin.peopleMany', { count: invite.usedBy.length })
-                  }
-                  openHref={`${path}?usedBy=${invite.id}#used-by-${invite.id}`}
-                  defaultExpanded={invite.id === open}
-                >
-                  <ul className="adm-used-by">
-                    {invite.usedBy.map((person) => (
-                      <li key={person.handle}>
-                        <span>
-                          <Handle prefix="@" handle={person.handle} />{' '}
-                          {person.deleted ? (
-                            <Badge tone="neutral">{t('invites', 'admin.deleted')}</Badge>
-                          ) : (
-                            !person.emailVerified && <Badge tone="warning">{t('invites', 'admin.unverified')}</Badge>
-                          )}
-                        </span>
-                        <Text size="sm" color="muted">
-                          {date(person.usedAt)}
-                        </Text>
-                      </li>
-                    ))}
-                  </ul>
-                </LinkedDisclosure>
-              ),
-            actions:
+      <AdminRows label={t('invites', 'admin.title')} className="adm-invites">
+        {invites.map((invite) => (
+          <AdminRow
+            key={invite.id}
+            title={invite.label ? <BidiText text={invite.label} /> : <Text color="muted">{t('invites', 'admin.noLabel')}</Text>}
+            full={invite.label ?? undefined}
+            status={<Badge tone={statusTone[invite.status]}>{t('invites', `admin.status.${invite.status}`)}</Badge>}
+            details={[
+              invite.referrer ? (
+                <Whole key="referrer" full={`@${invite.referrer.handle}`}>
+                  <Handle prefix="@" handle={invite.referrer.handle} />
+                </Whole>
+              ) : null,
+              t('invites', 'admin.usesOf', { uses: invite.uses, max: invite.maxUses }),
+              invite.expiresAt
+                ? t('invites', invite.status === 'expired' ? 'admin.expiredOn' : 'admin.expiresOn', { date: date(invite.expiresAt) })
+                : t('invites', 'admin.noExpiry'),
+              invite.usedBy.length === 0 ? t('invites', 'admin.usedByNobody') : null,
+            ]}
+            end={
               invite.status === 'revoked' ? null : (
                 <Button type="submit" form={revokeForm} name="invite" value={invite.id} variant="neutral" size="sm">
                   {t('invites', 'admin.revoke')}
                 </Button>
-              ),
-          },
-        }))}
-      />
-    </TableCard>
+              )
+            }
+          >
+            {invite.usedBy.length > 0 && (
+              <LinkedDisclosure
+                id={`used-by-${invite.id}`}
+                title={
+                  invite.usedBy.length === 1
+                    ? t('invites', 'admin.usedByOne')
+                    : t('invites', 'admin.usedByMany', { count: invite.usedBy.length })
+                }
+                openHref={`${path}?usedBy=${invite.id}#used-by-${invite.id}`}
+                defaultExpanded={invite.id === open}
+              >
+                <ul className="adm-used-by">
+                  {invite.usedBy.map((person) => (
+                    <li key={person.handle}>
+                      <span>
+                        <Handle prefix="@" handle={person.handle} />{' '}
+                        {person.deleted ? (
+                          <Badge tone="neutral">{t('invites', 'admin.deleted')}</Badge>
+                        ) : (
+                          !person.emailVerified && <Badge tone="warning">{t('invites', 'admin.unverified')}</Badge>
+                        )}
+                      </span>
+                      <Text size="sm" color="muted">
+                        {date(person.usedAt)}
+                      </Text>
+                    </li>
+                  ))}
+                </ul>
+              </LinkedDisclosure>
+            )}
+          </AdminRow>
+        ))}
+      </AdminRows>
+    </>
   );
 }

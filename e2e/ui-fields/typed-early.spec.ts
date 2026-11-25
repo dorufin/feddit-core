@@ -64,7 +64,9 @@ test('the ban reason (text area) typed before the page hydrates, and while the c
   const posted = page.waitForRequest((request) => request.method() === 'POST' && request.url().endsWith('/modlog/act'));
   await confirm.getByRole('button', { name: 'Ban', exact: true }).click();
   expect(new URLSearchParams((await posted).postData() ?? '').get('reason')).toBe('Spam links');
-  await expect(page.getByRole('row').filter({ hasText: world.bot.name })).toContainText('Spam links');
+  await expect(
+    page.getByRole('list', { name: 'Banned from this instance' }).getByRole('listitem').filter({ hasText: world.bot.name }),
+  ).toContainText('Spam links');
   await page.context().close();
 });
 
