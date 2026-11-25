@@ -52,9 +52,7 @@ test('the header holds the brand, the finder and a visitor’s Appearance, Sign 
   for (const name of ['Subscribed', 'Moderating', 'Moderation queue']) await expect(nav.getByRole('link', { name })).toHaveCount(0);
 });
 
-test('the centre column sits in the middle of what the sidebar leaves, and the sign-in card in the middle of the column', async ({
-  page,
-}) => {
+test('the centre column sits in the middle of the window, and the sign-in card in the middle of the column', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoHydrated(page, '/');
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
@@ -63,14 +61,46 @@ test('the centre column sits in the middle of what the sidebar leaves, and the s
   // changes before the page does, so the frame is measured once the form is there (the feed before it has a rail).
   const form = page.getByRole('main').getByRole('form', { name: 'Sign in' });
   await expect(form).toBeVisible();
-  const side = (await sidebar(page).boundingBox())!;
   const centre = (await page.locator('#pb-main').boundingBox())!;
   const card = (await form.boundingBox())!;
   const middle = (box: { x: number; width: number }) => box.x + box.width / 2;
   // The default width: a 40rem column between its hairlines.
   expect(Math.round(centre.width)).toBe(642);
-  expect(Math.abs(middle(centre) - (side.x + side.width + 1440) / 2)).toBeLessThan(2);
+  expect(Math.abs(middle(centre) - 1440 / 2)).toBeLessThan(2);
   expect(Math.abs(middle(card) - middle(centre))).toBeLessThan(2);
+});
+
+test("the centre column and the header's finder share the window's centre line, the sidebar open or folded, beside a rail or not", async ({
+  page,
+}) => {
+  // The fold is instant, so each measure is of the settled frame.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  /** The window's, the finder's and the centre column's middles (the column between its hairlines, a rail's left out). */
+  const middles = () =>
+    page.evaluate(() => {
+      const frame = document.querySelector('#pb-main')!;
+      const box = frame.getBoundingClientRect();
+      const column = parseFloat(getComputedStyle(frame).gridTemplateColumns.split(' ')[0]!) + 2;
+      const find = document.querySelector('.pb-top .pb-find')!.getBoundingClientRect();
+      return { line: document.documentElement.clientWidth / 2, finder: find.x + find.width / 2, column: box.x + column / 2 };
+    });
+  // The feed has a rail; the sign-in page none.
+  for (const path of ['/', '/auth/sign-in']) {
+    await gotoHydrated(page, path);
+    const rail = page.locator('#pb-main > .pb-rail');
+    await expect(rail).toHaveCount(path === '/' ? 1 : 0);
+    for (const folded of [false, true]) {
+      if (folded) await fold(page).click();
+      await expect.poll(() => sidebar(page).evaluate((side) => side.getBoundingClientRect().width < 80)).toBe(folded);
+      const { line, finder, column } = await middles();
+      expect(Math.abs(finder - line), `${path}, folded ${folded}: the finder`).toBeLessThanOrEqual(1);
+      expect(Math.abs(column - line), `${path}, folded ${folded}: the column`).toBeLessThanOrEqual(1);
+      // The rail hangs to the column's right.
+      if (path === '/') expect((await rail.boundingBox())!.x).toBeGreaterThanOrEqual(line + 320);
+    }
+    await fold(page).click();
+  }
 });
 
 test('the keyboard reaches the skip link, the header, the fold and the sidebar in that order, and the skip link moves past them', async ({

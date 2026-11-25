@@ -3,6 +3,15 @@
    sidebar and the right rail stick under it and scroll on their own, and the view header sticks under
    the header. Colours, radii and type come from Mux tokens; sizes and grids are the frame's. */
 @layer app {
+  /* The app's width (what the header spans), as a length the frame inherits: set on the page, where `100cqi`
+     reads the app's box (shell.tsx's `.pb-app`, the nearest container above the page). Registered, it is
+     computed there, so the frame gets the length rather than `100cqi` to read again against the page. */
+  @property --pb-app-w {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+
   /* The frame's bands, on the root, where the document's scroll padding and the portals (the drawer,
      Appearance's choices) see them too. */
   :root {
@@ -35,6 +44,9 @@
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     min-block-size: 100dvh;
+    /* The window's centre line is the app's middle: the header spans the app, and the page reads its width
+       (--pb-app-w) to put the centre column on the same line. */
+    container: app / inline-size;
   }
 
   /* The admin's width preset (site.width, shell.tsx): the centre beside the rail's own 19.5rem, 35rem at
@@ -380,26 +392,35 @@
   }
 
   /* The page beside the sidebar, the rail's query box. The frame (#pb-main) is the centre column, and
-     beside a rail (a route's <aside class="pb-rail">) the centre and the rail, centred in the space. */
+     beside a rail (a route's <aside class="pb-rail">) the centre and the rail hanging to its right. */
   .pb-app__page {
     grid-area: page;
     min-inline-size: 0;
     padding-inline: var(--pb-gutter);
     container: page / inline-size;
+    --pb-app-w: 100cqi;
   }
 
+  /* The centre column sits on the window's centre line, under the header's finder, whether the sidebar is open
+     or folded: the frame moves in the page, the page (the rail's query box) keeps its width. --pb-frame-w is the
+     frame's outer width at its widest, its column's hairlines and a rail's included. */
   .pb-frame {
+    --pb-frame-w: calc(var(--pb-centre-w) + 2px);
     box-sizing: content-box;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     min-block-size: 100%;
     max-inline-size: var(--pb-centre-w);
-    margin-inline: auto;
+    /* Its start: the page's own start (100% and the gutter, where the sidebar's width cancels out) to the app's
+       middle, less half the column and its first hairline. Where the window cannot centre it, it slides only as
+       far as it must, from the page's start gutter (never under the sidebar) to its end one. */
+    margin-inline: clamp(0px, 100% + var(--pb-gutter) - var(--pb-app-w) / 2 - var(--pb-centre-w) / 2 - 1px, 100% - var(--pb-frame-w)) auto; /* layout */
     border-inline: 1px solid var(--pb-rule);
   }
 
   .pb-frame:has(> .pb-rail) {
+    --pb-frame-w: calc(var(--pb-page-max) + 1px);
     grid-template-columns: minmax(0, 1fr) var(--pb-rail-w);
     max-inline-size: var(--pb-page-max);
     border-inline-end: 0;
@@ -486,6 +507,7 @@
      does, and the centre keeps the width it had beside it. */
   @container page (width < 62rem) {
     .pb-frame:has(> .pb-rail) {
+      --pb-frame-w: calc(var(--pb-centre-w) + 2px);
       grid-template-columns: minmax(0, 1fr);
       max-inline-size: var(--pb-centre-w);
       border-inline-end: 1px solid var(--pb-rule);
@@ -502,6 +524,7 @@
   @media (min-width: 860px) {
     @container page (width < 76rem) {
       .pb-frame[data-centre='wide']:has(> .pb-rail) {
+        --pb-frame-w: calc(var(--pb-centre-w) + 2px);
         grid-template-columns: minmax(0, 1fr);
         max-inline-size: var(--pb-centre-w);
         border-inline-end: 1px solid var(--pb-rule);
@@ -615,6 +638,7 @@
     .pb-frame,
     .pb-frame:has(> .pb-rail) {
       max-inline-size: none;
+      margin-inline: 0;
       border-inline: 0;
     }
 
