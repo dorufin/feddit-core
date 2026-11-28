@@ -13,7 +13,7 @@
   }
 
   /* The frame's bands, on the root, where the document's scroll padding and the portals (the drawer,
-     Appearance's choices) see them too. */
+     the menus) see them too. */
   :root {
     /* 44px phone targets, from tokens: Mux's control sizes stop at 40. */
     --pb-touch: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
@@ -233,17 +233,14 @@
     border-color: transparent;
   }
 
-  /* The actions: Create post, Inbox, the account; a visitor's Appearance, Sign in and Sign up. */
+  /* The actions: Create post, Inbox, the account; a visitor's light and dark switch, Sign in and Sign up,
+     all three at Mux's medium control size. */
   .pb-account {
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--muxui-semantic-layout-control-gap);
     white-space: nowrap;
-  }
-
-  .pb-sign-in {
-    justify-content: center;
   }
 
   /* The signed-out links show their icons only once their labels give way. */
@@ -646,7 +643,7 @@
     }
 
     /* The phone's targets: Mux's fields and buttons, small or medium, are 44px (its control sizes
-       stop at 40), on every page and in every portal (the drawer, menus, Appearance's choices), where Mux
+       stop at 40), on every page and in every portal (the drawer, the menus), where Mux
        sets its sizes again. An avatar is drawn at a control size too, but it is no target: Mux's own. */
     :root,
     [data-muxui-color-scheme],
@@ -759,7 +756,7 @@
   }
 
   @media (scripting: none) {
-    /* Appearance and the fold need scripts. */
+    /* The light and dark switch and the fold need scripts. */
     .pb-account__trigger:not(.pb-account__no-script),
     .pb-theme,
     .pb-app__fold {

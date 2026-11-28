@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The shell before its scripts run. The rule: readable without JavaScript, interactive with
-// it. The Mux UI menus, the Appearance popover and the phone drawer need scripts; the page, the
+// it. The Mux UI menus, the dark mode switch and the phone drawer need scripts; the page, the
 // sidebar column and its links do not.
 
 /** Holds every script request until the returned function is called, so the page stays server-rendered. */
@@ -25,14 +25,16 @@ test('the bar and its controls are in the server HTML, and work once the page hy
   const release = await holdScripts(page);
   try {
     await page.goto('/', { waitUntil: 'commit' });
-    const appearance = page.getByRole('banner').getByRole('button', { name: 'Appearance' });
-    await expect(appearance).toBeVisible();
+    const banner = page.getByRole('banner');
+    const toggle = banner.getByRole('switch', { name: 'Dark mode' });
+    const drawn = banner.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
+    await expect(drawn).toBeVisible();
     expect(await page.locator('html').getAttribute('data-shell-hydrated')).toBeNull();
 
     release();
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
-    await appearance.click();
-    await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toBeVisible();
+    await drawn.click();
+    await expect(toggle).toBeChecked();
   } finally {
     release();
   }

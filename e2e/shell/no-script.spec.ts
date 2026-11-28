@@ -59,7 +59,7 @@ for (const [layout, viewport] of [
       // same name, to the account list under the page. A phone has no header: the list is under the page,
       // after the navigation, and You in the bottom bar is the You page.
       await expect(page.getByRole('button', { name: `Account: ${admin.name}` })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Appearance' })).toHaveCount(0);
+      await expect(page.getByRole('switch', { name: 'Dark mode' })).toHaveCount(0);
       const account = banner.getByRole('link', { name: `Account: ${admin.name}` });
       if (layout === 'desktop') await expect(account).toBeVisible();
       else {

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { headedPage } from '../support/headed-page.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
@@ -13,6 +13,8 @@ import { siteName } from '../support/site-name.ts';
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
 const navigation = (page: Page) => sidebar(page).getByRole('navigation', { name: 'Feeds and communities' });
 const fold = (page: Page) => page.getByRole('button', { name: 'Sidebar', exact: true });
+/** A visitor's dark mode switch as drawn: the label around Mux's visually hidden input, which is what a press lands on. */
+const darkModeSwitch = (scope: Locator) => scope.locator('label', { has: scope.page().getByRole('switch', { name: 'Dark mode' }) });
 /** Who has focus, by accessible name as far as a test needs it: its aria-label, else its text. */
 const focusedName = (page: Page) =>
   page.evaluate(() => {
@@ -20,7 +22,7 @@ const focusedName = (page: Page) =>
     return (active?.getAttribute('aria-label') ?? active?.textContent ?? '').trim();
   });
 
-test('the header holds the brand, the finder and a visitor’s Appearance, Sign in and Sign up; the sidebar the feeds, the communities and the site’s pages', async ({
+test('the header holds the brand, the finder and a visitor’s dark mode switch, Sign in and Sign up; the sidebar the feeds, the communities and the site’s pages', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -33,9 +35,14 @@ test('the header holds the brand, the finder and a visitor’s Appearance, Sign 
   const finder = banner.getByRole('link', { name: 'Find a community' });
   await expect(finder).toHaveAttribute('href', '/communities');
   await expect(finder).toHaveText('Find a community');
-  await expect(banner.getByRole('button', { name: 'Appearance' })).toBeVisible();
-  await expect(banner.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in');
-  await expect(banner.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/auth/sign-up');
+  await expect(darkModeSwitch(banner)).toBeVisible();
+  const signIn = banner.getByRole('link', { name: 'Sign in' });
+  const signUp = banner.getByRole('link', { name: 'Sign up' });
+  await expect(signIn).toHaveAttribute('href', '/auth/sign-in');
+  await expect(signUp).toHaveAttribute('href', '/auth/sign-up');
+  // The switch, Sign in and Sign up are one control height.
+  const heights = await Promise.all([darkModeSwitch(banner), signIn, signUp].map(async (control) => (await control.boundingBox())!.height));
+  expect(new Set(heights).size).toBe(1);
   await expect(page.getByRole('link', { name: 'Create post' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Inbox/ })).toBeHidden();
 
@@ -120,7 +127,7 @@ test('the keyboard reaches the skip link, the header, the fold and the sidebar i
     'Skip to content',
     site,
     'Find a community',
-    'Appearance',
+    'Dark mode',
     'Sign in',
     'Sign up',
     'Sidebar',
@@ -374,10 +381,10 @@ test('signed in, the header has Create post, the inbox with its unread count sai
   await banner.getByRole('button', { name: `Account: ${people[0]}` }).click();
   const menu = page.getByRole('menu', { name: 'Account' });
   await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  // Appearance is on the Account settings tab: not in the menu, nor in the header beside it.
+  // Appearance is on the Account settings tab: not in the menu, and the header has no dark mode switch beside it.
   await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Security', 'Sign out']);
   await page.keyboard.press('Escape');
-  await expect(banner.getByRole('button', { name: 'Appearance' })).toHaveCount(0);
+  await expect(banner.getByRole('switch', { name: 'Dark mode' })).toHaveCount(0);
 });
 
 test('an unknown address answers with the frame and a page not found message', async ({ page }) => {
@@ -416,7 +423,7 @@ test.describe('in German', () => {
   });
 });
 
-test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button, with a visitor's Appearance at its foot", async ({
+test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button, with a visitor's dark mode switch at its foot", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
@@ -430,7 +437,7 @@ test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button
     drawer.getByRole('navigation', { name: 'Feeds and communities' }).getByRole('link', { name: 'Local', exact: true }),
   ).toBeVisible();
   await expect(open).toHaveAttribute('aria-expanded', 'true');
-  await expect(drawer.getByRole('button', { name: 'Appearance' })).toBeVisible();
+  await expect(darkModeSwitch(drawer)).toBeVisible();
   // Its rows are 44px targets.
   expect(Math.round((await drawer.getByRole('link', { name: 'Terms', exact: true }).boundingBox())!.height)).toBeGreaterThanOrEqual(44);
   // Focus moved into the drawer; Escape closes it and gives focus back to the button.
@@ -449,35 +456,14 @@ test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button
   await expect(drawer).toBeHidden();
 });
 
-test('the appearance popover closes on Escape and when a press lands outside it', async ({ page }) => {
-  await gotoHydrated(page, '/');
-  const trigger = page.getByRole('banner').getByRole('button', { name: 'Appearance' });
-  const choices = page.getByRole('radiogroup', { name: 'Appearance' });
-  await trigger.click();
-  await expect(choices.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
-  await page.keyboard.press('Escape');
-  await expect(choices).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await expect(choices).toBeVisible();
-  // The popover is modal: a press anywhere outside it lands on its underlay and closes it.
-  await page.mouse.click(600, 500);
-  await expect(choices).toBeHidden();
-});
-
-test('with System chosen, an open appearance popover follows an OS scheme change', async ({ page }) => {
+test('with System stored, the dark mode switch follows an OS scheme change', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await gotoHydrated(page, '/');
-  await page.getByRole('banner').getByRole('button', { name: 'Appearance' }).click();
-  const choices = page.getByRole('radiogroup', { name: 'Appearance' });
-  await expect(choices.getByRole('radio', { name: 'System' })).toHaveAttribute('aria-checked', 'true');
-  // The popover is an inverse surface: its contents take the scheme opposite the page's.
-  const scope = choices.locator('xpath=ancestor::*[@data-muxui-color-scheme][1]');
-  await expect(scope).toHaveAttribute('data-muxui-color-scheme', 'dark');
+  const toggle = page.getByRole('banner').getByRole('switch', { name: 'Dark mode' });
+  await expect(toggle).not.toBeChecked();
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');
-  await expect(choices).toBeVisible();
-  await expect(scope).toHaveAttribute('data-muxui-color-scheme', 'light');
+  await expect(toggle).toBeChecked();
 });
 
 test.describe('with reduced motion', () => {

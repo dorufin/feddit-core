@@ -51,16 +51,16 @@ function AccountName({ name, initial, label }: { name: string; initial: string; 
   );
 }
 
-/** Sign in and Sign up, for a visitor: in the desktop header. */
+/** Sign in and Sign up, for a visitor: in the desktop header, two Mux buttons of one size, Sign up the primary. */
 export function SignedOutActions() {
   const { t } = useTranslate();
   return (
     <nav className="pb-account" aria-label={t('shell', 'account.menu')}>
-      <Link className="pb-sign-in pb-link-quiet" href="/auth/sign-in">
+      <ButtonLink className="pb-sign-in" href="/auth/sign-in" variant="neutral">
         <LogInIcon />
         <Text className="pb-action__label">{t('shell', 'account.signIn')}</Text>
-      </Link>
-      <ButtonLink className="pb-cta" href="/auth/sign-up" size="sm">
+      </ButtonLink>
+      <ButtonLink className="pb-cta" href="/auth/sign-up">
         <UserPlusIcon />
         <Text className="pb-action__label">{t('shell', 'account.signUp')}</Text>
       </ButtonLink>

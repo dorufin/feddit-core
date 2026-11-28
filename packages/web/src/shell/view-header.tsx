@@ -46,7 +46,7 @@ export const FrameContext = createContext<FrameParts | null>(null);
  * At the start: Back, once the page has hydrated and the tab's history holds a page of this site before
  * it, else on a phone the site's mark and the finder. Back needs scripts, so the server never draws it.
  * At the end on a phone: the page's actions, then the drawer's button (Mux's Sidebar.MobileTrigger),
- * which reaches the whole navigation and the account (and a visitor's Appearance) until the You page takes those over.
+ * which reaches the whole navigation and the account (and a visitor's light and dark switch) until the You page takes those over.
  */
 export function ViewHeader({
   title,

@@ -6,18 +6,17 @@ import { landed, signIn } from '../auth/support.ts';
 import { contrast } from '../support/contrast.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
-// Text contrast in the sidebar and the header, in each scheme chosen through the Appearance
-// control as a person does (not by setting the attribute). Both sit on the page's own surface
+// Text contrast in the sidebar and the header, in each scheme chosen through the dark mode switch
+// or Appearance as a person does (not by setting the attribute). Both sit on the page's own surface
 // (Commons). Text needs 4.5:1 (WCAG AA), the nav icons 3:1 (non-text).
 test.use({ viewport: { width: 1280, height: 800 } });
 
-/** Appearance is a visitor's own control in the header, and a signed-in viewer's on the Account settings tab. */
+/** A visitor has the dark mode switch in the header; a signed-in viewer has Appearance on the Account settings tab. */
 async function choose(page: Page, scheme: 'Light' | 'Dark') {
-  const banner = page.getByRole('banner');
-  if (await banner.getByRole('button', { name: 'Appearance' }).count()) {
-    await banner.getByRole('button', { name: 'Appearance' }).click();
-    await page.getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio', { name: scheme }).click();
-    await page.keyboard.press('Escape');
+  const toggle = page.getByRole('banner').getByRole('switch', { name: 'Dark mode' });
+  if (await toggle.count()) {
+    const drawn = page.getByRole('banner').locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
+    if ((await toggle.isChecked()) !== (scheme === 'Dark')) await drawn.click();
   } else {
     const back = page.url();
     await gotoHydrated(page, '/settings/account');
@@ -56,7 +55,7 @@ const sidebar = (page: Page) => {
 };
 
 for (const scheme of ['Light', 'Dark'] as const) {
-  test(`in ${scheme}, chosen through Appearance, the sidebar and the header text reach 4.5:1`, async ({ page, browser }) => {
+  test(`in ${scheme}, chosen as a person does, the sidebar and the header text reach 4.5:1`, async ({ page, browser }) => {
     await gotoHydrated(page, '/all');
     await choose(page, scheme);
     await expect(navigation(page).getByRole('link', { name: 'All', exact: true })).toHaveAttribute('aria-current', 'page');
@@ -70,9 +69,10 @@ for (const scheme of ['Light', 'Dark'] as const) {
         'header finder': top.getByRole('link', { name: 'Find a community' }),
         'header Sign in': top.getByRole('link', { name: 'Sign in' }),
         'header Sign up': top.getByRole('link', { name: 'Sign up' }),
-        'header Appearance': top.getByRole('button', { name: 'Appearance' }),
+        'header dark mode switch': top.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) }),
       },
-      { 'sidebar icon': 3 },
+      // The switch is drawn, not written: a control's 3:1 (non-text).
+      { 'sidebar icon': 3, 'header dark mode switch': 3 },
     );
 
     test.skip(Boolean(process.env.BASE_URL), 'the signed-in half needs the lane database for its seed (DATABASE_URL)');

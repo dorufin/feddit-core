@@ -26,7 +26,7 @@ import { directoryPaths, feedPaths, inboxPath, reportQueuePath } from './paths.t
 import { useSideFold } from './side-state.ts';
 import { Navigation } from './sidebar.tsx';
 import { PhoneTabs } from './tab-bar.tsx';
-import { ThemeMenu } from './theme-menu.tsx';
+import { ThemeToggle } from './theme-toggle.tsx';
 import { DefaultViewHeader, FrameContext } from './view-header.tsx';
 
 const root = getRouteApi('__root__');
@@ -108,7 +108,7 @@ const accountIcons: Record<string, ComponentType<IconProps>> = {
 
 /**
  * The phone drawer (Mux's Sidebar.MobileTrigger): the sidebar's navigation, then the account's pages
- * (or Sign in and Sign up for a visitor), with Sign out (or a visitor's Appearance) at its foot. It stays until the
+ * (or Sign in and Sign up for a visitor), with Sign out (or a visitor's light and dark switch) at its foot. It stays until the
  * bottom bar's You page holds the account and the site's pages. Keyed by the page, so a navigation (a
  * link tap in the drawer, Back or Forward) closes it.
  */
@@ -133,13 +133,13 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
     <Sidebar.MobileTrigger key={pathname}>
       <Navigation session={session} shell={shell} pathname={pathname} extra={account} />
       <div className="pb-app__drawer-foot">
-        {/* A signed-in person's Appearance is on the Account settings tab. */}
+        {/* A signed-in person chooses the scheme under Appearance on the Account settings tab. */}
         {session ? (
           <Button type="submit" form={signOutFormId} variant="neutral" size="sm">
             {t('shell', 'account.signOut')}
           </Button>
         ) : (
-          <ThemeMenu />
+          <ThemeToggle />
         )}
       </div>
     </Sidebar.MobileTrigger>
@@ -157,7 +157,7 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
  *
  * With scripts off (`@media (scripting: none)`, shell.css) the menu, the popovers, the fold and the
  * drawer cannot open: the account's button becomes a link to the account list under the page
- * (AccountLinks), Appearance and the edge toggle are hidden, and on phones the drawer's button gives way
+ * (AccountLinks), the light and dark switch and the edge toggle are hidden, and on phones the drawer's button gives way
  * to the sidebar itself, laid out under the page. A browser that does not know the media feature gets
  * the scripted layout.
  */
