@@ -2,6 +2,7 @@ import { auth } from '@feddit-core/core/identity/auth';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { attempt } from '@feddit-core/core/identity/throttle';
 import { register } from '@feddit-core/core/registration/register';
+import { readSetting } from '@feddit-core/core/settings/read';
 import { ageOn, dateOfBirth, SignUpBody } from '@feddit-core/schema/identity';
 import { Button } from '@feddit-core/ui/components/button';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
@@ -47,9 +48,12 @@ const loadSignUp = createServerFn({ method: 'GET' })
     setResponseHeader('cache-control', PRIVATE_NO_STORE);
     const { host } = await localHandles();
     // An under-16 answer blocks this browser for 24 hours (server/auth.ts).
-    if (ageGated(getRequest())) return { host, blocked: true, invite: null };
+    if (ageGated(getRequest())) return { host, blocked: true, paused: false, invite: null };
+    // Registration switched off (admin Settings): said up front, before anyone fills the form, and with no invite
+    // lookup to spend. The POST still refuses on its own (register, site.disabled), for a form already open.
+    if (!(await readSetting('registration.enabled'))) return { host, blocked: false, paused: true, invite: null };
     // Over the budget of unknown codes, the hint is left out; the POST says why.
-    return { host, blocked: false, invite: data.invite ? await lookupInviteFor(getRequest(), data.invite) : null };
+    return { host, blocked: false, paused: false, invite: data.invite ? await lookupInviteFor(getRequest(), data.invite) : null };
   });
 
 export const Route = createFileRoute('/auth/sign-up')({
@@ -109,9 +113,27 @@ function SignUp() {
   const data = Route.useLoaderData();
   useRouteHydrated();
   return (
-    <AuthPage title={t('auth', data.blocked ? 'under16.title' : 'signUp.title')}>
-      {data.blocked ? <UnderSixteen host={data.host} /> : <SignUpForm />}
+    <AuthPage title={t('auth', data.blocked ? 'under16.title' : 'signUp.title')} state={data.paused ? 'paused' : undefined}>
+      {data.blocked ? <UnderSixteen host={data.host} /> : data.paused ? <Paused /> : <SignUpForm />}
     </AuthPage>
+  );
+}
+
+/** Registration is off: the page says so in place of the form, with the ways on (sign in, the feeds). */
+function Paused() {
+  const { t } = useTranslate();
+  return (
+    <div className="auth-form">
+      <Notice tone="warning" role="status">
+        {t('auth', 'paused.body')}
+      </Notice>
+      <Text as="p" size="sm" color="muted">
+        {t('auth', 'signUp.haveAccount')} <Link href="/auth/sign-in">{t('auth', 'signUp.signIn')}</Link>
+      </Text>
+      <Text as="p" size="sm">
+        <Link href="/">{t('auth', 'paused.back')}</Link>
+      </Text>
+    </div>
   );
 }
 

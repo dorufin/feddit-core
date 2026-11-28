@@ -14,6 +14,13 @@
     gap: var(--muxui-semantic-layout-group-gap);
     margin: 0;
   }
+  /* A page's form keeps to a reading measure (mock A's 520px column), centred in the centre column rather
+     than spreading its fields over it. Narrower columns (a phone) give it their full width. */
+  .auth-body > .auth-form {
+    inline-size: 100%;
+    max-inline-size: 30rem;
+    justify-self: center;
+  }
   /* Paragraph Text keeps no browser margin: the form's gap spaces its parts. */
   .auth-form :where(.muxui-text) {
     margin: 0;
