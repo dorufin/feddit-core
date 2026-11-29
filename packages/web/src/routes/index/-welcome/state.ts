@@ -29,7 +29,3 @@ export function exampleAddress(communities: readonly CommunityListItem[], host: 
 export type ThirdReason = 'create' | 'read';
 
 export const thirdReason = (membersCanCreateCommunities: boolean): ThirdReason => (membersCanCreateCommunities ? 'create' : 'read');
-
-// TODO(community-creation lane): read the coming setting that opens community creation to members.
-// Today only site admins create communities, so the welcome offers reading along instead.
-export const membersCanCreateCommunities = false;
