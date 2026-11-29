@@ -825,7 +825,9 @@ function FeedRail({ feed }: { feed: FeedName }) {
           {text}
         </Text>
         {facts.length > 0 && <FactList items={facts} size="xs" />}
-        <Link href={directoryPaths.browse}>{t('feeds', 'rail.browse')}</Link>
+        <ButtonLink href={directoryPaths.browse} variant="neutral" size="sm">
+          {t('feeds', 'rail.browse')}
+        </ButtonLink>
       </RailPanel>
     </Rail>
   );
