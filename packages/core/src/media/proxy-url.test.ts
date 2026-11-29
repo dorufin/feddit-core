@@ -119,6 +119,12 @@ describe('the avatar mark', () => {
     });
   });
 
+  test("a supplier named like the mark stays a supplier: 's' alone is unmarked, 's s' is marked", () => {
+    const named = { ...actor, supplier: 's' };
+    expect(verifyProxyPath(key, ...split(build(URL_, named)))).toEqual({ url: URL_, content: named });
+    expect(verifyProxyPath(key, ...split(build(URL_, named, { avatar: true })))).toEqual({ url: URL_, content: named, avatar: true });
+  });
+
   test('adding, removing or altering the mark breaks the signature', () => {
     const [plainSignature] = split(build(URL_, actor));
     const [markedSignature] = split(build(URL_, actor, { avatar: true }));

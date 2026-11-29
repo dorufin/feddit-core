@@ -110,12 +110,14 @@ function domainOf(url: string): string | null {
 }
 
 /**
- * Avatar addresses that failed to load on this page, and when. The rows of one person share one
- * address: once a row's picture fails (the proxy refuses a large one), the others show the initial
- * without asking again, for as long as the proxy lets a browser keep that refusal. Not every
- * browser reuses a refused image for the next one that scrolls into view. Filled in the browser only.
+ * Avatar addresses that failed to load, and when. The rows of one person share one address: once a
+ * row's picture fails, the others show the initial without asking again for a short while. A
+ * browser does not tell a page why a picture failed, so a passing failure (a busy proxy) is held
+ * like a refusal; the hold is short for that reason, and a browser that keeps the proxy's refusal
+ * does the longer wait itself. Filled in the browser only, by a picture that fails once the page
+ * is live: one that failed before then is not recorded, and costs one more request.
  */
-const FAILED_AVATAR_MS = 10 * 60_000;
+const FAILED_AVATAR_MS = 30_000;
 const failedAvatars = new Map<string, number>();
 const avatarListeners = new Set<() => void>();
 
@@ -126,7 +128,11 @@ export function recordFailedAvatar(src: string, now = Date.now()) {
 
 export function avatarFailed(src: string, now = Date.now()): boolean {
   const at = failedAvatars.get(src);
-  return at !== undefined && now - at < FAILED_AVATAR_MS;
+  if (at === undefined) return false;
+  if (now - at < FAILED_AVATAR_MS) return true;
+  // Past its hold: dropped, so the record never outgrows the addresses that failed lately.
+  failedAvatars.delete(src);
+  return false;
 }
 
 export function subscribeFailedAvatars(listener: () => void) {

@@ -466,6 +466,18 @@ describe('a URL with the avatar mark', () => {
     expect(mediaAllowed.mock.calls.map(([name]) => name)).toEqual(['lemmy.test', 'quarantined.example']);
   });
 
+  test('every hop of the original is gated too: a refused hop on the second attempt is a 404', async () => {
+    const host = upstream({
+      [small]: answer(404),
+      [original]: answer(302, undefined, { location: 'https://quarantined.example/a.png' }),
+    });
+    const mediaAllowed = vi.fn(async (name: string) => name !== 'quarantined.example');
+    const response = await proxyResponse(marked, markedTarget, { ...base, fetch: host.fetch, mediaAllowed });
+    expect([response.status, response.headers.get('cache-control')]).toEqual([404, 'no-store']);
+    expect(host.asked).toEqual([small, original]);
+    expect(mediaAllowed.mock.calls.map(([name]) => name)).toContain('quarantined.example');
+  });
+
   test('the content checks run first, as for any URL', async () => {
     const host = upstream({ [small]: answer(200, webp) });
     const hidden = await proxyResponse(marked, markedTarget, { ...base, fetch: host.fetch, contentShown: async () => false });

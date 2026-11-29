@@ -250,13 +250,13 @@ test('on a community own page the row leads with the avatar', () => {
   expect(meta).toMatch(/^<span class="pb-post__by"><a [^>]*pb-post__author[^>]*><span aria-hidden="true" class="muxui-avatar/);
 });
 
-test('a failed avatar address is kept for the page for ten minutes, and rows are told', () => {
+test('a failed avatar address is kept for half a minute, and rows are told', () => {
   const src = `/media/proxy/signed/failed-${Math.random()}`;
   const told: number[] = [];
   const stop = subscribeFailedAvatars(() => told.push(1));
   expect(avatarFailed(src)).toBe(false);
   recordFailedAvatar(src, 1_000);
-  expect([avatarFailed(src, 1_000), avatarFailed(src, 1_000 + 599_999), avatarFailed(src, 1_000 + 600_000)]).toEqual([true, true, false]);
+  expect([avatarFailed(src, 1_000), avatarFailed(src, 1_000 + 29_999), avatarFailed(src, 1_000 + 30_000)]).toEqual([true, true, false]);
   expect(avatarFailed('/media/proxy/signed/other', 1_000)).toBe(false);
   expect(told).toHaveLength(1);
   stop();
