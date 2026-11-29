@@ -671,7 +671,7 @@ export function FeedCards({
  * polite status beside them says for a few seconds.
  */
 function FeedRow({
-  row: { post, thumbnailSrc, now },
+  row: { post, thumbnailSrc, authorAvatarSrc, authorInitial, now },
   density,
   signedIn,
   actions,
@@ -718,6 +718,8 @@ function FeedRow({
       voteDisabled={!signedIn || post.deleted}
       now={new Date(now)}
       thumbnailSrc={thumbnailSrc}
+      authorAvatarSrc={authorAvatarSrc}
+      authorInitial={authorInitial}
       onShare={actions ? () => void share() : undefined}
       actions={
         actions && (

@@ -51,6 +51,8 @@ export const PostView = type({
   /** Plain text for Card density, from the Markdown renderer's `excerpt`; null when there is no body. */
   excerpt: 'string | null',
   author: ActorRef,
+  /** The author's raw avatar URL, null when they have none or the account is deleted: pages pass it through the renderer's `image()`. */
+  authorIconUrl: 'string | null',
   authorBadge: AuthorBadge,
   community: ActorRef,
   publishedAt: IsoDate,

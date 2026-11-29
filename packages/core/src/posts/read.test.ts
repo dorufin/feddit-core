@@ -91,6 +91,17 @@ describe('the post view', () => {
     });
   });
 
+  test("carries the author's avatar address, and none once the account is deleted", async () => {
+    const { world, plain } = await setup();
+    const icon = 'https://lemmy.test/pictrs/author.png';
+    await writer().update(actors).set({ iconUrl: icon }).where(eq(actors.id, world.people.author.id));
+    const [view] = await postViews([plain], null);
+    expect(view?.authorIconUrl).toBe(icon);
+    expect(JSON.stringify(view?.author)).not.toContain(icon);
+    await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, world.people.author.id));
+    expect((await postViews([plain], null))[0]?.authorIconUrl).toBeNull();
+  });
+
   test('the admin badge needs two-factor, like the admin role', async () => {
     const { world } = await setup();
     const post = await seedPost(world.instances.local, world.communities.open, world.people.admin);

@@ -43,6 +43,7 @@ function page(moderator: boolean): PostPage {
     contentHtml: null,
     excerpt: null,
     author: carol,
+    authorIconUrl: null,
     authorBadge: 'moderator',
     community: {
       id: '019a0000-0000-7000-8000-0000000c0111',

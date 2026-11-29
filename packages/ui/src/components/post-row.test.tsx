@@ -2,7 +2,7 @@ import type { ActorRef, PostView } from '@feddit-core/schema/views';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { PostCard } from './post-card.tsx';
-import { PostRow, type PostRowLabels } from './post-row.tsx';
+import { PostRow, type Density, type PostRowLabels } from './post-row.tsx';
 
 const actor = (name: string, kind: 'Person' | 'Group'): ActorRef => ({
   id: `00000000-0000-7000-9000-00000000000${kind === 'Group' ? 1 : 2}`,
@@ -25,6 +25,8 @@ const post: PostView = {
   contentHtml: null,
   excerpt: null,
   author: actor('jun', 'Person'),
+  // The raw avatar address: the row draws only the page's resolved `authorAvatarSrc`.
+  authorIconUrl: 'https://tracker.example/avatar.png',
   authorBadge: null,
   community: actor('news', 'Group'),
   publishedAt: '2026-11-09T09:00:00Z',
@@ -63,6 +65,8 @@ const render = (thumbnailSrc: string | null, extra: Partial<PostView> = {}) =>
       labels={labels}
       locale="en-US"
       thumbnailSrc={thumbnailSrc}
+      authorAvatarSrc={null}
+      authorInitial="J"
       now={new Date('2026-11-09T12:00:00Z')}
     />,
   );
@@ -112,6 +116,8 @@ test('a revealed sensitive post shows its picture and a Hide action; one the pag
       labels={labels}
       locale="en-US"
       thumbnailSrc="/media/proxy/signed/thumb"
+      authorAvatarSrc={null}
+      authorInitial="J"
       cover={{ revealed: true }}
     />,
   );
@@ -142,6 +148,8 @@ const renderWith = (labels: PostRowLabels, extra: Partial<PostView> = {}) =>
       labels={labels}
       locale="en-US"
       thumbnailSrc={null}
+      authorAvatarSrc={null}
+      authorInitial="J"
       now={new Date('2026-11-09T12:00:00Z')}
     />,
   );
@@ -186,6 +194,8 @@ test('Share needs scripts: the server draws it disabled and marked to give way w
         labels={labels}
         locale="en-US"
         thumbnailSrc={null}
+        authorAvatarSrc={null}
+        authorInitial="J"
         now={new Date('2026-11-09T12:00:00Z')}
         onShare={() => undefined}
       />,
@@ -194,4 +204,48 @@ test('Share needs scripts: the server draws it disabled and marked to give way w
     expect(share, density).toMatch(/\sdisabled=""/);
     expect(share, density).toMatch(/class="[^"]*\bpb-post__share\b/);
   }
+});
+
+/** The author link's own markup, and the meta line's, from a row drawn in `density`. */
+function authorOf(density: Density, avatar: string | null, extra: { hideCommunity?: boolean } = {}) {
+  const html = renderToStaticMarkup(
+    <PostRow
+      post={post}
+      density={density}
+      hrefs={{ post: '/post/1', community: '/c/news', author: '/u/jun' }}
+      labels={labels}
+      locale="en-US"
+      thumbnailSrc={null}
+      authorAvatarSrc={avatar}
+      authorInitial="J"
+      now={new Date('2026-11-09T12:00:00Z')}
+      {...extra}
+    />,
+  );
+  return {
+    link: /<a [^>]*class="[^"]*pb-post__author[^"]*"[^>]*href="\/u\/jun"[^>]*>([^]*?)<\/a>/.exec(html)?.[1] ?? '',
+    meta: /<div class="[^"]*pb-post__meta[^"]*">([^]*?)<\/div>/.exec(html)?.[1] ?? '',
+  };
+}
+
+test('in every density the avatar leads the handle inside the author link, hidden from assistive technology', () => {
+  for (const density of ['card', 'classic', 'compact'] as const) {
+    const { link } = authorOf(density, '/media/proxy/signed/avatar');
+    expect(link, density).toMatch(/^<span aria-hidden="true" class="muxui-avatar[^"]*pb-post__avatar/);
+    expect(link.indexOf('muxui-avatar'), density).toBeLessThan(link.indexOf('pb-handle'));
+    expect(link, density).toMatch(/<img [^>]*alt="" [^>]*src="\/media\/proxy\/signed\/avatar"/);
+    expect(link, density).toMatch(/<img [^>]*loading="lazy"[^>]*decoding="async"/);
+    expect(link, density).not.toContain('tracker.example');
+  }
+});
+
+test('without a picture the avatar shows the initial and loads nothing', () => {
+  const { link } = authorOf('classic', null);
+  expect(link).not.toContain('<img');
+  expect(link).toMatch(/<span class="muxui-avatar__fallback">J<\/span>/);
+});
+
+test('on a community own page the row leads with the avatar', () => {
+  const { meta } = authorOf('compact', null, { hideCommunity: true });
+  expect(meta).toMatch(/^<span class="pb-post__by"><a [^>]*pb-post__author[^>]*><span aria-hidden="true" class="muxui-avatar/);
 });

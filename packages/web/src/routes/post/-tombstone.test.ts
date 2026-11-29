@@ -40,6 +40,7 @@ const postView = (extra: Partial<PostView>): PostView => ({
   contentHtml: null,
   excerpt: null,
   author: alice,
+  authorIconUrl: null,
   authorBadge: 'moderator',
   community,
   publishedAt: '2026-11-20T09:00:00.000Z',

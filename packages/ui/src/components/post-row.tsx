@@ -1,5 +1,6 @@
 import type { PostView } from '@feddit-core/schema/views';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { Avatar } from './avatar.tsx';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
@@ -70,6 +71,14 @@ export interface PostRowProps {
    * a raw remote URL would hand the viewer's address to that host.
    */
   thumbnailSrc: string | null;
+  /**
+   * Where the author's avatar loads from, resolved by the page as `thumbnailSrc` is, with `image()`
+   * for the author as content (`{ kind: 'actor', id, apId }`); null shows the initial. The row never
+   * reads `post.authorIconUrl`.
+   */
+  authorAvatarSrc: string | null;
+  /** What the avatar shows without a picture: `avatarInitial()` of the author's name, worked out on the server. */
+  authorInitial: string;
   /** Called with the viewer's new vote; see VoteControl. Without it the arrows still respond but save nothing. */
   onVote?: (value: Vote) => void | Promise<void>;
   /** The viewer cannot vote on this post. */
@@ -108,7 +117,7 @@ const rowPress = (event: MouseEvent<HTMLElement>) =>
 
 /**
  * One post in a feed, in one of three densities with the same parts in the same order: the meta
- * line (community, author, age, flags), the title, the media and the action row (vote, comments,
+ * line (community, the author's avatar and handle, age, flags), the title, the media and the action row (vote, comments,
  * share outside Compact, `actions`). Card adds the picture or link line and a text post's excerpt; Classic a
  * thumbnail beside the title; Compact is the meta, the title and a plain action row. The vote
  * keeps its place in the tree in every density, so switching never remounts it (an optimistic
@@ -124,6 +133,8 @@ export function PostRow({
   labels,
   locale,
   thumbnailSrc,
+  authorAvatarSrc,
+  authorInitial,
   onVote,
   voteDisabled,
   onShare,
@@ -228,7 +239,12 @@ export function PostRow({
           </>
         )}
         <span className="pb-post__by">
-          <Link className="pb-link-muted" href={hrefs.author}>
+          <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
+            {/* Decorative: the handle beside it names the person. Inside the link, so it opens the profile and stays with the handle. */}
+            <Avatar.Root size="sm" className="pb-post__avatar" aria-hidden="true">
+              {authorAvatarSrc && <Avatar.Image src={authorAvatarSrc} alt="" loading="lazy" decoding="async" />}
+              <Avatar.Fallback>{authorInitial}</Avatar.Fallback>
+            </Avatar.Root>
             <Handle prefix="@" handle={post.author.handle} />
           </Link>
           {post.authorBadge && <Badge kind={post.authorBadge} labels={labels.badges} />}

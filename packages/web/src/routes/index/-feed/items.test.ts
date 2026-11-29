@@ -21,6 +21,7 @@ const post = (extra: Partial<PostView>): PostView => ({
   contentHtml: null,
   excerpt: null,
   author: person,
+  authorIconUrl: null,
   authorBadge: null,
   community: { ...person, id: '018f0000-0000-7000-8000-000000000003', kind: 'Group', name: 'c', handle: 'c@lemmy.test' },
   publishedAt: '2026-11-09T12:00:00.000Z',
@@ -62,4 +63,15 @@ test('a text post and an SVG link pass through', () => {
   expect(feedItem(post({}), proxy)).toMatchObject({ thumbnailSrc: null, post: { url: null } });
   const svg = feedItem(post({ url: 'https://images.example.test/a.svg', urlContentType: 'image/svg+xml' }), proxy);
   expect(svg).toMatchObject({ thumbnailSrc: null, post: { url: 'https://images.example.test/a.svg' } });
+});
+
+test("the author's avatar is resolved for the person, its own address left out, and the initial worked out here", () => {
+  const asked: unknown[] = [];
+  const image = (url: string | null, content: unknown) => (asked.push(content), proxy(url));
+  const item = feedItem(post({ authorIconUrl: 'https://lemmy.test/pictrs/a.png', author: { ...person, displayName: 'élan' } }), image);
+  expect(item.authorAvatarSrc).toBe('/media/proxy?u=https%3A%2F%2Flemmy.test%2Fpictrs%2Fa.png');
+  expect(asked).toContainEqual({ kind: 'actor', id: person.id, apId: person.apId });
+  expect(item.post.authorIconUrl).toBeNull();
+  expect(item.authorInitial).toBe('É');
+  expect(feedItem(post({}), proxy)).toMatchObject({ authorAvatarSrc: null, authorInitial: 'A' });
 });

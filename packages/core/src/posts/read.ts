@@ -50,7 +50,7 @@ export type PostPage = {
 const excerptSourceLength = 2_000;
 const excerptHtmlLength = 20_000;
 
-type Known = ActorRef & { sensitive: boolean; nsfl: boolean };
+type Known = ActorRef & { sensitive: boolean; nsfl: boolean; iconUrl: string | null };
 
 type Context = {
   origin: string;
@@ -90,6 +90,7 @@ async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Pro
             local: actors.local,
             sensitive: actors.sensitive,
             nsfl: actors.nsfl,
+            iconUrl: actors.iconUrl,
             deletedAt: actors.deletedAt,
             domain: instances.domain,
           })
@@ -153,9 +154,10 @@ async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Pro
       ...people.filter(({ id, deletedAt }) => deletedAt && communityIds.includes(id)).map(({ id }) => id),
     ]),
     known: new Map(
-      people.map(({ domain, sensitive, nsfl, deletedAt: _deletedAt, ...actor }) => [
+      people.map(({ domain, sensitive, nsfl, iconUrl, deletedAt, ...actor }) => [
         actor.id,
-        { ...actor, handle: actor.local ? actor.name : `${actor.name}@${domain}`, sensitive, nsfl },
+        // A deleted account keeps no avatar, as on its profile (profiles/read.ts).
+        { ...actor, handle: actor.local ? actor.name : `${actor.name}@${domain}`, sensitive, nsfl, iconUrl: deletedAt ? null : iconUrl },
       ]),
     ),
     admins: new Set(admins.map(({ id }) => id)),
@@ -167,7 +169,7 @@ async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Pro
   };
 }
 
-const actorRef = ({ sensitive: _sensitive, nsfl: _nsfl, ...ref }: Known): ActorRef => ref;
+const actorRef = ({ sensitive: _sensitive, nsfl: _nsfl, iconUrl: _iconUrl, ...ref }: Known): ActorRef => ref;
 
 /** Plain text for a card, from the start of the body only: the cost stays flat for a long post. */
 function excerptOf(row: PostRow, origin: string): string | null {
@@ -207,6 +209,7 @@ function describe(row: PostRow, c: Context, nsfw: NsfwChoice): PostPage {
       contentHtml: null,
       excerpt: show ? excerptOf(row, c.origin) : null,
       author: actorRef(author),
+      authorIconUrl: author.iconUrl,
       authorBadge: badge,
       community: actorRef(community),
       publishedAt: row.publishedAt.toISOString(),

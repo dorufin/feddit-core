@@ -142,10 +142,13 @@ test.describe('anyone', () => {
   test('the View menu changes the rows and the choice is kept', async ({ page }) => {
     await gotoHydrated(page, '/all?sort=top');
     const first = page.locator('.feed-list article').first();
+    // The poster's avatar leads their handle, inside the author's link, in every view.
+    const avatar = () => page.locator('.feed-list article').first().locator('.pb-post__author .pb-post__avatar');
     await expect(first).toHaveAttribute('data-density', 'classic');
     await expect(page.getByRole('button', { name: 'View: Classic' })).toBeVisible();
     await view(page, 'Compact', { saved: true });
     await expect(first).toHaveAttribute('data-density', 'compact');
+    await expect(avatar()).toBeVisible();
     // Reloaded, the menu opens only once the page has hydrated: until then its trigger is disabled.
     await page.reload();
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
@@ -153,8 +156,10 @@ test.describe('anyone', () => {
     // A second selection persists as well, not only the first.
     await view(page, 'Card');
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'card');
+    await expect(avatar()).toBeVisible();
     await view(page, 'Classic', { saved: true });
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'classic');
+    await expect(avatar()).toBeVisible();
     await page.reload();
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'classic');

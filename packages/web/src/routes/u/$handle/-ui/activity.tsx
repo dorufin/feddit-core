@@ -144,6 +144,8 @@ export function Activity({ data, path }: { data: ProfileData; path: string }) {
                   voteDisabled={!data.viewer || entry.item.post.deleted}
                   now={new Date(data.now)}
                   thumbnailSrc={entry.item.thumbnailSrc}
+                  authorAvatarSrc={entry.item.authorAvatarSrc}
+                  authorInitial={entry.item.authorInitial}
                 />
               </li>
             ) : (

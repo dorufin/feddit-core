@@ -1,9 +1,14 @@
 import { isImageContentType } from '@feddit-core/core/media/image-src';
 import type { ImageContent } from '@feddit-core/core/media/image-src';
 import type { PostView } from '@feddit-core/schema/views';
+import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
+import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 
-/** One post of a page: the view, and the picture the card may load (already through the proxy rule). */
-export type FeedItem = { post: PostView; thumbnailSrc: string | null };
+/**
+ * One post of a page: the view, the picture the card may load and the author's avatar (both already
+ * through the proxy rule), and the initial the avatar shows without a picture.
+ */
+export type FeedItem = { post: PostView; thumbnailSrc: string | null; authorAvatarSrc: string | null; authorInitial: string };
 
 /** The address up to the host, or null when it is not an absolute one. */
 function originOf(url: string): string | null {
@@ -15,16 +20,20 @@ function originOf(url: string): string | null {
 }
 
 /**
- * A post for the page data. The card draws `thumbnailSrc` (`image` is the renderer's
- * resolver: own-origin path, signed proxy URL or null), so no picture address goes into the
- * page. An image post's `url` is the picture itself and is cut to its origin: the card still
+ * A post for the page data. The card draws `thumbnailSrc` and `authorAvatarSrc` (`image` is the
+ * renderer's resolver: own-origin path, signed proxy URL or null), so no picture address goes into
+ * the page. An image post's `url` is the picture itself and is cut to its origin: the card still
  * marks the post as an image and prints the host it already prints for any link, and the
- * remote path and query stay on the server.
+ * remote path and query stay on the server. The initial is worked out here, on the server, from
+ * the name the profile page uses (avatar-initial.ts says why not in the browser).
  */
 export function feedItem(post: PostView, image: (url: string | null, content: ImageContent) => string | null): FeedItem {
   const isImage = isImageContentType(post.urlContentType);
+  const { author } = post;
   return {
-    post: { ...post, thumbnailUrl: null, url: isImage && post.url ? originOf(post.url) : post.url },
+    post: { ...post, thumbnailUrl: null, authorIconUrl: null, url: isImage && post.url ? originOf(post.url) : post.url },
     thumbnailSrc: image(post.thumbnailUrl ?? (isImage ? post.url : null), { kind: 'post', id: post.id, apId: post.apId }),
+    authorAvatarSrc: image(post.authorIconUrl, { kind: 'actor', id: author.id, apId: author.apId }),
+    authorInitial: avatarInitial(neutraliseBidi(author.displayName || author.name, ''), '?'),
   };
 }

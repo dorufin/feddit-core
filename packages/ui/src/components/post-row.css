@@ -45,6 +45,22 @@
     min-inline-size: 0;
   }
 
+  /* The author's avatar leads their handle inside one link, so a wrapping meta line keeps them together. */
+  .pb-post__author {
+    gap: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  .pb-post__author .pb-handle {
+    min-inline-size: 0;
+  }
+
+  /* Sized to the meta line, under its 24px link targets, so no row grows (as the sidebar's .pb-nav__avatar). */
+  .pb-post__avatar.muxui-avatar {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    font-size: var(--muxui-semantic-typography-badge-size);
+  }
+
   .pb-post__flags {
     display: inline-flex;
     flex-wrap: wrap;

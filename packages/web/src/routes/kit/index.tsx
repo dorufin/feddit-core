@@ -35,7 +35,7 @@ import { SlowVotes } from './-slow-votes.tsx';
 import { SavedFields } from './-saved-fields.tsx';
 import { TrimmedFields } from './-trimmed-fields.tsx';
 import { loadKitContent } from './-render.ts';
-import { feed, now, posts, thumbnailSrc } from './-samples.ts';
+import { authorAvatarSrc, authorInitial, feed, now, posts, thumbnailSrc } from './-samples.ts';
 import kitCss from './-kit.css?url';
 
 // The component gallery: every @feddit-core/ui component in its states, for e2e (axe, density,
@@ -138,6 +138,8 @@ function KitPage() {
               labels={postLabels}
               locale={locale}
               thumbnailSrc={thumbnailSrc(post)}
+              authorAvatarSrc={authorAvatarSrc(post)}
+              authorInitial={authorInitial(post)}
               headingLevel={3}
               now={now}
               onShare={() => toast.add('Link copied')}
@@ -162,6 +164,8 @@ function KitPage() {
               labels={postLabels}
               locale={locale}
               thumbnailSrc={thumbnailSrc(posts.link)}
+              authorAvatarSrc={authorAvatarSrc(posts.link)}
+              authorInitial={authorInitial(posts.link)}
               headingLevel={4}
               now={now}
             />
@@ -172,6 +176,8 @@ function KitPage() {
               labels={postLabels}
               locale={locale}
               thumbnailSrc={thumbnailSrc(posts.text)}
+              authorAvatarSrc={authorAvatarSrc(posts.text)}
+              authorInitial={authorInitial(posts.text)}
               headingLevel={4}
               now={now}
             />
@@ -191,6 +197,8 @@ function KitPage() {
             labels={postLabels}
             locale={locale}
             thumbnailSrc={null}
+            authorAvatarSrc={null}
+            authorInitial={authorInitial(posts.withheld)}
             headingLevel={3}
             now={now}
           />

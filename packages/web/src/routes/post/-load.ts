@@ -47,9 +47,9 @@ export const loadPost = createServerFn({ method: 'GET' })
     const { view } = page;
     const { thumbnail, image } = postMedia(view, renderer);
     const locale = negotiateLocale(getRequestHeader('accept-language'));
-    // The page draws `thumbnail` (through the proxy rule); the picture's own address stays out of the page data.
+    // The page draws `thumbnail` (through the proxy rule); the picture's and the author's avatar's own addresses stay out of the page data.
     // A tombstone's author stays out too, but for staff and the author (-withheld.ts: postForViewer).
-    const post: PostView = { ...postForViewer(page, session?.view.actorId ?? null), thumbnailUrl: null, contentHtml };
+    const post: PostView = { ...postForViewer(page, session?.view.actorId ?? null), thumbnailUrl: null, authorIconUrl: null, contentHtml };
     return {
       kind: 'post' as const,
       post,
