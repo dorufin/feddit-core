@@ -8,7 +8,8 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // Members creating communities, on the built server and the lane database: the admin turns
 // communities.member_create on and off; while it is on, a member with two-factor creates one;
-// with it off, without two-factor, at the cap and over the rate they get the reason in place of the form. It saves a site setting
+// with it off, without two-factor, on a session that skipped it, at the cap and over the rate
+// they get the reason in place of the form. It saves a site setting
 // every directory page reads, so it is a serial spec (e2e/playwright.config.ts).
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -19,6 +20,7 @@ type Seed = {
   people: {
     maker: { name: string; totpSecret: string };
     plain: { name: string };
+    early: { name: string; totpSecret: string };
     capped: { name: string; totpSecret: string };
     rated: { name: string; totpSecret: string };
   };
@@ -27,6 +29,8 @@ type Seed = {
 const root = join(import.meta.dirname, '../..');
 const seedScript = 'packages/core/src/testing/seed-member-create.ts';
 const setting = (state: 'on' | 'off') => execFileSync('node', [seedScript, 'setting', state], { cwd: root });
+const turnOnTwoFactor = (person: { name: string; totpSecret: string }) =>
+  execFileSync('node', [seedScript, 'two-factor', person.name, person.totpSecret], { cwd: root });
 
 let seed: Seed;
 test.beforeAll(() => {
@@ -34,16 +38,21 @@ test.beforeAll(() => {
 });
 test.afterAll(() => setting('off'));
 
-/** A page signed in as `person`, through the two-factor step when they have it on. */
-async function signedIn(browser: Browser, person: { name: string; totpSecret?: string }): Promise<Page> {
-  const page = await (await browser.newContext({ locale: 'en-US' })).newPage();
-  await gotoHydrated(page, '/auth/sign-in');
+/** Signs `page` in as `person` from the sign-in page it is on, through the two-factor step when they have it on. */
+async function signInOn(page: Page, person: { name: string; totpSecret?: string }) {
   await signIn(page, `@${person.name}`, seed.password);
   if (person.totpSecret) {
     await landed(page, /\/auth\/two-factor/);
     await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await freshTotp(person.totpSecret));
     await page.getByRole('button', { name: 'Verify' }).click();
   }
+}
+
+/** A page signed in as `person`, through the two-factor step when they have it on. */
+async function signedIn(browser: Browser, person: { name: string; totpSecret?: string }): Promise<Page> {
+  const page = await (await browser.newContext({ locale: 'en-US' })).newPage();
+  await gotoHydrated(page, '/auth/sign-in');
+  await signInOn(page, person);
   await landed(page, '/');
   return page;
 }
@@ -102,6 +111,27 @@ test('without two-factor a member is told to turn it on, with a link to Security
   await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Open Security settings' }).click();
   await page.waitForURL('**/settings/security');
+  await page.context().close();
+});
+
+test('a session from before two-factor was turned on is told to sign in again, and signing in with it opens the form', async ({
+  browser,
+}) => {
+  // Signing in with a code may wait out a 30 second step.
+  test.setTimeout(60_000);
+  setting('on');
+  const page = await signedIn(browser, { name: seed.people.early.name });
+  turnOnTwoFactor(seed.people.early);
+  expect(await status(page)).toBe(403);
+  await gotoHydrated(page, '/c/new');
+  await expect(page.getByRole('alert')).toContainText('Sign in again with two-factor to create a community.');
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Sign in again' }).click();
+  await landed(page, /\/auth\/sign-in\?redirect=/);
+  await signInOn(page, seed.people.early);
+  await landed(page, '**/c/new');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New community');
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
   await page.context().close();
 });
 

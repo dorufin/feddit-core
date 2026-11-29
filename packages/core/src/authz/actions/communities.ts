@@ -14,6 +14,7 @@ import type { Queryable } from '../../db/read.ts';
 import { actors } from '../../db/tables/actors.ts';
 import { authUser } from '../../db/tables/auth.ts';
 import { communityModerators } from '../../db/tables/moderation.ts';
+import { sessionPassedTwoFactor } from '../../identity/second-factor.ts';
 import type { Frozen } from '../frozen.ts';
 import { allow, deny, forNoKeyUpdate, forShare, type PolicyRequest, type PolicyResult } from '../policy.ts';
 import { emailUnverified, moderationAuthority } from '../roles.ts';
@@ -29,11 +30,11 @@ import { communityDenial, communityState, isBanned } from '../state.ts';
 // FOR NO KEY UPDATE after the community row, so writers of one community take turns on that row
 // and never wait on each other in a cycle.
 
-/** The acting actor's login: its site role and whether two-factor is on; null without one. */
+/** The acting actor's login: its user, its site role and whether two-factor is on; null without one. */
 async function loginOf(db: Queryable, lock: boolean, actorId: Uuid) {
   const [login] = await forShare(
     db
-      .select({ role: authUser.role, twoFactorEnabled: authUser.twoFactorEnabled })
+      .select({ userId: authUser.id, role: authUser.role, twoFactorEnabled: authUser.twoFactorEnabled })
       .from(actors)
       .innerJoin(authUser, eq(authUser.id, actors.userId))
       .where(eq(actors.id, actorId)),
@@ -55,18 +56,23 @@ async function denyUnlessAdmin(principal: Frozen<ActingPrincipal>, db: Queryable
   return null;
 }
 
+/** What the create gate is asked about: the session the request came with, for a member's two-factor. */
+export type CreateSession = { sessionId?: Uuid };
+
 /**
  * Who may create a community at all, before its name is judged; /c/new asks this alone. A
  * session that claims admin is judged as an admin and is not limited. Anyone else needs, in
  * this order: communities.member_create on (off, the action stays admin-only, as before), a
  * local, live, not site-banned Person with a verified email (the guards of a member's other
- * writes; the recheck's principal refresh repeats the first two), two-factor on, fewer live
- * communities created than MEMBER_COMMUNITY_CAP and fewer creates in the window than
- * MEMBER_CREATE_RATE. The counts are not row-locked: a create takes a per-actor advisory lock
- * before its recheck (communities/create.ts), so two creates by one member take turns and the
- * second counts the first.
+ * writes; the recheck's principal refresh repeats the first two), two-factor on for the
+ * account and passed by this session (`sessionId`, its own and live: the rule admin authority
+ * follows, identity/second-factor.ts), fewer live communities created than
+ * MEMBER_COMMUNITY_CAP and fewer creates in the window than MEMBER_CREATE_RATE. The session
+ * mark and the counts are read plain: a create takes a per-actor advisory lock before its
+ * recheck (communities/create.ts), so two creates by one member take turns and the second
+ * counts the first.
  */
-export async function createGate({ principal, db, lock }: Omit<PolicyRequest<unknown>, 'subject'>): Promise<PolicyResult> {
+export async function createGate({ principal, subject, db, lock }: PolicyRequest<CreateSession>): Promise<PolicyResult> {
   if (principal.kind === 'local' && principal.siteRole === 'admin')
     return (await denyUnlessAdmin(principal, db, lock)) ?? allow({ kind: 'site-admin', actorId: principal.actorId });
   if (principal.kind !== 'local' || !(await membersCanCreateCommunities(db, lock))) return deny('auth.admin_required');
@@ -79,7 +85,11 @@ export async function createGate({ principal, db, lock }: Omit<PolicyRequest<unk
   if (actor.deletedAt) return deny('auth.actor_deleted');
   if (await siteBanned(db, actorId)) return deny('auth.site_banned');
   if (await emailUnverified({ db, lock }, actorId)) return deny('auth.email_unverified');
-  if (!(await loginOf(db, lock, actorId))?.twoFactorEnabled) return deny('auth.two_factor_required');
+  const login = await loginOf(db, lock, actorId);
+  if (!login?.twoFactorEnabled) return deny('auth.two_factor_required');
+  const { sessionId } = subject;
+  if (!sessionId || !(await sessionPassedTwoFactor(sessionId, { q: db, userId: login.userId })))
+    return deny('auth.two_factor_sign_in_required');
   if ((await liveCommunitiesCreated(db, actorId)) >= MEMBER_COMMUNITY_CAP) return deny('community.create_limit');
   if ((await recentCommunitiesCreated(db, actorId)) >= MEMBER_CREATE_RATE.max) return deny('community.rate_limited');
   return allow({ kind: 'local-role', actorId, role: 'user', communityId: null });
@@ -103,10 +113,10 @@ export const policies = {
   /**
    * A community under a name that is valid, not reserved and free among all local actors,
    * Persons included, in any case, by a site admin with two-factor or a member who passes
-   * createGate. The insert's unique index settles a race between two creates of one name (the
-   * mutation refuses name.taken).
+   * createGate (with the request's `sessionId`). The insert's unique index settles a race
+   * between two creates of one name (the mutation refuses name.taken).
    */
-  'community.create': async (request: PolicyRequest<{ name: string }>) => {
+  'community.create': async (request: PolicyRequest<{ name: string } & CreateSession>) => {
     const { subject, db } = request;
     const gate = await createGate(request);
     if (!gate.ok) return gate;

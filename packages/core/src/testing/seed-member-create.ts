@@ -12,10 +12,12 @@ import { PASSWORD, seedAccount, seedSetting, seedTwoFactor } from './seed-a.ts';
 import { seedActor } from './seed.ts';
 
 // Seeds for e2e/communities/member-create.serial.spec.ts (`node packages/core/src/testing/seed-member-create.ts
-// e2e`, then `... setting on|off`): members who may or may not create communities. Test code only.
+// e2e`, then `... setting on|off` and `... two-factor <name> <secret>`): members who may or may not create
+// communities. Test code only.
 
 /**
- * - `maker` (two-factor on), `plain` (two-factor off), `capped` (two-factor on, who already
+ * - `maker` (two-factor on), `plain` (two-factor off), `early` (two-factor off until the spec
+ *   turns it on with `two-factor`, after signing in), `capped` (two-factor on, who already
  *   created MEMBER_COMMUNITY_CAP live communities, long enough ago to be outside the rate window)
  *   and `rated` (two-factor on, who created MEMBER_CREATE_RATE.max communities an hour ago);
  * - each two-factor member has a secret of their own, so their sign-ins do not share TOTP steps.
@@ -26,8 +28,8 @@ async function e2e() {
   const instance = await localInstance(db());
   const local = { id: instance.id, domain: new URL(instance.origin).host, local: true };
   await writer().delete(throttles);
-  const [maker, plain, capped, rated] = await Promise.all(
-    ['maker', 'plain', 'capped', 'rated'].map((role) => seedAccount(`mc${role}_${suffix}`)),
+  const [maker, plain, early, capped, rated] = await Promise.all(
+    ['maker', 'plain', 'early', 'capped', 'rated'].map((role) => seedAccount(`mc${role}_${suffix}`)),
   );
   const secret = async (person: typeof maker, role: string) =>
     (await seedTwoFactor(person!.userId, `member-create-${role}-${suffix}-secret`)).secret;
@@ -63,18 +65,27 @@ async function e2e() {
     people: {
       maker: { name: maker!.name, totpSecret: secrets.maker },
       plain: { name: plain!.name },
+      early: { name: early!.name, totpSecret: `member-create-early-${suffix}-secret` },
       capped: { name: capped!.name, totpSecret: secrets.capped },
       rated: { name: rated!.name, totpSecret: secrets.rated },
     },
   };
 }
 
+/** Turns two-factor on for the account named `name`, with `secret`, leaving its sessions as they are. */
+async function twoFactor(name: string, secret: string) {
+  const [actor] = await db().select({ userId: actors.userId }).from(actors).where(eq(actors.name, name));
+  if (!actor?.userId) throw new Error(`no account named ${name}`);
+  await seedTwoFactor(actor.userId, secret);
+}
+
 if (import.meta.main) {
   try {
-    const [command, state] = process.argv.slice(2);
+    const [command, state, secret] = process.argv.slice(2);
     if (command === 'e2e') console.log(JSON.stringify(await e2e()));
     else if (command === 'setting' && (state === 'on' || state === 'off')) await seedSetting('communities.member_create', state === 'on');
-    else throw new Error('usage: node packages/core/src/testing/seed-member-create.ts e2e | setting on|off');
+    else if (command === 'two-factor' && state && secret) await twoFactor(state, secret);
+    else throw new Error('usage: node packages/core/src/testing/seed-member-create.ts e2e | setting on|off | two-factor <name> <secret>');
   } finally {
     await closePools();
   }

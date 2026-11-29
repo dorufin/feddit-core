@@ -14,6 +14,7 @@ import { localInstance } from '../db/local-instance.ts';
 import { actorKeys, actors } from '../db/tables/actors.ts';
 import { communityModerators } from '../db/tables/moderation.ts';
 import { uniqueViolation } from '../identity/accounts.ts';
+import { attempt } from '../identity/throttle.ts';
 import { refusedAsResult, type Result } from '../identity/result.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { defineMutation } from '../tx/mutation.ts';
@@ -111,26 +112,46 @@ export const createCommunity = defineMutation({
 });
 
 /**
- * Whether this principal may create a community at all (the policy's createGate, without a
- * name): /c/new shows the form, or the reason instead of it.
+ * Whether this principal, on the session `sessionId`, may create a community at all (the
+ * policy's createGate, without a name): /c/new shows the form, or the reason instead of it.
+ * Reads only; it spends none of the create attempts.
  */
-export async function communityCreateAccess(principal: Principal): Promise<{ ok: true } | { ok: false; reason: RefusalReason }> {
+export async function communityCreateAccess(
+  principal: Principal,
+  sessionId?: Uuid,
+): Promise<{ ok: true } | { ok: false; reason: RefusalReason }> {
   if (principal.kind === 'anonymous') return { ok: false, reason: 'auth.required' };
-  const result = await createGate({ principal: frozenCopy(principal, 'principal'), db: db(), lock: false });
+  const result = await createGate({
+    principal: frozenCopy(principal, 'principal'),
+    subject: frozenCopy({ sessionId }, 'subject'),
+    db: db(),
+    lock: false,
+  });
   return result.ok ? { ok: true } : result;
 }
 
 /**
- * community.create for web: authorize first, so only someone allowed to create, with a usable
- * name, spends a keypair's worth of CPU, then check the fields (`community.invalid`), generate
- * the key outside the transaction and create.
+ * community.create for web, from the session `sessionId` (a member needs one that passed
+ * two-factor). Every submit by a local person who is not a site admin first spends one of the
+ * hour's create attempts (identity/throttle.ts, scope community-create), refused or not, and
+ * none is refunded, so a write that fails after the key still counts. A session that claims
+ * admin spends none; the policy refuses a claim the database does not back before any key.
+ * Then authorize and check the fields (`community.invalid`), so only someone allowed to
+ * create, with a usable name and fields, gets a key, generated outside the transaction.
  */
 export async function createCommunityAs(
   principal: Principal,
   input: { name: string } & CommunityPatch,
+  sessionId?: Uuid,
 ): Promise<Result<{ id: Uuid; name: string; apId: string }>> {
+  if (
+    principal.kind === 'local' &&
+    principal.siteRole !== 'admin' &&
+    !(await attempt('community-create', { id: principal.actorId })).allowed
+  )
+    return { ok: false, reason: 'community.attempts_limited' };
   const { name, ...fields } = input;
-  const decision = await authorize('community.create', principal, { name });
+  const decision = await authorize('community.create', principal, { name, sessionId });
   if (!decision.ok) return decision;
   if (CommunityInput(fields) instanceof type.errors) return { ok: false, reason: 'community.invalid' };
   const keys = await newRsaKeyPair();

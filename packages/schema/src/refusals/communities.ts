@@ -9,5 +9,6 @@ export const refusals = {
   'community.owner_required': "Changing a community's moderators needs its owner or a site admin.",
   'community.create_limit': "The member already has the most live communities a member may create (core's MEMBER_COMMUNITY_CAP).",
   'community.rate_limited': "The member created as many communities as the rolling window allows (core's MEMBER_CREATE_RATE).",
+  'community.attempts_limited': 'The member used up the create submits the hour allows (identity/throttle.ts, scope community-create).',
   'community.role_unchanged': 'The actor already holds this role in the community, or holds none and none was asked for.',
 };

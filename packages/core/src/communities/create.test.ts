@@ -1,15 +1,17 @@
 import { createSign, createVerify } from 'node:crypto';
 import type { Principal } from '@feddit-core/schema/authz';
+import type { RefusalReason } from '@feddit-core/schema/refusal';
 import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { newRsaKeyPair } from '../actor-keys.ts';
 import { authorize } from '../authz/authorize.ts';
 import { db } from '../db/read.ts';
 import { actorKeys, actors, communityLanguages } from '../db/tables/actors.ts';
-import { authUser } from '../db/tables/auth.ts';
+import { authSession, authUser } from '../db/tables/auth.ts';
 import { siteBans } from '../bans/tables.ts';
 import { communityModerators, modlog } from '../db/tables/moderation.ts';
 import { writer } from '../db/write.ts';
+import { sessionTwoFactor, throttles } from '../identity/tables.ts';
 import { readModlog } from '../modlog/read.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedSetting } from '../testing/seed-a.ts';
@@ -23,14 +25,31 @@ import { communityRules } from './tables.ts';
 
 beforeEach(truncateAll);
 
+/** One signing key for the tests that call createCommunity directly; generating one per test is slow. */
+let testKeys: Promise<Awaited<ReturnType<typeof newRsaKeyPair>>> | undefined;
+const keyPair = () => (testKeys ??= newRsaKeyPair());
+
+/**
+ * A live session of `userId`, the id web passes as `sessionId`. `passed` marks it as having
+ * passed two-factor, as the sign-in challenge does (identity/session-two-factor.ts).
+ */
+async function sessionOf(userId: string | null, { passed = true, expiresInMs = 86_400_000 } = {}) {
+  const [row] = await writer()
+    .insert(authSession)
+    .values({ token: crypto.randomUUID(), userId: userId!, expiresAt: new Date(Date.now() + expiresInMs) })
+    .returning({ id: authSession.id });
+  if (passed) await writer().insert(sessionTwoFactor).values({ sessionId: row!.id });
+  return row!.id;
+}
+
 const world = async () => {
   const w = await seedCommunityWorld();
   return { ...w, admin: person(w.people.admin.id, 'admin') };
 };
 
-/** Creates a community as the admin, or fails the test with the refusal. */
-async function created(principal: Principal, input: Parameters<typeof createCommunityAs>[1]) {
-  const result = await createCommunityAs(principal, input);
+/** Creates a community, from the session `sessionId` when given, or fails the test with the refusal. */
+async function created(principal: Principal, input: Parameters<typeof createCommunityAs>[1], sessionId?: string) {
+  const result = await createCommunityAs(principal, input, sessionId);
   if (!result.ok) throw new Error(`community.create refused: ${result.reason}`);
   return result;
 }
@@ -204,6 +223,12 @@ describe('community.create', () => {
     ['a blank display name', { displayName: '  ' }],
     ['a sidebar over 10,000 characters', { description: 'x'.repeat(10_001) }],
     ['a posting warning over 500 characters', { postingWarning: 'x'.repeat(501) }],
+    // Text the database cannot store (U+0000), refused before the key is made.
+    ['a title the database cannot store', { displayName: 'a\u0000b' }],
+    ['a sidebar the database cannot store', { description: 'text\u0000' }],
+    ['a posting warning the database cannot store', { postingWarning: '\u0000' }],
+    ['a rule title the database cannot store', { rules: [{ title: 'Be\u0000civil' }] }],
+    ['a rule text the database cannot store', { rules: [{ title: 'Be civil', body: '\u0000' }] }],
   ])('%s is community.invalid and writes nothing', async (_, fields) => {
     const { admin } = await world();
     expect(await createCommunityAs(admin, { name: 'bad', ...fields })).toEqual({ ok: false, reason: 'community.invalid' });
@@ -224,12 +249,12 @@ describe('community.create', () => {
 });
 
 describe('community.create by members', () => {
-  /** The community world, members allowed or not, and a member with two-factor on (Tess). */
+  /** The community world, members allowed or not, and a member with two-factor on (Tess) on a session that passed it. */
   const members = async (allowed: boolean) => {
     const w = await world();
     if (allowed) await seedSetting('communities.member_create', true);
     const member = await seedPerson(w.instances.local, 'tess', { twoFactor: true });
-    return { ...w, member, tess: person(member.id) };
+    return { ...w, member, tess: person(member.id), session: await sessionOf(member.userId) };
   };
 
   type Row = Awaited<ReturnType<typeof seedActor>>;
@@ -258,33 +283,70 @@ describe('community.create by members', () => {
     const off = await members(false);
     const withoutTwoFactor = await seedPerson(off.instances.local, 'uma');
     const unverified = await seedPerson(off.instances.local, 'vic', { twoFactor: true, emailVerified: false });
-    const table: [string, Principal, string, string][] = [
-      ['a visitor', { kind: 'anonymous' }, 'auth.required', 'auth.required'],
-      ['a member without two-factor', person(withoutTwoFactor.id), 'auth.admin_required', 'auth.two_factor_required'],
-      ['a member with two-factor', off.tess, 'auth.admin_required', 'ok'],
-      ['a member whose email is unverified', person(unverified.id), 'auth.admin_required', 'auth.email_unverified'],
-      ['a remote actor', remote(off.people.remoteUser.id), 'auth.admin_required', 'auth.admin_required'],
+    const table: [string, Principal, string | undefined, string, string][] = [
+      ['a visitor', { kind: 'anonymous' }, undefined, 'auth.required', 'auth.required'],
+      [
+        'a member without two-factor',
+        person(withoutTwoFactor.id),
+        await sessionOf(withoutTwoFactor.userId, { passed: false }),
+        'auth.admin_required',
+        'auth.two_factor_required',
+      ],
+      ['a member with two-factor', off.tess, off.session, 'auth.admin_required', 'ok'],
+      [
+        'a member whose email is unverified',
+        person(unverified.id),
+        await sessionOf(unverified.userId),
+        'auth.admin_required',
+        'auth.email_unverified',
+      ],
+      ['a remote actor', remote(off.people.remoteUser.id), undefined, 'auth.admin_required', 'auth.admin_required'],
     ];
-    const decide = async (principal: Principal) => {
-      const decision = await authorize('community.create', principal, { name: 'news' });
+    const decide = async (principal: Principal, sessionId: string | undefined) => {
+      const decision = await authorize('community.create', principal, { name: 'news', sessionId });
       return decision.ok ? 'ok' : decision.reason;
     };
-    for (const [who, principal, whenOff] of table) expect(await decide(principal), `${who}, setting off`).toBe(whenOff);
+    for (const [who, principal, sessionId, whenOff] of table)
+      expect(await decide(principal, sessionId), `${who}, setting off`).toBe(whenOff);
     await seedSetting('communities.member_create', true);
-    for (const [who, principal, , whenOn] of table) {
-      expect(await decide(principal), `${who}, setting on`).toBe(whenOn);
-      const access = await communityCreateAccess(principal);
+    for (const [who, principal, sessionId, , whenOn] of table) {
+      expect(await decide(principal, sessionId), `${who}, setting on`).toBe(whenOn);
+      const access = await communityCreateAccess(principal, sessionId);
       expect(access.ok ? 'ok' : access.reason, `${who}, /c/new`).toBe(whenOn);
     }
-    expect(await authorize('community.create', off.tess, { name: 'news' })).toMatchObject({
+    expect(await authorize('community.create', off.tess, { name: 'news', sessionId: off.session })).toMatchObject({
       ok: true,
       grant: { authority: { kind: 'local-role', actorId: off.member.id, role: 'user', communityId: null } },
     });
   });
 
+  test('a member needs a session of their own that passed two-factor, as an admin does', async () => {
+    const { instances, people, member, tess, session } = await members(true);
+    const refused = { ok: false, reason: 'auth.two_factor_sign_in_required' };
+    const table: [string, string | undefined][] = [
+      ['no session', undefined],
+      ['a session that skipped two-factor', await sessionOf(member.userId, { passed: false })],
+      ['an expired session that passed it', await sessionOf(member.userId, { expiresInMs: -60_000 })],
+      ['another member’s session that passed it', await sessionOf(people.admin.userId)],
+    ];
+    for (const [which, sessionId] of table) {
+      expect(await communityCreateAccess(tess, sessionId), which).toEqual(refused);
+      expect(await createCommunityAs(tess, { name: 'garden' }, sessionId), which).toEqual(refused);
+    }
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
+
+    // A session signed in before two-factor was turned on has no mark; signing in again with it does.
+    const early = await seedPerson(instances.local, 'early');
+    const before = await sessionOf(early.userId, { passed: false });
+    await writer().update(authUser).set({ twoFactorEnabled: true }).where(eq(authUser.id, early.userId!));
+    expect(await communityCreateAccess(person(early.id), before)).toEqual(refused);
+    expect(await communityCreateAccess(person(early.id), await sessionOf(early.userId))).toEqual({ ok: true });
+    expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'garden'))).toEqual([]);
+  });
+
   test('a member with two-factor creates a community they own, logged under their own authority', async () => {
-    const { member, tess } = await members(true);
-    const community = await created(tess, { name: 'garden', displayName: 'Garden' });
+    const { member, tess, session } = await members(true);
+    const community = await created(tess, { name: 'garden', displayName: 'Garden' }, session);
     const moderators = await db().select().from(communityModerators).where(eq(communityModerators.communityId, community.id));
     expect(moderators).toMatchObject([{ moderatorId: member.id, role: 'owner' }]);
     const log = await readModlog({ communityId: community.id }, { audience: 'public' });
@@ -297,7 +359,7 @@ describe('community.create by members', () => {
     ]);
   });
 
-  test('a suspended, a banned and a deleted member are refused, before and at the write', async () => {
+  test('a suspended, a banned and a deleted member are refused', async () => {
     const { instances } = await members(true);
     const suspended = await seedPerson(instances.local, 'sam', { twoFactor: true });
     const banned = await seedPerson(instances.local, 'bo', { twoFactor: true });
@@ -307,21 +369,22 @@ describe('community.create by members', () => {
       .values({ actorId: suspended.id, source: 'local', expiresAt: new Date(Date.now() + 86_400_000) });
     await writer().insert(siteBans).values({ actorId: banned.id, source: 'local' });
     await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, deleted.id));
-    const table: [string, string, string][] = [
-      ['suspended', suspended.id, 'auth.site_banned'],
-      ['banned', banned.id, 'auth.site_banned'],
-      ['deleted', deleted.id, 'auth.actor_deleted'],
+    const table: [string, Row, string][] = [
+      ['suspended', suspended, 'auth.site_banned'],
+      ['banned', banned, 'auth.site_banned'],
+      ['deleted', deleted, 'auth.actor_deleted'],
     ];
-    for (const [who, id, reason] of table) {
-      expect(await communityCreateAccess(person(id)), who).toEqual({ ok: false, reason });
-      expect(await createCommunityAs(person(id), { name: `by_${who}` }), who).toEqual({ ok: false, reason });
+    for (const [who, row, reason] of table) {
+      const sessionId = await sessionOf(row.userId);
+      expect(await communityCreateAccess(person(row.id), sessionId), who).toEqual({ ok: false, reason });
+      expect(await createCommunityAs(person(row.id), { name: `by_${who}` }, sessionId), who).toEqual({ ok: false, reason });
     }
     // A ban that has run out no longer refuses.
     await writer()
       .update(siteBans)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(siteBans.actorId, suspended.id));
-    expect(await communityCreateAccess(person(suspended.id))).toEqual({ ok: true });
+    expect(await communityCreateAccess(person(suspended.id), await sessionOf(suspended.userId))).toEqual({ ok: true });
     expect(
       await db()
         .select({ id: actors.id })
@@ -330,36 +393,99 @@ describe('community.create by members', () => {
     ).toEqual([]);
   });
 
+  describe('a grant is checked again at the write', () => {
+    /** What changes between the grant and the write, and the reason the write is then refused with. */
+    const revocations: [string, (w: Awaited<ReturnType<typeof members>>) => PromiseLike<unknown>, RefusalReason][] = [
+      ['a site ban', ({ member }) => writer().insert(siteBans).values({ actorId: member.id, source: 'local' }), 'auth.site_banned'],
+      [
+        'deleting the account',
+        ({ member }) => writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, member.id)),
+        'auth.actor_deleted',
+      ],
+      [
+        'turning two-factor off',
+        ({ member }) => writer().update(authUser).set({ twoFactorEnabled: false }).where(eq(authUser.id, member.userId!)),
+        'auth.two_factor_required',
+      ],
+      [
+        'signing the session out',
+        ({ session }) => writer().delete(authSession).where(eq(authSession.id, session)),
+        'auth.two_factor_sign_in_required',
+      ],
+      ['the setting turned off', () => seedSetting('communities.member_create', false), 'auth.admin_required'],
+    ];
+    test.each(revocations)('%s after the grant refuses the create, with nothing written', async (_, revoke, reason) => {
+      const w = await members(true);
+      const grant = await grantFor('community.create', w.tess, { name: 'late', sessionId: w.session });
+      await revoke(w);
+      await expect(createCommunity(grant, { fields: {}, keys: await keyPair() })).rejects.toThrowError(
+        new Refused('community.create', reason),
+      );
+      expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'late'))).toEqual([]);
+      expect(await db().select({ id: modlog.id }).from(modlog)).toEqual([]);
+      expect(await outboxEvents()).toEqual([]);
+    });
+
+    test('a site ban that commits while the create waits its turn is seen by the write', async () => {
+      const { member, tess, session } = await members(true);
+      const grant = await grantFor('community.create', tess, { name: 'late', sessionId: session });
+      const keys = await keyPair();
+      let outcome: Promise<unknown> | undefined;
+      await writer().transaction(async (tx) => {
+        // Hold the creator's turn (createCommunity's advisory lock), so the create waits before its recheck.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`feddit-core.community_create:${member.id}`}, 0))`);
+        outcome = createCommunity(grant, { fields: {}, keys }).then(
+          () => 'created',
+          (error: unknown) => error,
+        );
+        for (let tries = 0; ; tries++) {
+          const [waiting] = await db().execute<{ count: number }>(
+            sql`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`,
+          );
+          if (waiting?.count) break;
+          if (tries > 200) throw new Error('the create never waited for its turn');
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await writer().insert(siteBans).values({ actorId: member.id, source: 'local' });
+      });
+      expect(await outcome).toEqual(new Refused('community.create', 'auth.site_banned'));
+      expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'late'))).toEqual([]);
+    });
+  });
+
   test('a member may have created up to the cap of live communities; deleted and removed ones free a place, handed-over ones do not', async () => {
-    const { member, tess, people } = await members(true);
+    const { member, tess, session, people } = await members(true);
     const made = [];
     for (let index = 0; index < MEMBER_COMMUNITY_CAP - 1; index++) made.push(await createdBefore(member, `old${index}`, old));
-    expect(await communityCreateAccess(tess)).toEqual({ ok: true });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
     made.push(await createdBefore(member, 'third', old));
-    expect(await communityCreateAccess(tess)).toEqual({ ok: false, reason: 'community.create_limit' });
-    expect(await createCommunityAs(tess, { name: 'fourth' })).toEqual({ ok: false, reason: 'community.create_limit' });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: false, reason: 'community.create_limit' });
+    expect(await createCommunityAs(tess, { name: 'fourth' }, session)).toEqual({ ok: false, reason: 'community.create_limit' });
 
     // Handing a community to another owner and leaving it keeps it counted against its creator.
     await seedModerator(made[0]!, people.other, { role: 'owner' });
     await writer()
       .delete(communityModerators)
       .where(and(eq(communityModerators.communityId, made[0]!.id), eq(communityModerators.moderatorId, member.id)));
-    expect(await communityCreateAccess(tess)).toEqual({ ok: false, reason: 'community.create_limit' });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: false, reason: 'community.create_limit' });
 
     await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, made[1]!.id));
-    expect(await communityCreateAccess(tess)).toEqual({ ok: true });
-    await created(tess, { name: 'fourth' });
-    expect(await communityCreateAccess(tess)).toEqual({ ok: false, reason: 'community.create_limit' });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
+    await created(tess, { name: 'fourth' }, session);
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: false, reason: 'community.create_limit' });
     await seedCommunityRemoval(made[2]!);
-    expect(await communityCreateAccess(tess)).toEqual({ ok: true });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
   });
 
   test('two creates at once one below the cap: one succeeds, the other is refused at the cap', async () => {
-    const { member, tess } = await members(true);
+    const { member, tess, session } = await members(true);
     for (let index = 0; index < MEMBER_COMMUNITY_CAP - 1; index++) await createdBefore(member, `old${index}`, old);
     // Both authorized and keyed first, so the two writes start together.
     const runs = await Promise.all(
-      ['left', 'right'].map(async (name) => ({ grant: await grantFor('community.create', tess, { name }), keys: await newRsaKeyPair() })),
+      ['left', 'right'].map(async (name) => ({
+        grant: await grantFor('community.create', tess, { name, sessionId: session }),
+        keys: await newRsaKeyPair(),
+      })),
     );
     const results = await Promise.allSettled(runs.map(({ grant, keys }) => createCommunity(grant, { fields: {}, keys })));
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
@@ -375,22 +501,72 @@ describe('community.create by members', () => {
   });
 
   test('a member creates at most the rate in its window, deleted creations included', async () => {
-    const { tess } = await members(true);
-    const first = await created(tess, { name: 'one' });
-    await created(tess, { name: 'two' });
-    expect(await createCommunityAs(tess, { name: 'three' })).toEqual({ ok: false, reason: 'community.rate_limited' });
+    const { tess, session } = await members(true);
+    const first = await created(tess, { name: 'one' }, session);
+    await created(tess, { name: 'two' }, session);
+    expect(await createCommunityAs(tess, { name: 'three' }, session)).toEqual({ ok: false, reason: 'community.rate_limited' });
     await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, first.id));
-    expect(await communityCreateAccess(tess)).toEqual({ ok: false, reason: 'community.rate_limited' });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: false, reason: 'community.rate_limited' });
   });
 
   test('only creations inside the rate window count towards it', async () => {
-    const { member, tess } = await members(true);
+    const { member, tess, session } = await members(true);
     // Deleted, so it is not one of the live ones the cap counts.
     await createdBefore(member, 'longago', old, { deletedAt: new Date() });
     await createdBefore(member, 'recent', 1);
-    expect(await communityCreateAccess(tess)).toEqual({ ok: true });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
     await createdBefore(member, 'recent2', MEMBER_CREATE_RATE.hours - 1);
-    expect(await communityCreateAccess(tess)).toEqual({ ok: false, reason: 'community.rate_limited' });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: false, reason: 'community.rate_limited' });
+  });
+
+  describe('create attempts', () => {
+    const attempts = () =>
+      db().select({ key: throttles.key, count: throttles.count }).from(throttles).where(eq(throttles.scope, 'community-create'));
+
+    test('a member spends one per submit, refused or failed writes included, and none on the page', async () => {
+      const { member, tess, session, admin } = await members(true);
+      await created(admin, { name: 'news' });
+      expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
+      expect(await attempts()).toEqual([]);
+      expect(await createCommunityAs(tess, { name: 'news' }, session)).toEqual({ ok: false, reason: 'name.taken' });
+      expect(await createCommunityAs(tess, { name: 'bad', displayName: '  ' }, session)).toEqual({
+        ok: false,
+        reason: 'community.invalid',
+      });
+      expect(await createCommunityAs(tess, { name: 'garden' })).toEqual({ ok: false, reason: 'auth.two_factor_sign_in_required' });
+      expect(await attempts()).toEqual([{ key: `id:${member.id}`, count: 3 }]);
+      // Two creates of one free name at once: one write is refused after its key, and both count.
+      const results = await Promise.all([
+        createCommunityAs(tess, { name: 'race' }, session),
+        createCommunityAs(tess, { name: 'RACE' }, session),
+      ]);
+      expect(results.filter((result) => result.ok)).toHaveLength(1);
+      expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, reason: 'name.taken' }]);
+      expect(await attempts()).toEqual([{ key: `id:${member.id}`, count: 5 }]);
+    });
+
+    test('a member out of attempts is refused before any key is made, with nothing written, and the page still opens', async () => {
+      const { member, tess, session } = await members(true);
+      await writer()
+        .insert(throttles)
+        .values({ scope: 'community-create', key: `id:${member.id}`, windowStart: new Date(), count: 10 });
+      expect(await createCommunityAs(tess, { name: 'garden' }, session)).toEqual({ ok: false, reason: 'community.attempts_limited' });
+      expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'garden'))).toEqual([]);
+      expect(await outboxEvents()).toEqual([]);
+      expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
+      // The window ends after an hour.
+      await writer()
+        .update(throttles)
+        .set({ windowStart: new Date(Date.now() - 3_601_000) })
+        .where(eq(throttles.scope, 'community-create'));
+      await created(tess, { name: 'garden' }, session);
+    });
+
+    test('a site admin spends none', async () => {
+      const { admin } = await members(true);
+      await created(admin, { name: 'news' });
+      expect(await attempts()).toEqual([]);
+    });
   });
 
   test('a site admin is neither capped nor rate limited, whatever the setting', async () => {
@@ -401,30 +577,26 @@ describe('community.create by members', () => {
   });
 
   test('a member gets the same name rules as an admin', async () => {
-    const { people, tess } = await members(true);
-    await created(tess, { name: 'news' });
+    const { people, tess, session } = await members(true);
+    await created(tess, { name: 'news' }, session);
     const table: [string, string][] = [
       ['two words', 'name.invalid'],
       ['Admin', 'name.reserved'],
       ['NEWS', 'name.taken'],
       [people.user.name.toUpperCase(), 'name.taken'],
     ];
-    for (const [name, reason] of table) expect(await authorize('community.create', tess, { name }), name).toEqual({ ok: false, reason });
+    for (const [name, reason] of table)
+      expect(await authorize('community.create', tess, { name, sessionId: session }), name).toEqual({ ok: false, reason });
   });
 
   test('turning the setting off stops new member creates only: their communities and ownership stay', async () => {
-    const { tess } = await members(true);
-    const community = await created(tess, { name: 'garden' });
-    const grant = await grantFor('community.create', tess, { name: 'late' });
+    const { tess, session } = await members(true);
+    const community = await created(tess, { name: 'garden' }, session);
     await seedSetting('communities.member_create', false);
     expect(await membersCanCreateCommunities()).toBe(false);
-    // A grant from before the switch is refused by the recheck.
-    const keys = await newRsaKeyPair();
-    await expect(createCommunity(grant, { fields: {}, keys })).rejects.toThrowError(new Refused('community.create', 'auth.admin_required'));
-    expect(await communityCreateAccess(tess)).toEqual({ ok: false, reason: 'auth.admin_required' });
+    expect(await communityCreateAccess(tess, session)).toEqual({ ok: false, reason: 'auth.admin_required' });
     const [row] = await db().select({ deletedAt: actors.deletedAt }).from(actors).where(eq(actors.id, community.id));
     expect(row).toEqual({ deletedAt: null });
     expect(await authorize('community.update', tess, { communityId: community.id })).toMatchObject({ ok: true });
-    expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'late'))).toEqual([]);
   });
 });

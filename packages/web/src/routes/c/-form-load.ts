@@ -23,11 +23,11 @@ const refused = (reason: string): FormData => {
   return { status: 'refused', reason };
 };
 
-/** /c/new: a site admin with two-factor on, or a member core lets create (communityCreateAccess). */
+/** /c/new: a site admin with two-factor on, or a member core lets create on this session (communityCreateAccess). */
 export const loadNewCommunity = createServerFn({ method: 'GET' }).handler(async (): Promise<FormData> => {
   const session = await pageSession();
   if (!session) return { status: 'signed-out' };
-  const access = await communityCreateAccess(principalOf(session.view));
+  const access = await communityCreateAccess(principalOf(session.view), session.sessionId);
   if (!access.ok) return refused(access.reason);
   return { status: 'ok', handle: null, initial: emptyValues, uploadsOff: !(await readSetting('uploads.enabled')) };
 });
