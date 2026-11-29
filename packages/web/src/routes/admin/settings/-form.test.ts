@@ -8,6 +8,7 @@ test('the save form becomes a patch of known keys, with lines split, CRLF folded
     'operator.address': 'Main Street 1\r\n10115 Berlin',
     'registration.cap': '40',
     'remote_nsfw.accepted': 'on',
+    'communities.member_create': 'on',
     'modlog.trusted_instances': 'lemmy.world\r\n\r\n  piefed.social \n',
   });
   expect(Object.keys(patch).every((key) => key in siteSettings)).toBe(true);
@@ -16,10 +17,12 @@ test('the save form becomes a patch of known keys, with lines split, CRLF folded
     'operator.address': 'Main Street 1\n10115 Berlin',
     'registration.cap': 40,
     'remote_nsfw.accepted': true,
+    'communities.member_create': true,
     'modlog.trusted_instances': ['lemmy.world', 'piefed.social'],
   });
   expect(savePatch({ 'registration.cap': '4x' })['registration.cap']).toBeNaN();
   expect(savePatch({})['remote_nsfw.accepted']).toBe(false);
+  expect(savePatch({})['communities.member_create']).toBe(false);
 });
 
 test('a switch form names a kill switch and the state to set; anything else is no switch', () => {

@@ -81,7 +81,8 @@ verification link, one a minute per account; link previews (the server fetches a
 person typed), 30 per client address and 20 per account in ten minutes; comments, 30 per
 account in ten minutes (`comment`); looking up a remote handle or address, 20 per client
 address and 10 per account in ten minutes (`resolve`); reports, 60 per client address and 30
-per account in ten minutes (`report`). A refused attempt counts too, and an IPv6
+per account in ten minutes (`report`); a member creating a community, 10 tries per account
+an hour (`community-create`; admins are not counted). A refused attempt counts too, and an IPv6
 client is counted by its /64. On the hosting panel, staging and production alike, set
 `FEDDIT_CORE_TRUSTED_PROXY=traefik` on `web` before going live; left at `none`, every client
 shares the proxy's budgets per address. With Cloudflare proxying in front of Traefik, the

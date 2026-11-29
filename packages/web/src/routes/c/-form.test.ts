@@ -68,5 +68,9 @@ describe('the community form', () => {
       rules: true,
     });
     expect(problemsOf(values({ rules: [{ title: 'x'.repeat(201), body: '' }] }), false)).toEqual({ rules: true });
+    // Text the database cannot store (U+0000), in any text field.
+    expect(problemsOf(values({ displayName: 'a\u0000b' }), false)).toEqual({ displayName: true });
+    expect(problemsOf(values({ description: '\u0000' }), false)).toEqual({ description: true });
+    expect(problemsOf(values({ rules: [{ title: 'Rule', body: 'x\u0000' }] }), false)).toEqual({ rules: true });
   });
 });

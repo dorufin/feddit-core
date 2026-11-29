@@ -12,7 +12,16 @@ import { throttles } from './tables.ts';
 export type Budget = { max: number; seconds: number };
 
 export type Scope =
-  'sign-in' | 'password' | 'reset-mail' | 'invite-code' | 'verify-mail' | 'link-preview' | 'comment' | 'resolve' | 'report';
+  | 'sign-in'
+  | 'password'
+  | 'reset-mail'
+  | 'invite-code'
+  | 'verify-mail'
+  | 'link-preview'
+  | 'comment'
+  | 'resolve'
+  | 'report'
+  | 'community-create';
 
 const minutes = (count: number) => count * 60;
 
@@ -36,6 +45,11 @@ export const budgets: Record<Scope, { ip?: Budget; id?: Budget }> = {
   resolve: { ip: { max: 20, seconds: minutes(10) }, id: { max: 10, seconds: minutes(10) } },
   /** A report form post (lane REP), per address and per account. */
   report: { ip: { max: 60, seconds: minutes(10) }, id: { max: 30, seconds: minutes(10) } },
+  /**
+   * A community create form post by a local person who is not a site admin, per account, refused
+   * or not, counted before the policy and the signing key (communities/create.ts); never refunded.
+   */
+  'community-create': { id: { max: 10, seconds: minutes(60) } },
 };
 
 /** An address as its key: IPv4 as is (also when mapped into IPv6), IPv6 by its /64, one subscriber's block. */

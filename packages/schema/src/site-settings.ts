@@ -23,6 +23,11 @@ const definitions = {
   'inbox.enabled': { schema: type('boolean'), default: true },
   /** Image uploads stay off until M26 scanning is live (decision 4). */
   'uploads.enabled': { schema: type('boolean'), default: false },
+  /**
+   * Whether members with two-factor on may create communities (up to the cap in core's
+   * communities/member-create.ts). Off stops new member creates only; site admins always may.
+   */
+  'communities.member_create': { schema: type('boolean'), default: false },
   /** Beta cap on accounts: local people with a login who have not deleted it. Sign-up refuses at the cap. */
   'registration.cap': { schema: type('number.integer >= 0'), default: 25 },
   /** Instances (lowercase domains, as in instances.domain) whose modlog reasons the public modlog shows. */

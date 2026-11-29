@@ -1,7 +1,8 @@
 import { createOTP } from '@better-auth/utils/otp';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { auth } from './auth.ts';
-import { markSession, sessionIdOf, sessionPassedTwoFactor } from './session-two-factor.ts';
+import { sessionPassedTwoFactor } from './second-factor.ts';
+import { markSession, sessionIdOf } from './session-two-factor.ts';
 import { ownedSetup, recordSetupOwner, revealKey } from './totp-setup.ts';
 
 // The security page's TOTP setup is three server-rendered steps (scan, confirm, save codes),

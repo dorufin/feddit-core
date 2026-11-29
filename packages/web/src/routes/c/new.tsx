@@ -12,7 +12,7 @@ import communityCss from './-ui/community.css?url';
 import { ownTitle } from '../../shell/title.ts';
 import { ownHeader } from '../../shell/view-header.tsx';
 
-// /c/new: the community form for a site admin with two-factor on. Personal, so never cached.
+// /c/new: the community form for a site admin with two-factor on, or a member core lets create. Personal, so never cached.
 
 const Search = type({ 'error?': 'string' });
 

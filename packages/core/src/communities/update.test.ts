@@ -244,6 +244,9 @@ describe('community.update', () => {
       ok: false,
       reason: 'community.invalid',
     });
+    // Text the database cannot store (U+0000) is refused here too, before the write.
+    for (const patch of [{ displayName: 'a\u0000b' }, { description: '\u0000' }, { rules: [{ title: 'Rule', body: 'x\u0000' }] }])
+      expect(await updateCommunityAs(person(people.member.id), community.id, patch)).toEqual({ ok: false, reason: 'community.invalid' });
     expect(await readModlog({ communityId: community.id, action: 'community.update' }, { audience: 'staff' })).toEqual([]);
     expect(await outboxEvents()).toEqual([]);
   });
