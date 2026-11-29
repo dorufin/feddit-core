@@ -31,7 +31,8 @@ test.beforeAll(() => {
 
 const title = (n: number) => `Saved ${seed.suffix} ${String(n).padStart(2, '0')}`;
 const rows = (page: Page) => page.locator('.saved-list > li');
-const titles = (page: Page) => page.locator('.saved-list .pb-post__title a').allTextContents();
+const titleLinks = (page: Page) => page.locator('.saved-list .pb-post__title a');
+const titles = (page: Page) => titleLinks(page).allTextContents();
 
 async function signedIn(page: Page, name: string) {
   await gotoHydrated(page, '/auth/sign-in');
@@ -63,7 +64,8 @@ test('the Saved page: newest save first, a removed post left out, two pages, no 
   await landed(page, '/saved');
   await expect(page.getByRole('heading', { level: 1, name: 'Saved' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Saved', exact: true }).first()).toHaveAttribute('aria-current', 'page');
-  expect(await titles(page)).toEqual(Array.from({ length: 20 }, (_, i) => title(21 - i)));
+  // The loading view shows the same h1 after 150 ms, so wait on the loaded rows rather than the heading.
+  await expect(titleLinks(page)).toHaveText(Array.from({ length: 20 }, (_, i) => title(21 - i)));
   await expect(page.getByText(title(22))).toHaveCount(0);
   expect(await page.content()).not.toContain(seed.posts.removed);
   await expectAccessible(page);

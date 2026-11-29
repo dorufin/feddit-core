@@ -227,6 +227,8 @@ test.describe('signed in', () => {
     await page.getByRole('button', { name: 'Unblock' }).click();
     await expect(page.getByRole('navigation', { name: 'Activity' })).toBeVisible();
     await expect(page.getByText(seed.posts.owner[0]!)).toBeVisible();
+    // Off the spot where Unblock was, which the Top sort tab now fills, so the tab is measured at rest rather than hovered.
+    await page.mouse.move(0, 0);
     await expectAccessible(page);
     // A member's comment rows carry the action slots (the Block form among them): they hydrate cleanly.
     const log = recordConsole(page);
