@@ -136,6 +136,19 @@ export function visible(feed: FeedName, viewer: Viewer, asOf: number, scope?: Fe
   return conditions;
 }
 
+/**
+ * Whether `viewer` would see any post at all in `feed`, by the feed's own rules and no sort or period: one row,
+ * read only when a first page came back empty, to tell a server with no local posts yet from a quiet window.
+ */
+export async function feedHasPosts(feed: Exclude<FeedName, 'subscribed'>, viewer: Viewer, q: Queryable = db()): Promise<boolean> {
+  const rows = await q
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(...visible(feed, viewer, Date.now())))
+    .limit(1);
+  return rows.length > 0;
+}
+
 type Reading = {
   q: Queryable;
   feed: FeedName;

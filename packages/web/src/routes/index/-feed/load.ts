@@ -1,5 +1,5 @@
-import { defaultPageSize, maxDepth, Period, Sort } from '@feddit-core/core/feeds/input';
-import { readFeedSnapshot } from '@feddit-core/core/feeds/read';
+import { defaultPageSize, maxDepth, Period, Sort, type FeedName } from '@feddit-core/core/feeds/input';
+import { feedHasPosts, readFeedSnapshot } from '@feddit-core/core/feeds/read';
 import type { Viewer } from '@feddit-core/core/posts/read';
 import { createServerFn } from '@tanstack/react-start';
 import { type } from 'arktype';
@@ -37,7 +37,8 @@ export const loadFeed = createServerFn({ method: 'GET' })
     const feed = routeFeed(data.feed, viewer !== null);
     const want = data.n ?? defaultPageSize;
     // `now` is the clock the card ages are printed against, so the server's text and the browser's hydrate the same.
-    const base = { feed, signedIn: viewer !== null, now: new Date().toISOString(), n: want };
+    // `noLocalPosts`: Local is empty because this server has no posts of its own yet, not because of a sort or window.
+    const base = { feed, signedIn: viewer !== null, now: new Date().toISOString(), n: want, noLocalPosts: false };
     if (!viewer && feed === 'moderating') return { ...base, signIn: true, items: [] as FeedItem[], next: null };
 
     const page = await readFeedSnapshot({ feed, sort: data.sort, period: data.period, cursor: data.cursor, limit: want }, viewer);
@@ -45,7 +46,23 @@ export const loadFeed = createServerFn({ method: 'GET' })
     // URLs pass, remote ones are signed, anything else is null. An image post shows its image.
     const renderer = await createMarkdownRenderer();
     const items = page.items.map((post) => feedItem(post, renderer.image));
-    return { ...base, signIn: false, items, next: page.next };
+    return { ...base, signIn: false, items, next: page.next, noLocalPosts: await noLocalPosts(data, feed, items.length, viewer) };
   });
 
 export type FeedData = Awaited<ReturnType<typeof loadFeed>>;
+
+/**
+ * Whether an empty first page of Local means the server has no visible local posts at all. Hot, New, Old
+ * and Top over all time read every visible post, so their empty first page says so already; only Top over
+ * a bounded period asks the database again, for one row by the feed's own rules (feedHasPosts).
+ */
+async function noLocalPosts(
+  request: { sort: Sort; period: Period; cursor?: string | undefined },
+  feed: FeedName,
+  found: number,
+  viewer: Viewer,
+) {
+  if (feed !== 'local' || found > 0 || request.cursor) return false;
+  if (request.sort !== 'top' || request.period === 'all') return true;
+  return !(await feedHasPosts('local', viewer));
+}

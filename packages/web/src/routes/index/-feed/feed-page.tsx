@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { defaultPageSize, defaultPeriod, defaultSort, maxDepth, periods, sorts } from '@feddit-core/core/feeds/input';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { FeedEnd, FeedSkip, type FeedEndState } from '@feddit-core/ui/components/feed-end';
@@ -95,7 +96,14 @@ export function FeedPage({ path, data, search }: { path: string; data: FeedData 
     <>
       <main className="pb-page feed" data-feed={data.feed}>
         <FeedHeader path={path} feed={data.feed} search={search} />
-        <FeedCards path={path} data={data} search={search} empty={<Empty feed={data.feed} />} more={more} rowActions />
+        <FeedCards
+          path={path}
+          data={data}
+          search={search}
+          empty={<Empty feed={data.feed} noLocalPosts={data.noLocalPosts} />}
+          more={more}
+          rowActions
+        />
       </main>
       <FeedRail feed={data.feed} />
     </>
@@ -811,21 +819,37 @@ function FeedRail({ feed }: { feed: FeedName }) {
   );
 }
 
-/** Nothing to show: an empty home feed says how to fill it, the others say that it is quiet. */
-function Empty({ feed }: { feed: FeedName }) {
+/**
+ * Nothing to show: an empty home feed says how to fill it, an empty Local on a server with no posts of its own
+ * yet points to All, and the others say that it is quiet. The ways on are links drawn as buttons.
+ */
+function Empty({ feed, noLocalPosts }: { feed: FeedName; noLocalPosts: boolean }) {
   const { t } = useTranslate();
+  const all = (
+    <ButtonLink href={feedPaths.all} variant="neutral" size="sm">
+      {t('feeds', 'empty.all')}
+    </ButtonLink>
+  );
   if (feed === 'subscribed')
     return (
       <EmptyState
         title={t('feeds', 'empty.subscribed.title')}
         action={
           <>
-            <Link href={directoryPaths.browse}>{t('feeds', 'empty.browse')}</Link>
-            <Link href={feedPaths.all}>{t('feeds', 'empty.all')}</Link>
+            <ButtonLink href={directoryPaths.browse} size="sm">
+              {t('feeds', 'empty.browse')}
+            </ButtonLink>
+            {all}
           </>
         }
       >
         {t('feeds', 'empty.subscribed.body')}
+      </EmptyState>
+    );
+  if (feed === 'local' && noLocalPosts)
+    return (
+      <EmptyState title={t('feeds', 'empty.title')} action={all}>
+        {t('feeds', 'empty.local.new.body')}
       </EmptyState>
     );
   return (

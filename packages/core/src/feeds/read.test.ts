@@ -9,7 +9,7 @@ import { declareAge } from '../testing/seed-b1.ts';
 import { seedFeedPost, seedFeedWorld, seedFollow } from '../testing/seed-c1.ts';
 import { decodeCursor } from './cursor.ts';
 import { periods, sorts, type Period, type Sort } from './input.ts';
-import { readFeed, readFeedSnapshot, type FeedRequest } from './read.ts';
+import { feedHasPosts, readFeed, readFeedSnapshot, type FeedRequest } from './read.ts';
 
 // The feed read model against a real database: who sees what in each feed, the order of each
 // sort, and that a page boundary never repeats or skips a post, even when a post is added
@@ -380,5 +380,28 @@ describe('the views', () => {
       ['voted', 1, 'news'],
       ['unvoted', 0, 'news'],
     ]);
+  });
+});
+
+describe('a server with no local posts yet', () => {
+  test('feedHasPosts counts only the local posts the feed would show, in any window', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const post = (community: { id: string }, title: string, extra = {}) =>
+      seedFeedPost(instances.local, community, people.author, { title, ...extra });
+    expect(await feedHasPosts('local', null)).toBe(false);
+    await post(communities.remoteTech, 'remote');
+    await post(communities.news, 'deleted', { deletedAt: new Date() });
+    await post(communities.news, 'removed', { removedAt: new Date() });
+    await post(communities.news, 'scheduled', { ago: -3_600_000 });
+    expect(await feedHasPosts('local', null)).toBe(false);
+    expect(await feedHasPosts('all', null)).toBe(true);
+    // A sensitive post counts for a viewer who has declared 16+, not for a visitor.
+    await post(communities.adult, 'sensitive', { sensitive: true });
+    expect(await feedHasPosts('local', null)).toBe(false);
+    expect(await feedHasPosts('local', viewerOf(people.viewer))).toBe(true);
+    // A post older than Top's day still counts, though Top of the day is empty.
+    await post(communities.art, 'last week', { ago: 7 * 24 * 3_600_000 });
+    expect(await titles({ feed: 'local', sort: 'top', period: 'day' }, null)).toEqual([]);
+    expect(await feedHasPosts('local', null)).toBe(true);
   });
 });
