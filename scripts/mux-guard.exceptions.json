@@ -90,5 +90,11 @@
     "match": "--muxui-semantic-focus-neutral-ring:",
     "anchor": ":root",
     "reason": "An accessibility override: Mux UI's neutral focus ring is under 3:1 on these neutrals, so it takes brand step 60. It goes when Mux UI's own ring meets 3:1."
+  },
+  {
+    "file": "packages/web/src/shell/shell.css",
+    "rule": "css-mux-colour-token",
+    "match": "--muxui-semantic-focus-ring:",
+    "reason": "An accessibility override: Mux UI's focus ring is under 3:1 on the dark page with some brand packs, so the frame's ring takes the action colour. It goes when Mux UI's own ring meets 3:1."
   }
 ]
