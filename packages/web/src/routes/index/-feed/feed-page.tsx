@@ -81,7 +81,18 @@ const feedIcons: Record<FeedName, ComponentType<IconProps>> = {
 const sortIcons: Record<Sort, ComponentType<IconProps>> = { hot: FlameIcon, new: SortNewIcon, old: SortOldIcon, top: SortTopIcon };
 const viewIcons: Record<Density, ComponentType<IconProps>> = { card: ViewCardIcon, classic: ViewClassicIcon, compact: ViewCompactIcon };
 
-export function FeedPage({ path, data, search }: { path: string; data: FeedData & { asked: number }; search: FeedSearch }) {
+/** `welcome` is drawn between the view header and the posts (the home page's signed-out welcome, routes/index/-welcome). */
+export function FeedPage({
+  path,
+  data,
+  search,
+  welcome,
+}: {
+  path: string;
+  data: FeedData & { asked: number };
+  search: FeedSearch;
+  welcome?: ReactNode;
+}) {
   useRouteHydrated();
   const feed = feedOf(path);
   const { sort, period } = resolveFeedSearch(search);
@@ -96,6 +107,7 @@ export function FeedPage({ path, data, search }: { path: string; data: FeedData 
     <>
       <main className="pb-page feed" data-feed={data.feed}>
         <FeedHeader path={path} feed={data.feed} search={search} />
+        {welcome}
         <FeedCards
           path={path}
           data={data}

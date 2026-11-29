@@ -63,6 +63,8 @@ import {
 import type { BrandPack } from '../brand/pack.ts';
 // The feed lane's sort and view menus and its row actions (feed-menus, feed-row-actions).
 import { History, LayoutList, Link2, Rows3, Sparkles, StretchHorizontal, Trophy } from 'lucide-react';
+// The signed-out welcome's reasons (web routes/index/-welcome).
+import { BookOpen, MessagesSquare, Sprout, Waypoints } from 'lucide-react';
 
 // Icons from Lucide, the set Mux UI draws its own with, imported by name so the bundle keeps
 // only these. Drawn as SVG rather than typed as characters: a glyph outside the Latin font
@@ -172,6 +174,12 @@ export const UserXIcon = icon(UserX);
 export const UserCheckIcon = icon(UserCheck);
 /** Mark all read. */
 export const CheckCheckIcon = icon(CheckCheck);
+// The signed-out welcome's reasons: talk in communities, one account on many servers, and starting a community
+// or reading along (web routes/index/-welcome).
+export const MessagesSquareIcon = icon(MessagesSquare);
+export const WaypointsIcon = icon(Waypoints);
+export const SproutIcon = icon(Sprout);
+export const BookOpenIcon = icon(BookOpen);
 
 /** A brand pack's mark (brand/pack.ts): its one path in currentColor, always hidden (the link around it is named). */
 export function MarkIcon({ mark, className }: { mark: BrandPack['mark']; className?: string }) {
