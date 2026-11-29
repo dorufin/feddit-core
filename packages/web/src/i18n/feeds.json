@@ -71,8 +71,7 @@
     "welcome.signUp": "Sign up with an invite",
     "welcome.paused": "Sign-up is paused for now. Already on the fediverse? Follow any community here from your own server by its address, such as {address}.",
     "welcome.paused.noExample": "Sign-up is paused for now. Already on the fediverse? Follow any community here from your own server by its address.",
-    "welcome.open": "Sign-up needs an invite code. Have an account? {signIn}.",
-    "welcome.hide": "Hide the welcome"
+    "welcome.open": "Sign-up needs an invite code. Have an account? {signIn}."
   },
   "de": {
     "sort.group": "Sortierung",
@@ -146,7 +145,6 @@
     "welcome.signUp": "Mit Einladung registrieren",
     "welcome.paused": "Die Registrierung ist gerade pausiert. Schon im Fediverse? Folge jeder Gemeinschaft hier von deinem eigenen Server aus über ihre Adresse, zum Beispiel {address}.",
     "welcome.paused.noExample": "Die Registrierung ist gerade pausiert. Schon im Fediverse? Folge jeder Gemeinschaft hier von deinem eigenen Server aus über ihre Adresse.",
-    "welcome.open": "Für die Registrierung brauchst du einen Einladungscode. Du hast schon ein Konto? {signIn}.",
-    "welcome.hide": "Begrüßung ausblenden"
+    "welcome.open": "Für die Registrierung brauchst du einen Einladungscode. Du hast schon ein Konto? {signIn}."
   }
 }

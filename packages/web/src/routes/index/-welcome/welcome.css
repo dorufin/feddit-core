@@ -1,23 +1,23 @@
 /* The signed-out welcome above the home feed (welcome.tsx): no box, it opens the column and a hairline parts it
-   from the posts. Its gaps space it, so its own text keeps no margin of its own. */
+   from the posts. A section gap spaces its blocks (the title and intro, the reasons, the ways in, the note); each
+   reason keeps its tile, label and sentence closer together. Its own text keeps no margin of its own. */
 @layer app {
   .welcome > *,
+  .welcome__intro > *,
   .welcome__reason > * {
     margin: 0;
   }
 
   .welcome {
     display: grid;
-    gap: var(--muxui-semantic-layout-group-gap);
-    padding-block: var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-inset-large);
-    margin-block-end: var(--muxui-semantic-layout-inset-small);
+    gap: var(--muxui-semantic-layout-section-gap);
+    padding-block: var(--muxui-semantic-layout-inset-large) var(--muxui-semantic-layout-content-gap);
+    margin-block-end: var(--muxui-semantic-layout-content-gap);
     border-block-end: 1px solid var(--muxui-semantic-border-subtle);
   }
 
-  .welcome__head {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
+  .welcome__intro {
+    display: grid;
     gap: var(--muxui-semantic-layout-group-gap);
   }
 
@@ -25,21 +25,16 @@
     text-wrap: balance;
   }
 
-  .welcome__hide {
-    flex: none;
-  }
-
   .welcome__lede {
     max-inline-size: 40rem;
     text-wrap: pretty;
   }
 
-  /* Three reasons side by side, each led by its icon in the link colour. */
+  /* Three reasons side by side, each led by its icon in a quiet square tile, in the link colour. */
   .welcome__reasons {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--muxui-semantic-layout-group-gap) var(--muxui-semantic-layout-content-gap);
-    margin-block-start: var(--muxui-semantic-layout-tight-gap);
+    gap: var(--muxui-semantic-layout-section-gap) var(--muxui-semantic-layout-content-gap);
     padding: 0;
     list-style: none;
   }
@@ -50,9 +45,19 @@
     gap: var(--muxui-semantic-layout-description-gap);
   }
 
+  .welcome__tile {
+    display: grid;
+    place-items: center;
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    margin-block-end: var(--muxui-semantic-layout-tight-gap);
+    border: 1px solid var(--muxui-semantic-border-faint);
+    border-radius: var(--muxui-semantic-control-radius);
+    background: var(--muxui-semantic-surface-subtle);
+  }
+
   .welcome__icon {
-    margin-block-end: var(--muxui-semantic-layout-micro-gap);
-    font-size: var(--muxui-semantic-typography-heading-s-font-size);
+    font-size: var(--muxui-semantic-typography-title-m-font-size);
     color: var(--muxui-semantic-content-link);
   }
 
@@ -60,10 +65,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--muxui-semantic-layout-tight-gap);
-    margin-block-start: var(--muxui-semantic-layout-tight-gap);
   }
 
-  /* A phone: the reasons keep their labels, centred under their icons, and drop their sentences, so the first
+  /* A phone: the reasons keep their labels, centred under smaller tiles, and drop their sentences, so the first
      post still starts in the first screen. */
   @container page (width < 40rem) {
     .welcome__reasons {
@@ -72,8 +76,16 @@
 
     .welcome__reason {
       justify-items: center;
-      gap: var(--muxui-semantic-layout-micro-gap);
       text-align: center;
+    }
+
+    .welcome__tile {
+      inline-size: 2rem;
+      block-size: 2rem;
+    }
+
+    .welcome__icon {
+      font-size: var(--muxui-semantic-typography-title-s-font-size);
     }
 
     .welcome__why {

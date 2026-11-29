@@ -1,9 +1,7 @@
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Handle } from '@feddit-core/ui/components/handle';
-import { IconButton } from '@feddit-core/ui/components/icon-button';
 import {
   BookOpenIcon,
-  CloseIcon,
   LogInIcon,
   MessagesSquareIcon,
   SproutIcon,
@@ -19,11 +17,10 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import type { MessageKey } from '../../../i18n/translate.ts';
 import { directoryPaths } from '../../../shell/paths.ts';
 import type { WelcomeData } from './load.ts';
-import { hidePath } from './state.ts';
 
 // The signed-out welcome above the home feed (B1, icons above): what the site is, three reasons, the ways in,
-// and the fediverse route. The server draws it and leaves it out once this browser hid it, so it works the same
-// without scripts. welcome.css lays it out; on a phone the reasons keep their labels and drop their sentences.
+// and the fediverse route. Every signed-out visit shows it (it cannot be hidden); the server draws it, so it works
+// the same without scripts. welcome.css lays it out; on a phone the reasons keep their labels and drop their sentences.
 
 const root = getRouteApi('__root__');
 
@@ -57,24 +54,20 @@ export function Welcome({ welcome }: { welcome: WelcomeData }) {
   const signInLabel = t('feeds', 'welcome.signIn');
   return (
     <section className="welcome" aria-labelledby={titleId}>
-      <div className="welcome__head">
+      <div className="welcome__intro">
         <Text as="h2" variant="title" size="sm" id={titleId} className="welcome__title">
           {text('welcome.title')}
         </Text>
-        {/* A real form, so Hide works without scripts: the server sets the cookie and sends the page back without it. */}
-        <form className="welcome__hide" method="post" action={hidePath}>
-          <IconButton type="submit" variant="ghost" size="sm" aria-label={t('feeds', 'welcome.hide')}>
-            <CloseIcon />
-          </IconButton>
-        </form>
+        <Text as="p" className="welcome__lede">
+          {text('welcome.lede')}
+        </Text>
       </div>
-      <Text as="p" className="welcome__lede">
-        {text('welcome.lede')}
-      </Text>
       <ul className="welcome__reasons">
         {reasons.map(({ key, Icon }) => (
           <li key={key} className="welcome__reason">
-            <Icon className="welcome__icon" />
+            <span className="welcome__tile">
+              <Icon className="welcome__icon" />
+            </span>
             <Text as="p" variant="label" size="sm">
               {text(`welcome.${key}.label`)}
             </Text>

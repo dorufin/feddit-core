@@ -15,10 +15,11 @@ export const Route = createFileRoute('/')({
   loader: {
     ...feed.loader,
     handler: async (context) => {
-      const posts = feed.loader.handler(context);
-      const root = await context.parentMatchPromise;
-      const welcome = root.loaderData?.session === null && !context.deps.cursor ? loadWelcome() : null;
-      return { ...(await posts), welcome: await welcome };
+      const [posts, welcome] = await Promise.all([
+        feed.loader.handler(context),
+        context.parentMatchPromise.then((root) => (root.loaderData?.session === null && !context.deps.cursor ? loadWelcome() : null)),
+      ]);
+      return { ...posts, welcome };
     },
   },
   head: (context) => {

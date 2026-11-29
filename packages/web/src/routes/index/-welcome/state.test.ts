@@ -1,6 +1,6 @@
 import type { CommunityListItem } from '@feddit-core/core/communities/read';
 import { describe, expect, test } from 'vitest';
-import { exampleAddress, hideWelcomeCookie, signUpState, thirdReason, welcomeHidden } from './state.ts';
+import { exampleAddress, signUpState, thirdReason } from './state.ts';
 
 const community = (name: string, subscribers: number, postingRestrictedToMods = false) =>
   ({ actor: { name }, subscribers, postingRestrictedToMods }) as CommunityListItem;
@@ -30,19 +30,6 @@ describe('exampleAddress', () => {
   test('none without an open local community', () => {
     expect(exampleAddress([], 'feddit.com')).toBeNull();
     expect(exampleAddress([community('news', 4, true)], 'feddit.com')).toBeNull();
-  });
-});
-
-describe('the hide cookie', () => {
-  test('one year on the whole site, Lax, Secure only on https', () => {
-    expect(hideWelcomeCookie(true)).toBe('feddit_core_welcome=1; Path=/; Max-Age=31536000; SameSite=Lax; Secure');
-    expect(hideWelcomeCookie(false)).toBe('feddit_core_welcome=1; Path=/; Max-Age=31536000; SameSite=Lax');
-  });
-  test('read back from a Cookie header among others, and nothing else counts', () => {
-    expect(welcomeHidden('feddit_core_prefs=x; feddit_core_welcome=1')).toBe(true);
-    expect(welcomeHidden('feddit_core_welcome=0')).toBe(false);
-    expect(welcomeHidden('xfeddit_core_welcome=1')).toBe(false);
-    expect(welcomeHidden(null)).toBe(false);
   });
 });
 

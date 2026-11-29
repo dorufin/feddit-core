@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { listLocalCommunities } from '../../packages/core/src/communities/read.ts';
 import { localHandles } from '../../packages/core/src/identity/handles.ts';
 import { closePools } from '../../packages/core/src/db/pools.ts';
@@ -13,8 +13,8 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // The signed-out welcome on the home page: a visitor on `/` sees it above the posts, with the ways in for sign-up
 // paused (switched off, or the account cap reached) and open; a signed-in person never does, nor does any other
-// feed; Hide is a real form that works without scripts and keeps it hidden. It saves registration.enabled and
-// registration.cap, which the sign-up specs read, so it is a serial spec and puts both back after.
+// feed. It cannot be hidden. It saves registration.enabled and registration.cap, which the sign-up specs read, so
+// it is a serial spec and puts both back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to set the registration settings (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -68,7 +68,9 @@ test('paused: the reasons, Browse communities and Sign in, and a real local comm
   await expect(section.getByRole('link', { name: 'Sign up with an invite' })).toHaveCount(0);
   // The icons are decorative.
   await expect(section.locator('svg:not([aria-hidden="true"])')).toHaveCount(0);
-  await expect(section.getByRole('button', { name: 'Hide the welcome' })).toBeVisible();
+  // Nothing hides it.
+  await expect(section.getByRole('button')).toHaveCount(0);
+  await expect(section.locator('form')).toHaveCount(0);
 
   expect(example).not.toBeNull();
   await expect(section.getByText('Sign-up is paused for now.', { exact: false })).toHaveText(
@@ -127,37 +129,6 @@ test('signed in, the home page never shows it', async ({ page }) => {
   await expect(page.locator('.welcome')).toHaveCount(0);
 });
 
-async function hideAndCheck(browser: Browser, javaScriptEnabled: boolean, baseURL: string | undefined) {
-  const context = await browser.newContext({ javaScriptEnabled, baseURL });
-  const page = await context.newPage();
-  await page.goto('/');
-  if (javaScriptEnabled) await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
-  await welcome(page).getByRole('button', { name: 'Hide the welcome' }).click();
-  await page.waitForURL('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Local');
-  await expect(welcome(page)).toHaveCount(0);
-  const cookie = (await context.cookies()).find(({ name }) => name === 'feddit_core_welcome');
-  expect(cookie).toMatchObject({ value: '1', path: '/', sameSite: 'Lax' });
-  // About a year.
-  expect((cookie?.expires ?? 0) - Date.now() / 1000).toBeGreaterThan(364 * 24 * 60 * 60);
-  // The page came back whole, with focus at its start: the next Tab reaches the skip link first.
-  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
-  await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Local');
-  await expect(welcome(page)).toHaveCount(0);
-  await context.close();
-}
-
-test('Hide without scripts: the form posts, the page comes back without it, and it stays hidden', async ({ browser, baseURL }) => {
-  await paused();
-  await hideAndCheck(browser, false, baseURL);
-});
-
-test('Hide with scripts: the same form and the same reload', async ({ browser, baseURL }) => {
-  await paused();
-  await hideAndCheck(browser, true, baseURL);
-});
-
 test('on a phone the reasons keep their labels and drop their sentences', async ({ page }) => {
   await paused();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -165,5 +136,4 @@ test('on a phone the reasons keep their labels and drop their sentences', async 
   const section = welcome(page);
   await expect(section.getByText('One account, many servers')).toBeVisible();
   await expect(section.getByText('From your account here, follow communities on other fediverse servers.')).toBeHidden();
-  await expect(section.getByRole('button', { name: 'Hide the welcome' })).toBeVisible();
 });
