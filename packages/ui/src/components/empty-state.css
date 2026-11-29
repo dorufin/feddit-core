@@ -8,6 +8,11 @@
     text-align: center;
   }
 
+  /* A readable line length for the title, the line under it and the row of actions. */
+  .pb-empty-state > * {
+    max-inline-size: 60ch;
+  }
+
   .pb-empty-state__action {
     display: flex;
     flex-wrap: wrap;
