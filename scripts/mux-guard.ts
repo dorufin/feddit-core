@@ -13,6 +13,8 @@
 // tests, fixtures and pure wrapper modules (a file whose only statements re-export @muxui/react).
 // packages/ui/src/styles.css, which imports Mux's own stylesheet, may hold only @import and @layer. A brand pack's
 // sheet (packages/ui/src/brand/<id>/pack.css) is checked by its own rule, css-brand-pack (see packViolations).
+// Surfaces, colours and component states are Mux's: css-mux-colour-token fails any sheet that sets a Mux colour
+// token, except a pack's reference colours (its ramps) on :root (see muxColourTokens).
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -48,6 +50,7 @@ export const cssRules = [
   'css-import',
   'css-mux-stylesheet',
   'css-brand-pack',
+  'css-mux-colour-token',
 ] as const;
 export const rules = [...scriptRules, ...cssRules] as const;
 export type Rule = (typeof rules)[number];
@@ -334,6 +337,7 @@ function styleProblems(node: ts.Expression): string[] {
       (token) => token.startsWith('--muxui-') && !muxTokens().has(token),
     );
     if (made) return [`${name}: ${made} is not a Mux UI token`];
+    if (muxColourTokens().has(name)) return [`${name} is a Mux UI colour token, which only Mux UI sets`];
     // Setting a Mux token inline is theming, so only to another Mux token, written out: `'var(--muxui-...)'`.
     if (name.startsWith('--muxui-'))
       return ts.isStringLiteralLike(value) && /^var\(\s*--muxui-[\w-]+\s*\)$/.test(value.text.trim())
@@ -1059,12 +1063,59 @@ export function muxDefaults(tarball = muxTarball): Map<string, string> {
   );
 }
 
+const colourFunction = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/i;
+
+/** Whether a whole value is one colour: a literal, a colour function, a named colour, or a var() of a colour (or with one as fallback). */
+function oneColour(value: string, colours: ReadonlySet<string>): boolean {
+  const parts = topLevelParts(value.trim());
+  if (parts.length !== 1) return false;
+  const bare = parts[0]!;
+  const read = /^var\(\s*(--[\w-]+)\s*(?:,([\s\S]*))?\)$/i.exec(bare);
+  if (read) return colours.has(read[1]!) || (read[2] !== undefined && oneColour(read[2], colours));
+  return (
+    /^#[0-9a-f]{3,8}$/i.test(bare) ||
+    /^(transparent|currentcolor)$/i.test(bare) ||
+    namedColours.has(bare.toLowerCase()) ||
+    (colourFunction.test(bare) && bare.endsWith(')'))
+  );
+}
+
+let muxColourCache: Set<string> | undefined;
+
+/**
+ * Mux UI's colour tokens: every token one of whose definitions in Mux's stylesheet is one colour, directly or
+ * through other colour tokens (so `--muxui-semantic-focus-neutral-ring`, which reads a neutral step, counts).
+ * Mux ships no token types, so this is read from the values. A composite value that embeds a colour, such as a
+ * shadow, is not one colour and does not count.
+ */
+export function muxColourTokens(tarball = muxTarball): Set<string> {
+  if (muxColourCache && tarball === muxTarball) return muxColourCache;
+  const css = tarFile(readFileSync(tarball), 'package/generated/styles.css') ?? '';
+  const values = new Map<string, string[]>();
+  for (const [, name, value] of css.matchAll(/(--muxui-[\w-]+)\s*:\s*([^;}]+)/g)) values.set(name!, [...(values.get(name!) ?? []), value!]);
+  const colours = new Set<string>();
+  // Until a pass adds none: a token may read a colour token Mux defines further down.
+  for (let size = -1; size !== colours.size;) {
+    size = colours.size;
+    for (const [name, written] of values) if (written.some((value) => oneColour(value, colours))) colours.add(name);
+  }
+  if (tarball === muxTarball) muxColourCache = colours;
+  return colours;
+}
+
 /**
  * What a stylesheet is checked against: tokens.css's pure aliases and the brand properties packs set, every name
  * Mux, tokens.css and the packs define, Mux's own tokens alone (`mux`), which tell a real Mux token from a
- * --muxui-* name the app made up, and (for pack sheets) Mux's reference token `defaults`.
+ * --muxui-* name the app made up, Mux's `colours` (which no sheet sets but a pack's reference colours), and (for
+ * pack sheets) Mux's reference token `defaults`.
  */
-export type CssContext = { aliases: ReadonlySet<string>; defined: Names; mux: Names; defaults?: ReadonlyMap<string, string> };
+export type CssContext = {
+  aliases: ReadonlySet<string>;
+  defined: Names;
+  mux: Names;
+  colours?: Names;
+  defaults?: ReadonlyMap<string, string>;
+};
 
 /**
  * Whether a custom property's value is built from tokens: var()s of Mux tokens or `aliases` with nothing
@@ -1267,6 +1318,7 @@ export function scanCss(
       add(line, 'css-infinite', text, where);
     if (important) add(line, 'css-important', text, where);
     if (/^(backdrop-)?filter$/.test(property) && /\bblur\(/i.test(value)) add(line, 'css-blur', text, where);
+    if (context.colours?.has(property)) add(line, 'css-mux-colour-token', `${text} (a Mux UI colour token: Mux UI sets it)`, where);
     if (made(property)) add(line, 'css-unknown-token', `${property} is not a Mux UI token, in ${text}`, where);
     else if (
       property.startsWith('--') &&
@@ -1332,6 +1384,9 @@ function packViolations(file: string, css: string, items: CssItem[], context: Cs
     const { line, property, value, text, anchor } = declaration;
     const why = packProblem(declaration, context);
     if (why) add(line, 'css-brand-pack', `${text} (${why})`, anchor);
+    // A pack's colours are its ramps: reference colours on :root. Every other colour token is Mux UI's to set.
+    if (context.colours?.has(property) && !(property.startsWith('--muxui-reference-color-') && anchor.join(' > ') === '@layer app > :root'))
+      add(line, 'css-mux-colour-token', `${text} (a Mux UI colour token: a pack sets only reference colours)`, anchor);
     if (property.startsWith('--muxui-') && !context.mux.has(property))
       add(line, 'css-unknown-token', `${property} is not a Mux UI token, in ${text}`, anchor);
     for (const match of value.matchAll(/var\(\s*(--[\w-]+)/g)) {
@@ -1504,6 +1559,7 @@ export function scanRepository() {
     aliases: new Set([...pureAliases(tokensCss), ...brandProperties]),
     defined: new Set([...muxTokens(), ...definedProperties(tokensCss), ...brandProperties]),
     mux: muxTokens(),
+    colours: muxColourTokens(),
     defaults: muxDefaults(),
   };
   const layout = { comments: 0, used: 0 };
