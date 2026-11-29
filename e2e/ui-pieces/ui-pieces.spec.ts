@@ -39,7 +39,7 @@ const pages = () => [
   { name: 'bot', path: `/u/${seed.bot.handle}`, pieces: ['.pb-badge', '.pb-facts'] },
   // A search that matches nothing on page 2: segment tabs, the empty state and a pager with Previous.
   { name: 'directory', path: '/communities?q=zzqq-no-such-community&page=2', pieces: ['.pb-link-tabs', '.pb-empty-state', '.pb-pager'] },
-  { name: 'sign-in-refused', path: '/auth/sign-in?error=credentials.invalid', pieces: ['.pb-alert'] },
+  { name: 'sign-in-refused', path: '/auth/sign-in?error=credentials.invalid', pieces: ['.muxui-banner[data-muxui-placement="inline"]'] },
 ];
 
 async function open(browser: Browser, path: string, width: number, scheme: 'light' | 'dark', options: { forcedColors?: 'active' } = {}) {

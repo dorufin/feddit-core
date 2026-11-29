@@ -6,6 +6,8 @@ import {
   ChevronDown as LucideChevronDown,
   ChevronLeft as LucideChevronLeft,
   ChevronRight as LucideChevronRight,
+  CircleAlert,
+  CircleCheck,
   CircleHelp,
   ClipboardList,
   Code,
@@ -125,6 +127,10 @@ export const CircleHelpIcon = icon(CircleHelp);
 /** A row's own actions (a sidebar row's options). */
 export const EllipsisIcon = icon(Ellipsis);
 export const CheckIcon = icon(Check);
+
+// Notice's tone icons (notice.tsx); its warning icon is AlertIcon.
+export const CircleAlertIcon = icon(CircleAlert);
+export const CircleCheckIcon = icon(CircleCheck);
 
 // The Markdown editor's formatting toolbar (composer/markdown-editor.tsx); its links reuse LinkIcon.
 export const BoldIcon = icon(Bold);
