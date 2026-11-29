@@ -91,13 +91,14 @@ describe('rewriteSubstrateImports', () => {
 });
 
 // The vendored files pass every check. Candidate c1 adds four to overlays.js (the Tooltip's content scope:
-// SCOPE_ATTRIBUTES, readContentScope, useContentScope, CONTENT_SCOPE_STYLE), none exported.
+// SCOPE_ATTRIBUTES, readContentScope, useContentScope, CONTENT_SCOPE_STYLE), none exported. Candidate c9 adds one
+// more, Dialog's bottom sheet check (normalizeDialogPresentation), not exported and read only by Dialog.
 describe('the vendored Mux UI files', () => {
   const generated = join(import.meta.dirname, '../../ui/node_modules/@muxui/react/generated');
   test('substrate.js splits into 81 wrappers', () => expect(splitSubstrate(join(generated, 'substrate.js')).wrappers.size).toBe(81));
-  test('overlays.js splits into 52 declarations, 9 of them exported', () => {
+  test('overlays.js splits into 53 declarations, 9 of them exported', () => {
     const { declarations } = splitDeclarations(join(generated, 'overlays.js'));
-    expect(declarations.size).toBe(52);
+    expect(declarations.size).toBe(53);
     expect([...declarations.values()].filter(({ exported }) => exported)).toHaveLength(9);
   });
 });
