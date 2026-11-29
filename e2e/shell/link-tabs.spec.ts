@@ -5,7 +5,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // LinkTabs (links, for pages) draw what a Mux Tabs bar (buttons, for panels) draws: the gallery
 // shows one of each, in both variants. Mux's hydrated Tabs paint the selected mark and the hover
 // fill on moving layers; LinkTabs have no script, so Mux's own pre-hydration rules paint the mark
-// on the tab, and hover is a plain fill on the tab.
+// on the tab, and hover is a plain fill on the tab, under a label in the default text colour.
 test.beforeEach(({ request }) => skipWithoutKit(request));
 
 const looks = [
@@ -89,12 +89,23 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await ring(links.nth(1)), `${variant}: a focused unselected tab`).toEqual(muxRing);
       expect(muxRing, `${variant}: focus draws a ring`).not.toEqual(['none', 'none']);
 
+      // Hovered, an unselected tab's label takes Mux's default text colour (link-tabs.css), so it reads on the hover fill.
       await links.nth(1).hover();
       await settle(page);
       expect(await links.nth(1).evaluate((element) => getComputedStyle(element).backgroundColor), `${variant}: hover fills`).not.toBe(
         'rgba(0, 0, 0, 0)',
       );
-      expect((await look(links.nth(1))).color, `${variant}: hover keeps the tab colour`).toBe((await look(tabs.nth(2))).color);
+      const contentDefault = await links.nth(1).evaluate((element) => {
+        const probe = element.appendChild(document.createElement('span'));
+        probe.style.color = 'var(--muxui-semantic-content-default)';
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      });
+      expect((await look(links.nth(1))).color, `${variant}: hover takes the default text colour`).toBe(contentDefault);
+      expect((await paintOf(links.nth(1))).contrast, `${variant}: the hovered label reads at 4.5:1 on the fill`).toBeGreaterThanOrEqual(
+        4.5,
+      );
       await page.locator('body').click({ position: { x: 1, y: 1 } });
     }
   });
