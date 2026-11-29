@@ -26,15 +26,14 @@ test('the bar and its controls are in the server HTML, and work once the page hy
   try {
     await page.goto('/', { waitUntil: 'commit' });
     const side = page.getByRole('complementary', { name: 'Sidebar' });
-    const toggle = side.getByRole('switch', { name: 'Dark mode' });
-    const drawn = side.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
-    await expect(drawn).toBeVisible();
+    const toggle = side.getByRole('button', { name: 'Dark mode' });
+    await expect(toggle).toBeVisible();
     expect(await page.locator('html').getAttribute('data-shell-hydrated')).toBeNull();
 
     release();
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
-    await drawn.click();
-    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   } finally {
     release();
   }

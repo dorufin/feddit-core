@@ -30,6 +30,7 @@ import {
   ListOrdered,
   Lock,
   MessageSquare,
+  Moon,
   LogIn,
   MapPin,
   Menu,
@@ -44,6 +45,7 @@ import {
   ShieldCheck,
   SquarePen,
   Strikethrough,
+  Sun,
   Text,
   TextQuote,
   UserPlus,
@@ -127,6 +129,9 @@ export const CircleHelpIcon = icon(CircleHelp);
 /** A row's own actions (a sidebar row's options). */
 export const EllipsisIcon = icon(Ellipsis);
 export const CheckIcon = icon(Check);
+/** A visitor's light and dark switch (shell/theme-toggle.tsx): the scheme shown, light or dark. */
+export const SunIcon = icon(Sun);
+export const MoonIcon = icon(Moon);
 
 // Notice's tone icons (notice.tsx); its warning icon is AlertIcon.
 export const CircleAlertIcon = icon(CircleAlert);

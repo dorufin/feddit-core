@@ -158,7 +158,7 @@ test("signed in, the bottom bar's fifth is You, the inbox tab says how many are 
   expect((await size(account)).height).toBeGreaterThanOrEqual(44);
   await expect(drawer(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
   // A signed-in person's Appearance is on the Account settings tab, which Settings opens: no dark mode switch here.
-  await expect(drawer(page).getByRole('switch', { name: 'Dark mode' })).toHaveCount(0);
+  await expect(drawer(page).getByRole('button', { name: 'Dark mode' })).toHaveCount(0);
 });
 
 test('a drawer link moves focus into the new page, Back then shows in the top bar, and Back with the drawer open closes it', async ({

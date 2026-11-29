@@ -443,11 +443,25 @@
   }
 
   /* A visitor's light and dark switch (theme-toggle.tsx) at the sidebar's foot, below the rail's site menu
-     when folded, and at the phone drawer's foot. Mux draws its moon --size wide and its sun's rays 1.2 times
-     that: at 1rem they read at the nav icons' size. Its centre sits on the nav icons' column: a row's
+     when folded, and at the phone drawer's foot: its glyph is a nav icon, and it hovers and shows focus as
+     the rail's site menu does (.pb-side__site). Its centre sits on the nav icons' column: a row's
      inline padding and half its 1.25rem icon, past the foot's padding, which follows the list's through the fold. */
   .pb-theme {
-    --size: 1rem;
+    border-radius: var(--muxui-semantic-shape-navigation-radius);
+  }
+
+  .pb-theme:hover {
+    background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
+  }
+
+  .pb-theme:hover .muxui-sidebar__nav-icon {
+    color: var(--muxui-semantic-content-default);
+  }
+
+  .pb-theme:focus-visible {
+    outline: 2px solid var(--muxui-semantic-focus-ring);
+    outline-offset: 2px;
+    box-shadow: none;
   }
 
   :is(.pb-side__theme, .pb-app__drawer-foot) > .pb-theme {

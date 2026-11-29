@@ -6,9 +6,8 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // the chosen density and scheme survive a reload and are in the server's HTML, so nothing flashes.
 test.beforeEach(({ request }) => skipWithoutKit(request));
 
-/** A visitor's dark mode switch at the sidebar's foot, as drawn: the label around Mux's visually hidden input. */
-const darkModeSwitch = (page: Page) =>
-  page.getByRole('complementary', { name: 'Sidebar' }).locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
+/** A visitor's dark mode switch at the sidebar's foot: a toggle button, pressed when dark. */
+const darkModeSwitch = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' }).getByRole('button', { name: 'Dark mode' });
 
 test('the same post lays out differently in Card, Classic and Compact', async ({ page }) => {
   await gotoHydrated(page, '/kit');
@@ -120,17 +119,18 @@ test('a page with scripts off still shows the stored density and scheme', async 
 test("a visitor's dark mode switch changes the scheme, and it is stored", async ({ page, context }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await gotoHydrated(page, '/kit');
-  const toggle = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('switch', { name: 'Dark mode' });
-  await expect(toggle).not.toBeChecked();
-  await darkModeSwitch(page).click();
-  await expect(toggle).toBeChecked();
+  const toggle = darkModeSwitch(page);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');
   // Mux UI's own dark surface, not #000.
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgb(0, 0, 0)');
   await expect.poll(async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value).toContain('scheme=dark');
 
-  await darkModeSwitch(page).click();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'light');
   await expect.poll(async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value).toContain('scheme=light');
 });

@@ -14,10 +14,13 @@ test.use({ viewport: { width: 1280, height: 800 } });
 /** A visitor has the dark mode switch at the sidebar's foot; a signed-in viewer has Appearance on the Account settings tab. */
 async function choose(page: Page, scheme: 'Light' | 'Dark') {
   const side = page.getByRole('complementary', { name: 'Sidebar' });
-  const toggle = side.getByRole('switch', { name: 'Dark mode' });
+  const toggle = side.getByRole('button', { name: 'Dark mode' });
   if (await toggle.count()) {
-    const drawn = side.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
-    if ((await toggle.isChecked()) !== (scheme === 'Dark')) await drawn.click();
+    if ((await toggle.getAttribute('aria-pressed')) !== String(scheme === 'Dark')) {
+      await toggle.click();
+      // Off the switch, so its icon is measured at rest rather than hovered.
+      await page.mouse.move(900, 700);
+    }
   } else {
     const back = page.url();
     await gotoHydrated(page, '/settings/account');
@@ -72,9 +75,10 @@ for (const scheme of ['Light', 'Dark'] as const) {
         'header Sign up': top.getByRole('link', { name: 'Sign up' }),
         'sidebar dark mode switch': page
           .getByRole('complementary', { name: 'Sidebar' })
-          .locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) }),
+          .getByRole('button', { name: 'Dark mode' })
+          .locator('svg'),
       },
-      // The switch is drawn, not written: a control's 3:1 (non-text).
+      // The switch's sun or moon is an icon, not text: a control's 3:1 (non-text).
       { 'sidebar icon': 3, 'sidebar dark mode switch': 3 },
     );
 
