@@ -25,9 +25,9 @@ test('the bar and its controls are in the server HTML, and work once the page hy
   const release = await holdScripts(page);
   try {
     await page.goto('/', { waitUntil: 'commit' });
-    const banner = page.getByRole('banner');
-    const toggle = banner.getByRole('switch', { name: 'Dark mode' });
-    const drawn = banner.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
+    const side = page.getByRole('complementary', { name: 'Sidebar' });
+    const toggle = side.getByRole('switch', { name: 'Dark mode' });
+    const drawn = side.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
     await expect(drawn).toBeVisible();
     expect(await page.locator('html').getAttribute('data-shell-hydrated')).toBeNull();
 
@@ -50,6 +50,8 @@ test('with scripts off, the page reads and the sidebar links are plain links', a
     for (const name of ['Local', 'All', 'Popular', 'Privacy']) await expect(feeds.getByRole('link', { name, exact: true })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Find a community' })).toHaveAttribute('href', '/communities');
+    // The dark mode switch needs scripts: its foot is not drawn, so it leaves no gap.
+    await expect(side.locator('.pb-side__theme')).toBeHidden();
     // The fold needs scripts: its button is not drawn, and the sidebar stays open.
     await expect(page.getByRole('button', { name: 'Sidebar', exact: true })).toBeHidden();
     await feeds.getByRole('link', { name: 'Local', exact: true }).click();

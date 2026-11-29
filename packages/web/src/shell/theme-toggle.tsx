@@ -21,7 +21,8 @@ const useOsDark = () =>
   );
 
 /**
- * A visitor's light and dark switch: Mux UI's sun and moon ColorModeToggle, controlled by the display
+ * A visitor's light and dark switch, at the foot of the desktop sidebar, open or folded, and of the phone
+ * drawer (shell.tsx), its icon at the nav icons' size (shell.css): Mux UI's sun and moon ColorModeToggle, controlled by the display
  * cookie (usePrefs), which stays the one source of the scheme. It shows the scheme in effect: for a
  * stored 'system', the operating system's, which the server cannot know, so the server and the
  * hydrating render show light and the browser settles it after. A press stores light or dark.

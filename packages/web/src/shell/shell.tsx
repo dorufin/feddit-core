@@ -163,7 +163,7 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
  *
  * With scripts off (`@media (scripting: none)`, shell.css) the menu, the popovers, the fold and the
  * drawer cannot open: the account's button becomes a link to the account list under the page
- * (AccountLinks), the light and dark switch and the edge toggle are hidden, and on phones the drawer's button gives way
+ * (AccountLinks), the light and dark switch (with its foot in the sidebar) and the edge toggle are hidden, and on phones the drawer's button gives way
  * to the sidebar itself, laid out under the page. A browser that does not know the media feature gets
  * the scripted layout.
  */
@@ -211,6 +211,12 @@ export function Shell({ children }: { children: ReactNode }) {
             />
             <Sidebar.Root className="pb-side" aria-label={t('shell', 'sidebar.label')}>
               <Navigation session={session} shell={shell} pathname={pathname} foldable />
+              {/* A visitor's light and dark switch, at the foot open or folded; a signed-in person chooses on Account settings. */}
+              {!session && (
+                <Sidebar.Footer className="pb-side__theme">
+                  <ThemeToggle />
+                </Sidebar.Footer>
+              )}
             </Sidebar.Root>
           </div>
           <div className="pb-app__page">

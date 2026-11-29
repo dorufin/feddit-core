@@ -289,7 +289,7 @@
      neutral-10 (neutral-14 dark) with a neutral-20 edge. Mux reads a hook for each colour but declares
      neither, so the guard knows them as no token: the colours are set on the parts. */
   .pb-side,
-  .pb-side > .pb-side__foot {
+  .pb-side > :is(.pb-side__foot, .pb-side__theme) {
     background: var(--muxui-semantic-surface-background);
   }
 
@@ -440,6 +440,27 @@
           visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
       }
     }
+  }
+
+  /* A visitor's light and dark switch (theme-toggle.tsx) at the sidebar's foot, below the rail's site menu
+     when folded, and at the phone drawer's foot. Mux draws its moon --size wide and its sun's rays 1.2 times
+     that: at 1rem they read at the nav icons' size. Its centre sits on the nav icons' column: a row's
+     inline padding and half its 1.25rem icon, past the foot's padding, which follows the list's through the fold. */
+  .pb-theme {
+    --size: 1rem;
+  }
+
+  :is(.pb-side__theme, .pb-app__drawer-foot) > .pb-theme {
+    margin-inline-start: calc(var(--muxui-semantic-layout-inset-small) + 0.625rem - var(--muxui-control-size-md) / 2); /* layout */
+  }
+
+  .pb-side > .pb-side__theme {
+    display: flex;
+  }
+
+  /* In the rail the site menu's foot above already holds them apart. */
+  .pb-side[data-muxui-collapsed] > .pb-side__theme {
+    padding-block-start: 0;
   }
 
   /* Folded, the rail's list starts below the round toggle on the edge, so no row passes under it. */
@@ -788,9 +809,10 @@
   }
 
   @media (scripting: none) {
-    /* The light and dark switch and the fold need scripts. */
+    /* The light and dark switch (with its foot in the sidebar) and the fold need scripts. */
     .pb-account__trigger:not(.pb-account__no-script),
     .pb-theme,
+    .pb-side > .pb-side__theme,
     .pb-app__fold {
       display: none;
     }

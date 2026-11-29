@@ -11,11 +11,12 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // (Commons). Text needs 4.5:1 (WCAG AA), the nav icons 3:1 (non-text).
 test.use({ viewport: { width: 1280, height: 800 } });
 
-/** A visitor has the dark mode switch in the header; a signed-in viewer has Appearance on the Account settings tab. */
+/** A visitor has the dark mode switch at the sidebar's foot; a signed-in viewer has Appearance on the Account settings tab. */
 async function choose(page: Page, scheme: 'Light' | 'Dark') {
-  const toggle = page.getByRole('banner').getByRole('switch', { name: 'Dark mode' });
+  const side = page.getByRole('complementary', { name: 'Sidebar' });
+  const toggle = side.getByRole('switch', { name: 'Dark mode' });
   if (await toggle.count()) {
-    const drawn = page.getByRole('banner').locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
+    const drawn = side.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
     if ((await toggle.isChecked()) !== (scheme === 'Dark')) await drawn.click();
   } else {
     const back = page.url();
@@ -69,10 +70,12 @@ for (const scheme of ['Light', 'Dark'] as const) {
         'header finder': top.getByRole('link', { name: 'Find a community' }),
         'header Sign in': top.getByRole('link', { name: 'Sign in' }),
         'header Sign up': top.getByRole('link', { name: 'Sign up' }),
-        'header dark mode switch': top.locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) }),
+        'sidebar dark mode switch': page
+          .getByRole('complementary', { name: 'Sidebar' })
+          .locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) }),
       },
       // The switch is drawn, not written: a control's 3:1 (non-text).
-      { 'sidebar icon': 3, 'header dark mode switch': 3 },
+      { 'sidebar icon': 3, 'sidebar dark mode switch': 3 },
     );
 
     test.skip(Boolean(process.env.BASE_URL), 'the signed-in half needs the lane database for its seed (DATABASE_URL)');

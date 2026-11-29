@@ -138,6 +138,8 @@ test("folded with scripts off, the rail keeps the site's pages, since its foot m
     await expect(side).toHaveAttribute('data-muxui-collapsed', '');
     await expect(side.getByRole('link', { name: 'Privacy' })).toBeVisible();
     await expect(side.locator('.pb-side__foot')).toBeHidden();
+    // Nor the dark mode switch's foot, which needs scripts too.
+    await expect(side.locator('.pb-side__theme')).toBeHidden();
   });
 });
 

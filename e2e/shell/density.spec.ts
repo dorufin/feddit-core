@@ -6,8 +6,9 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // the chosen density and scheme survive a reload and are in the server's HTML, so nothing flashes.
 test.beforeEach(({ request }) => skipWithoutKit(request));
 
-/** A visitor's dark mode switch in the header, as drawn: the label around Mux's visually hidden input. */
-const darkModeSwitch = (page: Page) => page.getByRole('banner').locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
+/** A visitor's dark mode switch at the sidebar's foot, as drawn: the label around Mux's visually hidden input. */
+const darkModeSwitch = (page: Page) =>
+  page.getByRole('complementary', { name: 'Sidebar' }).locator('label', { has: page.getByRole('switch', { name: 'Dark mode' }) });
 
 test('the same post lays out differently in Card, Classic and Compact', async ({ page }) => {
   await gotoHydrated(page, '/kit');
@@ -119,7 +120,7 @@ test('a page with scripts off still shows the stored density and scheme', async 
 test("a visitor's dark mode switch changes the scheme, and it is stored", async ({ page, context }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await gotoHydrated(page, '/kit');
-  const toggle = page.getByRole('banner').getByRole('switch', { name: 'Dark mode' });
+  const toggle = page.getByRole('complementary', { name: 'Sidebar' }).getByRole('switch', { name: 'Dark mode' });
   await expect(toggle).not.toBeChecked();
   await darkModeSwitch(page).click();
   await expect(toggle).toBeChecked();
