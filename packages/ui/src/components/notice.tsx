@@ -27,7 +27,7 @@ const icons: Record<NoticeTone, ComponentType> = {
   danger: CircleAlertIcon,
 };
 
-/** A page notice: Mux UI's inline Banner, a tinted block inside the content beside what it is about. */
+/** A page notice: Mux UI's inline Banner, an outlined block in its tone inside the content beside what it is about. */
 export function Notice({ tone = 'neutral', role, title, children, action, ...rest }: NoticeProps) {
   const Icon = icons[tone];
   return (
