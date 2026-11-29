@@ -89,7 +89,7 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await ring(links.nth(1)), `${variant}: a focused unselected tab`).toEqual(muxRing);
       expect(muxRing, `${variant}: focus draws a ring`).not.toEqual(['none', 'none']);
 
-      // Hovered, an unselected tab's label takes Mux's default text colour (link-tabs.css), so it reads on the hover fill.
+      // Hovered, an unselected tab's label takes Mux's default text colour (Mux paints it on a link too), so it reads on the hover fill.
       await links.nth(1).hover();
       await settle(page);
       expect(await links.nth(1).evaluate((element) => getComputedStyle(element).backgroundColor), `${variant}: hover fills`).not.toBe(
@@ -207,6 +207,36 @@ const paintOf = async (tab: Locator, under?: Locator) =>
     },
     under ? await under.elementHandle() : null,
   );
+
+// Pressed, an unselected tab's label keeps Mux's default text colour (Mux Tabs paint it on a link too), so it reads on
+// the pressed fill. Releasing the press clicks the link, so each variant opens the kit afresh.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`a pressed unselected LinkTab keeps the default text colour (${scheme})`, async ({ browser, baseURL }) => {
+    const page = await kit(browser, baseURL!, scheme);
+    for (const variant of variants) {
+      const tab = linksOf(page, variant).nth(1);
+      await page.mouse.move(0, 0);
+      await tab.hover();
+      await page.mouse.down();
+      await settle(page);
+      const contentDefault = await tab.evaluate((element) => {
+        const probe = element.appendChild(document.createElement('span'));
+        probe.style.color = 'var(--muxui-semantic-content-default)';
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      });
+      expect(await tab.evaluate((element) => getComputedStyle(element).color), `${variant}: pressed takes the default text colour`).toBe(
+        contentDefault,
+      );
+      expect((await paintOf(tab)).contrast, `${variant}: the pressed label reads at 4.5:1 on the fill`).toBeGreaterThanOrEqual(4.5);
+      await page.mouse.up();
+      await page.waitForURL(/\/kit\?tab=/);
+      await gotoHydrated(page, '/kit');
+    }
+    await page.context().close();
+  });
+}
 
 // Keyboard focus rings every tab, the current one too, and the ring does not wait for scripts: with
 // scripts on Mux marks a focused link itself, with scripts off (or a router link) only :focus-visible does.
