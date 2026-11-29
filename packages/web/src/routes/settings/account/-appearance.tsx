@@ -10,7 +10,7 @@ import { SettingsSection } from './-nav.tsx';
  * Appearance on the Account tab, above Delete account: System, Light or Dark as one Mux ToggleButtonGroup. Controlled,
  * so the gallery can show it without changing its own scheme (each sample with its own `id`). It needs scripts: the tab passes `disabled`
  * until hydration, and with scripts off the whole section is not shown (settings.css). A visitor has the
- * header's light and dark switch (shell/theme-toggle.tsx) instead.
+ * light and dark switch at the foot of the sidebar (shell/theme-toggle.tsx) instead.
  */
 export function AppearanceChoice({
   id = 'appearance',
