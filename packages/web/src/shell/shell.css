@@ -77,17 +77,6 @@
     display: none;
   }
 
-  /* The frame's focus ring: Mux's ring colour is brand step 60, under 3:1 on the dark page with some
-     brand packs (2.60:1 under feddit's). The action colour stays the brand and keeps 3:1 against the
-     page in both schemes, with a pack or without. The drawer is a portal, outside the frame. */
-  .pb-top,
-  .pb-app__side,
-  .pb-frame-vh,
-  .pb-app__tabs,
-  .muxui-sidebar__mobile-overlay {
-    --muxui-semantic-focus-ring: var(--muxui-semantic-action-background);
-  }
-
   .pb-skip {
     position: absolute;
     inset-block-start: -100px;
