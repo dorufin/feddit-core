@@ -6,6 +6,7 @@ import { defaultBanner, type SiteBanner } from '../../packages/schema/src/banner
 import type { SiteBrand, SiteWidth } from '../../packages/schema/src/site-settings.ts';
 import type { Admin } from '../auth/support.ts';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
+import { seedReports } from '../reports/support.ts';
 import { colours } from '../support/contrast.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { seedAdm, signInAdmin } from './support.ts';
@@ -27,6 +28,8 @@ test.beforeAll(async ({ browser }) => {
   await seedSetting('site.banner', defaultBanner);
   await seedSetting('site.width', 'default');
   ({ admin, member } = seedAdm('e2e') as { admin: Admin; member: { name: string; password: string } });
+  // Open reports, so the admin queue lists their communities in its rail, as the width test measures it beside one.
+  seedReports();
   page = await (await browser.newContext()).newPage();
   await signInAdmin(page, admin);
 });
@@ -312,12 +315,16 @@ test('with scripts off the banner shows with its message and link, its script-on
   await context.close();
 });
 
-/** The frame's width on `path` at a window width, signed in as the admin, the sidebar folded to its rail. */
-async function frame(browser: Browser, path: string, width: number, selector = '#pb-main') {
+/**
+ * The width of `selector` (the frame) on `path` at a window width, signed in as the admin, the sidebar folded to
+ * its rail. With `rail`, the page must draw a rail beside its centre column.
+ */
+async function frame(browser: Browser, path: string, width: number, { selector = '#pb-main', rail = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, storageState: await page.context().storageState() });
   await context.addCookies([{ name: 'feddit_core_side', value: 'rail', url: new URL(page.url()).origin }]);
   const view = await context.newPage();
   await gotoHydrated(view, path);
+  if (rail) await expect(view.locator('#pb-main > .pb-rail'), `${path} draws a rail`).toBeVisible();
   const measured = Math.round((await view.locator(selector).first().boundingBox())!.width);
   await context.close();
   return measured;
@@ -343,9 +350,9 @@ test("each width saved through the form is the frame's preset, and a staff table
     if (width !== 'default')
       expect(last).toEqual({ public: false, changes: { 'site.width': { before: expect.anything(), after: width } } });
     // The queue and the feed both have a rail at 1440 with the sidebar folded.
-    staff[width] = await frame(browser, '/admin/reports', 1440);
-    feed[width] = await frame(browser, '/', 1440);
-    composer[width] = await frame(browser, '/submit', 1440, '.cmp--page');
+    staff[width] = await frame(browser, '/admin/reports', 1440, { rail: true });
+    feed[width] = await frame(browser, '/', 1440, { rail: true });
+    composer[width] = await frame(browser, '/submit', 1440, { selector: '.cmp--page' });
   }
   expect(staff).toEqual(feed);
   expect(new Set(Object.values(staff)).size).toBe(3);
