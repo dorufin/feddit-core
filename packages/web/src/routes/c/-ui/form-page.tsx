@@ -18,14 +18,17 @@ export function FormPage({ data, error, back }: { data: FormData; error: string 
       <CommunityForm key={data.handle ?? 'new'} handle={data.handle} initial={data.initial} uploadsOff={data.uploadsOff} error={error} />
     );
   const reason = data.status === 'refused' ? data.reason : 'target.not_found';
+  // Two-factor is the one reason the viewer can fix in a minute, so it links to where they turn it on.
+  const action =
+    reason === 'auth.two_factor_required' ? (
+      <Link href="/settings/security">{t('communities', 'form.security')}</Link>
+    ) : back !== undefined ? (
+      <Link href={communityPath({ handle: back })}>{t('communities', 'form.back')}</Link>
+    ) : undefined;
   return (
     <main className="cm-form cm-refused" data-state="refused">
       <PageHeader title={t('communities', 'form.refused')} />
-      <Notice
-        tone="danger"
-        role="alert"
-        action={back !== undefined ? <Link href={communityPath({ handle: back })}>{t('communities', 'form.back')}</Link> : undefined}
-      >
+      <Notice tone="danger" role="alert" action={action}>
         {t('communities', errorKey(reason))}
       </Notice>
     </main>

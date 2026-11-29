@@ -26,7 +26,8 @@ import { adminPending } from '../-pending.tsx';
 import { AccessNotice, AreaField, SectionTitle } from './-ui.tsx';
 
 // /admin/settings (R2 pick admin-tabs, its Site tab): identity, the operator's details that fill
-// the legal pages, the registration cap and the federation settings in one form, then the site banner
+// the legal pages, the registration cap, whether members create communities and the federation
+// settings in one form, then the site banner
 // and the layout width, each its own form (-banner-width.tsx), then one kill switch per row with its own
 // POST (an emergency needs no form edit). The switches sit below the
 // form because a form cannot hold another and Mux's fields take no `form` attribute. Plain
@@ -190,6 +191,14 @@ function Settings() {
             <Input.Description>{t('admin', 'settings.cap.used', { count: accounts, cap: values['registration.cap'] })}</Input.Description>
             {invalid === 'registration.cap' && <Input.Error>{t('admin', 'settings.invalid')}</Input.Error>}
           </Input.Root>
+          <Checkbox
+            {...field('communities.member_create')}
+            value="on"
+            defaultChecked={values['communities.member_create']}
+            description={t('admin', 'settings.memberCreate.hint')}
+          >
+            {t('admin', 'settings.memberCreate')}
+          </Checkbox>
         </section>
         <section className="adm-section" aria-labelledby="settings-federation">
           <SectionTitle id="settings-federation">{t('admin', 'settings.federation')}</SectionTitle>

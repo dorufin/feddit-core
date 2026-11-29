@@ -15,7 +15,7 @@ const lines = (value: string) =>
 /** A browser sends a newline as CRLF; the contract counts and stores LF. */
 const text = (value: string | undefined) => (value ?? '').replaceAll('\r\n', '\n');
 
-/** The Save form: identity, operator, cap and the federation fields. A checkbox that is off is not in the form. */
+/** The Save form: identity, operator, the registration fields and the federation fields. A checkbox that is off is not in the form. */
 export function savePatch(form: Record<string, string>): SettingsPatch {
   const cap = form['registration.cap'] ?? '';
   return {
@@ -27,6 +27,7 @@ export function savePatch(form: Record<string, string>): SettingsPatch {
     'contact.email': text(form['contact.email']),
     // NaN for anything but digits, which the contract refuses.
     'registration.cap': /^\d{1,9}$/.test(cap) ? Number(cap) : NaN,
+    'communities.member_create': form['communities.member_create'] === 'on',
     'remote_nsfw.accepted': form['remote_nsfw.accepted'] === 'on',
     'modlog.trusted_instances': lines(form['modlog.trusted_instances'] ?? ''),
   };

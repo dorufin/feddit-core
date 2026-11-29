@@ -175,7 +175,7 @@ export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryDat
               items={nsfwModes.map((nsfw) => ({ to: href({ nsfw }), label: t('directory', nsfwKey[nsfw]), active: query.nsfw === nsfw }))}
             />
           )}
-          {data.admin && (
+          {data.offerCreate && (
             <Link href={newCommunityPath} className="dir-new">
               {t('directory', 'directory.new')}
             </Link>

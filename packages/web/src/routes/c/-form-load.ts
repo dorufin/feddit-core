@@ -1,4 +1,5 @@
 import { authorize } from '@feddit-core/core/authz/authorize';
+import { communityCreateAccess } from '@feddit-core/core/communities/create';
 import { findCommunityId, readCommunity } from '@feddit-core/core/communities/read';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { createServerFn } from '@tanstack/react-start';
@@ -22,11 +23,12 @@ const refused = (reason: string): FormData => {
   return { status: 'refused', reason };
 };
 
-/** /c/new: a site admin with two-factor on (the session's admin role). */
+/** /c/new: a site admin with two-factor on, or a member core lets create (communityCreateAccess). */
 export const loadNewCommunity = createServerFn({ method: 'GET' }).handler(async (): Promise<FormData> => {
   const session = await pageSession();
   if (!session) return { status: 'signed-out' };
-  if (session.view.siteRole !== 'admin') return refused('auth.admin_required');
+  const access = await communityCreateAccess(principalOf(session.view));
+  if (!access.ok) return refused(access.reason);
   return { status: 'ok', handle: null, initial: emptyValues, uploadsOff: !(await readSetting('uploads.enabled')) };
 });
 
