@@ -2,7 +2,7 @@ import { createSign, createVerify } from 'node:crypto';
 import type { Principal } from '@feddit-core/schema/authz';
 import type { RefusalReason } from '@feddit-core/schema/refusal';
 import { and, eq, sql } from 'drizzle-orm';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { newRsaKeyPair } from '../actor-keys.ts';
 import { authorize } from '../authz/authorize.ts';
 import { db } from '../db/read.ts';
@@ -22,6 +22,12 @@ import { Refused } from '../tx/refused.ts';
 import { communityCreateAccess, createCommunity, createCommunityAs } from './create.ts';
 import { MEMBER_COMMUNITY_CAP, MEMBER_CREATE_RATE, membersCanCreateCommunities } from './member-create.ts';
 import { communityRules } from './tables.ts';
+
+// The real key generator, counted, so a test can tell whether a create got as far as a key.
+vi.mock('../actor-keys.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../actor-keys.ts')>();
+  return { ...actual, newRsaKeyPair: vi.fn(actual.newRsaKeyPair) };
+});
 
 beforeEach(truncateAll);
 
@@ -426,14 +432,17 @@ describe('community.create by members', () => {
       expect(await outboxEvents()).toEqual([]);
     });
 
-    test('a site ban that commits while the create waits its turn is seen by the write', async () => {
-      const { member, tess, session } = await members(true);
-      const grant = await grantFor('community.create', tess, { name: 'late', sessionId: session });
+    /**
+     * Starts the create of `late` while holding the creator's turn (createCommunity's advisory
+     * lock), runs `meanwhile` once the create waits before its recheck, then lets it go, and
+     * returns 'created' or the error it ended with.
+     */
+    async function createWhileWaiting(w: Awaited<ReturnType<typeof members>>, meanwhile: () => Promise<unknown>) {
+      const grant = await grantFor('community.create', w.tess, { name: 'late', sessionId: w.session });
       const keys = await keyPair();
       let outcome: Promise<unknown> | undefined;
       await writer().transaction(async (tx) => {
-        // Hold the creator's turn (createCommunity's advisory lock), so the create waits before its recheck.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`feddit-core.community_create:${member.id}`}, 0))`);
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`feddit-core.community_create:${w.member.id}`}, 0))`);
         outcome = createCommunity(grant, { fields: {}, keys }).then(
           () => 'created',
           (error: unknown) => error,
@@ -446,10 +455,31 @@ describe('community.create by members', () => {
           if (tries > 200) throw new Error('the create never waited for its turn');
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
-        await writer().insert(siteBans).values({ actorId: member.id, source: 'local' });
+        await meanwhile();
       });
-      expect(await outcome).toEqual(new Refused('community.create', 'auth.site_banned'));
+      return outcome;
+    }
+
+    test('a site ban that commits while the create waits its turn is seen by the write', async () => {
+      const w = await members(true);
+      const outcome = await createWhileWaiting(w, () => writer().insert(siteBans).values({ actorId: w.member.id, source: 'local' }));
+      expect(outcome).toEqual(new Refused('community.create', 'auth.site_banned'));
       expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'late'))).toEqual([]);
+    });
+
+    test('a session that expires while the create waits its turn is refused at the write', async () => {
+      const w = await members(true);
+      // The session runs out after the create's transaction began, before its recheck reads it.
+      const outcome = await createWhileWaiting(w, async () => {
+        await writer()
+          .update(authSession)
+          .set({ expiresAt: sql`clock_timestamp()` })
+          .where(eq(authSession.id, w.session));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      expect(outcome).toEqual(new Refused('community.create', 'auth.two_factor_sign_in_required'));
+      expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'late'))).toEqual([]);
+      expect(await db().select({ id: modlog.id }).from(modlog)).toEqual([]);
     });
   });
 
@@ -550,7 +580,15 @@ describe('community.create by members', () => {
       await writer()
         .insert(throttles)
         .values({ scope: 'community-create', key: `id:${member.id}`, windowStart: new Date(), count: 10 });
+      const keysMade = vi.mocked(newRsaKeyPair);
+      keysMade.mockClear();
       expect(await createCommunityAs(tess, { name: 'garden' }, session)).toEqual({ ok: false, reason: 'community.attempts_limited' });
+      // A claim of admin the database does not back spends no attempt and is refused before a key too.
+      expect(await createCommunityAs(person(member.id, 'admin'), { name: 'garden' }, session)).toEqual({
+        ok: false,
+        reason: 'auth.admin_required',
+      });
+      expect(keysMade).not.toHaveBeenCalled();
       expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.name, 'garden'))).toEqual([]);
       expect(await outboxEvents()).toEqual([]);
       expect(await communityCreateAccess(tess, session)).toEqual({ ok: true });
@@ -560,6 +598,7 @@ describe('community.create by members', () => {
         .set({ windowStart: new Date(Date.now() - 3_601_000) })
         .where(eq(throttles.scope, 'community-create'));
       await created(tess, { name: 'garden' }, session);
+      expect(keysMade).toHaveBeenCalledOnce();
     });
 
     test('a site admin spends none', async () => {

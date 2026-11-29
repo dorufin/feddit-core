@@ -12,6 +12,8 @@ import { sessionTwoFactor } from './tables.ts';
 /**
  * Whether the session passed two-factor (itself, or the session it replaced). With `userId`,
  * also that it is that user's own session and has not expired. Reads through `q` plain.
+ * Expiry is judged by clock_timestamp(), not now(): inside a transaction now() is when it began,
+ * so a session that ran out while a write waited for a lock (communities/create.ts) would pass.
  */
 export async function sessionPassedTwoFactor(
   sessionId: Uuid,
@@ -24,7 +26,7 @@ export async function sessionPassedTwoFactor(
     .where(
       and(
         eq(sessionTwoFactor.sessionId, sessionId),
-        userId === undefined ? undefined : and(eq(authSession.userId, userId), gt(authSession.expiresAt, sql`now()`)),
+        userId === undefined ? undefined : and(eq(authSession.userId, userId), gt(authSession.expiresAt, sql`clock_timestamp()`)),
       ),
     );
   return row !== undefined;
