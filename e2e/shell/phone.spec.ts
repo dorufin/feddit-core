@@ -33,6 +33,20 @@ test('tapping the brand on the home page does not open the drawer', async ({ pag
   await expect(opener(page)).toHaveAttribute('aria-expanded', 'false');
 });
 
+test("the drawer's close row starts with the brand, a link home beside the close button, no taller than the button", async ({ page }) => {
+  await gotoHydrated(page, '/local');
+  await opener(page).tap();
+  const brand = drawer(page).locator('.pb-drawer-brand');
+  await expect(brand).toHaveAttribute('href', '/');
+  const [mark, close] = [
+    (await brand.boundingBox())!,
+    (await drawer(page).getByRole('button', { name: 'Close navigation' }).boundingBox())!,
+  ];
+  expect(Math.abs(mark.y + mark.height / 2 - (close.y + close.height / 2))).toBeLessThan(1);
+  expect(mark.x + mark.width).toBeLessThanOrEqual(close.x);
+  expect(Math.round(mark.height)).toBeLessThanOrEqual(Math.round(close.height));
+});
+
 test('the top bar and the bottom bar are named navigations of 44px targets, the header is gone, and axe passes', async ({ page }) => {
   await gotoHydrated(page, '/');
   // The desktop header gives way: the top bar is the page's own bar, not a second banner.

@@ -74,7 +74,11 @@ function useTapAgainForTop() {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
-      if (!(link instanceof HTMLAnchorElement) || !link.closest('.pb-side, .pb-nav, .pb-tabbar, .pb-brand, .pb-bar-brand')) return;
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        !link.closest('.pb-side, .pb-nav, .pb-tabbar, .pb-brand, .pb-bar-brand, .pb-drawer-brand')
+      )
+        return;
       if (link.origin !== location.origin || pageOf(link) !== pageOf(location)) return;
       event.preventDefault();
       window.scrollTo({ top: 0 });
@@ -107,7 +111,8 @@ const accountIcons: Record<string, ComponentType<IconProps>> = {
 };
 
 /**
- * The phone drawer (Mux's Sidebar.MobileTrigger): the sidebar's navigation, then the account's pages
+ * The phone drawer (Mux's Sidebar.MobileTrigger): the site's brand beside Mux's close button (shell.css
+ * sets it on the close row), the sidebar's navigation, then the account's pages
  * (or Sign in and Sign up for a visitor), with Sign out (or a visitor's light and dark switch) at its foot. It stays until the
  * bottom bar's You page holds the account and the site's pages. Keyed by the page, so a navigation (a
  * link tap in the drawer, Back or Forward) closes it.
@@ -131,6 +136,7 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
   );
   return (
     <Sidebar.MobileTrigger key={pathname}>
+      <Brand siteName={shell.siteName} pack={brandPack(shell.brand)} className="pb-drawer-brand" />
       <Navigation session={session} shell={shell} pathname={pathname} extra={account} />
       <div className="pb-app__drawer-foot">
         {/* A signed-in person chooses the scheme under Appearance on the Account settings tab. */}

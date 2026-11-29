@@ -134,7 +134,8 @@
 
   /* The site name shrinks to what the header leaves; its Text (truncate) ends it in an ellipsis. */
   .pb-brand,
-  .pb-bar-brand {
+  .pb-bar-brand,
+  .pb-drawer-brand {
     min-inline-size: 0;
     color: var(--muxui-semantic-content-strong);
   }
@@ -611,6 +612,37 @@
     inline-size: 1.5rem;
     block-size: 1.5rem;
     font-size: var(--muxui-semantic-typography-badge-size);
+  }
+
+  /* The drawer's header: the brand at the start of Mux's close row, the X at its end. Mux puts the row
+     first in its dialog and the drawer's children after it, so a grid on the dialog sets the brand beside
+     the row; the navigation takes the rest and scrolls in it, and the foot stays at the bottom. The
+     dialog is a portal, outside .pb-app: only this drawer holds the brand. */
+  .muxui-sidebar__mobile-dialog:has(> .pb-drawer-brand) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .muxui-sidebar__mobile-dialog:has(> .pb-drawer-brand) > * {
+    grid-column: 1 / -1;
+  }
+
+  .muxui-sidebar__mobile-dialog > .muxui-sidebar__mobile-close-row:has(~ .pb-drawer-brand) {
+    grid-area: 1 / 2;
+  }
+
+  /* A 44px target, as tall as the close button, so the row keeps its height. */
+  .muxui-sidebar__mobile-dialog > .pb-drawer-brand {
+    display: inline-flex;
+    grid-area: 1 / 1;
+    align-items: center;
+    align-self: center;
+    justify-self: start;
+    /* In line with the navigation's rows; a margin, so the focus ring hugs the brand. */
+    margin-inline-start: var(--muxui-semantic-layout-inset-large);
+    max-inline-size: calc(100% - var(--muxui-semantic-layout-inset-large));
+    min-block-size: var(--pb-touch);
   }
 
   .pb-app__drawer-foot {
