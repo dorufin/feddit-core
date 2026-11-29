@@ -2,10 +2,12 @@ import { directoryHref, directorySorts, nsfwModes, scopes, type DirectoryQuery }
 import type { DirectoryRow } from '@feddit-core/core/directory/read';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { CommunityList, CommunityViewControl, type CommunityListItem, type CommunityView } from '@feddit-core/ui/components/community-list';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle, handleHost } from '@feddit-core/ui/components/handle';
+import { LogInIcon } from '@feddit-core/ui/components/icons';
 import { JoinButton } from '@feddit-core/ui/components/join-button';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
@@ -312,9 +314,16 @@ function Action({
   const { t } = useTranslate();
   if (!signedIn)
     return (
-      <Link href={`/auth/sign-in?redirect=${encodeURIComponent(next)}`} className="dir-signin" aria-describedby={linkId}>
+      <ButtonLink
+        href={`/auth/sign-in?redirect=${encodeURIComponent(next)}`}
+        variant="neutral"
+        size="sm"
+        className="dir-signin"
+        aria-describedby={linkId}
+      >
+        <LogInIcon />
         {t('directory', 'directory.row.signIn')}
-      </Link>
+      </ButtonLink>
     );
   const state = row.follow === 'accepted' ? 'joined' : row.follow === 'pending' ? 'pending' : 'none';
   const join = (
