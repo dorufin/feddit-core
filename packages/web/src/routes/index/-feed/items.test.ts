@@ -75,3 +75,13 @@ test("the author's avatar is resolved for the person, its own address left out, 
   expect(item.authorInitial).toBe('É');
   expect(feedItem(post({}), proxy)).toMatchObject({ authorAvatarSrc: null, authorInitial: 'A' });
 });
+
+test('only the avatar is asked for with the avatar mark; the thumbnail never is', () => {
+  const asked: [string | null, unknown, unknown][] = [];
+  const image = (url: string | null, content: unknown, options?: unknown) => (asked.push([url, content, options]), proxy(url));
+  feedItem(post({ thumbnailUrl: 'https://images.example.test/t.jpg', authorIconUrl: 'https://lemmy.test/pictrs/image/a.png' }), image);
+  expect(asked).toEqual([
+    ['https://images.example.test/t.jpg', { kind: 'post', id: post({}).id, apId: post({}).apId }, undefined],
+    ['https://lemmy.test/pictrs/image/a.png', { kind: 'actor', id: person.id, apId: person.apId }, { avatar: true }],
+  ]);
+});

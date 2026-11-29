@@ -1,10 +1,10 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { db } from '../db/read.ts';
 import { media } from '../db/tables/media.ts';
 import { outbox } from '../db/tables/outbox.ts';
-import { createSafeFetch, type SafeResponse } from '../net/fetch.ts';
+import { BlockedDestinationError, createSafeFetch, FetchTimeoutError, type SafeResponse } from '../net/fetch.ts';
 import { bytes } from './__fixtures__/images.ts';
 import { fetchProxiedImage, proxyLimits } from './proxy.ts';
 import { createSlots } from './slots.ts';
@@ -169,4 +169,116 @@ test('a request aborted while it waits leaves the queue, takes no slot and start
   expect(started()).toBe(2);
   expect(await fetchProxiedImage('https://img.test/d', { fetch, slots, signal: AbortSignal.abort() })).toMatchObject({ status: 503 });
   expect(started()).toBe(2);
+});
+
+describe('a URL with the avatar mark', () => {
+  const big = (size: number) => Buffer.concat([bytes('png'), Buffer.alloc(size - bytes('png').length)]);
+
+  test('asks for the small copy of a known address form, and serves it', async () => {
+    const host = await remote((path) => ({ type: 'image/webp', body: path.includes('thumbnail') ? bytes('webpLossy') : big(1024 * 1024) }));
+    const result = await fetchProxiedImage(host.url('/pictrs/image/a.png'), { fetch: host.fetch, avatar: true });
+    expect(result).toEqual({ ok: true, type: 'image/webp', body: expect.any(Uint8Array) });
+    expect(seen.map((request) => request.url)).toEqual(['/pictrs/image/a.png?format=webp&thumbnail=96']);
+  });
+
+  test('asks for the original once when the remote host answers the small copy with 400, 404 or a 5xx', async () => {
+    for (const status of [400, 404, 500, 503]) {
+      seen.length = 0;
+      const host = await remote((path) => (path.includes('?') ? { status, body: 'no' } : { type: 'image/png', body: bytes('png') }));
+      expect(await fetchProxiedImage(host.url('/pictrs/image/a.png'), { fetch: host.fetch, avatar: true }), String(status)).toMatchObject({
+        ok: true,
+        type: 'image/png',
+      });
+      expect(seen.map((request) => request.url)).toEqual(['/pictrs/image/a.png?format=webp&thumbnail=96', '/pictrs/image/a.png']);
+    }
+    // Both failing is one 502, after two requests.
+    seen.length = 0;
+    const down = await remote(() => ({ status: 502, body: 'down' }));
+    expect(await fetchProxiedImage(down.url('/api/v4/image/a.png'), { fetch: down.fetch, avatar: true })).toMatchObject({ status: 502 });
+    expect(seen.map((request) => request.url)).toEqual(['/api/v4/image/a.png?max_size=96', '/api/v4/image/a.png']);
+  });
+
+  test('takes both attempts within the one slot it was given', async () => {
+    const slots = createSlots(1, 0);
+    const host = await remote((path) => (path.includes('?') ? { status: 404, body: 'no' } : { type: 'image/png', body: bytes('png') }));
+    expect(await fetchProxiedImage(host.url('/pictrs/image/a.png'), { fetch: host.fetch, slots, avatar: true })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  test('any other failure of the small copy is final: another status, too large, not a picture, a timeout, a refused address', async () => {
+    const answers = [
+      [{ status: 403, body: 'no' }, 502],
+      [{ type: 'image/png', body: big(proxyLimits.avatarBytes + 1) }, 413],
+      [{ type: 'image/png', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }, 415],
+    ] as const;
+    for (const [answer, status] of answers) {
+      seen.length = 0;
+      const host = await remote((path) => (path.includes('?') ? answer : { type: 'image/png', body: bytes('png') }));
+      expect(await fetchProxiedImage(host.url('/pictrs/image/a.png'), { fetch: host.fetch, avatar: true })).toMatchObject({
+        ok: false,
+        status,
+      });
+      expect(seen).toHaveLength(1);
+    }
+    for (const [error, status] of [
+      [new FetchTimeoutError('late'), 504],
+      [new BlockedDestinationError('private'), 403],
+      [new Error('a redirect to a host whose media is not allowed'), 502],
+    ] as const) {
+      const asked: string[] = [];
+      const fetch = async (url: string): Promise<SafeResponse> => {
+        asked.push(url);
+        throw error;
+      };
+      expect(await fetchProxiedImage('https://lemmy.test/pictrs/image/a.png', { fetch, avatar: true })).toMatchObject({ status });
+      expect(asked).toEqual(['https://lemmy.test/pictrs/image/a.png?format=webp&thumbnail=96']);
+    }
+  });
+
+  test('is held to 256 KiB, read no further, whether the host sent the small copy, ignored the size or the address has no small form', async () => {
+    expect(proxyLimits.avatarBytes).toBe(262_144);
+    // A host that ignores the size request answers with the original.
+    const ignoring = await remote(() => ({ type: 'image/png', body: big(2 * 1024 * 1024) }));
+    expect(await fetchProxiedImage(ignoring.url('/pictrs/image/a.png'), { fetch: ignoring.fetch, avatar: true })).toEqual({
+      ok: false,
+      status: 413,
+      why: 'too_large',
+    });
+    for (const [size, ok] of [
+      [proxyLimits.avatarBytes, true],
+      [proxyLimits.avatarBytes + 1, false],
+    ] as const) {
+      const host = await remote(() => ({ type: 'image/png', body: big(size) }));
+      const result = await fetchProxiedImage(host.url('/static/media/a.png'), { fetch: host.fetch, avatar: true });
+      expect(result, String(size)).toMatchObject({ ok });
+      if (result.ok) expect(result.body).toHaveLength(size);
+    }
+    // The client is asked to stop at the cap, so no more than that is ever held.
+    const limits: number[] = [];
+    const fetch = async (url: string, init: { maxBytes: number }): Promise<SafeResponse> => {
+      limits.push(init.maxBytes);
+      return { status: 404, headers: new Headers(), body: new Uint8Array(), url };
+    };
+    await fetchProxiedImage('https://lemmy.test/pictrs/image/a.png', { fetch, avatar: true });
+    expect(limits).toEqual([proxyLimits.avatarBytes, proxyLimits.avatarBytes]);
+  });
+
+  test('shares one deadline between the small copy and the original', async () => {
+    const timeouts: number[] = [];
+    const fetch = async (url: string, init: { timeoutMs: number }): Promise<SafeResponse> => {
+      timeouts.push(init.timeoutMs);
+      await new Promise((done) => setTimeout(done, 30));
+      return { status: 500, headers: new Headers(), body: new Uint8Array(), url };
+    };
+    await fetchProxiedImage('https://lemmy.test/pictrs/image/a.png', { fetch, avatar: true });
+    expect(timeouts[0]).toBe(proxyLimits.timeoutMs);
+    expect(timeouts[1]).toBeLessThanOrEqual(proxyLimits.timeoutMs - 25);
+  });
+
+  test('without the mark nothing changes: the address as it is, and the 10 MiB limit', async () => {
+    const host = await remote(() => ({ type: 'image/png', body: big(1024 * 1024) }));
+    expect(await fetchProxiedImage(host.url('/pictrs/image/a.png'), { fetch: host.fetch })).toMatchObject({ ok: true });
+    expect(seen.map((request) => request.url)).toEqual(['/pictrs/image/a.png']);
+  });
 });

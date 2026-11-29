@@ -2,7 +2,7 @@ import type { ActorRef, PostView } from '@feddit-core/schema/views';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { PostCard } from './post-card.tsx';
-import { PostRow, type Density, type PostRowLabels } from './post-row.tsx';
+import { avatarFailed, PostRow, recordFailedAvatar, subscribeFailedAvatars, type Density, type PostRowLabels } from './post-row.tsx';
 
 const actor = (name: string, kind: 'Person' | 'Group'): ActorRef => ({
   id: `00000000-0000-7000-9000-00000000000${kind === 'Group' ? 1 : 2}`,
@@ -248,4 +248,20 @@ test('without a picture the avatar shows the initial and loads nothing', () => {
 test('on a community own page the row leads with the avatar', () => {
   const { meta } = authorOf('compact', null, { hideCommunity: true });
   expect(meta).toMatch(/^<span class="pb-post__by"><a [^>]*pb-post__author[^>]*><span aria-hidden="true" class="muxui-avatar/);
+});
+
+test('a failed avatar address is kept for the page for ten minutes, and rows are told', () => {
+  const src = `/media/proxy/signed/failed-${Math.random()}`;
+  const told: number[] = [];
+  const stop = subscribeFailedAvatars(() => told.push(1));
+  expect(avatarFailed(src)).toBe(false);
+  recordFailedAvatar(src, 1_000);
+  expect([avatarFailed(src, 1_000), avatarFailed(src, 1_000 + 599_999), avatarFailed(src, 1_000 + 600_000)]).toEqual([true, true, false]);
+  expect(avatarFailed('/media/proxy/signed/other', 1_000)).toBe(false);
+  expect(told).toHaveLength(1);
+  stop();
+  recordFailedAvatar(src);
+  expect(told).toHaveLength(1);
+  // The server never records one, so a page is always drawn with its pictures.
+  expect(authorOf('classic', src).link).toMatch(/<img [^>]*src="\/media\/proxy\/signed\/failed-/);
 });

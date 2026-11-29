@@ -1,5 +1,6 @@
 import { BlockedDestinationError, FetchTimeoutError, safeFetch, type SafeFetchInit, type SafeResponse } from '../net/fetch.ts';
 import { createSlots, type Slots } from './slots.ts';
+import { smallRendition } from './small.ts';
 import { sniffRaster, type RasterType } from './sniff.ts';
 
 // The fetch behind the remote-media proxy route: one image, held in memory for the length of
@@ -9,6 +10,8 @@ import { sniffRaster, type RasterType } from './sniff.ts';
 export const proxyLimits = {
   /** A phone photo posted to a Lemmy instance is the usual large one; pict-rs keeps uploads at or under 10 MB. */
   bytes: 10 * 1024 * 1024,
+  /** A small avatar (proxy-url.ts, the avatar mark): a 96px copy is a few KiB, and an original this large shows the initial instead. */
+  avatarBytes: 256 * 1024,
   redirects: 3,
   timeoutMs: 15_000,
   /**
@@ -31,6 +34,7 @@ export type ProxyResult =
       why: 'blocked' | 'too_large' | 'not_a_raster_image' | 'upstream' | 'timeout' | 'busy';
     };
 
+type Refusal = Extract<ProxyResult, { ok: false }>;
 type Fetcher = (url: string, init: SafeFetchInit) => Promise<SafeResponse>;
 
 /**
@@ -41,38 +45,69 @@ type Fetcher = (url: string, init: SafeFetchInit) => Promise<SafeResponse>;
  * refused with 503 beyond that, or when `signal` (the viewer's request) aborts while it waits;
  * a fetch already running is not cancelled, it ends within `timeoutMs`. `fetch` is safeFetch
  * unless a test brings a stub.
+ *
+ * `avatar` (a URL signed with the avatar mark) asks for the small copy first when the address
+ * has a known form (small.ts), and for the original once if the remote host answers that with
+ * 400, 404 or a 5xx; any other failure is final. Both attempts share one slot and one
+ * `timeoutMs`, and each is cut at `avatarBytes` (413 beyond it).
  */
 export async function fetchProxiedImage(
   url: string,
-  { fetch = safeFetch, slots = upstream, signal }: { fetch?: Fetcher; slots?: Slots; signal?: AbortSignal } = {},
+  {
+    fetch = safeFetch,
+    slots = upstream,
+    signal,
+    avatar = false,
+  }: { fetch?: Fetcher; slots?: Slots; signal?: AbortSignal; avatar?: boolean } = {},
 ): Promise<ProxyResult> {
   const release = await slots.acquire(signal);
   if (!release) return { ok: false, status: 503, why: 'busy' };
   try {
-    return await fetchImage(url, fetch);
+    if (!avatar) return (await fetchImage(url, fetch, proxyLimits.bytes, proxyLimits.timeoutMs)).result;
+    const deadline = Date.now() + proxyLimits.timeoutMs;
+    const small = smallRendition(url);
+    if (small) {
+      const first = await fetchImage(small, fetch, proxyLimits.avatarBytes, proxyLimits.timeoutMs);
+      if (!first.fallBack) return first.result;
+    }
+    return (await fetchImage(url, fetch, proxyLimits.avatarBytes, Math.max(1, deadline - Date.now()))).result;
   } finally {
     release();
   }
 }
 
-async function fetchImage(url: string, fetch: Fetcher): Promise<ProxyResult> {
+/** Remote answers to a small copy that the original may not share: a size the host refuses, a copy it cannot find or make. */
+const fallsBack = (status: number) => status === 400 || status === 404 || status >= 500;
+
+/** One fetch, and whether its failure was the remote host's answer that the original is worth asking for instead. */
+async function fetchImage(
+  url: string,
+  fetch: Fetcher,
+  maxBytes: number,
+  timeoutMs: number,
+): Promise<{ result: ProxyResult; fallBack: boolean }> {
+  const fail = (status: Refusal['status'], why: Refusal['why'], fallBack = false) => ({
+    result: { ok: false as const, status, why },
+    fallBack,
+  });
   let response: SafeResponse;
   try {
     response = await fetch(url, {
       schemes: ['https:', 'http:'],
       maxRedirects: proxyLimits.redirects,
-      maxBytes: proxyLimits.bytes,
-      timeoutMs: proxyLimits.timeoutMs,
+      maxBytes,
+      timeoutMs,
       headers: { accept: 'image/avif,image/webp,image/*', 'user-agent': 'feddit-core-media-proxy/1' },
     });
   } catch (error) {
-    if (error instanceof BlockedDestinationError) return { ok: false, status: 403, why: 'blocked' };
-    if (error instanceof FetchTimeoutError) return { ok: false, status: 504, why: 'timeout' };
-    return { ok: false, status: 502, why: 'upstream' };
+    // Refused by this instance's own checks, timed out or unreachable: never retried.
+    if (error instanceof BlockedDestinationError) return fail(403, 'blocked');
+    if (error instanceof FetchTimeoutError) return fail(504, 'timeout');
+    return fail(502, 'upstream');
   }
-  if (response.status !== 200) return { ok: false, status: 502, why: 'upstream' };
-  if (response.truncated) return { ok: false, status: 413, why: 'too_large' };
+  if (response.status !== 200) return fail(502, 'upstream', fallsBack(response.status));
+  if (response.truncated) return fail(413, 'too_large');
   const type = sniffRaster(response.body);
-  if (!type) return { ok: false, status: 415, why: 'not_a_raster_image' };
-  return { ok: true, type, body: response.body };
+  if (!type) return fail(415, 'not_a_raster_image');
+  return { result: { ok: true, type, body: response.body }, fallBack: false };
 }

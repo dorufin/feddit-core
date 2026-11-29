@@ -1,5 +1,6 @@
 import { isImageContentType } from '@feddit-core/core/media/image-src';
 import type { ImageContent } from '@feddit-core/core/media/image-src';
+import type { ProxyOptions } from '@feddit-core/core/media/proxy-url';
 import type { PostView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
@@ -25,15 +26,20 @@ function originOf(url: string): string | null {
  * the page. An image post's `url` is the picture itself and is cut to its origin: the card still
  * marks the post as an image and prints the host it already prints for any link, and the
  * remote path and query stay on the server. The initial is worked out here, on the server, from
- * the name the profile page uses (avatar-initial.ts says why not in the browser).
+ * the name the profile page uses (avatar-initial.ts says why not in the browser). The avatar is
+ * asked for with the avatar mark, so the proxy serves a small copy or refuses a large picture
+ * (the row then shows the initial); the thumbnail never is.
  */
-export function feedItem(post: PostView, image: (url: string | null, content: ImageContent) => string | null): FeedItem {
+export function feedItem(
+  post: PostView,
+  image: (url: string | null, content: ImageContent, options?: ProxyOptions) => string | null,
+): FeedItem {
   const isImage = isImageContentType(post.urlContentType);
   const { author } = post;
   return {
     post: { ...post, thumbnailUrl: null, authorIconUrl: null, url: isImage && post.url ? originOf(post.url) : post.url },
     thumbnailSrc: image(post.thumbnailUrl ?? (isImage ? post.url : null), { kind: 'post', id: post.id, apId: post.apId }),
-    authorAvatarSrc: image(post.authorIconUrl, { kind: 'actor', id: author.id, apId: author.apId }),
+    authorAvatarSrc: image(post.authorIconUrl, { kind: 'actor', id: author.id, apId: author.apId }, { avatar: true }),
     authorInitial: avatarInitial(neutraliseBidi(author.displayName || author.name, ''), '?'),
   };
 }

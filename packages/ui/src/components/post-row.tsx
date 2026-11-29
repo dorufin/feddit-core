@@ -1,5 +1,5 @@
 import type { PostView } from '@feddit-core/schema/views';
-import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { useId, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { Avatar } from './avatar.tsx';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
@@ -109,6 +109,31 @@ function domainOf(url: string): string | null {
   }
 }
 
+/**
+ * Avatar addresses that failed to load on this page, and when. The rows of one person share one
+ * address: once a row's picture fails (the proxy refuses a large one), the others show the initial
+ * without asking again, for as long as the proxy lets a browser keep that refusal. Not every
+ * browser reuses a refused image for the next one that scrolls into view. Filled in the browser only.
+ */
+const FAILED_AVATAR_MS = 10 * 60_000;
+const failedAvatars = new Map<string, number>();
+const avatarListeners = new Set<() => void>();
+
+export function recordFailedAvatar(src: string, now = Date.now()) {
+  failedAvatars.set(src, now);
+  for (const listener of avatarListeners) listener();
+}
+
+export function avatarFailed(src: string, now = Date.now()): boolean {
+  const at = failedAvatars.get(src);
+  return at !== undefined && now - at < FAILED_AVATAR_MS;
+}
+
+export function subscribeFailedAvatars(listener: () => void) {
+  avatarListeners.add(listener);
+  return () => void avatarListeners.delete(listener);
+}
+
 /** A press on a row's own space, not on a control or a link, and not the end of a text selection. */
 const rowPress = (event: MouseEvent<HTMLElement>) =>
   !event.defaultPrevented &&
@@ -146,6 +171,11 @@ export function PostRow({
 }: PostRowProps) {
   const [ownRevealed, setOwnRevealed] = useState(cover.revealed ?? false);
   const hydrated = useHydrated();
+  const avatarGone = useSyncExternalStore(
+    subscribeFailedAvatars,
+    () => authorAvatarSrc !== null && avatarFailed(authorAvatarSrc),
+    () => false,
+  );
   const revealed = cover.onRevealedChange ? (cover.revealed ?? false) : ownRevealed;
   const setRevealed = cover.onRevealedChange ?? setOwnRevealed;
   const kind = kindOf(post);
@@ -242,7 +272,15 @@ export function PostRow({
           <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
             {/* Decorative: the handle beside it names the person. Inside the link, so it opens the profile and stays with the handle. */}
             <Avatar.Root size="sm" className="pb-post__avatar" aria-hidden="true">
-              {authorAvatarSrc && <Avatar.Image src={authorAvatarSrc} alt="" loading="lazy" decoding="async" />}
+              {authorAvatarSrc && !avatarGone && (
+                <Avatar.Image
+                  src={authorAvatarSrc}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => recordFailedAvatar(authorAvatarSrc)}
+                />
+              )}
               <Avatar.Fallback>{authorInitial}</Avatar.Fallback>
             </Avatar.Root>
             <Handle prefix="@" handle={post.author.handle} />
