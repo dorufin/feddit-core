@@ -2,7 +2,16 @@ import { expect, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { budget, gzipSize, hasThemeRules, loadManifest, misplacedPackages, packSheetProblems, vendorKind } from './budget.ts';
+import {
+  budget,
+  gzipSize,
+  hasThemeRules,
+  loadManifest,
+  misplacedPackages,
+  packSheetProblems,
+  themeSheetProblems,
+  vendorKind,
+} from './budget.ts';
 import { checkFirstVisit, firstVisit, fontFile } from './check.ts';
 import { notPages, routes, unaccounted } from './routes.ts';
 
@@ -85,14 +94,23 @@ test.describe('the check catches', () => {
     const feddit = readFileSync(join(import.meta.dirname, '../../packages/ui/src/brand/feddit/pack.css'), 'utf8');
     expect(packSheetProblems(feddit)).toEqual([]);
     // As a build sends it: minified, the face's file renamed.
-    expect(packSheetProblems('@layer app{:root{--muxui-reference-color-brand-60:#007ba7}}@font-face{src:url(/assets/w-a1.woff)}')).toEqual(
-      [],
-    );
+    expect(packSheetProblems('@layer app{:root{--pb-brand-wordmark-weight:700}}@font-face{src:url(/assets/w-a1.woff)}')).toEqual([]);
     expect(packSheetProblems(`${feddit}\n.pb-brand { color: red; }`)).toEqual(['a rule for .pb-brand']);
     expect(packSheetProblems('[data-muxui-theme="ocean"]{--muxui-reference-color-brand-60:#00f}')).toEqual([
       'themes.css rules',
       'a rule for [data-muxui-theme="ocean"]',
     ]);
+  });
+
+  test("a brand pack's compiled theme with another theme's rules, or anything but Mux's token layer", () => {
+    const feddit = readFileSync(join(import.meta.dirname, '../../packages/ui/src/brand/feddit/theme.css'), 'utf8');
+    expect(themeSheetProblems(feddit, 'feddit')).toEqual([]);
+    // As a build sends it: minified, the attribute's quotes dropped.
+    const sent =
+      '@layer muxui.tokens,muxui.components;@layer muxui.tokens{[data-muxui-theme=feddit][data-muxui-color-scheme=dark]{--a:#000}}';
+    expect(themeSheetProblems(sent, 'feddit')).toEqual([]);
+    expect(themeSheetProblems(sent, 'ocean')).toEqual(['a rule for [data-muxui-theme=feddit][data-muxui-color-scheme=dark]']);
+    expect(themeSheetProblems(`${feddit}\n.pb-x{color:red}`, 'feddit')).toEqual(['a rule for .pb-x']);
   });
 
   test('a vendor package in an app chunk', () => {

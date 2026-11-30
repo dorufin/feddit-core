@@ -150,8 +150,24 @@ export function misplacedPackages(manifest: Manifest): string[] {
   });
 }
 
-/** themes.css rules select `[data-muxui-theme=...]`; styles.css has none. */
-export const hasThemeRules = (css: string) => css.includes('data-muxui-theme');
+const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+/** themes.css rules select a named theme, `[data-muxui-theme=...]`; styles.css only matches any theme scope, `[data-muxui-theme]`. */
+export const hasThemeRules = (css: string) => /\[data-muxui-theme\s*=/.test(withoutComments(css));
+
+const preludes = (css: string) => [...withoutComments(css).matchAll(/([^{};]+)\{/g)].map(([, prelude]) => prelude!.trim());
+
+/**
+ * What a brand pack's compiled theme (packages/ui/src/brand/<id>/theme.css) holds that it may not, as it is sent:
+ * Mux's token layer of rules for the pack's own `theme` and nothing else, so no other theme's rules ride with it
+ * (the guard's css-theme-sheet checks that the source is Mux UI's output).
+ */
+export function themeSheetProblems(css: string, theme: string): string[] {
+  const own = new RegExp(`^\\[data-muxui-theme=(['"]?)${theme}\\1\\]`);
+  return preludes(css)
+    .filter((prelude) => prelude !== '@layer muxui.tokens' && !own.test(prelude))
+    .map((prelude) => `a rule for ${prelude}`);
+}
 
 /**
  * What a brand pack's stylesheet (packages/ui/src/brand) holds that it may not, as it is sent: it overrides tokens
@@ -159,9 +175,10 @@ export const hasThemeRules = (css: string) => css.includes('data-muxui-theme');
  * and never carries themes.css rules.
  */
 export function packSheetProblems(css: string): string[] {
-  const preludes = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{/g)].map(([, prelude]) => prelude!.trim());
   return [
     ...(hasThemeRules(css) ? ['themes.css rules'] : []),
-    ...preludes.filter((prelude) => !['@layer app', ':root', '@font-face'].includes(prelude)).map((prelude) => `a rule for ${prelude}`),
+    ...preludes(css)
+      .filter((prelude) => !['@layer app', ':root', '@font-face'].includes(prelude))
+      .map((prelude) => `a rule for ${prelude}`),
   ];
 }

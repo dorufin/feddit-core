@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, matchesGlob } from 'node:path';
 import { expect, test } from 'vitest';
@@ -8,8 +9,9 @@ import {
   cssContextFor,
   cssGlob,
   isPackSheet,
+  isThemeSheet,
+  muxBuild,
   muxColourTokens,
-  muxDefaults,
   muxTarball,
   muxTokens,
   parseExceptions,
@@ -19,6 +21,7 @@ import {
   scanScript,
   scriptGlob,
   tarFile,
+  themeSheetProblems,
   type CssContext,
   vendoredTarball,
   type Violation,
@@ -673,29 +676,28 @@ test('a real Mux token or tokens.css alias may be set to tokens (theming) but no
   expect(css(sheet, themed)).toEqual(['css-token-value:5', 'css-token-value:6', 'css-token-value:7', 'css-token-value:8', 'css-spacing:9']);
 });
 
-// A pack's context: a reference token with its Mux default, a semantic token and the alias that reads a pack property.
+// A pack's context: a reference token, a semantic token and the alias that reads a pack property.
 const packed: CssContext = {
   ...themed,
   mux: {
     has: (name) =>
       themed.mux.has(name) || name === '--muxui-reference-color-brand-60' || name === '--muxui-semantic-typography-strong-font-weight',
   },
-  defaults: new Map([['--muxui-reference-color-brand-60', '#025768']]),
 };
 const pack = 'packages/ui/src/brand/acme/pack.css';
 
-test('a brand pack sets reference tokens to values, Mux tokens to tokens and its --pb-brand-* properties on :root, and adds faces', () => {
+test('a brand pack sets only its --pb-brand-* properties on :root and adds faces; its Mux tokens are its compiled theme', () => {
   expect(
     ['packages/ui/src/brand/acme/pack.css', 'packages/ui/src/brand/pack.css', 'packages/web/src/brand/acme/pack.css'].map(isPackSheet),
   ).toEqual([true, false, false]);
   const sheet = lines(
     '@layer app {', // 1
     '  :root {', // 2
-    '    --muxui-reference-color-brand-60: #007BA7;', // 3: a value, legal
-    '    --muxui-semantic-typography-strong-font-weight: var(--muxui-semantic-layout-group-gap);', // 4: tokens, legal
+    '    --muxui-reference-color-brand-60: #007BA7;', // 3: a Mux token, theme.json's
+    '    --muxui-semantic-typography-strong-font-weight: var(--muxui-semantic-layout-group-gap);', // 4: a Mux token, even to tokens
     "    --pb-brand-wordmark-font: 'Acme', var(--pb-gap); --pb-brand-colour: #f00;", // 5: the wordmark's face, legal; any other, not
-    '    --muxui-semantic-layout-group-gap: 13px;', // 6: not a reference token
-    '    --muxui-reference-color-brand-60: #025768;', // 7: Mux's default
+    '    --muxui-semantic-layout-group-gap: 13px;', // 6: a Mux token
+    '    --muxui-reference-color-brand-60: #025768;', // 7: a Mux token
     '    --muxui-reference-color-brand-61: #fff;', // 8: unknown
     '    color: #fff;', // 9: not a token
     '    --pb-gap: 1rem !important;', // 10: not a pack property, and !important
@@ -714,6 +716,8 @@ test('a brand pack sets reference tokens to values, Mux tokens to tokens and its
     'css-brand-pack:17',
     'css-brand-pack:18',
     'css-brand-pack:18',
+    'css-brand-pack:3',
+    'css-brand-pack:4',
     'css-brand-pack:5',
     'css-brand-pack:6',
     'css-brand-pack:7',
@@ -730,21 +734,19 @@ test('a brand pack sets reference tokens to values, Mux tokens to tokens and its
   expect(css(':root { --muxui-reference-color-brand-60: #007ba7; }', packed)).toEqual(['css-colour:1']);
 });
 
-test('the feddit pack passes, setting 44 reference tokens that differ from Mux UI and one excepted colour token; the app reads its brand properties as tokens', () => {
-  const defaults = muxDefaults();
-  expect(defaults.get('--muxui-reference-color-brand-60')).toBe('#025768');
+test('the feddit pack passes with only its focus ring excepted; the app reads its brand properties as tokens', () => {
   const file = 'packages/ui/src/brand/feddit/pack.css';
   const feddit = readFileSync(join(import.meta.dirname, '..', file), 'utf8');
-  const context: CssContext = { aliases: new Set(), defined: muxTokens(), mux: muxTokens(), colours: muxColourTokens(), defaults };
+  const context: CssContext = { aliases: new Set(), defined: muxTokens(), mux: muxTokens(), colours: muxColourTokens() };
   const { violations } = scanCss(file, feddit, context);
-  // The focus ring is caught as a colour token, and only the exceptions file lets it through.
+  // The focus ring is caught as a Mux token in a pack and as a colour token, and only the exceptions file lets it through.
   expect(violations.map(({ rule, detail }) => `${rule} ${detail.split(':')[0]}`)).toEqual([
+    'css-brand-pack --muxui-semantic-focus-neutral-ring',
     'css-mux-colour-token --muxui-semantic-focus-neutral-ring',
   ]);
   const exceptions = parseExceptions(readFileSync(join(import.meta.dirname, 'mux-guard.exceptions.json'), 'utf8'));
   expect(applyExceptions(violations, exceptions).kept).toEqual([]);
-  const references = [...feddit.matchAll(/(--muxui-reference-[\w-]+):/g)].map((match) => match[1]);
-  expect(references).toHaveLength(44);
+  expect([...feddit.matchAll(/(--muxui-[\w-]+):/g)].map((match) => match[1])).toEqual(['--muxui-semantic-focus-neutral-ring']);
   const brand = lines('.x {', '  font-family: var(--pb-brand-wordmark-font, var(--muxui-semantic-typography-title-font-family));', '}');
   const read = (aliases: ReadonlySet<string>) => css(brand, { aliases, defined: new Set([...muxTokens(), ...aliases]), mux: muxTokens() });
   expect(read(new Set())).toEqual(['css-font-family:2', 'css-unknown-token:2']);
@@ -790,7 +792,7 @@ const coloured: CssContext = {
   colours: new Set(['--muxui-reference-color-brand-60', '--muxui-semantic-surface-raised', '--muxui-component-button-background']),
 };
 
-test('css-mux-colour-token reports a sheet that sets a Mux colour token; a pack may set only its reference colours on :root', () => {
+test('css-mux-colour-token reports a sheet that sets a Mux colour token, a pack included', () => {
   const sheet = lines(
     '.x {', // 1
     '  --muxui-semantic-surface-raised: var(--muxui-semantic-surface-subtle);', // 2: a surface
@@ -804,12 +806,87 @@ test('css-mux-colour-token reports a sheet that sets a Mux colour token; a pack 
   const packSheet = lines(
     '@layer app {', // 1
     '  :root {', // 2
-    '    --muxui-reference-color-brand-60: #007ba7;', // 3: the ramp, legal
+    '    --muxui-reference-color-brand-60: #007ba7;', // 3: the ramp, now theme.json's
     '    --muxui-semantic-surface-raised: var(--muxui-reference-color-brand-60);', // 4
     '  }', // 5
     '}', // 6
   );
-  expect(css(packSheet, coloured, pack)).toEqual(['css-mux-colour-token:4']);
+  expect(css(packSheet, coloured, pack)).toEqual([
+    'css-brand-pack:3',
+    'css-mux-colour-token:3',
+    'css-brand-pack:4',
+    'css-mux-colour-token:4',
+  ]);
+});
+
+const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+/** A theme sheet as Mux's theme:css writes it, for `id`, over `body`, with these header fields. */
+const themeFile = (id: string, body: string, fields: { source: string; document: string; commit: string }) => {
+  const rest = [
+    ' * token-contract: 9.0.0',
+    ` * token-source-sha256: ${fields.source}`,
+    ` * document-sha256: ${fields.document}`,
+    ` * muxui-commit: ${fields.commit}`,
+    ' * Do not edit: regenerate from the document on every Mux UI upgrade.',
+    ' */',
+    body,
+  ].join('\n');
+  return `/* @generated-from: muxui:theme:${id}\n * @generated-content-sha256: sha256:${sha(rest)}\n${rest}`;
+};
+
+test("a pack's theme sheet skips the CSS rules only while its header vouches for it", () => {
+  expect(
+    ['packages/ui/src/brand/acme/theme.css', 'packages/ui/src/brand/theme.css', 'packages/web/src/brand/acme/theme.css'].map(isThemeSheet),
+  ).toEqual([true, false, false]);
+  const file = 'packages/ui/src/brand/acme/theme.css';
+  const document = '{"id":"muxui:theme:acme"}\n';
+  const build = { tokenSource: 'a'.repeat(64), commit: 'c'.repeat(40) };
+  const context: CssContext = { ...coloured, build, document: () => document };
+  const body = "@layer muxui.tokens {\n[data-muxui-theme='acme'] {\n  --muxui-semantic-surface-raised: #f2f4f5;\n}\n}\n";
+  const fields = { source: build.tokenSource, document: sha(document), commit: build.commit };
+  const good = themeFile('acme', body, fields);
+  expect(css(good, context, file)).toEqual([]);
+  const problems = (sheet: string, with_ = context) => themeSheetProblems(file, sheet, with_);
+  // A hand edit below the content hash, the header's own fields included.
+  expect(problems(good.replace('#f2f4f5', '#f2f4f6'))).toEqual([expect.stringMatching(/^edited by hand/)]);
+  expect(css(good.replace('#f2f4f5', '#f2f4f6'), context, file)).toEqual(['css-theme-sheet:1', 'css-colour:11', 'css-mux-colour-token:11']);
+  // Regenerated against another token source, at another commit, from another document, or for another pack.
+  expect(problems(themeFile('acme', body, { ...fields, source: 'b'.repeat(64) }))).toEqual([
+    expect.stringMatching(/another Mux UI token source/),
+  ]);
+  expect(problems(themeFile('acme', body, { ...fields, commit: `${build.commit}+dirty` }))).toEqual([
+    expect.stringMatching(/^compiled at Mux UI/),
+  ]);
+  expect(problems(themeFile('acme', body, { ...fields, document: sha('{}') }))).toEqual([expect.stringMatching(/another theme\.json/)]);
+  expect(problems(themeFile('other', body, fields))).toEqual([expect.stringMatching(/muxui:theme:other, not/)]);
+  // A tarball that records no commit (a plain pack) leaves the commit as information.
+  expect(
+    problems(themeFile('acme', body, { ...fields, commit: 'unknown' }), { ...context, build: { tokenSource: build.tokenSource } }),
+  ).toEqual([]);
+  expect(problems(body)).toEqual([expect.stringMatching(/^no Mux UI header/)]);
+  expect(problems(good.replaceAll('\n', '\r\n'))).toEqual([expect.stringMatching(/^no Mux UI header/)]);
+});
+
+test("the feddit theme sheet is Mux UI's output for its theme.json at the vendored candidate", () => {
+  const build = muxBuild();
+  // c15 records the commit it was packed from; its token source is the one theme:css hashed.
+  expect(build).toEqual({
+    tokenSource: 'd90d1daff237e531384476058c34d59c2d911229c979de16715cc0b1543971a6',
+    commit: '8e1b5f3fed3fe77f6477625de3208d212acd7bfa',
+  });
+  const file = 'packages/ui/src/brand/feddit/theme.css';
+  const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
+  const sheet = read(file);
+  const context: CssContext = {
+    aliases: new Set(),
+    defined: muxTokens(),
+    mux: muxTokens(),
+    colours: muxColourTokens(),
+    build,
+    document: () => read('packages/ui/src/brand/feddit/theme.json'),
+  };
+  expect(themeSheetProblems(file, sheet, context)).toEqual([]);
+  expect(scanCss(file, sheet, context).violations).toEqual([]);
 });
 
 test('an inline style may not set a Mux colour token, even to a token', () => {

@@ -86,6 +86,13 @@
   },
   {
     "file": "packages/ui/src/brand/feddit/pack.css",
+    "rule": "css-brand-pack",
+    "match": "--muxui-semantic-focus-neutral-ring:",
+    "anchor": ":root",
+    "reason": "The one Mux token the pack still sets beside its compiled theme: Mux UI's neutral focus ring is under 3:1 on these neutrals (see the css-mux-colour-token entry). It goes when Mux UI's own ring meets 3:1."
+  },
+  {
+    "file": "packages/ui/src/brand/feddit/pack.css",
     "rule": "css-mux-colour-token",
     "match": "--muxui-semantic-focus-neutral-ring:",
     "anchor": ":root",
