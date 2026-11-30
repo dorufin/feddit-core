@@ -68,7 +68,7 @@ test("the feddit pack: the mark and the lowercase wordmark in the pack's face, t
     return {
       brand: token('--muxui-reference-color-brand-60'),
       radius: token('--muxui-reference-dimension-radius-m'),
-      label: token('--muxui-semantic-typography-label-weight'),
+      label: token('--muxui-semantic-typography-strong-font-weight'),
     };
   });
   expect(tokens).toEqual({ brand: '#007ba7', radius: '1rem', label: '500' });

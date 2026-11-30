@@ -372,11 +372,11 @@
         grid-template-rows: auto minmax(0, 1fr);
         align-content: start;
         transition:
-          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          grid-template-rows var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          overflow 0s var(--muxui-component-sidebar-fold-duration);
+          margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          grid-template-rows var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          overflow 0s var(--muxui-component-sidebar-fold-transition-duration);
         transition-behavior: allow-discrete;
       }
 
@@ -388,10 +388,10 @@
         opacity: 0;
         visibility: hidden;
         transition:
-          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          grid-template-rows var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+          margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          grid-template-rows var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
       }
 
       /* The rail's divider is for a section the rail keeps. */
@@ -409,10 +409,10 @@
       /* Folded, it fades in over the list's last rows as it takes its room below the list. */
       .pb-side[data-muxui-collapsed] > .pb-side__foot {
         transition:
-          padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+          padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
       }
 
       /* Open, it gives up its room and fades over the list's foot, then is hidden: it takes no focus or
@@ -423,10 +423,10 @@
         opacity: 0;
         visibility: hidden;
         transition:
-          padding var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          margin var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          opacity var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing),
-          visibility var(--muxui-component-sidebar-fold-duration) var(--muxui-component-sidebar-fold-easing);
+          padding var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          margin var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          opacity var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing),
+          visibility var(--muxui-component-sidebar-fold-transition-duration) var(--muxui-component-sidebar-fold-transition-easing);
       }
     }
   }

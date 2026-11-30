@@ -35,7 +35,7 @@
   }
 
   .pb-post__community {
-    font-weight: var(--muxui-semantic-typography-label-weight);
+    font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
   .pb-post__by {

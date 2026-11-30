@@ -7,7 +7,7 @@
     border-radius: var(--muxui-semantic-shape-pill-radius);
     font-family: var(--muxui-semantic-typography-label-font-family);
     font-size: var(--muxui-semantic-typography-badge-size);
-    font-weight: var(--muxui-semantic-typography-label-weight);
+    font-weight: var(--muxui-semantic-typography-strong-font-weight);
     line-height: var(--muxui-semantic-typography-compact-line-height);
     letter-spacing: normal;
     white-space: nowrap;

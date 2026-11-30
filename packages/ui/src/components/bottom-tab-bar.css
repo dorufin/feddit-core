@@ -74,7 +74,7 @@
   }
 
   .pb-tabbar__tab[aria-current] .pb-tabbar__label {
-    font-weight: var(--muxui-semantic-typography-label-weight);
+    font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
   /* The count rides the icon's top end. */

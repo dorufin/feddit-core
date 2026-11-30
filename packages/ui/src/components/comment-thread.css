@@ -61,7 +61,7 @@
   }
 
   .pb-comment__author {
-    font-weight: var(--muxui-semantic-typography-label-weight);
+    font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
   /* The head's links are 24px targets (WCAG 2.2, 2.5.8), as the post rows' meta links are; a long handle still wraps inside its link. */

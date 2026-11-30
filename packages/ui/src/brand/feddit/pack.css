@@ -51,7 +51,7 @@
     --muxui-reference-dimension-radius-xl: 2rem;
     --muxui-reference-dimension-radius-2xl: 3rem;
     /* Labels (sidebar rows, header links, buttons) are medium, not Mux's semibold. */
-    --muxui-semantic-typography-label-weight: var(--muxui-reference-number-font-weight-medium);
+    --muxui-semantic-typography-strong-font-weight: var(--muxui-reference-number-font-weight-medium);
     /* An accessibility override added during the Commons build, awaiting the owner's review. Mux's neutral
        focus ring (a checkbox's, a switch's, a field's focus edge) is these neutrals' step 60 in dark, 2.60:1
        on the subtle ground, and step 50 in light, 2.95:1 on the hover tint. It takes brand step 60, the

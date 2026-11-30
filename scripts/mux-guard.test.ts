@@ -678,7 +678,7 @@ const packed: CssContext = {
   ...themed,
   mux: {
     has: (name) =>
-      themed.mux.has(name) || name === '--muxui-reference-color-brand-60' || name === '--muxui-semantic-typography-label-weight',
+      themed.mux.has(name) || name === '--muxui-reference-color-brand-60' || name === '--muxui-semantic-typography-strong-font-weight',
   },
   defaults: new Map([['--muxui-reference-color-brand-60', '#025768']]),
 };
@@ -692,7 +692,7 @@ test('a brand pack sets reference tokens to values, Mux tokens to tokens and its
     '@layer app {', // 1
     '  :root {', // 2
     '    --muxui-reference-color-brand-60: #007BA7;', // 3: a value, legal
-    '    --muxui-semantic-typography-label-weight: var(--muxui-semantic-layout-group-gap);', // 4: tokens, legal
+    '    --muxui-semantic-typography-strong-font-weight: var(--muxui-semantic-layout-group-gap);', // 4: tokens, legal
     "    --pb-brand-wordmark-font: 'Acme', var(--pb-gap); --pb-brand-colour: #f00;", // 5: the wordmark's face, legal; any other, not
     '    --muxui-semantic-layout-group-gap: 13px;', // 6: not a reference token
     '    --muxui-reference-color-brand-60: #025768;', // 7: Mux's default
@@ -761,10 +761,19 @@ test("Mux UI's colour tokens are read from its stylesheet's values, through the 
     '--muxui-semantic-focus-ring',
     '--muxui-semantic-focus-neutral-ring',
     '--muxui-component-button-background',
+    // c15's new semantic colours, aliases and color-mix() alike.
+    '--muxui-semantic-action-nav-background-current',
+    '--muxui-semantic-action-nav-background-hover',
+    '--muxui-semantic-action-neutral-background-subtle',
+    '--muxui-semantic-border-divider',
+    '--muxui-semantic-content-label',
+    '--muxui-semantic-content-label-muted',
+    '--muxui-semantic-content-muted-dim',
+    '--muxui-semantic-focus-neutral-halo',
   ])
     expect(colours.has(token), token).toBe(true);
   for (const token of [
-    '--muxui-semantic-typography-label-weight',
+    '--muxui-semantic-typography-strong-font-weight',
     '--muxui-control-size-sm',
     '--muxui-component-button-radius',
     '--muxui-reference-effect-shadow-s',
@@ -918,8 +927,8 @@ test("the vendored tarball is the one packages/ui's file: dependency names", () 
 test('the Mux token list comes from the vendored tarball', () => {
   const tarball = muxTarball;
   const tokens = muxTokens();
-  // Candidate c14 has 1245. Count again whenever the vendored candidate changes.
-  expect(tokens.size).toBe(1245);
+  // Candidate c15 has 1259. Count again whenever the vendored candidate changes.
+  expect(tokens.size).toBe(1259);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);
   expect(tokens.has('--muxui-semantic-content-danger')).toBe(false);
   expect(muxTokens()).toBe(tokens);
