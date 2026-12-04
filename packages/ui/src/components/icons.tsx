@@ -181,11 +181,15 @@ export const WaypointsIcon = icon(Waypoints);
 export const SproutIcon = icon(Sprout);
 export const BookOpenIcon = icon(BookOpen);
 
-/** A brand pack's mark (brand/pack.ts): its one path in currentColor, always hidden (the link around it is named). */
+/**
+ * A brand pack's mark (brand/pack.ts): its one path in currentColor, and its shadow file over it filling the same
+ * box when it has one, always hidden (the link around it is named).
+ */
 export function MarkIcon({ mark, className }: { mark: BrandPack['mark']; className?: string }) {
   return (
     <svg className={className} viewBox={mark.viewBox} aria-hidden="true" focusable="false">
       <path d={mark.d} transform={mark.transform} fill="currentColor" />
+      {mark.shadow && <image href={mark.shadow} width="100%" height="100%" preserveAspectRatio="none" />}
     </svg>
   );
 }

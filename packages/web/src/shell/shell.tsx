@@ -1,5 +1,4 @@
 import type { SessionView } from '@feddit-core/schema/session';
-import { brandPack } from '@feddit-core/ui/brand/packs.ts';
 import { Button } from '@feddit-core/ui/components/button';
 import { EdgeToggle } from '@feddit-core/ui/components/edge-toggle';
 import {
@@ -19,6 +18,7 @@ import { useTranslate } from '../i18n/use-translate.ts';
 import { AccountLinks, accountPages, signOutFormId } from './account.tsx';
 import { ShellBanner } from './banner.tsx';
 import { useSiteLook } from './site-look.ts';
+import { servedBrandPack } from './brand-head.ts';
 import { Brand } from './brand.tsx';
 import type { ShellData } from './data.ts';
 import { TopHeader } from './header.tsx';
@@ -136,7 +136,7 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
   );
   return (
     <Sidebar.MobileTrigger key={pathname}>
-      <Brand siteName={shell.siteName} pack={brandPack(shell.brand)} className="pb-drawer-brand" />
+      <Brand siteName={shell.siteName} pack={servedBrandPack(shell.brand)} className="pb-drawer-brand" />
       <Navigation session={session} shell={shell} pathname={pathname} extra={account} />
       <div className="pb-app__drawer-foot">
         {/* A signed-in person chooses the scheme under Appearance on the Account settings tab. */}
@@ -185,7 +185,7 @@ export function Shell({ children }: { children: ReactNode }) {
   useFocusLostToPage(useRouterState({ select: (state) => state.resolvedLocation?.pathname }));
   useTapAgainForTop();
   const fold = useSideFold(side);
-  const pack = brandPack(shell.brand);
+  const pack = servedBrandPack(shell.brand);
   // The banner and the width, rechecked when a tab comes back after a while (site-look.ts).
   const look = useSiteLook(useMemo(() => ({ banner: shell.banner, width: shell.width }), [shell.banner, shell.width]));
   const parts = {
