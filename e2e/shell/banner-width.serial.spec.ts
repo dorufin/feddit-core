@@ -203,7 +203,7 @@ async function frame(browser: Browser, baseURL: string, path: string, width: num
   return measured;
 }
 
-test('the three widths at 1440, 1100 and 390: the frame and the rail, and text kept at its measure', async ({
+test('the three widths at 1440, 1100 and 390: the frame and the rail, and text filling the column', async ({
   browser,
   baseURL,
   request,
@@ -233,7 +233,7 @@ test('the three widths at 1440, 1100 and 390: the frame and the rail, and text k
       sizes.map(({ rail }) => rail),
       width,
     ).toEqual([312, 312, 0]);
-    // A post's text keeps Default's 600px measure at Wide; Narrow's column is narrower than that.
-    expect((await frame(browser, baseURL!, withProse, 1440)).prose, width).toBe(width === 'narrow' ? 520 : 600);
+    // A post's text fills the column, its gutters aside, at every preset.
+    expect((await frame(browser, baseURL!, withProse, 1440)).prose, width).toBe({ narrow: 520, default: 600, wide: 760 }[width]);
   }
 });

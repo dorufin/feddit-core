@@ -356,8 +356,8 @@ test("each width saved through the form is the frame's preset, and a staff table
   }
   expect(staff).toEqual(feed);
   expect(new Set(Object.values(staff)).size).toBe(3);
-  // The full-page composer keeps Default's measure at Wide, as post text does; Narrow's column is narrower.
-  expect(composer.wide).toBe(composer.default);
+  // The full-page composer fills the column, as post text does: wider at Wide, narrower at Narrow.
+  expect(composer.wide).toBeGreaterThan(composer.default!);
   expect(composer.narrow).toBeLessThan(composer.default!);
 });
 
