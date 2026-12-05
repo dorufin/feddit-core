@@ -146,11 +146,11 @@ test('a community chosen in the queue’s rail is the inline filter’s choice, 
   await page.context().close();
 });
 
-// At 1280 with the sidebar open the rail gives way (the page is narrower than 62rem): the inline filter is the
-// way to choose a community there, and Apply keeps the choice.
-test('at 1280px the queue’s inline filter chooses a community where the rail has given way', async ({ browser }) => {
+// At 1080 the rail gives way even beside the folded sidebar (the page is narrower than 62rem): the inline filter
+// is the way to choose a community there, and Apply keeps the choice.
+test('at 1080px the queue’s inline filter chooses a community where the rail has given way', async ({ browser }) => {
   test.setTimeout(90_000);
-  const page = await (await browser.newContext({ storageState: session, viewport: { width: 1280, height: 900 } })).newPage();
+  const page = await (await browser.newContext({ storageState: session, viewport: { width: 1080, height: 900 } })).newPage();
   await gotoHydrated(page, '/admin/reports');
   await expect(page.getByRole('complementary', { name: 'About this place' })).toBeHidden();
   const select = page.getByRole('main').getByRole('combobox', { name: 'Community' });

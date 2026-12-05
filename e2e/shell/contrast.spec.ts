@@ -9,7 +9,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // Text contrast in the sidebar and the header, in each scheme chosen through the dark mode switch
 // or Appearance as a person does (not by setting the attribute). Both sit on the page's own surface
 // (Commons). Text needs 4.5:1 (WCAG AA), the nav icons 3:1 (non-text).
-test.use({ viewport: { width: 1280, height: 800 } });
+test.use({ viewport: { width: 1300, height: 800 } });
 
 /** A visitor has the dark mode switch at the sidebar's foot; a signed-in viewer has Appearance on the Account settings tab. */
 async function choose(page: Page, scheme: 'Light' | 'Dark') {
@@ -86,7 +86,7 @@ for (const scheme of ['Light', 'Dark'] as const) {
     const { password, people } = JSON.parse(
       execFileSync('node', ['e2e/shell/seed.ts'], { cwd: join(import.meta.dirname, '../..'), encoding: 'utf8' }),
     ) as { password: string; people: [string, string] };
-    const signedIn = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    const signedIn = await (await browser.newContext({ viewport: { width: 1300, height: 800 } })).newPage();
     await gotoHydrated(signedIn, '/auth/sign-in');
     await signIn(signedIn, `@${people[0]}`, password);
     await landed(signedIn, '/');

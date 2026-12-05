@@ -186,12 +186,12 @@ test('the sidebar folds into the icon rail and back from the keyboard; the serve
   expect((await page.context().cookies()).find((cookie) => cookie.name === 'feddit_core_side')?.value).toBe('open');
 });
 
-test('until the visitor chooses, the sidebar follows the window: folded below 1264 px, open from there', async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 800 });
+test('until the visitor chooses, the sidebar follows the window: folded below 1289 px, open from there', async ({ page }) => {
+  await page.setViewportSize({ width: 1288, height: 800 });
   await gotoHydrated(page, '/');
   const side = page.locator('.pb-side');
   await expect(side).toHaveAttribute('data-muxui-collapsed', '');
-  await page.setViewportSize({ width: 1300, height: 800 });
+  await page.setViewportSize({ width: 1289, height: 800 });
   await expect(side).not.toHaveAttribute('data-muxui-collapsed', /.*/);
   // A choice holds whatever the width.
   await fold(page).click();
@@ -389,7 +389,7 @@ test("the view header shows Back once the tab can go back, and the page's name o
 });
 
 test("the site's pages at the sidebar's foot can be reached on a short window", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.setViewportSize({ width: 1300, height: 480 });
   await gotoHydrated(page, '/');
   const terms = navigation(page).getByRole('link', { name: 'Terms', exact: true });
   await terms.scrollIntoViewIfNeeded();

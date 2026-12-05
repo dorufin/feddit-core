@@ -13,7 +13,8 @@ test.describe.configure({ mode: 'serial', timeout: 90_000 });
 let session: BrowserContextOptions['storageState'];
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(90_000);
-  const page = await browser.newPage();
+  // Wide enough for the open sidebar (WIDE_AT), so the saved session's fold cookie starts the computer test open.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await signedInAdmin(page, seedWorld());
   // Adds whichever shipped drafts are missing (none, after pages.serial.spec.ts).
   const seeded = await postFromPage(page, '/admin/pages', { intent: 'seed' });
@@ -50,7 +51,7 @@ test('on a computer the site pages table scrolls inside its named card, and the 
   for (const width of [1440, 1280, 1100]) {
     await page.setViewportSize({ width, height: 900 });
     // The sidebar folds below WIDE_AT (shell/side-state.ts) from the open page; the next is drawn so.
-    await expect.poll(fold).toBe(width < 1264 ? 'narrow' : '');
+    await expect.poll(fold).toBe(width < 1289 ? 'narrow' : '');
     await gotoHydrated(page, '/admin/pages');
     const card = page.getByRole('region', { name: 'Pages', exact: true });
     await expect(card.getByRole('grid')).toBeVisible();

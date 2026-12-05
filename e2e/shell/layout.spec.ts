@@ -132,7 +132,7 @@ test("a feed's heading in the phone's bar stays whole at 320 and 360 px: the sit
 test('on a long page the header stays at the top and the sidebar under it, and the centre column runs the page height', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1300, height: 800 });
   await gotoHydrated(page, '/all');
   // However many posts the lane database holds, the page is several screens long.
   await page.locator('#pb-main main').evaluate((main) => {
@@ -153,7 +153,7 @@ test('on a long page the header stays at the top and the sidebar under it, and t
     });
   // The header is pinned to the top, 4rem and its hairline; the Sidebar under it, Mux's open width (16rem)
   // and its hairline wide and the rest of the screen tall.
-  expect(await rounded('.pb-top')).toEqual([0, 0, 1280, 65]);
+  expect(await rounded('.pb-top')).toEqual([0, 0, 1300, 65]);
   expect(await rounded('.pb-side')).toEqual([0, 65, Math.round((await openSize(page)) + 1), 735]);
   // The centre column's hairlines run from under the header to the page's end.
   const frame = await page.locator('#pb-main').evaluate((element) => {
@@ -170,7 +170,7 @@ test('a long community name in the sidebar ends in an ellipsis, keeps its whole 
   test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
   // At least one local community for the signed-out sidebar to list (the payload budget's seed).
   execFileSync('node', ['packages/core/src/testing/seed-b1.ts', 'e2e'], { cwd: join(import.meta.dirname, '../..'), encoding: 'utf8' });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1300, height: 800 });
   await gotoHydrated(page, '/');
   const row = page
     .getByRole('complementary', { name: 'Sidebar' })
@@ -196,7 +196,7 @@ test('a long community name in the sidebar ends in an ellipsis, keeps its whole 
   expect(measured.linkRight, 'the row stays inside the column').toBeLessThanOrEqual(measured.columnRight);
   expect(measured.cut, 'the name is cut').toBe(true);
   expect(measured.ellipsis).toBe('ellipsis');
-  expect(measured.page).toBe(1280);
+  expect(measured.page).toBe(1300);
 });
 
 test('a remote community whose name starts with directional controls shows a letter in its sidebar row, and its name without them', async ({
