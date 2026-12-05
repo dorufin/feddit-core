@@ -5,7 +5,8 @@ import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // Follow thread on the post page (follow-thread.tsx): the bell alone, whose change is said once, in its polite
-// status, and rings it once on the press, never as the page loads. The journeys with the inbox are in
+// status; it shows Mux's spinner while the change saves, for a second at least, and rings once the spinner gives
+// way, never as the page loads. The journeys with the inbox are in
 // e2e/notifications/follows.spec.ts; the cast is packages/core/src/testing/seed-notify.ts.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -45,7 +46,7 @@ const off = 'No longer following this thread.';
 /** The bell's icon animations running now (post.css rings it on a follow and settles it on an unfollow). */
 const moving = (page: Page) =>
   bell(page)
-    .locator('svg')
+    .locator('svg.lucide')
     .evaluate((icon) => icon.getAnimations().map((a) => (a as CSSAnimation).animationName));
 /** The bell is settled on `pressed`: shown from the page's reloaded data and no longer busy. */
 async function settled(page: Page, pressed: boolean) {
@@ -60,9 +61,17 @@ test('the bell’s change is said once, in its status, and it rings on the press
   await gotoHydrated(page, `/post/${cast.post.id}`);
   await expect(bell(page)).toHaveAttribute('aria-pressed', 'false');
 
+  // A quick save still spins for the minimum from the press; the ring starts once the bell shows again.
   await bell(page).focus();
+  const pressed = Date.now();
   await page.keyboard.press('Enter');
   await expect(bell(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(bell(page)).toHaveAttribute('aria-busy', 'true');
+  await expect(bell(page).locator('svg.lucide')).toBeHidden();
+  expect(await moving(page)).toEqual([]);
+  await expect(bell(page)).not.toHaveAttribute('aria-busy', 'true');
+  expect(Date.now() - pressed).toBeGreaterThanOrEqual(1000);
+  await expect(bell(page).locator('svg.lucide')).toBeVisible();
   await expect.poll(() => moving(page)).toEqual(['post-bell-ring']);
   await expect(said(page, on)).toHaveCount(1);
   await expect(bell(page)).toBeFocused();
@@ -73,9 +82,17 @@ test('the bell’s change is said once, in its status, and it rings on the press
   await expect(bell(page)).toHaveAttribute('aria-pressed', 'true');
   expect(await moving(page)).toEqual([]);
 
+  // A second press while the first saves does nothing (Mux's pending button is aria-disabled, so it is forced
+  // here): one request, and the bell stays as the first asked.
+  let sent = 0;
+  page.on('request', (request) => void (request.method() === 'POST' && new URL(request.url()).pathname === '/notifications' && sent++));
   await bell(page).click();
+  await expect(bell(page)).toHaveAttribute('aria-busy', 'true');
+  await bell(page).click({ force: true });
+  await expect(bell(page)).toHaveAttribute('aria-busy', 'true');
   await expect(bell(page)).toHaveAttribute('aria-pressed', 'false');
   await expect(said(page, off)).toHaveCount(1);
+  expect(sent).toBe(1);
   await expect(said(page, on)).toHaveCount(0);
   await settled(page, false);
 

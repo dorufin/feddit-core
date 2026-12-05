@@ -564,9 +564,10 @@ test('the bell is one toggle named Follow thread whose pressed state and shape c
     'action',
     '/notifications?intent=unwatch&post=00000000-0000-7000-8000-000000000100',
   );
-  // On its way, it is busy and keeps its icon (no spinner): what a press asked for shows at once.
+  // On its way, it is busy and Mux's spinner takes its icon's place.
   await expect(bell('pending')).toHaveAttribute('aria-busy', 'true');
-  await expect(bell('pending').locator('svg')).toHaveCount(1);
+  await expect(bell('pending').locator('svg.lucide')).toBeHidden();
+  await expect(bell('pending').locator('svg:not(.lucide)')).toBeVisible();
   // What following does is the bell's tooltip, on hover and keyboard focus.
   await bell('rest').focus();
   await expect(page.getByRole('tooltip')).toHaveText('New comments here come to your inbox.');
