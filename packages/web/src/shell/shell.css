@@ -170,16 +170,18 @@
     text-decoration: none;
   }
 
-  /* Pressed, a step darker; open (the finder over the page), the hover's edge and text on the hover surface. */
+  /* Pressed, a step darker; open (the finder over the page), the hover's edge and text with the hover surface.
+     Both surfaces are translucent, so they are laid over the resting fill as an image layer, as Mux lays them over
+     a control's fill (its date trigger and checkbox), never in its place, which would let the header show through. */
   .pb-find[data-muxui-state-pressed] {
     border-color: var(--muxui-semantic-border-strong);
-    background: var(--muxui-semantic-surface-pressed);
+    background-image: linear-gradient(var(--muxui-semantic-surface-pressed), var(--muxui-semantic-surface-pressed));
     color: var(--muxui-semantic-content-default);
   }
 
   .pb-find[aria-expanded='true']:not([data-muxui-state-pressed]) {
     border-color: var(--muxui-semantic-border-strong);
-    background: var(--muxui-semantic-surface-hover);
+    background-image: linear-gradient(var(--muxui-semantic-surface-hover), var(--muxui-semantic-surface-hover));
     color: var(--muxui-semantic-content-default);
   }
 

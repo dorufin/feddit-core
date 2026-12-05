@@ -492,7 +492,12 @@ test('the link says whether the finder is open and names it, and draws pressed, 
   browser,
   baseURL,
 }) => {
-  const background = (link: Locator) => link.evaluate((element) => getComputedStyle(element).backgroundColor);
+  // Pressed and open lay a translucent surface over the resting fill as an image layer, so both are read.
+  const background = (link: Locator) =>
+    link.evaluate((element) => {
+      const { backgroundColor, backgroundImage } = getComputedStyle(element);
+      return `${backgroundColor} ${backgroundImage}`;
+    });
   const context = await browser.newContext({ baseURL, reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await gotoHydrated(page, '/');
