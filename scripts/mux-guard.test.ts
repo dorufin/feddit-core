@@ -869,10 +869,10 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
 
 test("the feddit theme sheet is Mux UI's output for its theme.json at the vendored candidate", () => {
   const build = muxBuild();
-  // c16 records the commit it was packed from; its token source is the one theme:css hashed.
+  // c17 records the commit it was packed from; its token source is the one theme:css hashed.
   expect(build).toEqual({
-    tokenSource: 'd90d1daff237e531384476058c34d59c2d911229c979de16715cc0b1543971a6',
-    commit: '0b0e3ec7b157b24fd42bd7e73fd2725dd761657d',
+    tokenSource: 'c6b5659f5eaac422218fe0aac1b7e421025faf86864bde01e27cad5a09f8efb6',
+    commit: '6d875e7f8c094134beaa162c0a7424bb65d9f558',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
@@ -1004,8 +1004,8 @@ test("the vendored tarball is the one packages/ui's file: dependency names", () 
 test('the Mux token list comes from the vendored tarball', () => {
   const tarball = muxTarball;
   const tokens = muxTokens();
-  // Candidate c16 has 1259. Count again whenever the vendored candidate changes.
-  expect(tokens.size).toBe(1259);
+  // Candidate c17 has 1267. Count again whenever the vendored candidate changes.
+  expect(tokens.size).toBe(1267);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);
   expect(tokens.has('--muxui-semantic-content-danger')).toBe(false);
   expect(muxTokens()).toBe(tokens);
