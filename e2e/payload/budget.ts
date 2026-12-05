@@ -158,14 +158,21 @@ export const hasThemeRules = (css: string) => /\[data-muxui-theme\s*=/.test(with
 const preludes = (css: string) => [...withoutComments(css).matchAll(/([^{};]+)\{/g)].map(([, prelude]) => prelude!.trim());
 
 /**
+ * Mux's dark block, `@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme])`, as written or as a
+ * minifier sends it (quotes and spaces dropped: lightningcss keeps the space before `to`, esbuild does not).
+ */
+const darkScope = /^@scope\s*\(\s*\[data-muxui-color-scheme=(['"]?)dark\1\]\s*\)\s*to\s*\(\s*\[data-muxui-color-scheme\]\s*\)$/;
+
+/**
  * What a brand pack's compiled theme (packages/ui/src/brand/<id>/theme.css) holds that it may not, as it is sent:
- * Mux's token layer of rules for the pack's own `theme` and nothing else, so no other theme's rules ride with it
- * (the guard's css-theme-sheet checks that the source is Mux UI's output).
+ * Mux's token layer of rules for the pack's own `theme`, some inside Mux's dark scope, and nothing else, so no other
+ * theme's rules ride with it (the guard's css-theme-sheet checks that the source is Mux UI's output). `preludes`
+ * lists nested rules as well, so a rule inside the scope must still be the pack's own.
  */
 export function themeSheetProblems(css: string, theme: string): string[] {
   const own = new RegExp(`^\\[data-muxui-theme=(['"]?)${theme}\\1\\]`);
   return preludes(css)
-    .filter((prelude) => prelude !== '@layer muxui.tokens' && !own.test(prelude))
+    .filter((prelude) => prelude !== '@layer muxui.tokens' && !darkScope.test(prelude) && !own.test(prelude))
     .map((prelude) => `a rule for ${prelude}`);
 }
 

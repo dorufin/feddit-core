@@ -111,6 +111,24 @@ test.describe('the check catches', () => {
     expect(themeSheetProblems(sent, 'feddit')).toEqual([]);
     expect(themeSheetProblems(sent, 'ocean')).toEqual(['a rule for [data-muxui-theme=feddit][data-muxui-color-scheme=dark]']);
     expect(themeSheetProblems(`${feddit}\n.pb-x{color:red}`, 'feddit')).toEqual(['a rule for .pb-x']);
+    // Mux's dark scope (Mux #545), as written and as each minifier sends it, holding the pack's own rules only.
+    const rule = (scope: string) => `@layer muxui.tokens{${scope}{[data-muxui-theme=feddit]:where(:scope){--a:#000}}}`;
+    expect(feddit).toContain("@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {");
+    expect(themeSheetProblems(rule('@scope([data-muxui-color-scheme=dark]) to ([data-muxui-color-scheme])'), 'feddit')).toEqual([]);
+    expect(themeSheetProblems(rule('@scope([data-muxui-color-scheme=dark])to ([data-muxui-color-scheme])'), 'feddit')).toEqual([]);
+    expect(
+      themeSheetProblems(
+        "@layer muxui.tokens{@scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {[data-muxui-theme='ocean']:where(:scope){--a:#000}}}",
+        'feddit',
+      ),
+    ).toEqual(["a rule for [data-muxui-theme='ocean']:where(:scope)"]);
+    // Any other scope is reported.
+    expect(themeSheetProblems(rule('@scope([data-muxui-color-scheme=light]) to ([data-muxui-color-scheme])'), 'feddit')).toEqual([
+      'a rule for @scope([data-muxui-color-scheme=light]) to ([data-muxui-color-scheme])',
+    ]);
+    expect(themeSheetProblems(rule('@scope([data-muxui-color-scheme=dark])'), 'feddit')).toEqual([
+      'a rule for @scope([data-muxui-color-scheme=dark])',
+    ]);
   });
 
   test('a vendor package in an app chunk', () => {
