@@ -11,7 +11,7 @@ import { DEFAULT_LOCALE } from '../i18n/negotiate.ts';
 import { brandLinks, brandMeta } from '../shell/brand-head.ts';
 import { openInRouter, useClientLinks } from '../shell/client-links.ts';
 import { PageError, PageNotFound } from '../shell/error-page.tsx';
-import { useFieldLabels, useProseLabels } from '../shell/labels.ts';
+import { muxLabels, useFieldLabels, useProseLabels } from '../shell/labels.ts';
 import { PrefsProvider } from '../shell/prefs.tsx';
 import { getRootData } from '../shell/root-data.ts';
 import { Shell } from '../shell/shell.tsx';
@@ -104,7 +104,7 @@ function RootComponent() {
   }, []);
 
   return (
-    <LocaleProvider locale={locale} navigate={navigate} useHref={useRouterHref}>
+    <LocaleProvider locale={locale} labels={muxLabels(locale)} navigate={navigate} useHref={useRouterHref}>
       <PrefsProvider initial={prefs}>
         <ProseLabelsProvider value={proseLabels}>
           <FieldLabelsProvider value={fieldLabels}>

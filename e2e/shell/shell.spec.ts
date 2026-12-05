@@ -467,7 +467,7 @@ test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button
   await page.setViewportSize({ width: 390, height: 800 });
   await gotoHydrated(page, '/');
   await expect(sidebar(page)).toBeHidden();
-  // Mux UI names the button and the drawer in English in every locale (rc.7).
+  // Mux UI's own names for the button and the drawer; German ones are e2e/i18n/mux-labels.serial.spec.ts's.
   const open = page.getByRole('button', { name: 'Open navigation' });
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   await open.click();
