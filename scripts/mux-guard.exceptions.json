@@ -97,5 +97,11 @@
     "match": "--muxui-semantic-focus-neutral-ring:",
     "anchor": ":root",
     "reason": "An accessibility override: Mux UI's neutral focus ring is under 3:1 on these neutrals, so it takes brand step 60. It goes when Mux UI's own ring meets 3:1."
+  },
+  {
+    "file": "packages/web/src/routes/post/-ui/post.css",
+    "rule": "css-motion",
+    "match": "animation: post-bell-ring 1300ms linear(",
+    "reason": "The Follow thread bell's one-shot ring on a press: a bouncy spring sampled by Motion (generate-css-easing: spring, 0.3s, bounce 0.7), with the duration it returned. Mux UI's semantic springs have no bounce; this goes when Mux UI has a bouncy motion token."
   }
 ]

@@ -187,7 +187,8 @@ export const routes: readonly PayloadRoute[] = [
   { route: '/$slug', path: '/about', js: { budget: 200.4, measured: 190.8, on: '2026-11-22' }, target: () => '/about' },
   { route: '/instances/', path: '/instances', js: { budget: 209.6, measured: 199.6, on: '2026-11-23' } },
   { route: '/admin/media/', path: '/admin/media', js: { budget: 236.8, measured: 225.5, on: '2026-11-23' }, admin: true },
-  // The rail's Follow thread switch brings Mux UI's form fields with it (PAYLOAD.md).
+  // Measured with the rail's Follow thread switch, which brought Mux UI's form fields (PAYLOAD.md); the switch is
+  // gone since, and the figure waits for the next re-measure.
   { route: '/post/$id/', path: '/post/<id>', js: { budget: 246.2, measured: 234.4, on: '2026-11-23' }, target: seededPost },
   {
     route: '/post/$id/comments/$commentId',

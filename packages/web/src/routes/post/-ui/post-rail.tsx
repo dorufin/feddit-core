@@ -1,6 +1,5 @@
 import type { ThreadFacts } from '@feddit-core/core/posts/facts';
 import type { ActorRef, PostView } from '@feddit-core/schema/views';
-import type { ReactNode } from 'react';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
@@ -18,19 +17,9 @@ import { useThreadFacts } from './thread-facts.tsx';
  * community's description, subscribers and Join; the thread's people, last activity and language are
  * `facts` (thread-facts.tsx). Below 62rem the frame hides the rail; the page itself already says all of this (the view
  * header, the meta line, the comments' heading). A withheld post (deleted, or removed to a reader who does
- * not moderate) keeps only where it was posted. `follow` is the thread's Follow switch, under its facts.
+ * not moderate) keeps only where it was posted.
  */
-export function PostRail({
-  post,
-  withheld,
-  facts = null,
-  follow,
-}: {
-  post: PostView;
-  withheld: boolean;
-  facts?: ThreadFacts | null;
-  follow?: ReactNode;
-}) {
+export function PostRail({ post, withheld, facts = null }: { post: PostView; withheld: boolean; facts?: ThreadFacts | null }) {
   const { t, locale } = useTranslate();
   const threadFacts = useThreadFacts(facts);
   return (
@@ -59,7 +48,6 @@ export function PostRail({
               ...threadFacts,
             ]}
           />
-          {follow}
         </RailPanel>
       )}
     </Rail>

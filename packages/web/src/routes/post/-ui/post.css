@@ -247,7 +247,10 @@
 
 /* Follow thread (follow-thread.tsx, lane f-notify): the bell's form sits in the view header's row as
    its button alone; once on, the bell rings (another shape) and takes the strong colour, as the mock's.
-   The rail's switch sits under the thread's facts. */
+   A press marks the button with the state it asked for (data-changed), and while that agrees with its
+   state the new icon moves once: a follow swings the ringing bell from its top and lets it settle on a
+   spring, an unfollow sets the quiet bell down. Nothing moves as the page loads, nothing loops, and
+   under reduced motion (the system's or Mux's setting) the icon only changes. */
 @layer app {
   .post-follow {
     display: contents;
@@ -257,7 +260,81 @@
     color: var(--muxui-semantic-content-strong);
   }
 
-  .post-rail__follow {
-    margin-block-start: var(--muxui-semantic-layout-group-gap);
+  /* The spring is Motion's (generate-css-easing: spring, 0.3s, bounce 0.7); its duration includes the settle. */
+  .post-follow [data-state='on'][data-changed='on'] svg {
+    transform-origin: 50% 10%;
+    animation: post-bell-ring 1300ms
+      linear(
+        0,
+        0.1283,
+        0.4331,
+        0.7914,
+        1.1013,
+        1.3008,
+        1.3718,
+        1.3328,
+        1.2236,
+        1.0902,
+        0.9718,
+        0.8931,
+        0.8621,
+        0.8733,
+        0.9122,
+        0.9617,
+        1.0068,
+        1.0378,
+        1.051,
+        1.0481,
+        1.0344,
+        1.016,
+        0.9989,
+        0.9868,
+        0.9812,
+        0.9818,
+        0.9866,
+        0.9934,
+        0.9999,
+        1.0046,
+        1.0069,
+        1.0069,
+        1.0052,
+        1.0027,
+        1.0003,
+        0.9984,
+        0.9975,
+        1,
+        0.998,
+        0.9989,
+        0.9998,
+        1.0005,
+        1
+      );
+  }
+
+  .post-follow [data-state='off'][data-changed='off'] svg {
+    animation: post-bell-settle var(--muxui-semantic-motion-interaction-transition);
+  }
+
+  @keyframes post-bell-ring {
+    from {
+      rotate: -18deg;
+    }
+  }
+
+  @keyframes post-bell-settle {
+    from {
+      scale: 0.8;
+    }
+  }
+
+  /* As specific as the two above, and after them. */
+  @media (prefers-reduced-motion: reduce) {
+    .post-follow [data-state][data-changed] svg {
+      animation: none;
+    }
+  }
+
+  :where([data-muxui-motion='reduced']) .post-follow [data-state][data-changed] svg {
+    animation: none;
   }
 }

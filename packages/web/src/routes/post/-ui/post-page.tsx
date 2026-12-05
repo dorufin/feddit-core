@@ -26,7 +26,7 @@ import { PostReport } from './actions/report.tsx';
 import { PostSave } from './actions/save.tsx';
 import { ActionForm } from './action-form.tsx';
 import { asPostError, errorKey } from './errors.ts';
-import { FollowBell, FollowBellButton, FollowSwitch, useFollowThread } from './follow-thread.tsx';
+import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
 import { PostHeader } from './post-header.tsx';
 import { GateRail, PostRail } from './post-rail.tsx';
 import { PostPills } from './post-pills.tsx';
@@ -36,10 +36,9 @@ import { isWithheld } from '../-withheld.ts';
 // time, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
 // the author's own actions and the action slots: Save, report for REP, block for E1, moderate for MODF, for
 // a signed-in viewer), the thread, and the rail. Left out on purpose: lock and pin authoring, hide,
-// crosspost and post series. Follow thread is the view header's bell and the rail's switch
-// (follow-thread.tsx). The NSFW gate replaces the post (GateNotice, from the
-// loader's `kind: 'gate'`), and tombstone states withhold their content in core (readPost); this only
-// lays out what it was given.
+// crosspost and post series. Follow thread is the view header's bell (follow-thread.tsx). The NSFW gate
+// replaces the post (GateNotice, from the loader's `kind: 'gate'`), and tombstone states withhold their
+// content in core (readPost); this only lays out what it was given.
 
 export function PostPage({ data, error }: { data: PostPageData; error?: string | undefined }) {
   useRouteHydrated();
@@ -261,12 +260,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           <div id="comments" className="post-thread" data-slot="thread" />
         )}
       </main>
-      <PostRail
-        post={post}
-        withheld={withheld !== null}
-        facts={data.facts}
-        follow={followable && <FollowSwitch postId={post.id} follow={follow} />}
-      />
+      <PostRail post={post} withheld={withheld !== null} facts={data.facts} />
     </>
   );
 }
