@@ -23,6 +23,7 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, directoryPaths, newCommunityPath } from '../../../shell/paths.ts';
 import { Rail } from '../../../shell/rail.tsx';
+import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
 import type { DirectoryData } from '../-load.ts';
 import { storeView } from '../-view.ts';
@@ -141,6 +142,11 @@ export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryDat
             <Text as="h1" variant="label" size="md" className="dir-title">
               {t('directory', 'directory.title')}
             </Text>
+          }
+          trailing={
+            <RailInfo label={t('directory', 'directory.rail.label')}>
+              <DirectoryPanel counts={data.counts} />
+            </RailInfo>
           }
         />
         <div className="dir-toolbar">
@@ -261,20 +267,32 @@ export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryDat
         </footer>
       </main>
       <Rail label={t('directory', 'directory.rail.label')}>
-        <RailPanel title={t('directory', 'directory.rail.title')}>
-          <FactList
-            size="xs"
-            items={[
-              { key: 'local', label: t('directory', 'directory.rail.local'), value: number.format(data.counts.local) },
-              { key: 'remote', label: t('directory', 'directory.rail.remote'), value: number.format(data.counts.all - data.counts.local) },
-            ]}
-          />
-          <Text as="p" size="sm" color="muted" className="dir-rail-note">
-            {t('directory', 'directory.rail.note')} <Link href={directoryPaths.find}>{t('directory', 'directory.rail.find')}</Link>
-          </Text>
-        </RailPanel>
+        <DirectoryPanel counts={data.counts} />
       </Rail>
     </>
+  );
+}
+
+/**
+ * The directory's rail panel: how many communities are on this server and how many from others, and how one
+ * from another server comes to be listed. The view header's info button opens it where the rail has given way.
+ */
+function DirectoryPanel({ counts }: { counts: { local: number; all: number } }) {
+  const { t, locale } = useTranslate();
+  const number = new Intl.NumberFormat(locale);
+  return (
+    <RailPanel title={t('directory', 'directory.rail.title')}>
+      <FactList
+        size="xs"
+        items={[
+          { key: 'local', label: t('directory', 'directory.rail.local'), value: number.format(counts.local) },
+          { key: 'remote', label: t('directory', 'directory.rail.remote'), value: number.format(counts.all - counts.local) },
+        ]}
+      />
+      <Text as="p" size="sm" color="muted" className="dir-rail-note">
+        {t('directory', 'directory.rail.note')} <Link href={directoryPaths.find}>{t('directory', 'directory.rail.find')}</Link>
+      </Text>
+    </RailPanel>
   );
 }
 

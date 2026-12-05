@@ -14,6 +14,7 @@ import { Time } from '@feddit-core/ui/components/time';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
+import { RailInfo } from '../../../shell/rail-info.tsx';
 import { GateNotice, HideNsfwForm } from '../../c/-ui/gate.tsx';
 import { acknowledgeVote } from '../../index/-feed/votes.ts';
 import { castVoteFn } from '../-vote.ts';
@@ -28,7 +29,7 @@ import { ActionForm } from './action-form.tsx';
 import { asPostError, errorKey } from './errors.ts';
 import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
 import { PostHeader } from './post-header.tsx';
-import { GateRail, PostRail } from './post-rail.tsx';
+import { GateRail, PostRail, ThreadFactsPanel } from './post-rail.tsx';
 import { PostPills } from './post-pills.tsx';
 import { isWithheld } from '../-withheld.ts';
 
@@ -175,7 +176,19 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
 
   return (
     <>
-      <PostHeader handle={post.community.handle} trailing={followable && <FollowBell postId={post.id} follow={follow} />} />
+      <PostHeader
+        handle={post.community.handle}
+        trailing={
+          <>
+            {followable && <FollowBell postId={post.id} follow={follow} />}
+            {!withheld && data.facts && (
+              <RailInfo label={t('posts', 'rail.label')}>
+                <ThreadFactsPanel facts={data.facts} />
+              </RailInfo>
+            )}
+          </>
+        }
+      />
       {/* Keyed by the post: the router reuses this component when a link goes from one post to another, and
           the vote control's optimistic vote and queue, the thread's and the forms' state belong to one post. */}
       <main key={post.id} className="pb-page post-page" data-state={withheld ?? 'visible'}>

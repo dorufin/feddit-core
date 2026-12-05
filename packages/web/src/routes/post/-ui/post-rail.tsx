@@ -15,9 +15,9 @@ import { useThreadFacts } from './thread-facts.tsx';
  * The post's right rail (Commons' Rail.tsx, PostPanels), from what the page already has: where it was
  * posted, then the thread's facts (comments, who started it, when). Left out until their data exists: the
  * community's description, subscribers and Join; the thread's people, last activity and language are
- * `facts` (thread-facts.tsx). Below 62rem the frame hides the rail; the page itself already says all of this (the view
- * header, the meta line, the comments' heading). A withheld post (deleted, or removed to a reader who does
- * not moderate) keeps only where it was posted.
+ * `facts` (thread-facts.tsx). Below 62rem the frame hides the rail; the page itself already says the rest (the view
+ * header, the meta line, the comments' heading), and the view header's info button opens the facts (ThreadFactsPanel).
+ * A withheld post (deleted, or removed to a reader who does not moderate) keeps only where it was posted.
  */
 export function PostRail({ post, withheld, facts = null }: { post: PostView; withheld: boolean; facts?: ThreadFacts | null }) {
   const { t, locale } = useTranslate();
@@ -51,6 +51,20 @@ export function PostRail({ post, withheld, facts = null }: { post: PostView; wit
         </RailPanel>
       )}
     </Rail>
+  );
+}
+
+/**
+ * What the rail's In this thread holds that the page does not say itself (who took part, when it last moved, its
+ * language), for the view header's info button (RailInfo) where the rail has given way.
+ */
+export function ThreadFactsPanel({ facts }: { facts: ThreadFacts }) {
+  const { t } = useTranslate();
+  const items = useThreadFacts(facts);
+  return (
+    <RailPanel title={t('posts', 'rail.thread')}>
+      <FactList size="xs" items={items} />
+    </RailPanel>
   );
 }
 

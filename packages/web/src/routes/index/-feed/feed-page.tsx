@@ -50,6 +50,7 @@ import { useDensityLabels, usePostCardLabels } from '../../../shell/labels.ts';
 import { communityPath, directoryPaths, feedPaths, postPath, userPath } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
 import { Rail } from '../../../shell/rail.tsx';
+import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
 import { castVoteFn } from '../../post/-vote.ts';
 import { useRowSave } from '../../saved/-ui/use-row-save.ts';
@@ -202,7 +203,7 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedN
               disabled={!hydrated}
               className="feed-menus__wide"
             />
-            {/* A phone's bar with the site's name has room for one menu: Sort holds the views too (feed.css). */}
+            {/* A narrow phone's bar has room for one menu: Sort holds the views too (feed.css). */}
             <SortMenu
               {...sortProps}
               labels={{
@@ -212,6 +213,9 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedN
               viewSection={{ title: densityLabels.group, views: viewChoices, view: prefs.density, onChange: setDensity }}
               className="feed-menus__narrow"
             />
+            <RailInfo label={t('feeds', 'rail.label')}>
+              <FeedPanel feed={feed} />
+            </RailInfo>
           </span>
         }
       />
@@ -798,11 +802,21 @@ function useVoteFailedToast() {
   };
 }
 
-/**
- * The feed's rail: what the feed holds, in words that are true of this server, and from the sidebar's
- * own data how many communities the viewer follows or moderates, with the way to the directory.
- */
+/** The feed's rail (FeedPanel); where it has given way, the view header's info button opens the same panel. */
 function FeedRail({ feed }: { feed: FeedName }) {
+  const { t } = useTranslate();
+  return (
+    <Rail label={t('feeds', 'rail.label')}>
+      <FeedPanel feed={feed} />
+    </Rail>
+  );
+}
+
+/**
+ * What the feed holds, in words that are true of this server, and from the sidebar's own data how many
+ * communities the viewer follows or moderates, with the way to the directory.
+ */
+function FeedPanel({ feed }: { feed: FeedName }) {
   const { t, locale } = useTranslate();
   const { shell, session } = root.useLoaderData();
   const site = shell.siteName;
@@ -821,17 +835,15 @@ function FeedRail({ feed }: { feed: FeedName }) {
         ? [{ key: 'moderating', label: t('feeds', 'rail.moderatingCount'), value: count(shell.moderating) }]
         : [];
   return (
-    <Rail label={t('feeds', 'rail.label')}>
-      <RailPanel title={t('shell', feedTitleKeys[feed])}>
-        <Text as="p" size="sm" className="feed-rail__text">
-          {text}
-        </Text>
-        {facts.length > 0 && <FactList items={facts} size="xs" />}
-        <ButtonLink href={directoryPaths.browse} variant="neutral" size="sm">
-          {t('feeds', 'rail.browse')}
-        </ButtonLink>
-      </RailPanel>
-    </Rail>
+    <RailPanel title={t('shell', feedTitleKeys[feed])}>
+      <Text as="p" size="sm" className="feed-rail__text">
+        {text}
+      </Text>
+      {facts.length > 0 && <FactList items={facts} size="xs" />}
+      <ButtonLink href={directoryPaths.browse} variant="neutral" size="sm">
+        {t('feeds', 'rail.browse')}
+      </ButtonLink>
+    </RailPanel>
   );
 }
 

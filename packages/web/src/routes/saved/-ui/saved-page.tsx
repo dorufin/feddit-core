@@ -13,6 +13,7 @@ import { usePostCardLabels } from '../../../shell/labels.ts';
 import { communityPath, feedPaths, postPath, savedPath, userPath } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
 import { Rail } from '../../../shell/rail.tsx';
+import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
 import { castVoteFn } from '../../post/-vote.ts';
 import type { SavedData, SavedItem } from '../-load.ts';
@@ -78,6 +79,11 @@ export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: s
               {t('saves', 'title')}
             </Text>
           }
+          trailing={
+            <RailInfo label={t('saves', 'rail.label')}>
+              <SavedPanel />
+            </RailInfo>
+          }
         />
         <div className="saved-posts" ref={list}>
           {error && (
@@ -116,13 +122,21 @@ export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: s
         </div>
       </main>
       <Rail label={t('saves', 'rail.label')}>
-        <RailPanel title={t('saves', 'title')}>
-          <Text as="p" size="sm">
-            {t('saves', 'rail.body')}
-          </Text>
-        </RailPanel>
+        <SavedPanel />
       </Rail>
     </>
+  );
+}
+
+/** What Saved is, for the rail and, where the rail has given way, the view header's info button. */
+function SavedPanel() {
+  const { t } = useTranslate();
+  return (
+    <RailPanel title={t('saves', 'title')}>
+      <Text as="p" size="sm">
+        {t('saves', 'rail.body')}
+      </Text>
+    </RailPanel>
   );
 }
 

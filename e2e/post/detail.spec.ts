@@ -45,6 +45,16 @@ test('the view header names the community, and the meta line and the rail give t
   await expect(rail.locator('time').first()).toHaveText((await posted.textContent())!);
 });
 
+test('where the rail gives way, the info button beside the bell opens the thread’s facts the page does not show', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await gotoHydrated(page, url(seed.posts.plain));
+  await expect(page.getByRole('complementary', { name: 'About this post' })).toBeHidden();
+  await page.getByRole('button', { name: 'About this post', exact: true }).click();
+  const facts = page.getByRole('dialog', { name: 'About this post', exact: true });
+  await expect(facts.getByRole('heading', { name: 'In this thread' })).toBeVisible();
+  for (const label of ['People', 'Last activity', 'Language']) await expect(facts).toContainText(label);
+});
+
 test.describe('Share and Copy link', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
   const status = '.post-share__status';

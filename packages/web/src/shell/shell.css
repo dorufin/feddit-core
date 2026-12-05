@@ -602,6 +602,11 @@
     pointer-events: none;
   }
 
+  /* Beside the rail a page's info button is not drawn (below). */
+  .pb-rail-info {
+    display: none;
+  }
+
   /* Too narrow for the centre and the rail side by side: the rail gives way, before the phone layout
      does, and the centre keeps the width it had beside it. */
   @container page (width < 62rem) {
@@ -616,6 +621,45 @@
     .pb-frame:has(> .pb-rail)::after {
       display: none;
     }
+
+    /* Where it gives way, the view header's info button (rail-info.tsx) opens its panels. */
+    .pb-rail-info {
+      display: contents;
+    }
+  }
+
+  /* A phone's top bar keeps the page's name whole: the info button gives way below 360px, and below 540px
+     where the bar shows the site's name rather than a mark (the name takes up to 45% of the window). */
+  @media (max-width: 359.98px) {
+    .pb-rail-info {
+      display: none;
+    }
+  }
+
+  @media (max-width: 539.98px) {
+    .pb-vh:has(.pb-bar-brand > .muxui-text) .pb-rail-info {
+      display: none;
+    }
+  }
+
+  /* In the info button's popover or sheet the rail's panels are the overlay's content, not boxes inside it. */
+  .pb-rail-info__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-action-gap);
+  }
+
+  .pb-rail-info__body .pb-panel {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* The popover is one width whatever it holds (a thread's three facts too), within Mux's 20rem. */
+  .muxui-popover .pb-rail-info__body {
+    box-sizing: border-box;
+    inline-size: 19rem;
+    padding: var(--muxui-semantic-layout-inset-small);
   }
 
   .pb-app__tabs {
@@ -813,11 +857,12 @@
   }
 
   @media (scripting: none) {
-    /* The light and dark switch (with its foot in the sidebar) and the fold need scripts. */
+    /* The light and dark switch (with its foot in the sidebar), the fold and a page's info button need scripts. */
     .pb-account__trigger:not(.pb-account__no-script),
     .pb-theme,
     .pb-side > .pb-side__theme,
-    .pb-app__fold {
+    .pb-app__fold,
+    .pb-rail-info {
       display: none;
     }
 
