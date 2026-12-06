@@ -250,3 +250,28 @@ test('a long translated fact label leaves room for its value, in both layouts', 
     await context.close();
   }
 });
+
+test('each fact’s label sits on its value’s baseline in the rows layout', async ({ browser }) => {
+  for (const width of widths) {
+    const { context, page } = await open(browser, `/u/${seed.owner.name}`, width, 'light');
+    const offsets = await page.locator('dl.pb-facts--rows .pb-facts__item').evaluateAll((items) =>
+      items.map((item) => {
+        // A zero-size inline-block set before a cell's first text sits on that line's baseline.
+        const baseline = (cell: Element) => {
+          const accept = (node: Node) => (node.textContent!.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
+          const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, { acceptNode: accept }).nextNode()!;
+          const probe = document.createElement('span');
+          probe.style.cssText = 'display: inline-block; inline-size: 0; block-size: 0';
+          text.parentNode!.insertBefore(probe, text);
+          const bottom = probe.getBoundingClientRect().bottom;
+          probe.remove();
+          return bottom;
+        };
+        return baseline(item.querySelector('dt')!) - baseline(item.querySelector('dd')!);
+      }),
+    );
+    expect(offsets.length, `${width}px has facts in rows`).toBeGreaterThan(0);
+    for (const offset of offsets) expect(Math.abs(offset), `${width}px: label and value share a baseline`).toBeLessThan(0.5);
+    await context.close();
+  }
+});
