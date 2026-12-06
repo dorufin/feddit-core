@@ -318,68 +318,119 @@ test.describe('the community page', () => {
     await expectAccessible(page);
   });
 
-  test('a restricted community says only its staff post, with no dead control, unless staff; Mod tools only for staff', async ({
+  test('a restricted community says only its staff post, with no dead control, unless staff; no moderation for a member or signed out', async ({
     page,
-    browser,
   }) => {
-    const { restricted, open, remote } = seed.communities;
+    const { restricted } = seed.communities;
     await signedIn(page, seed.people.member);
     await gotoHydrated(page, community(restricted.handle));
     await expect(page.locator('.cm-start')).toHaveText('Posting is restricted to moderators');
     await expect(page.getByRole('link', { name: /^Create a post in / })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /post/i })).toHaveCount(0);
-    await expect(page.getByText('Mod tools')).toHaveCount(0);
-    await page.context().clearCookies();
-    await gotoHydrated(page, community(restricted.handle));
-    await expect(page.getByText('Mod tools')).toHaveCount(0);
+    // Neither the aside's Moderation panel nor, where the rail gives way, Mod tools; the charter's Modlog stays.
+    for (const signedOut of [false, true]) {
+      if (signedOut) await page.context().clearCookies();
+      for (const width of [1440, 1000]) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoHydrated(page, community(restricted.handle));
+        await expect(page.getByRole('region', { name: 'Moderation', includeHidden: true })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Mod tools', includeHidden: true })).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Reports', includeHidden: true })).toHaveCount(0);
+      }
+      await gotoHydrated(page, `${community(restricted.handle)}?tab=about`);
+      await expect(page.getByRole('link', { name: /modlog/i })).toHaveText(['Modlog for this community']);
+    }
+  });
 
-    const moderator = await (await browser.newContext()).newPage();
+  test("a moderator's links are the aside's Moderation panel at 1440, Mod tools where the rail gives way, with one Modlog", async ({
+    browser,
+  }) => {
+    const { restricted, open, remote } = seed.communities;
+    const moderator = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await signedIn(moderator, seed.people.moderator);
     await gotoHydrated(moderator, community(restricted.handle));
     await expect(moderator.getByRole('link', { name: /^Create a post in / })).toHaveAttribute(
       'href',
       `/submit?community=${restricted.handle}`,
     );
-    await moderator.getByRole('button', { name: 'Mod tools' }).click();
-    await expect(moderator.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', /\/admin\/reports\?community=/);
-    await expect(moderator.getByRole('link', { name: 'Edit community' })).toHaveAttribute('href', `/c/${restricted.handle}/edit`);
-    await gotoHydrated(moderator, community(remote.handle));
+    const rail = moderator.getByRole('complementary', { name: `About Notices ${seed.suffix}` });
+    await expect(rail.getByRole('heading').first()).toHaveText('Moderation');
+    const panel = rail.getByRole('region', { name: 'Moderation' });
+    await expect(panel.getByRole('link')).toHaveText(['Reports', 'Edit community', 'Modlog']);
+    await expect(panel.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', /\/admin\/reports\?community=/);
+    await expect(panel.getByRole('link', { name: 'Edit community' })).toHaveAttribute('href', `/c/${restricted.handle}/edit`);
+    await expect(panel.getByRole('link', { name: 'Modlog' })).toHaveAttribute('href', /\/modlog\?community=/);
+    // One way to the modlog on the page: the panel's, in place of the charter's.
+    await expect(moderator.getByRole('link', { name: /modlog/i })).toHaveCount(1);
+    await expect(moderator.getByRole('button', { name: 'Mod tools' })).toBeHidden();
+    await expect(moderator.getByTestId('community-moderate')).toHaveCount(0);
+
+    // Where the rail gives way: the same three in the header's Mod tools, which navigate; the About tab's
+    // charter leaves the panel to the menu.
+    await moderator.setViewportSize({ width: 1000, height: 900 });
+    await gotoHydrated(moderator, community(restricted.handle));
+    await expect(rail).toBeHidden();
+    const tools = moderator.getByRole('button', { name: 'Mod tools' });
+    await tools.click();
+    await expect(moderator.getByRole('menuitem')).toHaveText(['Reports', 'Edit community', 'Modlog']);
+    await moderator.getByRole('menuitem', { name: 'Modlog' }).click();
+    await moderator.waitForURL(/\/modlog\?community=/);
+    await gotoHydrated(moderator, `${community(restricted.handle)}?tab=about`);
+    await expect(rail).toBeVisible();
+    await expect(rail.getByRole('region', { name: 'Moderation' })).toBeHidden();
+    await expect(moderator.getByRole('link', { name: /modlog/i })).toHaveCount(0);
+    await tools.click();
+    await moderator.getByRole('menuitem', { name: 'Edit community' }).click();
+    await moderator.waitForURL(`**/c/${restricted.handle}/edit`);
+    await expect(moderator.getByRole('heading', { level: 1 })).toHaveText('Edit community');
+
     // A moderator here holds no role in a remote community.
-    await expect(moderator.getByText('Mod tools')).toHaveCount(0);
+    await gotoHydrated(moderator, community(remote.handle));
+    await expect(moderator.getByRole('button', { name: 'Mod tools', includeHidden: true })).toHaveCount(0);
     await moderator.context().close();
 
+    // An admin moderates a remote copy too, though only a local community is edited here.
     const admin = await adminPage(browser);
+    await admin.setViewportSize({ width: 1000, height: 900 });
     await gotoHydrated(admin, community(remote.handle));
     await admin.getByRole('button', { name: 'Mod tools' }).click();
-    await expect(admin.getByText('Local actions only on this copy')).toBeVisible();
-    await expect(admin.getByRole('link', { name: 'Edit community' })).toHaveCount(0);
+    await expect(admin.getByRole('menuitem')).toHaveText(['Reports', 'Modlog']);
+    await admin.keyboard.press('Escape');
     await gotoHydrated(admin, community(open.handle));
     await expect(admin.getByRole('button', { name: 'Mod tools' })).toBeVisible();
     await admin.context().close();
   });
 
-  test('without JavaScript a moderator reaches every Mod tools destination; opened, Modlog is listed once', async ({ browser }) => {
+  test('without JavaScript a moderator reaches each link once in place, beside the rail and on a phone', async ({ browser }) => {
     const { restricted } = seed.communities;
     const signed = await (await browser.newContext()).newPage();
     await signedIn(signed, seed.people.moderator);
-    // Opened in place once hydrated: Reports, Edit community and the moderation slot's Modlog, each once.
-    await gotoHydrated(signed, community(restricted.handle));
-    await signed.getByRole('button', { name: 'Mod tools' }).click();
-    const tools = signed.locator('.cm-tools');
-    await expect(tools.getByRole('link')).toHaveText(['Reports', 'Edit community', 'Modlog']);
-
     const plain = await (
       await browser.newContext({ javaScriptEnabled: false, storageState: await signed.context().storageState() })
     ).newPage();
     await signed.context().close();
-    await plain.goto(community(restricted.handle));
-    await plain.getByRole('link', { name: 'Mod tools' }).click();
-    await plain.waitForURL(/[?&]tools=1/);
-    await expect(plain.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', /\/admin\/reports\?community=/);
-    await expect(plain.locator('.cm-tools').getByRole('link', { name: 'Modlog' })).toHaveAttribute('href', /\/modlog\?community=/);
+    const names = ['Reports', 'Edit community', 'Modlog'];
+    for (const [width, path] of [
+      [1440, community(restricted.handle)],
+      [390, community(restricted.handle)],
+      [390, `${community(restricted.handle)}?tab=about`],
+    ] as const) {
+      await plain.setViewportSize({ width, height: 900 });
+      await plain.goto(path);
+      // Beside the rail its panel holds them; where it gives way, the header does.
+      const holder = width === 1440 ? plain.getByRole('region', { name: 'Moderation' }) : plain.getByTestId('community-moderate');
+      await expect(holder.getByRole('link')).toHaveText(names);
+      for (const name of names) await expect(plain.getByRole('link', { name, exact: true })).toHaveCount(1);
+      await expect(plain.getByRole('link', { name: /modlog/i })).toHaveCount(1);
+      await expect(plain.getByRole('button', { name: 'Mod tools' })).toHaveCount(0);
+    }
     await plain.getByRole('link', { name: 'Edit community' }).click();
     await plain.waitForURL(`**/c/${restricted.handle}/edit`);
     await expect(plain.getByRole('heading', { level: 1 })).toHaveText('Edit community');
+    await plain.setViewportSize({ width: 1440, height: 900 });
+    await plain.goto(community(restricted.handle));
+    await plain.getByRole('region', { name: 'Moderation' }).getByRole('link', { name: 'Reports' }).click();
+    await plain.waitForURL(/\/admin\/reports\?community=/);
     await plain.context().close();
   });
 
