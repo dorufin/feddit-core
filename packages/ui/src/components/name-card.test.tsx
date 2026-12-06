@@ -47,8 +47,8 @@ const community: CommunityCard = {
   posts: 212,
   createdAt: '2023-06-02T00:00:00.000Z',
   moderators: [
-    { handle: 'limpet@shore.example', initial: 'L' },
-    { handle: 'kelp@shore.example', initial: 'K' },
+    { handle: 'limpet@shore.example', initial: 'L', href: '/u/limpet@shore.example' },
+    { handle: 'kelp@shore.example', initial: 'K', href: '/u/kelp@shore.example' },
   ],
   follow: null,
   banned: false,
@@ -86,7 +86,16 @@ test('a community card signed out: name, handle, About, the counts, the moderato
     'local copy refreshed',
   ])
     expect(html).toContain(text);
-  expect(html).toContain('title="@limpet@shore.example"');
+  // The picture, name and handle are one link to the community, named by the name and handle.
+  expect(html).toMatch(
+    /<a [^>]*aria-label="Tide Pools !tidepools@shore.example"[^>]*href="\/c\/tidepools@shore.example"[^>]*>.*Tide Pools.*!tidepools.*<\/a>/,
+  );
+  // Each moderator's picture links to their profile, named by the handle (the tooltip shows it on hover and focus).
+  const moderators = [...html.matchAll(/<a [^>]*class="muxui-link pb-name-card__mod[^"]*"[^>]*>/g)].map(([tag]) => tag);
+  expect(moderators).toHaveLength(2);
+  expect(moderators[0]).toContain('aria-label="@limpet@shore.example"');
+  expect(moderators[0]).toContain('href="/u/limpet@shore.example"');
+  expect(html).not.toContain('title=');
   const signIn = /<a [^>]*>/.exec(html.slice(html.indexOf('pb-name-card__foot')))?.[0];
   expect(signIn).toContain('href="/auth/sign-in?redirect=%2Fall"');
   expect(signIn).toContain('class="muxui-link muxui-button pb-button-link"');
@@ -146,6 +155,7 @@ const personFacts = { joined: '4 Feb 2025', posts: '86', comments: '1,240' };
 test('a person card: name with the Mod badge, handle, bio and counts; View profile only beside a menu (signed in)', () => {
   const out = renderToStaticMarkup(<PersonCardBody card={person} labels={personLabels} facts={personFacts} moderator />);
   for (const text of ['Juniper Vale', 'Mod', '@juniper', 'Rides night trains', 'Joined', '1,240']) expect(out).toContain(text);
+  expect(out).toMatch(/<a [^>]*aria-label="Juniper Vale @juniper"[^>]*href="\/u\/juniper"[^>]*>.*Juniper Vale.*@juniper.*<\/a>/);
   expect(out).not.toContain('View profile');
   const signedIn = renderToStaticMarkup(
     <PersonCardBody card={person} labels={personLabels} facts={personFacts} menu={<span key="menu">MENU</span>} />,

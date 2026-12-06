@@ -4,7 +4,7 @@ import { PreviewTrigger } from './preview-trigger.tsx';
 
 // Mux's PreviewTrigger around a name's link (name-card.tsx loads this once the page has hydrated on a
 // device that can hover). Mux's delays: 600ms to open on hover or keyboard focus, 200ms to close, and
-// the safe area between the name and the card. Three things are the app's:
+// the safe area between the name and the card. Four things are the app's:
 //  - The card's menu is a popup of its own, outside the card, so the card would close while the menu
 //    is open. A close asked for meanwhile waits; once the menu closes, the card closes at the next
 //    pointer move outside it and its name, unless focus came back into it.
@@ -12,8 +12,17 @@ import { PreviewTrigger } from './preview-trigger.tsx';
 //    as on a phone, so an opening that follows a touch is refused.
 //  - Escape inside the card closes it and puts focus back on the name, which stays closed until focus
 //    leaves it (React Aria handles Escape on the name itself, and the menu's own Escape closes the menu).
+//  - React Aria keeps one registry for tooltips and previews, so a moderator's Tooltip opening inside the
+//    card closes the card, and takes the card out of the registry, so another name's card would no longer
+//    close it. The close asked for while the pointer or keyboard focus is on a moderator is refused (the card
+//    closes once the pointer is away or focus leaves it), and a card that opens closes the one open before.
+//    Can go once Mux keeps a preview open for its own tooltips.
 
 let lastPointer: string = 'mouse';
+/** Closes the card that is open, so a card opening on another name replaces it (see the registry above). */
+let closeOpenCard: (() => void) | null = null;
+/** In the card, the moderator link under the pointer or, by keyboard, focused: its Tooltip is what asks the card to close. */
+const tooltipTrigger = '.pb-name-card__mod';
 let watching = false;
 /** Notes how the reader last pointed (touch, a mouse or pen, or the keyboard), once per page. */
 function watchPointer() {
@@ -49,6 +58,14 @@ export default function NameCardPreview({
   useEffect(() => () => away.current?.(), []);
   useEffect(() => {
     if (!open) return;
+    const close = () => setOpen(false);
+    closeOpenCard = close;
+    return () => {
+      if (closeOpenCard === close) closeOpenCard = null;
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
     const escape = (event: KeyboardEvent) => {
       const popover = card.current;
       // The menu's own Escape closes the menu alone. Listened for before React Aria, which stops the event.
@@ -66,7 +83,7 @@ export default function NameCardPreview({
     return () => document.removeEventListener('keydown', escape, true);
   }, [open]);
 
-  const control = useMemo<NameCardControl>(() => {
+  const { control, closeWhenAway } = useMemo(() => {
     /** Closes the card at the next pointer move outside it and its name, unless focus is in it. */
     const closeWhenAway = () => {
       const popover = card.current;
@@ -86,7 +103,7 @@ export default function NameCardPreview({
       document.addEventListener('pointermove', move, true);
       away.current = stop;
     };
-    return {
+    const control: NameCardControl = {
       close: () => {
         menu.current = { open: false, closeAsked: false };
         away.current?.();
@@ -98,15 +115,23 @@ export default function NameCardPreview({
         if (!isOpen && asked) closeWhenAway();
       },
     };
+    return { control, closeWhenAway };
   }, []);
 
   function openChange(next: boolean) {
     if (next) {
       if (lastPointer === 'touch' || (quiet.current && lastPointer === 'keyboard')) return;
       away.current?.();
+      closeOpenCard?.();
       setOpen(true);
     } else if (menu.current.open) {
       menu.current.closeAsked = true;
+    } else if (
+      card.current?.querySelector(`${tooltipTrigger}:hover`) ||
+      (lastPointer === 'keyboard' && card.current?.querySelector(`${tooltipTrigger}:focus`))
+    ) {
+      // A moderator's Tooltip opening (see the registry above): the card stays until the pointer is away or focus leaves.
+      closeWhenAway();
     } else {
       away.current?.();
       setOpen(false);

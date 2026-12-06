@@ -130,6 +130,8 @@ test('signed in: focus opens the card, Tab moves into it, Escape closes it and p
   const dialog = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Join' })).toBeVisible();
+  // The card's header link (its name and handle) comes first, then Join.
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'Join' })).toBeFocused();
   await page.keyboard.press('Escape');

@@ -28,6 +28,38 @@
     flex: none;
   }
 
+  /* The header: one link (the picture, then the name and handle under it) and the actions across from the
+     picture. The link stays out of the actions' column, so its focus ring never runs under them; a long
+     name or handle wraps there, as it does elsewhere in the card. The link is as wide as what it holds. */
+  .pb-name-card__head {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--muxui-semantic-layout-action-gap);
+  }
+
+  /* A Mux Link, a centred row as it comes: here a block, so the picture stays an inline box the hover
+     underline does not reach. The name sits close under the picture, as on the skeleton
+     (.pb-name-card__top + .pb-name-card__id). */
+  .pb-name-card__self {
+    display: block;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+
+  .pb-name-card__self > .pb-name-card__avatar {
+    vertical-align: top;
+  }
+
+  .pb-name-card__self > .pb-name-card__id {
+    margin-block-start: calc(var(--muxui-semantic-layout-group-gap) - var(--muxui-semantic-layout-dense-gap));
+  }
+
+  /* At the card's end and as tall as the picture, so the actions centre on it. */
+  .pb-name-card__head > .pb-name-card__actions {
+    margin-inline-start: auto;
+    min-block-size: var(--muxui-semantic-control-size-lg);
+  }
+
   .pb-name-card__actions,
   .pb-name-card__foot {
     display: flex;
@@ -91,8 +123,14 @@
     gap: var(--muxui-semantic-layout-dense-gap);
   }
 
+  /* A moderator's picture as a link: round, so Mux's focus ring follows the picture, and no hover underline
+     under the initial (the tooltip shows the handle). */
   .pb-name-card__mod {
-    display: inline-flex;
+    border-radius: var(--muxui-semantic-shape-pill-radius);
+  }
+
+  .pb-name-card__mod.pb-link-quiet:is(:hover, [data-muxui-state-hovered]) {
+    text-decoration: none;
   }
 
   /* The quiet "…" at a small control's height, beside a small button. */

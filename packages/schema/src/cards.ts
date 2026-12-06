@@ -24,8 +24,8 @@ export type CommunityCard = {
   subscribers: number;
   posts: number;
   createdAt: string;
-  /** The first few moderators, as the page lists them. */
-  moderators: { handle: string; initial: string }[];
+  /** The first few moderators, as the page lists them, each with their profile's address. */
+  moderators: { handle: string; initial: string; href: string }[];
   /** The viewer's join state; null when signed out. */
   follow: 'none' | 'pending' | 'accepted' | null;
   /** The viewer is banned from the community: no Join, as on the page. */

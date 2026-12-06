@@ -46,6 +46,7 @@ export function communityCard(page: CommunityPage, renderer: Renderer, signedIn:
     moderators: page.moderators.slice(0, cardModerators).map(({ actor: person }) => ({
       handle: person.handle,
       initial: initialOf(person.displayName || person.name),
+      href: userPath(person),
     })),
     follow: signedIn ? page.followState : null,
     banned: page.banned,

@@ -4,15 +4,18 @@ import { Avatar } from './avatar.tsx';
 import { Badge } from './badge.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { FactList, type Fact } from './fact-list.tsx';
-import { BidiText, Handle } from './handle.tsx';
+import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
 import { BanIcon, CopyLinkIcon, EllipsisIcon, FlagIcon, ShieldBanIcon, UserXIcon } from './icons.tsx';
+import { Link } from './link.tsx';
 import { Menu } from './menu.tsx';
 import { Text } from './text.tsx';
+import { Tooltip } from './tooltip.tsx';
 
 // The insides of the hover cards (layout B): the picture with the actions across from it,
 // the name and handle under it, the first lines of the About or bio, the counts, and for a community
-// its moderators; a remote one says what this server holds. Presentational: the page passes the
-// summary, the words and the controls, and loads this module when a card first opens.
+// its moderators; a remote one says what this server holds. The picture, name and handle are one link
+// to the page, and each moderator's picture links to their profile. Presentational: the page passes
+// the summary, the words and the controls, and loads this module when a card first opens.
 
 /** The quiet "…" and its menu: Copy link, Report and Block, and under Mod tools Ban (a person, for a moderator of the row's community). */
 export interface NameCardMenuProps {
@@ -79,14 +82,22 @@ export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind, onO
   );
 }
 
-/** The picture, the actions across from it, then the name and the handle at the card's full width. */
+/**
+ * The picture and under it the name and the handle, as one link to the page (named `label`, the name and
+ * handle), and the actions across from the picture. The actions follow the link, since a link cannot
+ * hold them; the grid in name-card.css lays them over its row.
+ */
 function Head({
+  href,
+  label,
   src,
   initial,
   actions,
   name,
   handle,
 }: {
+  href: string;
+  label: string;
   src: string | null;
   initial: string;
   actions: ReactNode;
@@ -94,21 +105,21 @@ function Head({
   handle: ReactNode;
 }) {
   return (
-    <>
-      <div className="pb-name-card__top">
+    <div className="pb-name-card__head">
+      <Link href={href} aria-label={label} className="pb-name-card__self pb-link-quiet">
         <Avatar.Root size="lg" className="pb-name-card__avatar" aria-hidden="true">
           {src && <Avatar.Image src={src} alt="" decoding="async" />}
           <Avatar.Fallback>{initial}</Avatar.Fallback>
         </Avatar.Root>
-        {actions && <div className="pb-name-card__actions">{actions}</div>}
-      </div>
-      <div className="pb-name-card__id">
-        {name}
-        <Text size="sm" color="muted" className="pb-name-card__handle">
-          {handle}
-        </Text>
-      </div>
-    </>
+        <span className="pb-name-card__id">
+          {name}
+          <Text size="sm" color="muted" className="pb-name-card__handle">
+            {handle}
+          </Text>
+        </span>
+      </Link>
+      {actions && <div className="pb-name-card__actions">{actions}</div>}
+    </div>
   );
 }
 
@@ -182,6 +193,8 @@ export function CommunityCardBody({
   return (
     <div className="pb-name-card__body">
       <Head
+        href={card.href}
+        label={`${neutraliseBidi(card.title, '')} !${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
         actions={(join || menu) && [join, menu]}
@@ -200,14 +213,23 @@ export function CommunityCardBody({
             {labels.moderators}
           </Text>
           <span className="pb-name-card__stack">
-            {card.moderators.map((moderator) => (
-              <span key={moderator.handle} className="pb-name-card__mod" title={`@${moderator.handle}`}>
-                <Avatar.Root size="sm" aria-hidden="true">
-                  <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
-                </Avatar.Root>
-                <Text className="pb-sr">@{moderator.handle}</Text>
-              </span>
-            ))}
+            {card.moderators.map((moderator) => {
+              const handle = `@${neutraliseBidi(moderator.handle)}`;
+              // The picture is the link's only content, so the handle names it and shows on hover and focus.
+              return (
+                <Tooltip
+                  key={moderator.handle}
+                  content={handle}
+                  trigger={
+                    <Link href={moderator.href} aria-label={handle} className="pb-name-card__mod pb-link-quiet">
+                      <Avatar.Root size="sm" aria-hidden="true">
+                        <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
+                      </Avatar.Root>
+                    </Link>
+                  }
+                />
+              );
+            })}
           </span>
         </div>
       )}
@@ -264,6 +286,8 @@ export function PersonCardBody({
   return (
     <div className="pb-name-card__body">
       <Head
+        href={card.href}
+        label={`${neutraliseBidi(card.displayName, '')} @${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
         actions={
