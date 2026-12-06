@@ -25,6 +25,16 @@
       margin-block-end: var(--muxui-semantic-layout-section-gap);
     }
   }
+  /* The same below WIDE_AT (side-state.ts, 1289px), where shell.css drops the rail too: keep the two equal. */
+  @media (width < 1289px) {
+    .modlog-facets {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+      align-items: start;
+      gap: var(--muxui-semantic-layout-group-gap);
+      margin-block-end: var(--muxui-semantic-layout-section-gap);
+    }
+  }
   .modlog .modlog-day {
     margin-block: var(--muxui-semantic-layout-section-gap) var(--muxui-semantic-layout-tight-gap);
     padding-block-end: var(--muxui-semantic-layout-description-gap);

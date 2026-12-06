@@ -337,32 +337,35 @@ test("the sidebar's own parts fold on Mux's clock: mid-fold the first row, the s
   expect(focusable).toBe(false);
 });
 
-test('the right rail a route puts beside its main sits beside the centre, and gives way where the page is narrower than 62rem', async ({
+test('the right rail a route puts beside its main sits beside the centre, and gives way below 1289 px or where the page is narrower than 62rem', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoHydrated(page, '/communities');
   // No route fills the rail yet: one is put in place as a route would render it.
-  await page.locator('#pb-main').evaluate((frame) => {
-    const rail = document.createElement('aside');
-    rail.className = 'pb-rail';
-    rail.setAttribute('aria-label', 'About this place');
-    rail.textContent = 'Rail';
-    frame.append(rail);
-  });
+  const withRail = async () => {
+    await gotoHydrated(page, '/communities');
+    await page.locator('#pb-main').evaluate((frame) => {
+      const rail = document.createElement('aside');
+      rail.className = 'pb-rail';
+      rail.setAttribute('aria-label', 'About this place');
+      rail.textContent = 'Rail';
+      frame.append(rail);
+    });
+  };
+  await withRail();
   const rail = page.getByRole('complementary', { name: 'About this place' });
+  // The same aside where it is drawn but not shown, and so out of the role tree.
+  const drawn = page.locator('#pb-main > [aria-label="About this place"]');
   const main = page.locator('#pb-main main');
   await expect(rail).toBeVisible();
   const [railBox, mainBox] = [(await rail.boundingBox())!, (await main.boundingBox())!];
   expect(Math.round(railBox.width)).toBe(312);
   expect(railBox.x).toBeGreaterThanOrEqual(mainBox.x + mainBox.width - 1);
-  // Folded, the page is still wide enough at 1100 px.
+  // Folded, the rail keeps its place down to 1289 px (WIDE_AT, side-state.ts), and gives way below it as it does
+  // beside the open sidebar, though the folded one leaves the page wider than 62rem there.
   await fold(page).click();
-  await page.setViewportSize({ width: 1100, height: 900 });
+  await page.setViewportSize({ width: 1289, height: 900 });
   await expect(rail).toBeVisible();
-  await page.setViewportSize({ width: 1000, height: 900 });
-  await expect(rail).toBeHidden();
-  expect(Math.round((await main.boundingBox())!.width)).toBeLessThanOrEqual(640);
   // Where it gives way, the column sits in the middle of the space between the sidebar and the window's end, and a
   // page that never has a rail (the about page) puts its column in the same place.
   const gaps = () =>
@@ -371,14 +374,21 @@ test('the right rail a route puts beside its main sits beside the centre, and gi
       const side = document.querySelector('.pb-app__side')!.getBoundingClientRect();
       return { start: frame.left - side.right, end: document.documentElement.clientWidth - frame.right };
     });
-  const beside = await gaps();
-  expect(beside.start).toBeGreaterThan(100);
-  expect(Math.abs(beside.start - beside.end)).toBeLessThanOrEqual(1);
-  await gotoHydrated(page, '/about');
-  await expect(page.locator('#pb-main > .pb-rail')).toHaveCount(0);
-  const alone = await gaps();
-  expect(Math.abs(alone.start - beside.start)).toBeLessThanOrEqual(1);
-  expect(Math.abs(alone.start - alone.end)).toBeLessThanOrEqual(1);
+  for (const width of [1288, 1100, 1000]) {
+    await page.setViewportSize({ width, height: 900 });
+    await withRail();
+    await expect(drawn, `${width}px`).toHaveCount(1);
+    await expect(drawn, `${width}px`).toBeHidden();
+    expect(Math.round((await main.boundingBox())!.width)).toBeLessThanOrEqual(640);
+    const beside = await gaps();
+    expect(beside.start, `${width}px`).toBeGreaterThan(100);
+    expect(Math.abs(beside.start - beside.end), `${width}px`).toBeLessThanOrEqual(1);
+    await gotoHydrated(page, '/about');
+    await expect(page.locator('#pb-main > .pb-rail')).toHaveCount(0);
+    const alone = await gaps();
+    expect(Math.abs(alone.start - beside.start), `${width}px`).toBeLessThanOrEqual(1);
+    expect(Math.abs(alone.start - alone.end), `${width}px`).toBeLessThanOrEqual(1);
+  }
 });
 
 test("the view header shows Back once the tab can go back, and the page's name once its heading has scrolled under", async ({ page }) => {

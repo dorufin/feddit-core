@@ -7,18 +7,23 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 const info = (name: string) => ({ name, exact: true });
 
-test('the info button shows exactly where the rail does not, with the sidebar open or folded', async ({ page, context, baseURL }) => {
+test('the info button shows exactly where the rail does not, at the same width with the sidebar open or folded', async ({
+  page,
+  context,
+  baseURL,
+}) => {
   const button = page.getByRole('button', info('About this feed'));
   const rail = page.locator('.pb-rail');
   for (const side of ['open', 'rail']) {
     await context.addCookies([{ name: 'feddit_core_side', value: side, url: baseURL! }]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoHydrated(page, '/all');
-    // Either side of 62rem beside the open sidebar (1289px, side-state.ts) and the folded one, and a phone's 600px.
-    for (const width of [1440, 1295, 1280, 1100, 1000, 600]) {
+    // The rail shows from 1289px (WIDE_AT, side-state.ts), where the open sidebar leaves the page 62rem; folding
+    // the sidebar below it gives the page room but does not bring the rail back. A phone's 600px has none.
+    for (const width of [1440, 1295, 1289, 1288, 1280, 1100, 1000, 600]) {
       await page.setViewportSize({ width, height: 900 });
-      const shown = await rail.isVisible();
-      await expect(button, `${side} at ${width}px`).toBeVisible({ visible: !shown });
+      await expect(rail, `${side} at ${width}px`).toBeVisible({ visible: width >= 1289 });
+      await expect(button, `${side} at ${width}px`).toBeVisible({ visible: width < 1289 });
     }
   }
 });

@@ -204,13 +204,20 @@
     padding-block: 0;
   }
 
-  /* Where the rail gives way (shell.css's own query, so the two are never both shown or both missing), Mod
-     tools joins the action row. */
+  /* Where the rail gives way (shell.css's own two queries, so the two are never both shown or both missing),
+     Mod tools joins the action row. */
   .post-mod-open {
     display: none;
   }
 
   @container page (width < 62rem) {
+    .post-mod-open {
+      display: inline-flex;
+    }
+  }
+
+  /* Below WIDE_AT (side-state.ts, 1289px), as shell.css. */
+  @media (width < 1289px) {
     .post-mod-open {
       display: inline-flex;
     }

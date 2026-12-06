@@ -217,9 +217,10 @@ test('the three widths at 1440, 1100 and 390: the frame and the rail, and text f
       break;
     }
   expect(withProse).not.toBe('');
-  // Frame widths are the column's and the rail's (the column draws no side rules); the rail keeps its 312px and
-  // gives way on a phone. With the sidebar folded, 1100 leaves Wide less than its 1112.
-  const expected: Record<SiteWidth, number[]> = { narrow: [872, 872, 390], default: [952, 952, 390], wide: [1112, 1006, 390] };
+  // Frame widths are the column's and the rail's (the column draws no side rules). The rail keeps its 312px at
+  // 1440 and gives way below the open sidebar's width (1289px, side-state.ts WIDE_AT) even with the sidebar
+  // folded, so at 1100 the frame is the column alone.
+  const expected: Record<SiteWidth, number[]> = { narrow: [872, 560, 390], default: [952, 640, 390], wide: [1112, 800, 390] };
   for (const width of ['narrow', 'default', 'wide'] as const) {
     await seedSetting('site.width', width);
     const sizes = [];
@@ -232,7 +233,7 @@ test('the three widths at 1440, 1100 and 390: the frame and the rail, and text f
     expect(
       sizes.map(({ rail }) => rail),
       width,
-    ).toEqual([312, 312, 0]);
+    ).toEqual([312, 0, 0]);
     // A post's text fills the column, its gutters aside, at every preset.
     expect((await frame(browser, baseURL!, withProse, 1440)).prose, width).toBe({ narrow: 520, default: 600, wide: 760 }[width]);
   }

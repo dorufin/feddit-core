@@ -87,6 +87,20 @@ test('where the rail gives way (1000, and a phone at 390) Mod tools in the actio
   await expect(banDialog(page)).toHaveCount(0);
 });
 
+test('with the sidebar folded, Mod tools shows exactly where the rail does not: below 1289, as beside the open one', async ({
+  page,
+  baseURL,
+}) => {
+  await signedIn(page, world, world.moderator.name);
+  await page.context().addCookies([{ name: 'feddit_core_side', value: 'rail', url: baseURL! }]);
+  for (const width of [1295, 1289, 1288, 1100]) {
+    await page.setViewportSize({ width, height: 800 });
+    await gotoHydrated(page, post());
+    await expect(rail(page), `${width}px`).toBeVisible({ visible: width >= 1289 });
+    await expect(modTools(page), `${width}px`).toBeVisible({ visible: width < 1289 });
+  }
+});
+
 test('the info button’s panel has the post’s times and facts, not the Moderation panel', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await signedIn(page, world, world.moderator.name);

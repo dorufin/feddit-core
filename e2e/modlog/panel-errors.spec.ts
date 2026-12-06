@@ -9,6 +9,8 @@ import { seedWorld, signedIn, type World } from './support.ts';
 // at the refusal address the server renders; a missing end date stops stale once the length changes.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
+// The rail's Moderation panel shows from 1289px (side-state.ts WIDE_AT); Playwright's default window is 1280.
+test.use({ viewport: { width: 1440, height: 900 } });
 
 let world: World;
 test.beforeAll(() => {

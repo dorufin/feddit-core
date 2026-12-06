@@ -197,6 +197,37 @@
       white-space: nowrap;
     }
   }
+  /* The same below WIDE_AT (side-state.ts, 1289px), where shell.css drops the rail too: keep the two equal. */
+  @media (width < 1289px) {
+    .cm-tabs {
+      display: flex;
+      margin-block-end: var(--muxui-semantic-layout-inset-small);
+    }
+    .cm-page[data-tab='about'] .cm-posts {
+      display: none;
+    }
+    .pb-frame:has(> .cm-page[data-tab='about']) {
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    .pb-frame:has(> .cm-page[data-tab='about']) > .cm-rail {
+      display: flex;
+      grid-column: 1;
+      grid-row: 3;
+      position: static;
+      max-block-size: none;
+      overflow: visible;
+      padding: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
+      border-inline: 0;
+    }
+    .cm-posts-title {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   /* A phone: the header wraps, Join and the community's actions take a row of their own. */
   @media (max-width: 859.98px) {
     .cm-hero {
