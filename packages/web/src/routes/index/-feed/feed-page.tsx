@@ -52,6 +52,7 @@ import { usePrefs } from '../../../shell/prefs.tsx';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
+import { NameCardsProvider } from '../../-cards/name-cards.tsx';
 import { castVoteFn } from '../../post/-vote.ts';
 import { useRowSave } from '../../saved/-ui/use-row-save.ts';
 import type { FeedItem } from './items.ts';
@@ -109,14 +110,16 @@ export function FeedPage({
       <main className="pb-page feed" data-feed={data.feed}>
         <FeedHeader path={path} feed={data.feed} search={search} />
         {welcome}
-        <FeedCards
-          path={path}
-          data={data}
-          search={search}
-          empty={<Empty feed={data.feed} noLocalPosts={data.noLocalPosts} />}
-          more={more}
-          rowActions
-        />
+        <NameCardsProvider>
+          <FeedCards
+            path={path}
+            data={data}
+            search={search}
+            empty={<Empty feed={data.feed} noLocalPosts={data.noLocalPosts} />}
+            more={more}
+            rowActions
+          />
+        </NameCardsProvider>
       </main>
       <FeedRail feed={data.feed} />
     </>

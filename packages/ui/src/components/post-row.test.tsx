@@ -2,7 +2,8 @@ import type { ActorRef, PostView } from '@feddit-core/schema/views';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { PostCard } from './post-card.tsx';
-import { avatarFailed, PostRow, recordFailedAvatar, subscribeFailedAvatars, type Density, type PostRowLabels } from './post-row.tsx';
+import { PostRow, type Density, type PostRowLabels } from './post-row.tsx';
+import { avatarFailed, recordFailedAvatar, subscribeFailedAvatars } from './row-avatar.tsx';
 
 const actor = (name: string, kind: 'Person' | 'Group'): ActorRef => ({
   id: `00000000-0000-7000-9000-00000000000${kind === 'Group' ? 1 : 2}`,

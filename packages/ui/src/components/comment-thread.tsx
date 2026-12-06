@@ -9,6 +9,7 @@ import { IconButton } from './icon-button.tsx';
 import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { Menu } from './menu.tsx';
+import { NameCard } from './name-card.tsx';
 import { Prose } from './prose.tsx';
 import { canShareNatively, copyLink, shareLink } from './share-link.ts';
 import { Text } from './text.tsx';
@@ -298,9 +299,19 @@ const CommentRow = memo(function CommentRow({
           </Text>
         ) : (
           <span className="pb-comment__by">
-            <Link className="pb-comment__author pb-link-muted" href={ctx.authorHref(comment)}>
-              <Handle prefix="@" handle={comment.author.handle} />
-            </Link>
+            <NameCard
+              target={{
+                kind: 'person',
+                handle: comment.author.handle,
+                post: comment.postId,
+                comment: comment.id,
+                moderator: comment.authorBadge === 'moderator',
+              }}
+            >
+              <Link className="pb-comment__author pb-link-muted" href={ctx.authorHref(comment)}>
+                <Handle prefix="@" handle={comment.author.handle} />
+              </Link>
+            </NameCard>
             {comment.author.id === ctx.postAuthorId && <Badge kind="op" labels={labels.badges} />}
             {comment.authorBadge && <Badge kind={comment.authorBadge} labels={labels.badges} />}
           </span>

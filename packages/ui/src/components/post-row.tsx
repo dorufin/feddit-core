@@ -1,6 +1,5 @@
 import type { PostView } from '@feddit-core/schema/views';
-import { useId, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
-import { Avatar } from './avatar.tsx';
+import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
@@ -9,7 +8,9 @@ import { CommentsIcon, ShareIcon } from './icons.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { LinkPreview } from './link-preview.tsx';
+import { NameCard } from './name-card.tsx';
 import { NsfwCover, type NsfwCoverLabels } from './nsfw-cover.tsx';
+import { RowAvatar } from './row-avatar.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
@@ -111,56 +112,6 @@ function domainOf(url: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Avatar addresses that failed to load, and when. The rows of one person share one address: once a
- * row's picture fails, the others show the initial without asking again for a short while. A
- * browser does not tell a page why a picture failed, so a passing failure (a busy proxy) is held
- * like a refusal; the hold is short for that reason, and a browser that keeps the proxy's refusal
- * does the longer wait itself. Filled in the browser only, by a picture that fails once the page
- * is live: one that failed before then is not recorded, and costs one more request.
- */
-const FAILED_AVATAR_MS = 30_000;
-const failedAvatars = new Map<string, number>();
-const avatarListeners = new Set<() => void>();
-
-export function recordFailedAvatar(src: string, now = Date.now()) {
-  failedAvatars.set(src, now);
-  for (const listener of avatarListeners) listener();
-}
-
-export function avatarFailed(src: string, now = Date.now()): boolean {
-  const at = failedAvatars.get(src);
-  if (at === undefined) return false;
-  if (now - at < FAILED_AVATAR_MS) return true;
-  // Past its hold: dropped, so the record never outgrows the addresses that failed lately.
-  failedAvatars.delete(src);
-  return false;
-}
-
-export function subscribeFailedAvatars(listener: () => void) {
-  avatarListeners.add(listener);
-  return () => void avatarListeners.delete(listener);
-}
-
-/**
- * A row's small avatar, decorative: the handle beside it names the person or community. It sits
- * inside that link, so it opens the same page and stays with the handle. A picture that failed
- * here or on another row shows the initial instead.
- */
-function RowAvatar({ src, initial }: { src: string | null; initial: string }) {
-  const gone = useSyncExternalStore(
-    subscribeFailedAvatars,
-    () => src !== null && avatarFailed(src),
-    () => false,
-  );
-  return (
-    <Avatar.Root size="sm" className="pb-post__avatar" aria-hidden="true">
-      {src && !gone && <Avatar.Image src={src} alt="" loading="lazy" decoding="async" onError={() => recordFailedAvatar(src)} />}
-      <Avatar.Fallback>{initial}</Avatar.Fallback>
-    </Avatar.Root>
-  );
 }
 
 /** A press on a row's own space, not on a control or a link, and not the end of a text selection. */
@@ -288,18 +239,30 @@ export function PostRow({
       <Text as="div" size="sm" color="muted" className="pb-post__meta">
         {!hideCommunity && (
           <>
-            <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
-              <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
-              <Handle prefix="!" handle={post.community.handle} />
-            </Link>
+            <NameCard target={{ kind: 'community', handle: post.community.handle }}>
+              <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
+                <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
+                <Handle prefix="!" handle={post.community.handle} />
+              </Link>
+            </NameCard>
             <Text aria-hidden="true">·</Text>
           </>
         )}
         <span className="pb-post__by">
-          <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
-            <RowAvatar src={authorAvatarSrc} initial={authorInitial} />
-            <Handle prefix="@" handle={post.author.handle} />
-          </Link>
+          <NameCard
+            target={{
+              kind: 'person',
+              handle: post.author.handle,
+              post: post.id,
+              community: post.community.handle,
+              moderator: post.authorBadge === 'moderator',
+            }}
+          >
+            <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
+              <RowAvatar src={authorAvatarSrc} initial={authorInitial} />
+              <Handle prefix="@" handle={post.author.handle} />
+            </Link>
+          </NameCard>
           {post.authorBadge && <Badge kind={post.authorBadge} labels={labels.badges} />}
         </span>
         <Text aria-hidden="true">·</Text>

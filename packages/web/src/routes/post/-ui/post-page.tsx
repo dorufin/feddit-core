@@ -7,7 +7,9 @@ import { BidiText, Handle, neutraliseBidi } from '@feddit-core/ui/components/han
 import { ExternalLinkIcon } from '@feddit-core/ui/components/icons';
 import { Image } from '@feddit-core/ui/components/image';
 import { Link } from '@feddit-core/ui/components/link';
+import { NameCard } from '@feddit-core/ui/components/name-card';
 import { Notice } from '@feddit-core/ui/components/notice';
+import { RowAvatar } from '@feddit-core/ui/components/row-avatar';
 import { Prose } from '@feddit-core/ui/components/prose';
 import { Text } from '@feddit-core/ui/components/text';
 import { Time } from '@feddit-core/ui/components/time';
@@ -20,6 +22,7 @@ import { acknowledgeVote } from '../../index/-feed/votes.ts';
 import { castVoteFn } from '../-vote.ts';
 import type { PostPageData } from '../-load.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
+import { NameCardsProvider } from '../../-cards/name-cards.tsx';
 import { ThreadSection } from '../$id/comments/-ui/thread-section.tsx';
 import { PostBlock } from './actions/block.tsx';
 import { PostModerate } from './actions/moderate.tsx';
@@ -191,88 +194,106 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
       />
       {/* Keyed by the post: the router reuses this component when a link goes from one post to another, and
           the vote control's optimistic vote and queue, the thread's and the forms' state belong to one post. */}
-      <main key={post.id} className="pb-page post-page" data-state={withheld ?? 'visible'}>
-        <article className="post" aria-labelledby={withheld ? undefined : 'post-title'}>
-          <Text as="div" size="sm" color="muted" className="post-meta">
-            <Link className="pb-link-quiet post-meta__community" href={communityPath(post.community)}>
-              <Handle prefix="!" handle={post.community.handle} />
-            </Link>
-            <Text aria-hidden="true">·</Text>
-            {!withheldAuthor && (
-              <>
-                <span className="post-meta__by">
-                  <Link className="pb-link-muted" href={userPath(post.author)}>
-                    <Handle prefix="@" handle={post.author.handle} />
-                  </Link>
-                  {post.authorBadge && <Badge kind={post.authorBadge} labels={badgeLabels} />}
-                </span>
-                <Text aria-hidden="true">·</Text>
-              </>
-            )}
-            {/* The exact time, in full: a reader of a thread needs it, and a title is out of reach of touch and keys. */}
-            <Time iso={post.publishedAt} locale={locale} format="date-time" />
-            {data.edited && (
-              <>
-                <Text aria-hidden="true">·</Text>
-                <Text size="sm" color="muted">
-                  {t('posts', 'meta.edited', { date: data.edited })}
-                </Text>
-              </>
-            )}
-          </Text>
-          {body}
-          {shownError && (
-            <Notice tone="danger" role="alert" className="post-error">
-              {t('posts', errorKey(shownError))}
-            </Notice>
-          )}
-          {moderator && post.removed && !post.deleted && (
-            <Notice tone="warning" className="post-hint">
-              {t('posts', 'removed.banner')}
-            </Notice>
-          )}
-          <PostPills
-            post={post}
-            // A refusal throws, which puts the arrows and the score back.
-            onVote={async (value) => {
-              const result = await castVoteFn({ data: { target: { kind: 'post', id: post.id }, value } });
-              if (!result.ok) throw new Error(result.reason);
-              // The feeds lay it over a read that was already on its way (index/-feed/votes.ts).
-              acknowledgeVote(post.id, result.value, result.tally);
-            }}
-            voteDisabled={viewerId === null || withheld !== null}
-            share={!withheld}
-          />
-          {((isAuthor && !post.removed) || actions) && (
-            <div className="post-manage">
-              {isAuthor && !post.removed && (
-                <Group className="post-own" aria-label={t('posts', 'action.you')}>
-                  {!post.deleted && <Link href={`/submit?edit=${post.id}`}>{t('posts', 'action.edit')}</Link>}
-                  {post.deleted ? (
-                    <ActionForm action={back} intent="restore" label={t('posts', 'action.restore')} />
-                  ) : (
-                    <ActionForm action={back} intent="delete" label={t('posts', 'action.delete')} />
-                  )}
-                </Group>
-              )}
-              {actions && (
+      {/* The byline's names and the thread's authors open hover cards, kept per person and this community. */}
+      <NameCardsProvider community={post.community.handle}>
+        <main key={post.id} className="pb-page post-page" data-state={withheld ?? 'visible'}>
+          <article className="post" aria-labelledby={withheld ? undefined : 'post-title'}>
+            <Text as="div" size="sm" color="muted" className="post-meta">
+              {/* The avatars as a feed row's (PostRow's RowAvatar): decorative, inside the name's link. */}
+              <NameCard target={{ kind: 'community', handle: post.community.handle }}>
+                <Link className="pb-link-quiet post-meta__community" href={communityPath(post.community)}>
+                  <RowAvatar src={data.avatars.community.src} initial={data.avatars.community.initial} />
+                  <Handle prefix="!" handle={post.community.handle} />
+                </Link>
+              </NameCard>
+              <Text aria-hidden="true">·</Text>
+              {!withheldAuthor && data.avatars.author && (
                 <>
-                  <PostSave post={post} withheld={withheld !== null} back={saveBack} />
-                  <PostReport {...actions} />
-                  <PostBlock {...actions} />
-                  <PostModerate {...actions} />
+                  <span className="post-meta__by">
+                    <NameCard
+                      target={{
+                        kind: 'person',
+                        handle: post.author.handle,
+                        post: post.id,
+                        community: post.community.handle,
+                        moderator: post.authorBadge === 'moderator',
+                      }}
+                    >
+                      <Link className="pb-link-muted post-meta__author" href={userPath(post.author)}>
+                        <RowAvatar src={data.avatars.author.src} initial={data.avatars.author.initial} />
+                        <Handle prefix="@" handle={post.author.handle} />
+                      </Link>
+                    </NameCard>
+                    {post.authorBadge && <Badge kind={post.authorBadge} labels={badgeLabels} />}
+                  </span>
+                  <Text aria-hidden="true">·</Text>
                 </>
               )}
-            </div>
+              {/* The exact time, in full: a reader of a thread needs it, and a title is out of reach of touch and keys. */}
+              <Time iso={post.publishedAt} locale={locale} format="date-time" />
+              {data.edited && (
+                <>
+                  <Text aria-hidden="true">·</Text>
+                  <Text size="sm" color="muted">
+                    {t('posts', 'meta.edited', { date: data.edited })}
+                  </Text>
+                </>
+              )}
+            </Text>
+            {body}
+            {shownError && (
+              <Notice tone="danger" role="alert" className="post-error">
+                {t('posts', errorKey(shownError))}
+              </Notice>
+            )}
+            {moderator && post.removed && !post.deleted && (
+              <Notice tone="warning" className="post-hint">
+                {t('posts', 'removed.banner')}
+              </Notice>
+            )}
+            <PostPills
+              post={post}
+              // A refusal throws, which puts the arrows and the score back.
+              onVote={async (value) => {
+                const result = await castVoteFn({ data: { target: { kind: 'post', id: post.id }, value } });
+                if (!result.ok) throw new Error(result.reason);
+                // The feeds lay it over a read that was already on its way (index/-feed/votes.ts).
+                acknowledgeVote(post.id, result.value, result.tally);
+              }}
+              voteDisabled={viewerId === null || withheld !== null}
+              share={!withheld}
+            />
+            {((isAuthor && !post.removed) || actions) && (
+              <div className="post-manage">
+                {isAuthor && !post.removed && (
+                  <Group className="post-own" aria-label={t('posts', 'action.you')}>
+                    {!post.deleted && <Link href={`/submit?edit=${post.id}`}>{t('posts', 'action.edit')}</Link>}
+                    {post.deleted ? (
+                      <ActionForm action={back} intent="restore" label={t('posts', 'action.restore')} />
+                    ) : (
+                      <ActionForm action={back} intent="delete" label={t('posts', 'action.delete')} />
+                    )}
+                  </Group>
+                )}
+                {actions && (
+                  <>
+                    <PostSave post={post} withheld={withheld !== null} back={saveBack} />
+                    <PostReport {...actions} />
+                    <PostBlock {...actions} />
+                    <PostModerate {...actions} />
+                  </>
+                )}
+              </div>
+            )}
+          </article>
+          {/* Lane D's thread: sent and mounted only while data.threadVisible (the gate shows the post and no moderator removed it). The div keeps the #comments anchor. */}
+          {data.threadVisible && data.thread ? (
+            <ThreadSection data={data.thread} heading={countLabel} />
+          ) : (
+            <div id="comments" className="post-thread" data-slot="thread" />
           )}
-        </article>
-        {/* Lane D's thread: sent and mounted only while data.threadVisible (the gate shows the post and no moderator removed it). The div keeps the #comments anchor. */}
-        {data.threadVisible && data.thread ? (
-          <ThreadSection data={data.thread} heading={countLabel} />
-        ) : (
-          <div id="comments" className="post-thread" data-slot="thread" />
-        )}
-      </main>
+        </main>
+      </NameCardsProvider>
       <PostRail post={post} withheld={withheld !== null} facts={data.facts} />
     </>
   );

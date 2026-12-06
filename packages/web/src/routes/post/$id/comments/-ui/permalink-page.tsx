@@ -12,6 +12,7 @@ import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../../../shell/hydration.ts';
 import { commentPath, communityPath, postPath } from '../../../../../shell/paths.ts';
 import type { loadPermalinkFn } from '../-thread-fn.ts';
+import { NameCardsProvider } from '../../../../-cards/name-cards.tsx';
 import { PostHeader } from '../../../-ui/post-header.tsx';
 import { ThreadSection } from './thread-section.tsx';
 
@@ -97,7 +98,10 @@ export function PermalinkPage({
             </form>
           </Group>
         )}
-        <ThreadSection data={thread} />
+        {/* The thread's authors open hover cards, kept per person and the post's community. */}
+        <NameCardsProvider community={data.communityHandle}>
+          <ThreadSection data={thread} />
+        </NameCardsProvider>
       </main>
     </>
   );

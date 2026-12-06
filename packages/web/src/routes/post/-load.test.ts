@@ -14,7 +14,12 @@ vi.mock('../../server/auth.ts', () => ({
   pageSession: async () => ({ view: { actorId: state.viewer, siteRole: 'user' } }),
 }));
 vi.mock('../../server/markdown.ts', () => ({
-  createMarkdownRenderer: async () => ({ render: () => ({ html: '' }), sanitize: () => ({ html: '' }), image: () => null }),
+  // The image rule hands back a marked copy of the address, so a test can see which pictures were resolved.
+  createMarkdownRenderer: async () => ({
+    render: () => ({ html: '' }),
+    sanitize: () => ({ html: '' }),
+    image: (url: string | null) => url && `/proxy?${url}`,
+  }),
 }));
 vi.mock('../c/-gate.ts', () => ({ requestNsfw: () => ({ always: false, once: [] }), gateData: () => null }));
 vi.mock('./$id/comments/-thread.ts', () => ({ loadThread: async () => null }));
@@ -43,8 +48,8 @@ function page(moderator: boolean): PostPage {
     contentHtml: null,
     excerpt: null,
     author: carol,
-    authorIconUrl: null,
-    communityIconUrl: null,
+    authorIconUrl: 'https://other.example/carol.png',
+    communityIconUrl: 'https://feddit.test/news.png',
     authorBadge: 'moderator',
     community: {
       id: '019a0000-0000-7000-8000-0000000c0111',
@@ -77,9 +82,10 @@ const load = async (viewer: string, moderator: boolean) => {
 describe('a removed post', () => {
   test('reaches a reader without its author', async () => {
     const text = await load('reader', false);
-    for (const trace of [carol.id, carol.name, carol.displayName!, carol.handle, carol.apId]) {
+    for (const trace of [carol.id, carol.name, carol.displayName!, carol.handle, carol.apId, 'carol.png']) {
       expect([trace, text.includes(trace)]).toEqual([trace, false]);
     }
+    expect(JSON.parse(text).avatars).toEqual({ community: { src: '/proxy?https://feddit.test/news.png', initial: 'N' }, author: null });
   });
 
   test('reaches its author and the moderators as before', async () => {
@@ -87,7 +93,11 @@ describe('a removed post', () => {
       [carol.id, false],
       ['reader', true],
     ] as const) {
-      expect(await load(viewer, moderator)).toContain(carol.handle);
+      const text = await load(viewer, moderator);
+      expect(text).toContain(carol.handle);
+      // The avatars go through the image rule; the raw addresses stay out of the post.
+      expect(JSON.parse(text).avatars.author).toEqual({ src: '/proxy?https://other.example/carol.png', initial: 'C' });
+      expect(JSON.parse(text).post).toMatchObject({ authorIconUrl: null, communityIconUrl: null });
     }
   });
 });

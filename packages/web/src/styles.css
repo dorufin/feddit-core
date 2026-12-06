@@ -31,6 +31,8 @@
 /* The feed lane's header menus, list end and row actions. */
 @import '@feddit-core/ui/components/feed-menus.css';
 @import '@feddit-core/ui/components/feed-end.css';
+/* The hover cards on community and person names (hover-cards lane). */
+@import '@feddit-core/ui/components/name-card.css';
 /* The community page and the directory (community-directory lane). */
 @import '@feddit-core/ui/components/join-button.css';
 @import '@feddit-core/ui/components/community-list.css';

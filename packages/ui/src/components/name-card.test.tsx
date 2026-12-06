@@ -1,0 +1,179 @@
+import type { CommunityCard, PersonCard } from '@feddit-core/schema/cards';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test } from 'vitest';
+import { Link } from './link.tsx';
+import { NameCard, NameCardsContext, type NameCards } from './name-card.tsx';
+import { CommunityCardBody, NameCardMenu, PersonCardBody } from './name-card-body.tsx';
+import { NameCardMessage, NameCardSkeleton } from './name-card-skeleton.tsx';
+
+// The hover cards' pieces as the server and the first render draw them; opening, the delays, Escape and
+// the pointer's way onto a card run in the browser (e2e/feeds/name-cards.spec.ts).
+
+const cards: NameCards = { label: (target) => `About ${target.handle}`, Card: () => 'card' };
+const link = (
+  <Link className="pb-post__author" href="/u/jun">
+    @jun
+  </Link>
+);
+
+test('a name renders as its plain link on the server, with or without cards on the page, and with an empty label', () => {
+  const plain = renderToStaticMarkup(link);
+  const target = { kind: 'person', handle: 'jun', post: '018f0000-0000-7000-8000-000000000001' } as const;
+  expect(renderToStaticMarkup(<NameCard target={target}>{link}</NameCard>)).toBe(plain);
+  const withCards = renderToStaticMarkup(
+    <NameCardsContext value={cards}>
+      <NameCard target={target}>{link}</NameCard>
+    </NameCardsContext>,
+  );
+  expect(withCards).toBe(plain);
+  expect(withCards).not.toContain('aria-haspopup');
+  const unnamed = renderToStaticMarkup(
+    <NameCardsContext value={{ ...cards, label: () => '  ' }}>
+      <NameCard target={target}>{link}</NameCard>
+    </NameCardsContext>,
+  );
+  expect(unnamed).toBe(plain);
+});
+
+const community: CommunityCard = {
+  id: '018f0000-0000-7000-8000-000000000001',
+  handle: 'tidepools@shore.example',
+  title: 'Tide Pools',
+  local: false,
+  iconSrc: null,
+  initial: 'T',
+  about: 'Rock pools, low tides and the small things living in them.',
+  subscribers: 38,
+  posts: 212,
+  createdAt: '2023-06-02T00:00:00.000Z',
+  moderators: [
+    { handle: 'limpet@shore.example', initial: 'L' },
+    { handle: 'kelp@shore.example', initial: 'K' },
+  ],
+  follow: null,
+  banned: false,
+  home: { host: 'shore.example', refreshedAt: '2026-12-06T08:00:00.000Z' },
+  href: '/c/tidepools@shore.example',
+};
+const communityLabels = {
+  subscribers: 'Subscribers here',
+  posts: 'Posts held locally',
+  created: 'Created',
+  moderators: 'Moderators',
+  signIn: 'Sign in to join',
+};
+const facts = { subscribers: '38', posts: '212', created: '2 Jun 2023' };
+
+test('a community card signed out: name, handle, About, the counts, the moderators, the note and Sign in to join as a button-styled link', () => {
+  const html = renderToStaticMarkup(
+    <CommunityCardBody
+      card={community}
+      labels={communityLabels}
+      facts={facts}
+      note="shore.example · local copy refreshed 2h ago"
+      signInHref="/auth/sign-in?redirect=%2Fall"
+    />,
+  );
+  for (const text of [
+    'Tide Pools',
+    '!tidepools',
+    '@shore.example',
+    'Rock pools',
+    'Subscribers here',
+    '212',
+    '2 Jun 2023',
+    'Moderators',
+    'local copy refreshed',
+  ])
+    expect(html).toContain(text);
+  expect(html).toContain('title="@limpet@shore.example"');
+  const signIn = /<a [^>]*>/.exec(html.slice(html.indexOf('pb-name-card__foot')))?.[0];
+  expect(signIn).toContain('href="/auth/sign-in?redirect=%2Fall"');
+  expect(signIn).toContain('class="muxui-link muxui-button pb-button-link"');
+  expect(html).toContain('Sign in to join');
+  // Signed out there is no menu.
+  expect(html).not.toContain('pb-name-card__more');
+});
+
+test('a community card signed in: the join control and the menu across from the picture, no sign-in way', () => {
+  const html = renderToStaticMarkup(
+    <CommunityCardBody
+      card={{ ...community, follow: 'none' }}
+      labels={communityLabels}
+      facts={facts}
+      join={<span key="join">JOIN</span>}
+      menu={
+        <NameCardMenu
+          key="menu"
+          kind="community"
+          labels={{
+            more: 'More actions',
+            list: 'Community actions',
+            copy: 'Copy link',
+            report: 'Report',
+            block: 'Block community',
+            modTools: 'Mod tools',
+          }}
+          onCopy={() => undefined}
+          onOpenChange={() => undefined}
+        />
+      }
+    />,
+  );
+  expect(html).toMatch(/pb-name-card__actions">.*JOIN.*aria-label="More actions"/);
+  expect(html).not.toContain('Sign in to join');
+});
+
+const person: PersonCard = {
+  id: '018f0000-0000-7000-8000-000000000002',
+  handle: 'juniper',
+  displayName: 'Juniper Vale',
+  local: true,
+  iconSrc: null,
+  initial: 'J',
+  bio: 'Rides night trains and writes about them badly.',
+  joinedAt: '2025-02-04T00:00:00.000Z',
+  posts: 86,
+  comments: 1240,
+  self: false,
+  home: null,
+  ban: null,
+  href: '/u/juniper',
+};
+const personLabels = { view: 'View profile', moderator: 'Mod', joined: 'Joined', posts: 'Posts', comments: 'Comments', home: 'Home' };
+const personFacts = { joined: '4 Feb 2025', posts: '86', comments: '1,240' };
+
+test('a person card: name with the Mod badge, handle, bio and counts; View profile only beside a menu (signed in)', () => {
+  const out = renderToStaticMarkup(<PersonCardBody card={person} labels={personLabels} facts={personFacts} moderator />);
+  for (const text of ['Juniper Vale', 'Mod', '@juniper', 'Rides night trains', 'Joined', '1,240']) expect(out).toContain(text);
+  expect(out).not.toContain('View profile');
+  const signedIn = renderToStaticMarkup(
+    <PersonCardBody card={person} labels={personLabels} facts={personFacts} menu={<span key="menu">MENU</span>} />,
+  );
+  expect(signedIn).toMatch(/<a [^>]*class="muxui-link muxui-button pb-button-link"[^>]*href="\/u\/juniper"[^>]*>.*View profile/);
+  const remote = renderToStaticMarkup(
+    <PersonCardBody
+      card={{ ...person, home: { host: 'quay.example', refreshedAt: null } }}
+      labels={personLabels}
+      facts={personFacts}
+      home="quay.example, copy refreshed 5h"
+      note="Counts are what this server holds."
+    />,
+  );
+  expect(remote).toContain('quay.example, copy refreshed 5h');
+  expect(remote).toContain('Counts are what this server holds.');
+  expect(remote).not.toContain('pb-badge');
+});
+
+test('the skeleton is still shapes with one status, never the sweeping Skeleton root; a message offers Retry only after a failure', () => {
+  const skeleton = renderToStaticMarkup(<NameCardSkeleton label="Loading the community" />);
+  expect(skeleton).toContain('role="status"');
+  expect(skeleton).toContain('Loading the community');
+  expect(skeleton).toContain('muxui-skeleton__circle');
+  expect(skeleton).not.toMatch(/class="muxui-skeleton[ "]/);
+  expect(renderToStaticMarkup(<NameCardSkeleton label="Loading" actions={false} />)).not.toContain('pb-name-card__sk-button');
+  expect(renderToStaticMarkup(<NameCardMessage text="Not available" />)).not.toContain('<button');
+  expect(
+    renderToStaticMarkup(<NameCardMessage text="Could not load" retry={{ label: 'Try again', onRetry: () => undefined }} />),
+  ).toContain('Try again');
+});

@@ -27,6 +27,15 @@
     line-height: inherit;
   }
 
+  /* The community's and the author's avatars lead their names inside their links, as in a feed row. */
+  .post-meta :is(.post-meta__community, .post-meta__author) {
+    gap: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  .post-meta :is(.post-meta__community, .post-meta__author) .pb-handle {
+    min-inline-size: 0;
+  }
+
   .post-meta__by {
     display: inline-flex;
     align-items: center;
