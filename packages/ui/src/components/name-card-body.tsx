@@ -13,8 +13,9 @@ import { Tooltip } from './tooltip.tsx';
 
 // The insides of the hover cards (layout B): the picture with the actions across from it,
 // the name and handle under it, the first lines of the About or bio, the counts, and for a community
-// its moderators; a remote one says what this server holds. The picture, name and handle are one link
-// to the page, and each moderator's picture links to their profile. Presentational: the page passes
+// its moderators and, along its foot, Join (or Sign in to join) at the card's width; a remote one says
+// what this server holds. The picture, name and handle are one link to the page, and each moderator's
+// picture links to their profile. Presentational: the page passes
 // the summary, the words and the controls, and loads this module when a card first opens.
 
 /** The quiet "…" and its menu: Copy link, Report and Block, and under Mod tools Ban (a person, for a moderator of the row's community). */
@@ -178,8 +179,9 @@ export function CommunityCardBody({
   facts: { subscribers: string; posts: string; created: string };
   /** A remote community's home and the copy's age: "shore.example · local copy refreshed 2 h ago". */
   note?: string | null | undefined;
-  /** The Join control, for a signed-in viewer who is not banned. */
+  /** The Join control, for a signed-in viewer who is not banned: along the card's foot, at its width. */
   join?: ReactNode;
+  /** The "…" menu, across from the picture. */
   menu?: ReactNode;
   /** Where a signed-out viewer signs in and comes back. */
   signInHref?: string | undefined;
@@ -190,6 +192,14 @@ export function CommunityCardBody({
     { key: 'posts', label: labels.posts, value: facts.posts },
     { key: 'created', label: labels.created, value: facts.created },
   ];
+  // A banned viewer gets neither, and no foot.
+  const foot =
+    join ||
+    (signInHref && (
+      <ButtonLink href={signInHref} size="sm">
+        {labels.signIn}
+      </ButtonLink>
+    ));
   return (
     <div className="pb-name-card__body">
       <Head
@@ -197,7 +207,7 @@ export function CommunityCardBody({
         label={`${neutraliseBidi(card.title, '')} !${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
-        actions={(join || menu) && [join, menu]}
+        actions={menu}
         name={
           <Text variant="label" size="md" className="pb-name-card__name">
             <BidiText text={card.title} />
@@ -234,14 +244,9 @@ export function CommunityCardBody({
         </div>
       )}
       <Note>{note}</Note>
-      {signInHref && (
-        <div className="pb-name-card__foot">
-          <ButtonLink href={signInHref} size="sm">
-            {labels.signIn}
-          </ButtonLink>
-        </div>
-      )}
       <Status>{status}</Status>
+      {/* Last, so it is also the last stop on Tab. */}
+      {foot && <div className="pb-name-card__foot">{foot}</div>}
     </div>
   );
 }

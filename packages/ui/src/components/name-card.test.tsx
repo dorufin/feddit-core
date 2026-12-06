@@ -100,37 +100,49 @@ test('a community card signed out: name, handle, About, the counts, the moderato
   expect(signIn).toContain('href="/auth/sign-in?redirect=%2Fall"');
   expect(signIn).toContain('class="muxui-link muxui-button pb-button-link"');
   expect(html).toContain('Sign in to join');
+  // Along the foot, after the note: the card's last link.
+  expect(html.indexOf('pb-name-card__foot')).toBeGreaterThan(html.indexOf('local copy refreshed'));
+  expect(html.lastIndexOf('<a ')).toBe(html.indexOf('<a ', html.indexOf('pb-name-card__foot')));
   // Signed out there is no menu.
   expect(html).not.toContain('pb-name-card__more');
 });
 
-test('a community card signed in: the join control and the menu across from the picture, no sign-in way', () => {
+test('a community card signed in: the menu across from the picture, Join along the foot, no sign-in way; banned, no foot', () => {
+  const menu = (
+    <NameCardMenu
+      kind="community"
+      labels={{
+        more: 'More actions',
+        list: 'Community actions',
+        copy: 'Copy link',
+        report: 'Report',
+        block: 'Block community',
+        modTools: 'Mod tools',
+      }}
+      onCopy={() => undefined}
+      onOpenChange={() => undefined}
+    />
+  );
   const html = renderToStaticMarkup(
     <CommunityCardBody
       card={{ ...community, follow: 'none' }}
       labels={communityLabels}
       facts={facts}
-      join={<span key="join">JOIN</span>}
-      menu={
-        <NameCardMenu
-          key="menu"
-          kind="community"
-          labels={{
-            more: 'More actions',
-            list: 'Community actions',
-            copy: 'Copy link',
-            report: 'Report',
-            block: 'Block community',
-            modTools: 'Mod tools',
-          }}
-          onCopy={() => undefined}
-          onOpenChange={() => undefined}
-        />
-      }
+      join={<span>JOIN</span>}
+      menu={menu}
     />,
   );
-  expect(html).toMatch(/pb-name-card__actions">.*JOIN.*aria-label="More actions"/);
+  expect(html).toMatch(
+    /pb-name-card__actions"><div class="muxui-menu__root"><button [^>]*aria-label="More actions"[^>]*>.*?<\/button><\/div><\/div><\/div>/,
+  );
+  expect(html).toMatch(/pb-name-card__mods.*pb-name-card__foot"><span>JOIN<\/span><\/div><\/div>$/);
+  expect(html.match(/JOIN/g)).toHaveLength(1);
   expect(html).not.toContain('Sign in to join');
+  // A banned viewer gets no Join (the page passes false), and the card keeps no empty foot.
+  const banned = renderToStaticMarkup(
+    <CommunityCardBody card={{ ...community, banned: true }} labels={communityLabels} facts={facts} join={false} menu={menu} />,
+  );
+  expect(banned).not.toContain('pb-name-card__foot');
 });
 
 const person: PersonCard = {
@@ -181,7 +193,17 @@ test('the skeleton is still shapes with one status, never the sweeping Skeleton 
   expect(skeleton).toContain('Loading the community');
   expect(skeleton).toContain('muxui-skeleton__circle');
   expect(skeleton).not.toMatch(/class="muxui-skeleton[ "]/);
+  expect(skeleton).toContain('pb-name-card__sk-button');
+  expect(skeleton).not.toContain('pb-name-card__sk-foot');
   expect(renderToStaticMarkup(<NameCardSkeleton label="Loading" actions={false} />)).not.toContain('pb-name-card__sk-button');
+  // A community's: the "…" across from the picture when signed in, and Join's bar along the foot either way.
+  const community = renderToStaticMarkup(<NameCardSkeleton label="Loading" kind="community" />);
+  expect(community).toContain('pb-name-card__sk-more');
+  expect(community).not.toContain('pb-name-card__sk-button');
+  expect(community).toMatch(/pb-name-card__sk-foot[^>]*><\/span><\/div><\/div>$/);
+  const signedOut = renderToStaticMarkup(<NameCardSkeleton label="Loading" kind="community" actions={false} />);
+  expect(signedOut).not.toContain('pb-name-card__sk-more');
+  expect(signedOut).toContain('pb-name-card__sk-foot');
   expect(renderToStaticMarkup(<NameCardMessage text="Not available" />)).not.toContain('<button');
   expect(
     renderToStaticMarkup(<NameCardMessage text="Could not load" retry={{ label: 'Try again', onRetry: () => undefined }} />),

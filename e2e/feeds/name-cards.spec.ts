@@ -61,6 +61,23 @@ async function away(page: Page) {
   await expect(card(page)).toHaveCount(0);
 }
 
+/**
+ * Waits for the card's opening transition to end. A click on Join (at the card's foot) during it can miss
+ * its moving target, and Playwright then scrolls the page to retry, which takes the card from under the pointer.
+ */
+async function settled(dialog: Locator) {
+  await expect.poll(() => dialog.evaluate((element) => element.getAnimations().length)).toBe(0);
+}
+
+/** `control` lies along the card's foot: as wide as the card's content and below everything else in it. */
+async function atFoot(dialog: Locator, control: Locator) {
+  const box = (await control.boundingBox())!;
+  const body = (await dialog.locator('.pb-name-card__body').first().boundingBox())!;
+  expect(Math.abs(box.width - body.width)).toBeLessThan(1);
+  expect(Math.abs(box.x - body.x)).toBeLessThan(1);
+  expect(Math.abs(box.y + box.height - (body.y + body.height))).toBeLessThan(1);
+}
+
 /** Opens the card's menu and picks `item`. */
 async function choose(page: Page, item: string) {
   await card(page).getByRole('button', { name: 'More actions' }).click();
@@ -102,6 +119,7 @@ test('signed out: the card opens after the delay, the pointer can move onto it, 
   await expect(dialog).toBeVisible();
   await expect(join).toHaveClass(/muxui-button/);
   await expect(join).toHaveAttribute('data-muxui-variant', 'primary');
+  await atFoot(dialog, join);
   expect(new URL((await join.getAttribute('href'))!, 'http://x').searchParams.get('redirect')).toBe(feed);
 
   // Away from both, it closes.
@@ -130,10 +148,10 @@ test('signed in: focus opens the card, Tab moves into it, Escape closes it and p
   const dialog = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Join' })).toBeVisible();
-  // The card's header link (its name and handle) comes first, then Join.
+  // The card's header link (its name and handle) comes first, then the menu across from it.
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Join' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'More actions' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(card(page)).toHaveCount(0);
   await expect(name).toBeFocused();
@@ -146,17 +164,24 @@ test('Join from the card: Joined for a local community, Pending for a remote one
   await signedIn(page, seed.people.viewer);
   await rest(page, communityName(page, seed.posts.vienna));
   const local = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
+  await settled(local);
+  await atFoot(local, local.getByRole('button', { name: 'Join' }));
+  await expect(local.getByRole('button', { name: 'Join' })).toHaveAttribute('data-muxui-variant', 'primary');
   await local.getByRole('button', { name: 'Join' }).click();
   await expect(local.locator('form')).toHaveAttribute('aria-busy', 'true');
   await expect(local.getByRole('button', { name: 'Joined, Leave this community' })).toBeVisible();
+  await atFoot(local, local.getByRole('button', { name: 'Joined, Leave this community' }));
 
   await away(page);
   await rest(page, communityName(page, seed.posts.pool));
   const remote = page.getByRole('dialog', { name: `About !${seed.communities.tidepools}` });
   await expect(remote).toContainText('Subscribers here');
   await expect(remote).toContainText('local copy refreshed');
+  await settled(remote);
   await remote.getByRole('button', { name: 'Join' }).click();
   await expect(remote.getByRole('button', { name: 'Pending, Cancel the request' })).toBeVisible();
+  // Below the remote line, the card's last line.
+  await atFoot(remote, remote.getByRole('button', { name: 'Pending, Cancel the request' }));
 
   // Opened again, the card shows the state it was left in.
   await away(page);

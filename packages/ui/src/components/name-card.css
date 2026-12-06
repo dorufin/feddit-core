@@ -60,16 +60,21 @@
     min-block-size: var(--muxui-semantic-control-size-lg);
   }
 
-  .pb-name-card__actions,
-  .pb-name-card__foot {
+  .pb-name-card__actions {
     display: flex;
     flex: none;
     align-items: center;
     gap: var(--muxui-semantic-layout-tight-gap);
   }
 
+  /* A community's Join (in its form) or Sign in to join, along the card's foot at its width. Mux's Button
+     has no full-width option and is as wide as its label, so only its width is set here. */
   .pb-name-card__foot {
-    flex-wrap: wrap;
+    display: grid;
+  }
+
+  .pb-name-card__foot .muxui-button {
+    inline-size: 100%;
   }
 
   /* Under the picture, the name sits close to it. */
@@ -133,7 +138,7 @@
     text-decoration: none;
   }
 
-  /* The quiet "…" at a small control's height, beside a small button. */
+  /* The quiet "…" at a small control's height, as the card's small buttons. */
   .pb-name-card__more.pb-feed-menu {
     min-block-size: var(--muxui-semantic-control-size-sm);
     min-inline-size: var(--muxui-semantic-control-size-sm);
@@ -154,10 +159,19 @@
     display: block;
   }
 
-  .pb-name-card__sk-button {
-    inline-size: 5rem;
+  .pb-name-card__sk-button,
+  .pb-name-card__sk-more,
+  .pb-name-card__sk-foot {
     block-size: var(--muxui-semantic-control-size-sm);
     border-radius: var(--muxui-semantic-control-radius);
+  }
+
+  .pb-name-card__sk-button {
+    inline-size: 5rem;
+  }
+
+  .pb-name-card__sk-more {
+    inline-size: var(--muxui-semantic-control-size-sm);
   }
 
   .pb-name-card__sk-lines,

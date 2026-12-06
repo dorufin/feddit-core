@@ -57,7 +57,7 @@ async function tabTo(page: Page, name: Locator) {
   await expect(name).toBeFocused();
 }
 
-test('a community card by keyboard: the header link, then Join and the menu', async ({ page }) => {
+test('a community card by keyboard: the header link, the menu, the moderators, then Join along the foot', async ({ page }) => {
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.people.viewer}`, seed.password);
   await landed(page, '/');
@@ -68,14 +68,18 @@ test('a community card by keyboard: the header link, then Join and the menu', as
   await expect(header(dialog)).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(header(dialog)).toBeFocused();
-  // The link stays out of the actions' column: its focus ring (4px outside it) never reaches Join.
+  // The link stays out of the menu's column: its focus ring (4px outside it) never reaches the "…".
   const link = (await header(dialog).boundingBox())!;
   const actions = (await dialog.locator('.pb-name-card__actions').boundingBox())!;
   expect(link.x + link.width + 4).toBeLessThan(actions.x);
   await page.keyboard.press('Tab');
-  await expect(dialog.getByRole('button', { name: 'Join' })).toBeFocused();
-  await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: 'More actions' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(moderators(dialog).first()).toBeFocused();
+  for (let step = 0; step < 3; step++) await page.keyboard.press('Tab');
+  await expect(moderators(dialog).last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Join' })).toBeFocused();
 });
 
 test('a community card’s header: one link to the community, quiet at rest, underlined on hover; pressing it opens the page', async ({
@@ -244,7 +248,7 @@ test('Escape on the name closes a card the pointer rests on', async ({ page }) =
   await expect(card(page)).toHaveCount(0);
 });
 
-test('signed in, Tab past the last moderator (its tooltip open) closes the card', async ({ page }) => {
+test('signed in, Tab from the last moderator (its tooltip open) reaches Join, and past it closes the card', async ({ page }) => {
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.people.viewer}`, seed.password);
   await landed(page, '/');
@@ -252,13 +256,17 @@ test('signed in, Tab past the last moderator (its tooltip open) closes the card'
   await tabTo(page, communityName(page));
   const dialog = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
   await expect(header(dialog)).toBeVisible();
-  // The header link, Join, the menu and the four moderators.
-  for (let step = 0; step < 7; step++) await page.keyboard.press('Tab');
+  // The header link, the menu and the four moderators.
+  for (let step = 0; step < 6; step++) await page.keyboard.press('Tab');
   await expect(moderators(dialog).last()).toBeFocused();
   await expect(page.getByRole('tooltip')).toBeVisible();
+  // Join along the foot is the card's last control: the tooltip closes and the card stays.
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Join' })).toBeFocused();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
   // Focus moves on to the row's next name, the author, whose own card opens in its place.
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(authorName(page)).toBeFocused();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: `About @${seed.people.juniper}` })).toBeVisible();

@@ -4,8 +4,8 @@ import { Text } from './text.tsx';
 
 // A hover card while its summary loads, or when it has nothing to show (both small, so a page carries them
 // before any card has opened). While loading: Mux UI's Skeleton shapes in the card's own places (the
-// picture with an action beside it, the name and handle, three lines of text, three facts), so the
-// summary replaces it without a jump. Not Skeleton.Root, whose sweep is an endless animation: the
+// picture with the actions across from it, the name and handle, three lines of text, three facts, and
+// for a community the bar of Join along its foot), so the summary replaces it without a jump. Not Skeleton.Root, whose sweep is an endless animation: the
 // shapes are still, and `label` is the one thing announced, as a status.
 
 /** One line of text in the card's places, as tall as the role it stands for. */
@@ -17,7 +17,17 @@ function Line({ variant, size, width }: { variant: 'label' | 'body'; size: 'md' 
   );
 }
 
-export function NameCardSkeleton({ label, actions = true }: { label: string; actions?: boolean }) {
+export function NameCardSkeleton({
+  label,
+  actions = true,
+  kind = 'person',
+}: {
+  label: string;
+  /** Signed in: a person's View profile and "…", or a community's "…". */
+  actions?: boolean;
+  /** A community's card ends in Join, or Sign in to join, at its width. */
+  kind?: 'community' | 'person';
+}) {
   return (
     <div className="pb-name-card__body pb-name-card__skeleton">
       <Text role="status" className="pb-sr">
@@ -26,7 +36,7 @@ export function NameCardSkeleton({ label, actions = true }: { label: string; act
       <div aria-hidden="true" className="pb-name-card__body">
         <div className="pb-name-card__top">
           <Skeleton.Circle size="lg" />
-          {actions && <Skeleton.Block className="pb-name-card__sk-button" />}
+          {actions && <Skeleton.Block className={kind === 'community' ? 'pb-name-card__sk-more' : 'pb-name-card__sk-button'} />}
         </div>
         <div className="pb-name-card__id">
           <Line variant="label" size="md" width="55%" />
@@ -45,6 +55,7 @@ export function NameCardSkeleton({ label, actions = true }: { label: string; act
             </span>
           ))}
         </div>
+        {kind === 'community' && <Skeleton.Block className="pb-name-card__sk-foot" />}
       </div>
     </div>
   );
