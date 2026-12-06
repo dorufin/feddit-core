@@ -23,7 +23,7 @@ export function NameCardSkeleton({
   kind = 'person',
 }: {
   label: string;
-  /** Signed in: a person's View profile and "…", or a community's "…". */
+  /** Signed in: the "…" across from the picture. */
   actions?: boolean;
   /** A community's card ends in Join, or Sign in to join, at its width. */
   kind?: 'community' | 'person';
@@ -36,7 +36,7 @@ export function NameCardSkeleton({
       <div aria-hidden="true" className="pb-name-card__body">
         <div className="pb-name-card__top">
           <Skeleton.Circle size="lg" />
-          {actions && <Skeleton.Block className={kind === 'community' ? 'pb-name-card__sk-more' : 'pb-name-card__sk-button'} />}
+          {actions && <Skeleton.Block className="pb-name-card__sk-more" />}
         </div>
         <div className="pb-name-card__id">
           <Line variant="label" size="md" width="55%" />

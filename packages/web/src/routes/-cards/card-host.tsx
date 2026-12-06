@@ -320,7 +320,6 @@ function PersonHost({
     <PersonCardBody
       card={card}
       labels={{
-        view: t('profiles', 'edit.view'),
         moderator: t('profiles', 'badge.moderator'),
         joined: t('profiles', 'card.joined'),
         posts: t('profiles', 'card.posts'),

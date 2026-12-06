@@ -109,6 +109,8 @@ test('a person card’s header: one link to the profile, by pointer and by keybo
   const self = header(dialog);
   await expect(self).toHaveAccessibleName(`Juniper Vale @${seed.people.juniper}`);
   await expect(self).toHaveAttribute('href', `/u/${seed.people.juniper}`);
+  // Signed out there is no "…", so the header is the link alone, with no actions column beside it.
+  await expect(dialog.locator('.pb-name-card__actions')).toHaveCount(0);
   await onto(page, self.getByText('Juniper Vale'));
   await expect(self).toHaveCSS('text-decoration-line', 'underline');
   await page.mouse.move(1250, 700, { steps: 5 });
@@ -122,6 +124,27 @@ test('a person card’s header: one link to the profile, by pointer and by keybo
   await page.keyboard.press('Enter');
   await landed(page, `/u/${seed.people.juniper}`);
   await expect(card(page)).toHaveCount(0);
+});
+
+test('a person card signed in by keyboard: the header link, then the menu, and no separate View profile', async ({ page }) => {
+  await gotoHydrated(page, '/auth/sign-in');
+  await signIn(page, `@${seed.people.viewer}`, seed.password);
+  await landed(page, '/');
+  await gotoHydrated(page, feed);
+  await tabTo(page, authorName(page));
+  const dialog = page.getByRole('dialog', { name: `About @${seed.people.juniper}` });
+  // The summary is in (the header link is there) before Tab moves into the card.
+  await expect(header(dialog)).toBeVisible();
+  await expect(dialog.getByRole('link')).toHaveCount(1);
+  await expect(dialog.getByRole('link', { name: 'View profile' })).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await expect(header(dialog)).toBeFocused();
+  // The link stays out of the menu's column: its focus ring (4px outside it) never reaches the "…".
+  const link = (await header(dialog).boundingBox())!;
+  const actions = (await dialog.locator('.pb-name-card__actions').boundingBox())!;
+  expect(link.x + link.width + 4).toBeLessThan(actions.x);
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'More actions' })).toBeFocused();
 });
 
 // The moderators' links last. A tooltip opening in the card asks React Aria to close the card, which

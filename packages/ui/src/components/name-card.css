@@ -159,15 +159,10 @@
     display: block;
   }
 
-  .pb-name-card__sk-button,
   .pb-name-card__sk-more,
   .pb-name-card__sk-foot {
     block-size: var(--muxui-semantic-control-size-sm);
     border-radius: var(--muxui-semantic-control-radius);
-  }
-
-  .pb-name-card__sk-button {
-    inline-size: 5rem;
   }
 
   .pb-name-card__sk-more {

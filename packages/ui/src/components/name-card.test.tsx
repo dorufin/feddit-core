@@ -161,18 +161,20 @@ const person: PersonCard = {
   ban: null,
   href: '/u/juniper',
 };
-const personLabels = { view: 'View profile', moderator: 'Mod', joined: 'Joined', posts: 'Posts', comments: 'Comments', home: 'Home' };
+const personLabels = { moderator: 'Mod', joined: 'Joined', posts: 'Posts', comments: 'Comments', home: 'Home' };
 const personFacts = { joined: '4 Feb 2025', posts: '86', comments: '1,240' };
 
-test('a person card: name with the Mod badge, handle, bio and counts; View profile only beside a menu (signed in)', () => {
+test('a person card: name with the Mod badge, handle, bio and counts; signed in, only the menu across from the header link', () => {
   const out = renderToStaticMarkup(<PersonCardBody card={person} labels={personLabels} facts={personFacts} moderator />);
   for (const text of ['Juniper Vale', 'Mod', '@juniper', 'Rides night trains', 'Joined', '1,240']) expect(out).toContain(text);
   expect(out).toMatch(/<a [^>]*aria-label="Juniper Vale @juniper"[^>]*href="\/u\/juniper"[^>]*>.*Juniper Vale.*@juniper.*<\/a>/);
-  expect(out).not.toContain('View profile');
+  expect(out).not.toContain('pb-name-card__actions');
   const signedIn = renderToStaticMarkup(
-    <PersonCardBody card={person} labels={personLabels} facts={personFacts} menu={<span key="menu">MENU</span>} />,
+    <PersonCardBody card={person} labels={personLabels} facts={personFacts} menu={<span>MENU</span>} />,
   );
-  expect(signedIn).toMatch(/<a [^>]*class="muxui-link muxui-button pb-button-link"[^>]*href="\/u\/juniper"[^>]*>.*View profile/);
+  expect(signedIn).toContain('<div class="pb-name-card__actions"><span>MENU</span></div>');
+  expect(signedIn).not.toContain('pb-button-link');
+  expect(signedIn.match(/<a /g)).toHaveLength(1);
   const remote = renderToStaticMarkup(
     <PersonCardBody
       card={{ ...person, home: { host: 'quay.example', refreshedAt: null } }}
@@ -193,13 +195,13 @@ test('the skeleton is still shapes with one status, never the sweeping Skeleton 
   expect(skeleton).toContain('Loading the community');
   expect(skeleton).toContain('muxui-skeleton__circle');
   expect(skeleton).not.toMatch(/class="muxui-skeleton[ "]/);
-  expect(skeleton).toContain('pb-name-card__sk-button');
+  // A person's: the "…" across from the picture when signed in, and no foot.
+  expect(skeleton).toContain('pb-name-card__sk-more');
   expect(skeleton).not.toContain('pb-name-card__sk-foot');
-  expect(renderToStaticMarkup(<NameCardSkeleton label="Loading" actions={false} />)).not.toContain('pb-name-card__sk-button');
-  // A community's: the "…" across from the picture when signed in, and Join's bar along the foot either way.
+  expect(renderToStaticMarkup(<NameCardSkeleton label="Loading" actions={false} />)).not.toContain('pb-name-card__sk-more');
+  // A community's: the "…" when signed in too, and Join's bar along the foot either way.
   const community = renderToStaticMarkup(<NameCardSkeleton label="Loading" kind="community" />);
   expect(community).toContain('pb-name-card__sk-more');
-  expect(community).not.toContain('pb-name-card__sk-button');
   expect(community).toMatch(/pb-name-card__sk-foot[^>]*><\/span><\/div><\/div>$/);
   const signedOut = renderToStaticMarkup(<NameCardSkeleton label="Loading" kind="community" actions={false} />);
   expect(signedOut).not.toContain('pb-name-card__sk-more');

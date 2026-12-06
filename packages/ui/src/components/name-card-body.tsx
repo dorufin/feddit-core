@@ -252,7 +252,6 @@ export function CommunityCardBody({
 }
 
 export interface PersonCardLabels {
-  view: string;
   moderator: string;
   joined: string;
   posts: string;
@@ -279,7 +278,7 @@ export function PersonCardBody({
   home?: string | null | undefined;
   /** Under a remote person's counts: "Counts are what this server holds." */
   note?: string | null | undefined;
-  /** The menu, for a signed-in viewer. */
+  /** The "…" menu, across from the picture, for a signed-in viewer. The header link is the way to the profile. */
   menu?: ReactNode;
   status?: ReactNode;
 }) {
@@ -295,14 +294,7 @@ export function PersonCardBody({
         label={`${neutraliseBidi(card.displayName, '')} @${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
-        actions={
-          menu && [
-            <ButtonLink key="view" href={card.href} variant="neutral" size="sm">
-              {labels.view}
-            </ButtonLink>,
-            menu,
-          ]
-        }
+        actions={menu}
         name={
           <span className="pb-name-card__title">
             <Text variant="label" size="md" className="pb-name-card__name">
