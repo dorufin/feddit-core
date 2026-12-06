@@ -492,7 +492,7 @@ test('the link says whether the finder is open and names it, and draws pressed, 
   browser,
   baseURL,
 }) => {
-  // Pressed and open lay a translucent surface over the resting fill as an image layer, so both are read.
+  // Rest, pressed and open each take one of Mux's translucent neutral fills; the image layer is read too, in case one comes back.
   const background = (link: Locator) =>
     link.evaluate((element) => {
       const { backgroundColor, backgroundImage } = getComputedStyle(element);
