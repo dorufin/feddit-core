@@ -442,10 +442,30 @@
       "unit": "hex",
       "value": "#ffffff"
     },
+    "semantic.typography.display-line-height": {
+      "type": "number",
+      "unit": "unitless",
+      "value": 1.25
+    },
+    "semantic.typography.heading-line-height": {
+      "type": "number",
+      "unit": "unitless",
+      "value": 1.25
+    },
+    "semantic.typography.label-line-height": {
+      "type": "number",
+      "unit": "unitless",
+      "value": 1.25
+    },
     "semantic.typography.strong-font-weight": {
       "type": "number",
       "unit": "unitless",
       "value": 500
+    },
+    "semantic.typography.title-line-height": {
+      "type": "number",
+      "unit": "unitless",
+      "value": 1.25
     }
   },
   "scale": {

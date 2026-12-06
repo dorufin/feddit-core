@@ -1,8 +1,8 @@
 /* @generated-from: muxui:theme:feddit
- * @generated-content-sha256: sha256:269f33e0efd2ac672bcb89cf127cb2e6ecd95bef50bf87754a073d22322f4a18
+ * @generated-content-sha256: sha256:5abf9ab19c86b0fcbc683f0f7d41600f5a88236737b3f1937d1daf41f407d67f
  * token-contract: 9.0.0
  * token-source-sha256: c6b5659f5eaac422218fe0aac1b7e421025faf86864bde01e27cad5a09f8efb6
- * document-sha256: bcf6fb55f4371e736b5b31987b5b8b63d865cc071021d7598f3cac99847e478d
+ * document-sha256: 21580303a1458f4b4f05bb246d97b7fa7721054385cd2d88c0e20d927c535c71
  * muxui-commit: eba116928b5cbd79be12e4bd88198f4eb1711637
  * Do not edit: regenerate from the document on every Mux UI upgrade.
  */
@@ -280,9 +280,13 @@
   --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 28.6%, var(--muxui-semantic-surface-background));
   --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 66.7%, var(--muxui-semantic-surface-background));
   --muxui-semantic-typography-display-color: #2c3439;
+  --muxui-semantic-typography-display-line-height: 1.25;
+  --muxui-semantic-typography-heading-line-height: 1.25;
+  --muxui-semantic-typography-label-line-height: 1.25;
   --muxui-semantic-typography-mono-color: #2c3439;
   --muxui-semantic-typography-strong-font-weight: 500;
   --muxui-semantic-typography-text-color: #2c3439;
+  --muxui-semantic-typography-title-line-height: 1.25;
 }
 
 [data-muxui-theme='feddit']:where(:not([data-muxui-color-scheme='dark']))[data-muxui-contrast='more'] {
@@ -556,9 +560,13 @@
   --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 28.6%, var(--muxui-semantic-surface-background));
   --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 66.7%, var(--muxui-semantic-surface-background));
   --muxui-semantic-typography-display-color: #2c3439;
+  --muxui-semantic-typography-display-line-height: 1.25;
+  --muxui-semantic-typography-heading-line-height: 1.25;
+  --muxui-semantic-typography-label-line-height: 1.25;
   --muxui-semantic-typography-mono-color: #2c3439;
   --muxui-semantic-typography-strong-font-weight: 500;
   --muxui-semantic-typography-text-color: #2c3439;
+  --muxui-semantic-typography-title-line-height: 1.25;
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
@@ -833,9 +841,13 @@
     --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 17.4%, var(--muxui-semantic-surface-background));
     --muxui-semantic-surface-track: #5b6770;
     --muxui-semantic-typography-display-color: #dce1e5;
+    --muxui-semantic-typography-display-line-height: 1.25;
+    --muxui-semantic-typography-heading-line-height: 1.25;
+    --muxui-semantic-typography-label-line-height: 1.25;
     --muxui-semantic-typography-mono-color: #dce1e5;
     --muxui-semantic-typography-strong-font-weight: 500;
     --muxui-semantic-typography-text-color: #dce1e5;
+    --muxui-semantic-typography-title-line-height: 1.25;
   }
 
   [data-muxui-theme='feddit']:where(:scope, :not([data-muxui-color-scheme]))[data-muxui-contrast='more'] {
@@ -1109,9 +1121,13 @@
     --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 17.4%, var(--muxui-semantic-surface-background));
     --muxui-semantic-surface-track: #5b6770;
     --muxui-semantic-typography-display-color: #dce1e5;
+    --muxui-semantic-typography-display-line-height: 1.25;
+    --muxui-semantic-typography-heading-line-height: 1.25;
+    --muxui-semantic-typography-label-line-height: 1.25;
     --muxui-semantic-typography-mono-color: #dce1e5;
     --muxui-semantic-typography-strong-font-weight: 500;
     --muxui-semantic-typography-text-color: #dce1e5;
+    --muxui-semantic-typography-title-line-height: 1.25;
   }
 }
 }
