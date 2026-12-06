@@ -53,15 +53,17 @@ test("site.brand names the pack's Mux-compiled theme on <html> and links its she
   await gotoHydrated(page, '/');
   await expect(page.locator('html')).toHaveAttribute('data-muxui-theme', 'feddit');
   expect(await themeLinks()).toEqual(['pb-brand-theme-css', 'pb-brand-css']);
-  // The theme paints: the raised surface is Mux's composed tint of the pack's neutrals, not the default theme's plain step.
+  // The theme paints: the raised surface is Mux's tint of the pack's own neutral step, not the default theme's tint.
+  // Since Mux UI c22 both are translucent tints (`color-mix` into transparent), so they differ in what they mix.
   const raised = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--muxui-semantic-surface-raised').trim());
-  expect(await raised()).toMatch(/^color-mix\(/);
+  const packRaised = await raised();
+  expect(packRaised).toMatch(/^color-mix\(/);
   await brand('', 'Brand Test');
   await gotoHydrated(page, '/');
   await expect(page.locator('html')).not.toHaveAttribute('data-muxui-theme');
   expect(await themeLinks()).toEqual([]);
-  expect(await raised()).not.toMatch(/color-mix/);
+  expect(await raised()).not.toBe(packRaised);
 });
 
 test("the feddit pack: the mark with its shadow and the lowercase wordmark in the pack's face, the link named by the site name", async ({
