@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { postsTo } from '../admin-safety/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { seedWorld, signedIn, type World } from './support.ts';
+import { commentRow, rowTool, seedWorld, signedIn, type World } from './support.ts';
 
 // A refusal or a browser verdict that no longer applies must not lock a moderator panel: once the
 // moderator fixes what was refused, the next click posts. A reason of only spaces passes the
@@ -36,26 +36,25 @@ async function moderator(page: Page) {
 test('after a refused blank reason, a corrected one removes the comment on the next click', async ({ page }) => {
   const sent = await moderator(page);
   await gotoHydrated(page, `/post/${world.posts.author}`);
-  const comment = page.locator(`#comment-${world.comments.spam}`);
-  await comment.getByRole('button', { name: 'Remove comment', exact: true }).click();
-  await refuseSpaces(comment, 'Remove', sent);
-  await reason(comment).fill('Spam, affiliate links');
-  await expect(reason(comment)).not.toHaveAttribute('aria-invalid', 'true');
-  await expect(comment.getByText('Give a reason.')).toHaveCount(0);
-  await comment.getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(comment.getByRole('button', { name: 'Restore comment', exact: true })).toBeVisible();
+  const dialog = await rowTool(page, world.comments.spam, 'Remove comment');
+  await refuseSpaces(dialog, 'Remove', sent);
+  await reason(dialog).fill('Spam, affiliate links');
+  await expect(reason(dialog)).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(dialog.getByText('Give a reason.')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(commentRow(page, world.comments.spam)).toContainText('removed');
   expect(sent).toHaveLength(2);
 });
 
 test('after a refused blank ban reason, a corrected one bans on the next click', async ({ page }) => {
   const sent = await moderator(page);
   await gotoHydrated(page, `/post/${world.posts.author}`);
-  const panel = page.locator(`#comment-${world.comments.spam}`).getByTestId('mod-panel-ban');
-  await panel.getByRole('button', { name: /^Ban from !/ }).click();
-  await refuseSpaces(panel, 'Ban', sent);
-  await reason(panel).fill('Rule 1: spam');
-  await panel.getByRole('button', { name: 'Ban', exact: true }).click();
-  await expect(panel.locator('form')).toBeHidden();
+  const dialog = await rowTool(page, world.comments.spam, 'Ban author', /^Ban @/);
+  await refuseSpaces(dialog, 'Ban', sent);
+  await reason(dialog).fill('Rule 1: spam');
+  await dialog.getByRole('button', { name: 'Ban', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   expect(sent).toHaveLength(2);
   expect(sent[1]!.get('reason')).toBe('Rule 1: spam');
 });

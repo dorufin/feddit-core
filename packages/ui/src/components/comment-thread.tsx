@@ -62,6 +62,18 @@ export interface CommentTreeLabels extends CommentThreadLabels {
   inReplyTo?: string;
   /** The mark on a comment that arrived since the viewer's last visit (CommentView.isNew): "New". */
   isNew?: string;
+  /** The title over the page's own items in a comment's menu (`moreItems`): "Mod tools". */
+  moreSection?: string;
+}
+
+/** What a comment's menu is called: its button, the menu itself, and the title over the page's items. */
+export type CommentMenuLabels = Pick<CommentTreeLabels, 'more' | 'menu' | 'moreSection'>;
+
+/** An item a page adds to a comment's menu (a moderator's Remove comment), after Copy link and Share. */
+export interface CommentMenuItem {
+  id: string;
+  label: string;
+  onAction: () => void;
 }
 
 export interface CommentThreadProps {
@@ -89,6 +101,11 @@ export interface CommentThreadProps {
   linkOf?: (comment: CommentView) => string;
   /** More actions after the built-in ones, per comment: the page's report, block and moderate slots. */
   renderActions?: (comment: CommentView) => ReactNode;
+  /**
+   * Items for a comment's menu after Copy link and Share, apart under `labels.moreSection`. A comment with any has
+   * a More actions button, a removed, deleted or blocked one too (whose menu then holds only these).
+   */
+  moreItems?: (comment: CommentView) => readonly CommentMenuItem[];
   /** The comment a permalink page starts from: it always opens unfolded, whatever its score or an earlier fold. */
   focusId?: string | null;
   /** Levels drawn before the thread continues on its own page. */
@@ -113,6 +130,9 @@ export const unloadedReplies = (node: CommentNode) =>
 
 /** A deleted or removed comment: a tombstone, which shows neither its author nor its text. */
 const isTombstone = (comment: CommentView) => comment.removed || comment.deleted;
+
+/** A tombstone, or a comment by someone the viewer blocks: no vote, Reply, Copy link or Share. */
+const isQuiet = (comment: CommentView) => isTombstone(comment) || comment.blocked === true;
 
 /** The level from which a reply names the comment it answers: on a phone the levels stop stepping in there. */
 const namesParentFrom = 3;
@@ -154,6 +174,7 @@ interface RowContext {
   locale: string;
   voteDisabled: boolean | undefined;
   renderActions: CommentThreadProps['renderActions'];
+  moreItems: CommentThreadProps['moreItems'];
   focusId: string | null;
   maxDepth: number;
   lowScoreThreshold: number;
@@ -161,7 +182,7 @@ interface RowContext {
   /** Which event callbacks the page gave; the rows call the latest ones through `events`. */
   canVote: boolean;
   canReply: boolean;
-  /** A comment has a menu (Copy link, Share). */
+  /** A comment shown has the menu's own items (Copy link, Share). */
   hasMenu: boolean;
   events: { readonly current: Events };
   /** Opens the thread's one comment menu for `comment`, beside `opener`, which takes focus back when it closes. */
@@ -197,11 +218,9 @@ function RowNote({ id, notes }: { id: string; notes: RowNotes }) {
   );
 }
 
-/** The More actions button of one comment, which opens the thread's shared menu beside itself. */
-function MoreButton({ comment, ctx }: { comment: CommentView; ctx: RowContext }) {
+/** The More actions button that opens a comment's menu beside itself: one look in a thread's rows and in a list's. */
+function MoreButton({ label, onOpen }: { label: string; onOpen: (opener: HTMLElement) => void }) {
   const button = useRef<HTMLButtonElement>(null);
-  const label = ctx.labels.more;
-  if (!label) return null;
   return (
     <IconButton
       ref={button}
@@ -210,10 +229,96 @@ function MoreButton({ comment, ctx }: { comment: CommentView; ctx: RowContext })
       className="pb-comment__menu"
       aria-label={label}
       aria-haspopup="menu"
-      onActivate={() => button.current && ctx.openMenu(comment, button.current)}
+      onActivate={() => button.current && onOpen(button.current)}
     >
       <EllipsisIcon />
     </IconButton>
+  );
+}
+
+/**
+ * Which comment's menu is open, and beside which button. The menu is modal (the page is inert behind it), so
+ * closing it gives focus back to that button once it is gone, and only then runs what a page's item asked for:
+ * a dialog it opens then gives focus back to the button too.
+ */
+function useCommentMenu<T>() {
+  const [open, setOpen] = useState<{ value: T; opener: HTMLElement } | null>(null);
+  const anchor = useRef<HTMLElement | null>(null);
+  const closing = useRef<{ opener: HTMLElement; after: (() => void) | undefined } | null>(null);
+  useEffect(() => {
+    if (open || !closing.current) return;
+    const { opener, after } = closing.current;
+    closing.current = null;
+    opener.focus({ preventScroll: true });
+    after?.();
+  }, [open]);
+  const show = useCallback((value: T, opener: HTMLElement) => {
+    anchor.current = opener;
+    setOpen({ value, opener });
+  }, []);
+  // An item's action and the menu's own close may both call this, in either order: the action is kept.
+  const close = (after?: () => void) => {
+    if (!open) return;
+    closing.current = { opener: open.opener, after: after ?? closing.current?.after };
+    setOpen(null);
+  };
+  return { open, anchor, show, close };
+}
+
+/**
+ * A comment's menu, open beside `anchor` until it closes (`onClose`, with what to do once it has). The comment's own items
+ * (`own`: the thread's Copy link and Share) sit under `head`, its exact date and time; the page's `items` follow,
+ * apart, under `labels.moreSection`.
+ */
+function CommentMenu({
+  anchor,
+  onClose,
+  labels,
+  head,
+  own,
+  items,
+}: {
+  anchor: { readonly current: HTMLElement | null };
+  onClose: (after?: () => void) => void;
+  labels: CommentMenuLabels;
+  head?: ReactNode;
+  own?: ReactNode;
+  items: readonly CommentMenuItem[];
+}) {
+  return (
+    <Menu.Root open onOpenChange={(open) => !open && onClose()}>
+      <Menu.Popup anchorRef={anchor} placement="bottom-end">
+        <Menu.List aria-label={labels.menu ?? labels.more}>
+          {own && <Menu.Section title={head}>{own}</Menu.Section>}
+          {own && items.length > 0 && <Menu.Separator />}
+          {items.length > 0 && (
+            <Menu.Section title={labels.moreSection}>
+              {items.map((item) => (
+                // Once the menu has closed and focus is back on its button, so a dialog the item opens gives it back there.
+                <Menu.Item key={item.id} id={item.id} onAction={() => onClose(item.onAction)}>
+                  {item.label}
+                </Menu.Item>
+              ))}
+            </Menu.Section>
+          )}
+        </Menu.List>
+      </Menu.Popup>
+    </Menu.Root>
+  );
+}
+
+/**
+ * A comment's More actions button and menu on their own, for a list that is not a thread (a profile's comments):
+ * the thread's button, and its menu with the page's `items` alone. Nothing without items or the `more` label.
+ */
+export function CommentMoreMenu({ labels, items }: { labels: CommentMenuLabels; items: readonly CommentMenuItem[] }) {
+  const menu = useCommentMenu<null>();
+  if (!labels.more || items.length === 0) return null;
+  return (
+    <>
+      <MoreButton label={labels.more} onOpen={(button) => menu.show(null, button)} />
+      {menu.open && <CommentMenu anchor={menu.anchor} labels={labels} items={items} onClose={menu.close} />}
+    </>
   );
 }
 
@@ -245,8 +350,10 @@ const CommentRow = memo(function CommentRow({
   const gone = isTombstone(comment);
   // A comment by someone the viewer blocks keeps its place and its author line, without its text or the vote and reply.
   const blocked = !gone && comment.blocked === true;
-  const quiet = gone || blocked;
+  const quiet = isQuiet(comment);
   const lowScore = !quiet && !focus && scoreOf(comment) < ctx.lowScoreThreshold;
+  // The menu: its own items on a comment shown, the page's on any (a moderator restores a removed one from it).
+  const menu = (ctx.hasMenu && !quiet) || (ctx.moreItems?.(comment).length ?? 0) > 0;
   const isFolded = toggled ?? lowScore;
   // Folded for its score and never toggled: drawn all the same and hidden by the stylesheet while scripts
   // run, so a browser without them, whose fold button cannot open it, still reads it.
@@ -366,7 +473,7 @@ const CommentRow = memo(function CommentRow({
                 {labels.reply}
               </Button>
             )}
-            {ctx.hasMenu && !quiet && <MoreButton comment={comment} ctx={ctx} />}
+            {menu && labels.more && <MoreButton label={labels.more} onOpen={(opener) => ctx.openMenu(comment, opener)} />}
             {ctx.renderActions?.(comment)}
             {ctx.hasMenu && !quiet && <RowNote id={comment.id} notes={ctx.notes} />}
           </div>
@@ -404,13 +511,14 @@ const CommentRow = memo(function CommentRow({
  * comment by someone the viewer blocks as a note under its author line (its replies stay), past the third
  * level the name each reply answers, and a "Continue this thread" link wherever the list leaves replies
  * out, because the depth cap cuts the branch or the server cut a branch it only partly sent. Each comment
- * shown has its vote, Reply and a More actions button for the thread's one menu (Copy link, Share). It
- * fetches nothing: the page passes the list and the callbacks.
+ * shown has its vote, Reply and a More actions button for the thread's one menu (Copy link, Share, then the
+ * page's `moreItems`, which a tombstone's menu holds alone). It fetches nothing: the page passes the list and
+ * the callbacks.
  *
  * Pass `now` (the server's clock, sent with the data) so the server and the browser print the same ages.
  * Each comment is a memoised row. The event callbacks (onVote, onReply, onShare) and `linkOf` may change
- * identity freely; the functions called while rendering (continueHref, authorHref, renderActions, the
- * labels) re-render every row when their identity changes, so a page keeps them stable.
+ * identity freely; the functions called while rendering (continueHref, authorHref, renderActions, moreItems,
+ * the labels) re-render every row when their identity changes, so a page keeps them stable.
  */
 export const CommentThread = memo(function CommentThread({
   comments,
@@ -425,6 +533,7 @@ export const CommentThread = memo(function CommentThread({
   onShare,
   linkOf,
   renderActions,
+  moreItems,
   focusId = null,
   maxDepth = 6,
   lowScoreThreshold = -5,
@@ -446,12 +555,7 @@ export const CommentThread = memo(function CommentThread({
   useEffect(() => () => clearTimeout(clear.current), []);
 
   // One menu for every comment, opened beside the button pressed; it gives focus back to that button.
-  const [menu, setMenu] = useState<{ comment: CommentView; opener: HTMLElement } | null>(null);
-  const anchor = useRef<HTMLElement | null>(null);
-  const openMenu = useCallback((comment: CommentView, opener: HTMLElement) => {
-    anchor.current = opener;
-    setMenu({ comment, opener });
-  }, []);
+  const { open: menu, anchor, show: openMenu, close: closeMenu } = useCommentMenu<CommentView>();
 
   const ctx = useMemo<RowContext>(
     () => ({
@@ -462,6 +566,7 @@ export const CommentThread = memo(function CommentThread({
       locale,
       voteDisabled,
       renderActions,
+      moreItems,
       focusId,
       maxDepth,
       lowScoreThreshold,
@@ -481,6 +586,7 @@ export const CommentThread = memo(function CommentThread({
       locale,
       voteDisabled,
       renderActions,
+      moreItems,
       focusId,
       maxDepth,
       lowScoreThreshold,
@@ -510,7 +616,7 @@ export const CommentThread = memo(function CommentThread({
 
   const run = async (act: 'copy' | 'share') => {
     if (!menu) return;
-    const { comment } = menu;
+    const { value: comment } = menu;
     const { onShare: share, linkOf: address } = events.current;
     if (act === 'share' && share) return share(comment);
     if (!address) return;
@@ -527,20 +633,19 @@ export const CommentThread = memo(function CommentThread({
         ))}
       </ul>
       {/* Mounted only while open, so a thread at rest renders no menu; whether there is a share sheet is the browser's to say. */}
-      {hasMenu && menu && (
-        <Menu.Root
-          open
-          onOpenChange={(open) => {
-            if (open) return;
-            setMenu(null);
-            menu.opener.focus({ preventScroll: true });
-          }}
-        >
-          <Menu.Popup anchorRef={anchor} placement="bottom-end">
-            <Menu.List aria-label={labels.menu ?? labels.more}>
-              {/* The comment's exact date and time at the menu's head: the row shows its age, whose title only a
-                  pointer reaches, and the menu is already one stop per comment, by keyboard and by touch. */}
-              <Menu.Section title={<Time iso={menu.comment.publishedAt} locale={locale} format="date-time" />}>
+      {menu && (
+        <CommentMenu
+          anchor={anchor}
+          labels={labels}
+          items={moreItems?.(menu.value) ?? []}
+          onClose={closeMenu}
+          // The comment's exact date and time at the menu's head: the row shows its age, whose title only a
+          // pointer reaches, and the menu is already one stop per comment, by keyboard and by touch.
+          head={<Time iso={menu.value.publishedAt} locale={locale} format="date-time" />}
+          own={
+            hasMenu &&
+            !isQuiet(menu.value) && (
+              <>
                 {canCopy && (
                   <Menu.Item id="copy" textValue={labels.copyLink} onAction={() => void run('copy')}>
                     <LinkIcon className="pb-comment__menu-icon" />
@@ -553,10 +658,10 @@ export const CommentThread = memo(function CommentThread({
                     {labels.share}
                   </Menu.Item>
                 )}
-              </Menu.Section>
-            </Menu.List>
-          </Menu.Popup>
-        </Menu.Root>
+              </>
+            )
+          }
+        />
       )}
       {hasMenu && (
         <Text role="status" className="pb-sr">

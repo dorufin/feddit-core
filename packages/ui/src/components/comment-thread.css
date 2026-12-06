@@ -223,10 +223,16 @@
     }
 
     .pb-comment__fold,
-    .pb-comment__reply,
-    .pb-comment__menu {
+    .pb-comment__reply {
       min-inline-size: var(--pb-comment-rail);
       min-block-size: var(--pb-comment-rail);
+    }
+
+    /* Outside a thread too (CommentMoreMenu, in a profile's comments), the same 44px. */
+    .pb-comment__menu {
+      --pb-comment-touch: var(--pb-comment-rail, calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap)));
+      min-inline-size: var(--pb-comment-touch);
+      min-block-size: var(--pb-comment-touch);
     }
 
     .pb-comment__continue {

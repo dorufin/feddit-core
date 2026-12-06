@@ -13,7 +13,11 @@ import { useRouteHydrated } from '../../../../../shell/hydration.ts';
 import { commentPath, communityPath, postPath } from '../../../../../shell/paths.ts';
 import type { loadPermalinkFn } from '../-thread-fn.ts';
 import { NameCardsProvider } from '../../../../-cards/name-cards.tsx';
+import type { ContentActionProps } from '../../../../-actions/props.ts';
+import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../../../modlog/-ui/mod-tools.tsx';
+import { RailInfo } from '../../../../../shell/rail-info.tsx';
 import { PostHeader } from '../../../-ui/post-header.tsx';
+import { GateRail, PostRail, ThreadFactsPanel } from '../../../-ui/post-rail.tsx';
 import { ThreadSection } from './thread-section.tsx';
 
 // /post/<id>/comments/<commentId>: "Continue this thread". One comment and what is under it,
@@ -22,7 +26,9 @@ import { ThreadSection } from './thread-section.tsx';
 // and the page go in the form's address, the intent on its submit button). The edit form is a
 // LinkedDisclosure: without JavaScript its "Edit" is a link to this page with ?edit=1, which the
 // server renders open. Like the post page it has its own view header, "Post in !community", in every
-// state (the route says `viewHeader: 'own'`).
+// state (the route says `viewHeader: 'own'`), and the post's rail (post-rail.tsx) with, for a moderator, the
+// comment's tools first; where the rail gives way they are the comment's Mod tools, and the header's info
+// button has the thread's facts, as on the post page.
 
 export type PermalinkData = NonNullable<Awaited<ReturnType<typeof loadPermalinkFn>>>;
 
@@ -40,20 +46,63 @@ export function PermalinkPage({
   editing?: boolean;
   error?: string | undefined;
 }) {
-  const { t } = useTranslate();
   useRouteHydrated();
   if (data.kind === 'gate')
     return (
       <>
         <PostHeader handle={data.handle} />
         <GateNotice data={data} error={error} />
+        <GateRail handle={data.handle} />
       </>
     );
-  const { thread } = data;
+  return <PermalinkThread data={data} postId={postId} commentId={commentId} editing={editing} />;
+}
+
+function PermalinkThread({
+  data,
+  postId,
+  commentId,
+  editing,
+}: {
+  data: Extract<PermalinkData, { kind: 'thread' }>;
+  postId: string;
+  commentId: string;
+  editing: boolean;
+}) {
+  const { t } = useTranslate();
+  const { thread, rail } = data;
+  const focus = thread.comments.find((comment) => comment.id === thread.focus?.id);
+  const { actions } = thread;
+  // The comment's slot props, as its row in the thread has them (thread-section.tsx): a tombstone's only for its moderators.
+  const slot: ContentActionProps | null =
+    actions && focus && (!(focus.removed || focus.deleted) || actions.viewer.moderator || actions.viewer.admin)
+      ? {
+          target: { kind: 'comment', id: focus.id },
+          author: focus.author,
+          community: actions.community,
+          removed: focus.removed,
+          deleted: focus.deleted,
+          viewer: actions.viewer,
+          back: `${commentPath(postId, focus.id)}#comment-${focus.id}`,
+        }
+      : null;
+  // The comment's tools, in the aside and (where it gives way) its action row, opening dialogs (modlog/-ui/mod-tools.tsx).
+  const modForms = slot ? contentModForms(t, 'comment', slot) : [];
+  const modDialog = useModDialog(modForms);
   const formAction = (id: string) => `/post/${postId}/comments?${new URLSearchParams({ comment: id, focus: id })}`;
   return (
     <>
-      <PostHeader handle={data.communityHandle} />
+      <PostHeader
+        handle={data.communityHandle}
+        trailing={
+          !rail.withheld &&
+          rail.facts && (
+            <RailInfo label={t('posts', 'rail.label')}>
+              <ThreadFactsPanel post={rail.post} facts={rail.facts} />
+            </RailInfo>
+          )
+        }
+      />
       <main className="pb-page post-page th-permalink">
         <Breadcrumbs
           aria-label={t('comments', 'permalink.trail')}
@@ -100,9 +149,16 @@ export function PermalinkPage({
         )}
         {/* The thread's authors open hover cards, kept per person and the post's community. */}
         <NameCardsProvider community={data.communityHandle}>
-          <ThreadSection data={thread} />
+          <ThreadSection data={thread} focusActions={<ModMenu items={modForms} onOpen={modDialog.open} />} />
         </NameCardsProvider>
       </main>
+      <PostRail
+        post={rail.post}
+        withheld={rail.withheld}
+        facts={rail.facts}
+        moderation={<ModRailPanel items={modForms} onOpen={modDialog.open} />}
+      />
+      <ModDialogs forms={modForms} shown={modDialog.shown} onClose={modDialog.close} />
     </>
   );
 }

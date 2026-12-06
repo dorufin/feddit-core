@@ -18,7 +18,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { type } from 'arktype';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { translatePlural } from '../../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import { useCommentThreadLabels, useReplyBarLabels } from '../../../../../shell/labels.ts';
@@ -34,9 +34,11 @@ import { replyTargetName } from '../../../-withheld.ts';
 import commentsCss from './comments.css?url';
 import { asCommentError, errorKey, type CommentError } from './errors.ts';
 import { NewSince } from './new-since.tsx';
+import { useRowMod } from './row-mod.tsx';
 
 // The thread under a post, and the whole of a permalink page (Commons' Comments.tsx): the heading
-// with the sort choice, the comment tree (CommentThread, with Copy link and Share in its menu), and
+// with the sort choice, the comment tree (CommentThread, with Copy link and Share in its menu, and a
+// moderator's tools after them, row-mod.tsx), and
 // the docked reply bar, or where it would be, why there is none. It draws the data it was given. A
 // sort or a page (?after=) other than the one the page was loaded with is fetched once the page
 // has hydrated; before that (and without JavaScript) the sort choice is a plain GET form, the
@@ -74,6 +76,7 @@ export function useTreeLabels(): CommentTreeLabels {
     copyFailed: t('comments', 'share.failed'),
     inReplyTo: t('comments', 'inReplyTo'),
     isNew: t('visits', 'marker'),
+    moreSection: t('modlog', 'tools.menu'),
   };
   // The rows are memoised and the labels a fresh object each render, but they depend on the locale
   // alone, so one object per locale lets a row skip re-rendering when the section does.
@@ -89,9 +92,10 @@ async function vote(comment: CommentView, value: Vote) {
 
 /**
  * `heading` names the thread ("11 comments" on the post page); the permalink page keeps the catalogue's
- * "Comments".
+ * "Comments", and puts its `focusActions` (Mod tools, where the aside gives way) in the action row of the
+ * comment it starts from, after the slots.
  */
-export function ThreadSection({ data: loaded, heading }: { data: ThreadData; heading?: string }) {
+export function ThreadSection({ data: loaded, heading, focusActions }: { data: ThreadData; heading?: string; focusActions?: ReactNode }) {
   const { t, locale } = useTranslate();
   const router = useRouter();
   const raw = useRouterState({ select: (state) => state.location.search });
@@ -193,32 +197,55 @@ export function ThreadSection({ data: loaded, heading }: { data: ThreadData; hea
   // What the thread calls while it renders keeps its identity until the data changes, so the rows' memo holds.
   const { actions, postId } = data;
   const focusId = data.focus?.id ?? null;
-  // The action slots of one comment row; forms posted from them come back to this comment. A tombstone
+  // What one comment row's action slots get; forms posted from them come back to this comment. A tombstone
   // shows nothing of its author, so it has them only for those who moderate here (who can restore it).
+  const propsOf = useCallback(
+    (comment: CommentView): ContentActionProps | null =>
+      actions && (!(comment.removed || comment.deleted) || actions.viewer.moderator || actions.viewer.admin)
+        ? {
+            target: { kind: 'comment', id: comment.id },
+            author: comment.author,
+            community: actions.community,
+            removed: comment.removed,
+            deleted: comment.deleted,
+            viewer: actions.viewer,
+            back: `${focusId ? commentPath(postId, focusId) : postPath(postId)}#comment-${comment.id}`,
+          }
+        : null,
+    [actions, focusId, postId],
+  );
   const renderActions = useMemo(
     () =>
       actions &&
       ((comment: CommentView) => {
-        if ((comment.removed || comment.deleted) && !actions.viewer.moderator && !actions.viewer.admin) return null;
-        const props: ContentActionProps = {
-          target: { kind: 'comment', id: comment.id },
-          author: comment.author,
-          community: actions.community,
-          removed: comment.removed,
-          deleted: comment.deleted,
-          viewer: actions.viewer,
-          back: `${focusId ? commentPath(postId, focusId) : postPath(postId)}#comment-${comment.id}`,
-        };
+        const props = propsOf(comment);
         return (
-          <>
-            <CommentReport {...props} />
-            <CommentBlock {...props} />
-            <CommentModerate {...props} />
-          </>
+          props && (
+            <>
+              <CommentReport {...props} />
+              <CommentBlock {...props} />
+              {comment.id === focusId && focusActions}
+              <CommentModerate {...props} />
+            </>
+          )
         );
       }),
-    [actions, focusId, postId],
+    [actions, propsOf, focusId, focusActions],
   );
+  // A moderator's tools, in each row's More actions menu; the comment a permalink page starts from has them in the page's aside.
+  const mod = useRowMod();
+  const { itemsOf } = mod;
+  const moreItems = useMemo(
+    () =>
+      actions && (actions.viewer.moderator || actions.viewer.admin)
+        ? (comment: CommentView) => {
+            const props = comment.id === focusId ? null : propsOf(comment);
+            return props ? itemsOf(props) : [];
+          }
+        : undefined,
+    [actions, focusId, propsOf, itemsOf],
+  );
+  const modTarget = mod.target === null ? undefined : data.comments.find((comment) => comment.id === mod.target);
   // The comment a permalink starts from pages its own replies, below.
   const continueHref = useCallback(
     (comment: CommentView) => (comment.id === focusId ? null : commentPath(postId, comment.id)),
@@ -284,8 +311,10 @@ export function ThreadSection({ data: loaded, heading }: { data: ThreadData; hea
           focusId={focusId}
           {...(data.reply === 'yes' && { onReply: startReply })}
           {...(renderActions && { renderActions })}
+          {...(moreItems && { moreItems })}
         />
       )}
+      {moreItems && mod.dialogs(modTarget ? propsOf(modTarget) : null)}
       {urlError && (
         <Notice tone="danger" role="alert" className="th-error">
           {t('comments', errorKey(urlError))}

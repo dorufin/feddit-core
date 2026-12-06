@@ -1,3 +1,4 @@
+import { CommentMoreMenu } from '@feddit-core/ui/components/comment-thread';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { Handle } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
@@ -18,30 +19,41 @@ import { castVoteFn } from '../../../post/-vote.ts';
 import { CommentBlock } from '../../../post/$id/comments/-ui/actions/block.tsx';
 import { CommentModerate } from '../../../post/$id/comments/-ui/actions/moderate.tsx';
 import { CommentReport } from '../../../post/$id/comments/-ui/actions/report.tsx';
+import { useRowMod } from '../../../post/$id/comments/-ui/row-mod.tsx';
 import type { ContentActionProps, SlotViewer } from '../../../-actions/props.ts';
 import type { ProfileData, ProfileEntry } from '../-load.ts';
 import { profileHref } from '../-search.ts';
 
 type Comment = Extract<ProfileEntry, { kind: 'comment' }>;
 
-/** A comment in the list: a flat row like the post rows beside it (PostRow), in every density. */
-function CommentRow({ entry, data, path }: { entry: Comment; data: ProfileData; path: string }) {
-  const { t, locale } = useTranslate();
-  const { view, post, community } = entry;
-  const slotViewer: SlotViewer | null = data.viewer && {
+/** What a comment row's action slots get, or null for a reader who is signed out. */
+function slotOf({ view, community }: Comment, data: ProfileData, path: string): ContentActionProps | null {
+  const viewer: SlotViewer | null = data.viewer && {
     actorId: data.viewer.actorId,
     moderator: data.moderatedCommunities.some((moderated) => moderated.id === community.id),
     admin: data.viewer.admin,
   };
-  const slot: ContentActionProps | null = slotViewer && {
-    target: { kind: 'comment', id: view.id },
-    author: data.person,
-    community,
-    removed: false,
-    deleted: false,
-    viewer: slotViewer,
-    back: `${path}#comment-${view.id}`,
-  };
+  return (
+    viewer && {
+      target: { kind: 'comment', id: view.id },
+      author: data.person,
+      community,
+      removed: false,
+      deleted: false,
+      viewer,
+      back: `${path}#comment-${view.id}`,
+    }
+  );
+}
+
+/**
+ * A comment in the list: a flat row like the post rows beside it (PostRow), in every density. Reply, Report and
+ * Block in its action row; a moderator's tools in its More actions menu, as a thread's row has them (row-mod.tsx).
+ */
+function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileData; path: string; mod: ReturnType<typeof useRowMod> }) {
+  const { t, locale } = useTranslate();
+  const { view, post, community } = entry;
+  const slot = slotOf(entry, data, path);
   return (
     <li className="prof-comment" id={`comment-${view.id}`}>
       <div className="prof-comment-body">
@@ -65,6 +77,7 @@ function CommentRow({ entry, data, path }: { entry: Comment; data: ProfileData; 
             <>
               <CommentReport {...slot} />
               <CommentBlock {...slot} />
+              <CommentMoreMenu labels={mod.labels} items={mod.itemsOf(slot)} />
               <CommentModerate {...slot} />
             </>
           )}
@@ -81,6 +94,8 @@ export function Activity({ data, path }: { data: ProfileData; path: string }) {
   const densityLabels = useDensityLabels();
   const postLabels = usePostCardLabels();
   const here = { tab: data.tab, sort: data.sort };
+  const mod = useRowMod();
+  const modEntry = data.entries.find((entry): entry is Comment => entry.kind === 'comment' && entry.view.id === mod.target);
   const countOf = { overview: null, posts: data.counts.posts, comments: data.counts.comments } as const;
   return (
     <>
@@ -151,11 +166,13 @@ export function Activity({ data, path }: { data: ProfileData; path: string }) {
                 />
               </li>
             ) : (
-              <CommentRow key={entry.view.id} entry={entry} data={data} path={profileHref(path, here)} />
+              <CommentRow key={entry.view.id} entry={entry} data={data} path={profileHref(path, here)} mod={mod} />
             ),
           )}
         </ul>
       )}
+
+      {mod.dialogs(modEntry ? slotOf(modEntry, data, profileHref(path, here)) : null)}
 
       <Pager
         aria-label={t('profiles', 'pages.label')}

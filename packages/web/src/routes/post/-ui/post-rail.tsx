@@ -21,7 +21,8 @@ import { useThreadFacts } from './thread-facts.tsx';
  * (ThreadFactsPanel).
  * A withheld post (deleted, or removed to a reader who does not moderate) keeps only where it was posted.
  * A moderator's `moderation` panel (modlog/-ui/mod-tools.tsx) comes first; the info button does not carry it, since where
- * the rail gives way the action row has Mod tools.
+ * the rail gives way the action row has Mod tools. A comment's page (permalink-page.tsx) draws the same rail, its
+ * panel holding the comment's tools.
  */
 export function PostRail({
   post,
@@ -29,7 +30,8 @@ export function PostRail({
   facts = null,
   moderation,
 }: {
-  post: PostView;
+  /** What it shows of the post: the comment page passes these alone. */
+  post: Pick<PostView, 'community' | 'author' | 'counts' | 'publishedAt' | 'editedAt'>;
   withheld: boolean;
   facts?: ThreadFacts | null;
   moderation?: ReactNode;

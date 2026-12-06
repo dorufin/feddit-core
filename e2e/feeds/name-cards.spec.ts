@@ -219,9 +219,11 @@ test('Ban from a comment’s author leads to the ban form on the comment’s own
   await expect(page.getByRole('dialog', { name: `About @${seed.people.pell}` })).toContainText('Pell Arden');
   await choose(page, `Ban from !${seed.communities.nighttrains}`);
   await page.waitForURL(new RegExp(`/post/${seed.posts.vienna}/comments/${seed.comments.lamp}\\?modFor=ban`));
-  const panel = page.locator(`#mod-ban-${seed.comments.lamp}`);
-  await expect(panel).toBeVisible();
-  await expect(panel).toBeInViewport();
+  // There, as from its aside's Ban author, the comment's ban dialog.
+  const ban = page.getByRole('dialog', { name: `Ban @${seed.people.pell} from !${seed.communities.nighttrains}` });
+  await expect(ban.getByRole('button', { name: 'Ban', exact: true })).toBeInViewport();
+  await ban.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ban).toHaveCount(0);
   // The comment's own page has cards too.
   await rest(page, page.locator(`#comment-${seed.comments.lamp} .pb-comment__author`).first());
   await expect(page.getByRole('dialog', { name: `About @${seed.people.pell}` })).toContainText('Pell Arden');
