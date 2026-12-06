@@ -147,9 +147,8 @@ test('a person card signed in by keyboard: the header link, then the menu, and n
   await expect(dialog.getByRole('button', { name: 'More actions' })).toBeFocused();
 });
 
-// The moderators' links last. A tooltip opening in the card asks React Aria to close the card, which
-// name-card-preview.tsx refuses while the pointer or keyboard focus is in the card: the card stays open for
-// the handle, and still closes when the pointer leaves, on Escape, when focus leaves and for another name.
+// The moderators' links last. Mux keeps the card open while a moderator's tooltip shows: it still closes
+// when the pointer leaves, on Escape (the tooltip takes the first), when focus leaves and for another name.
 test('a community card: hovering a moderator shows the handle, and pressing the picture opens their profile', async ({ page }) => {
   await gotoHydrated(page, feed);
   await rest(page, communityName(page));
@@ -217,7 +216,7 @@ test('the pointer leaving a moderator’s picture closes the card, and another n
   await expect(card(page)).toHaveCount(1);
 });
 
-test('Escape on a focused moderator closes the tooltip and the card and puts focus back on the name; Tab past the last control closes the card', async ({
+test('Escape on a focused moderator closes the tooltip, then the card, and puts focus back on the name; Tab past the last control closes the card', async ({
   page,
 }) => {
   await gotoHydrated(page, feed);
@@ -232,17 +231,24 @@ test('Escape on a focused moderator closes the tooltip and the card and puts foc
   await expect(page.getByRole('tooltip')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(moderators(dialog).first()).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(card(page)).toHaveCount(0);
   await expect(name).toBeFocused();
 
-  // Again: the header link, the four moderators, the last control (Sign in to join), and on: the card closes.
+  // Again: the header link, the four moderators, the last control (Sign in to join), and on to the row's
+  // author: the card closes, and the author's opens in its place.
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await expect(header(dialog)).toBeVisible();
   for (let step = 0; step < 6; step++) await page.keyboard.press('Tab');
   await expect(dialog.getByRole('link', { name: 'Sign in to join' })).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(card(page)).toHaveCount(0);
+  await expect(authorName(page)).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: `About @${seed.people.juniper}` })).toBeVisible();
+  await expect(card(page)).toHaveCount(1);
 });
 
 test('with keyboard focus on a moderator, another name’s card replaces this one: one card at a time', async ({ page }) => {

@@ -120,7 +120,6 @@ test('a community card signed in: the menu across from the picture, Join along t
         modTools: 'Mod tools',
       }}
       onCopy={() => undefined}
-      onOpenChange={() => undefined}
     />
   );
   const html = renderToStaticMarkup(

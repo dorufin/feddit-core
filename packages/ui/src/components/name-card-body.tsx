@@ -28,7 +28,6 @@ export interface NameCardMenuProps {
   ban?: { label: string; onBan: () => void } | null | undefined;
   /** Block's glyph: a person's or a community's. */
   kind: 'community' | 'person';
-  onOpenChange: (open: boolean) => void;
 }
 
 function Choice({ icon, label }: { icon: ReactNode; label: string }) {
@@ -40,9 +39,9 @@ function Choice({ icon, label }: { icon: ReactNode; label: string }) {
   );
 }
 
-export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind, onOpenChange }: NameCardMenuProps) {
+export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind }: NameCardMenuProps) {
   return (
-    <Menu.Root onOpenChange={onOpenChange}>
+    <Menu.Root>
       <Menu.Trigger className="pb-feed-menu pb-name-card__more" data-icon-only aria-label={labels.more}>
         <EllipsisIcon />
       </Menu.Trigger>

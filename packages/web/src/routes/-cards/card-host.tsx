@@ -274,7 +274,6 @@ function CommunityHost({
             key="menu"
             kind="community"
             labels={labels}
-            onOpenChange={control.menuOpenChange}
             onCopy={() => void copy(card.href)}
             onReport={() => report(card.id)}
             onBlock={() => void block(card.id, card.handle)}
@@ -344,7 +343,6 @@ function PersonHost({
             key="menu"
             kind="person"
             labels={labels}
-            onOpenChange={control.menuOpenChange}
             onCopy={() => void copy(card.href)}
             onReport={card.self ? undefined : () => report(card.id)}
             onBlock={card.self ? undefined : () => void block(card.id, card.handle)}

@@ -75,7 +75,7 @@
     inline-size: min(92vw, 40rem);
     transform: translateX(-50%);
     border-radius: var(--muxui-semantic-shape-overlay-radius);
-    background-color: var(--muxui-semantic-surface-raised);
+    background-color: var(--muxui-semantic-surface-raised-opaque);
     overflow: hidden;
   }
 

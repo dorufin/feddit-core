@@ -28,8 +28,6 @@ export type NameCardTarget =
 export interface NameCardControl {
   /** Closes the card (after a Block). */
   close: () => void;
-  /** The card's own menu opened or closed: the card stays open while it is. */
-  menuOpenChange: (open: boolean) => void;
 }
 
 export interface NameCards {

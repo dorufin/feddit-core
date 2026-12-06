@@ -116,8 +116,8 @@ importers:
   packages/ui:
     dependencies:
       '@muxui/react':
-        specifier: file:../../vendor/muxui/muxui-react-0.1.0-rc.8-c22.tgz
-        version: file:vendor/muxui/muxui-react-0.1.0-rc.8-c22.tgz(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        specifier: file:../../vendor/muxui/muxui-react-0.1.0-rc.8-c25.tgz
+        version: file:vendor/muxui/muxui-react-0.1.0-rc.8-c25.tgz(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       '@feddit-core/schema':
         specifier: workspace:*
         version: link:../schema
@@ -947,8 +947,8 @@ packages:
   '@multiformats/base-x@4.0.1':
     resolution: {integrity: sha512-eMk0b9ReBbV23xXU693TAIrLyeO5iTgBZGSJfpqriG8UkYvr/hC9u9pyMlAakDNHWmbhMZCDs6KQO0jzKD8OTw==}
 
-  '@muxui/react@file:vendor/muxui/muxui-react-0.1.0-rc.8-c22.tgz':
-    resolution: {integrity: sha512-nnzY/P9hmo9Qrbw/hpyWW9kuKQKxDgRW+KQg7sOOuzvnHFvI3MX50Ag+CBO6IiqH756Drn52hdgQZNuCk0LliQ==, tarball: file:vendor/muxui/muxui-react-0.1.0-rc.8-c22.tgz}
+  '@muxui/react@file:vendor/muxui/muxui-react-0.1.0-rc.8-c25.tgz':
+    resolution: {integrity: sha512-H5VmapeEOHUf0I5YavZOlS/3lhuYsuHTRwe/OA4olfnNq4NhSOZiiV7v7VrJg/QjS2+oj/F4K/m/2Vm/FzpQ5g==, tarball: file:vendor/muxui/muxui-react-0.1.0-rc.8-c25.tgz}
     version: 0.1.0-rc.8
     engines: {node: '>=24.19.0 <27'}
     peerDependencies:
@@ -3531,7 +3531,7 @@ snapshots:
 
   '@multiformats/base-x@4.0.1': {}
 
-  '@muxui/react@file:vendor/muxui/muxui-react-0.1.0-rc.8-c22.tgz(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@muxui/react@file:vendor/muxui/muxui-react-0.1.0-rc.8-c25.tgz(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
     dependencies:
       '@internationalized/date': 3.12.4
       '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)

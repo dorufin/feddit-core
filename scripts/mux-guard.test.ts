@@ -869,10 +869,10 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
 
 test("the feddit theme sheet is Mux UI's output for its theme.json at the vendored candidate", () => {
   const build = muxBuild();
-  // c22 records the commit it was packed from; its token source is the one theme:css hashed.
+  // c25 records the commit it was packed from; its token source is the one theme:css hashed.
   expect(build).toEqual({
-    tokenSource: 'da5c83ecb4bac264ec6e7fff45aaf6d1b2e4e1a5a46d12c3cf193f6adf1e28b9',
-    commit: 'cb0a1e4c9a7239682f2662bf2ec797676c61619f',
+    tokenSource: '2b6af16731df6fb006a65f7104838f10b488bdc519549571cb3fd2f691e09441',
+    commit: '2c0e060af99654da38b518dfdcf860c9ab50e053',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
@@ -1004,9 +1004,10 @@ test("the vendored tarball is the one packages/ui's file: dependency names", () 
 test('the Mux token list comes from the vendored tarball', () => {
   const tarball = muxTarball;
   const tokens = muxTokens();
-  // Candidate c22 has 1272, as c19 to c21 did (c18's 1267 plus the sheet close button's five `--muxui-dialog-sheet-close-*` properties).
+  // Candidate c25 has 1273: c19 to c23's 1272 (c18's 1267 plus the sheet close button's five `--muxui-dialog-sheet-close-*`
+  // properties) plus `--muxui-semantic-surface-raised-opaque`.
   // Count again whenever the vendored candidate changes.
-  expect(tokens.size).toBe(1272);
+  expect(tokens.size).toBe(1273);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);
   expect(tokens.has('--muxui-semantic-content-danger')).toBe(false);
   expect(muxTokens()).toBe(tokens);

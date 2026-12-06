@@ -56,7 +56,7 @@
     inline-size: calc(var(--muxui-semantic-control-size-sm) / 2);
     block-size: calc(var(--muxui-semantic-control-size-sm) / 2);
     border-radius: var(--muxui-semantic-shape-pill-radius);
-    background: var(--muxui-semantic-surface-raised);
+    background: var(--muxui-semantic-surface-raised-opaque);
     color: var(--muxui-semantic-content-strong);
     box-sizing: content-box;
     border: 2px solid var(--muxui-semantic-surface-background);
