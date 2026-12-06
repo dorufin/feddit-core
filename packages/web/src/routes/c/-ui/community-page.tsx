@@ -269,19 +269,18 @@ function Charter({ data }: { data: CommunityPageData }) {
           <ul className="cm-mods">
             {data.moderators.map((moderator) => (
               <li key={moderator.handle}>
-                <Avatar.Root size="sm" aria-hidden="true">
-                  <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
-                </Avatar.Root>
-                <span className="cm-mod">
+                {/* As a feed row's author: the decorative avatar inside the handle's link, which the handle names. */}
+                <Link href={userPath({ handle: moderator.handle })} className="cm-mod pb-link-quiet">
+                  <Avatar.Root size="sm" aria-hidden="true">
+                    <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
+                  </Avatar.Root>
                   <Text size="sm">
-                    <Link href={userPath({ handle: moderator.handle })} className="pb-link-quiet">
-                      <Handle prefix="@" handle={moderator.handle} />
-                    </Link>
+                    <Handle prefix="@" handle={moderator.handle} />
                   </Text>
-                  <Text size="xs" color="muted">
-                    {moderator.role}, {moderator.note}
-                  </Text>
-                </span>
+                </Link>
+                <Text size="xs" color="muted" className="cm-mod__note">
+                  {moderator.role}, {moderator.note}
+                </Text>
               </li>
             ))}
           </ul>

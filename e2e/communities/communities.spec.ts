@@ -303,6 +303,13 @@ test.describe('the community page', () => {
     await expect(mods.nth(0)).toContainText('fresh, synced');
     await expect(mods.nth(1)).toContainText('stale, last seen');
     await expect(mods.nth(2)).toContainText('unknown');
+    // As a feed row's author: one link each, holding the decorative avatar and named by the handle alone.
+    for (const [index, name] of ['fresh', 'stale', 'unknown'].entries()) {
+      const link = mods.nth(index).getByRole('link');
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAccessibleName(`@${name}@${remote.host}`);
+      await expect(link.locator('.muxui-avatar[aria-hidden="true"]')).toHaveCount(1);
+    }
     await expect(stat(page, 'Posts held locally')).toHaveText('1');
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
