@@ -1,5 +1,5 @@
 @layer app {
-  /* RailPanel: flat, a faint edge on the quiet fill; heading and rows spaced by the group gap. */
+  /* RailPanel: flat, a faint edge on Mux's lightest tinted surface (raised); heading and rows spaced by the group gap. */
   .pb-panel {
     box-sizing: border-box;
     display: flex;
@@ -9,7 +9,7 @@
     padding: var(--muxui-semantic-layout-inset-medium);
     border: 1px solid var(--muxui-semantic-border-faint);
     border-radius: var(--muxui-semantic-shape-container-radius);
-    background: var(--muxui-semantic-surface-subtle);
+    background: var(--muxui-semantic-surface-raised);
   }
 
   .pb-panel__head {
