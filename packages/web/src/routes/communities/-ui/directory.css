@@ -45,10 +45,13 @@
     flex: 1 1 320px;
   }
   /* The hint under the field would push the button down: line it up with the input instead, one
-     label line (1lh) and the label's gap below the field's top. */
+     field label line (the label's own size and line-height, not this row's) and the label's gap
+     below the field's top. */
   .dir-buttons {
     align-self: flex-start;
-    padding-block-start: calc(var(--muxui-semantic-layout-tight-gap) + 1lh); /* layout */
+    padding-block-start: calc(
+      var(--muxui-semantic-layout-tight-gap) + var(--muxui-field-label-font-size) * var(--muxui-semantic-typography-label-line-height)
+    ); /* layout */
   }
   .dir-pending {
     flex-basis: 100%;
