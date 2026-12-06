@@ -1,9 +1,9 @@
 /* @generated-from: muxui:theme:feddit
- * @generated-content-sha256: sha256:2d95c33b7e3351a2cbcbccd1f08c86d407056f94655cee16927681cc2e04a1f1
+ * @generated-content-sha256: sha256:114dd7169cbf9531a69c388f14b53a046a117e0b191f35fc433a6cdde602dcf7
  * token-contract: 9.0.0
- * token-source-sha256: 2b6af16731df6fb006a65f7104838f10b488bdc519549571cb3fd2f691e09441
+ * token-source-sha256: 92ed0089beb15a9fa3955ec5ee09412f169118020a29a202c6a2bb302ca7887e
  * document-sha256: 21580303a1458f4b4f05bb246d97b7fa7721054385cd2d88c0e20d927c535c71
- * muxui-commit: 2c0e060af99654da38b518dfdcf860c9ab50e053
+ * muxui-commit: 85029078b4bc58378370a7df339e7ed46847b032
  * Do not edit: regenerate from the document on every Mux UI upgrade.
  */
 @layer muxui.tokens, muxui.components, muxui.utilities;
@@ -272,6 +272,7 @@
   --muxui-semantic-surface-contrast: #181e22;
   --muxui-semantic-surface-disabled: #abb4bb;
   --muxui-semantic-surface-emphasis: #3b444b;
+  --muxui-semantic-surface-faint: color-mix(in srgb, var(--muxui-semantic-surface-raised) 50%, #00000000);
   --muxui-semantic-surface-hover: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 16%, #00000000);
   --muxui-semantic-surface-muted: #818b93;
   --muxui-semantic-surface-pressed: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 30%, #00000000);
@@ -553,6 +554,7 @@
   --muxui-semantic-surface-contrast: #181e22;
   --muxui-semantic-surface-disabled: #abb4bb;
   --muxui-semantic-surface-emphasis: #3b444b;
+  --muxui-semantic-surface-faint: color-mix(in srgb, var(--muxui-semantic-surface-raised) 50%, #00000000);
   --muxui-semantic-surface-hover: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 16%, #00000000);
   --muxui-semantic-surface-muted: #818b93;
   --muxui-semantic-surface-pressed: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 30%, #00000000);
@@ -835,6 +837,7 @@
     --muxui-semantic-surface-contrast: #f1f4f6;
     --muxui-semantic-surface-disabled: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 77%, var(--muxui-semantic-surface-background));
     --muxui-semantic-surface-emphasis: #c4cbd1;
+    --muxui-semantic-surface-faint: color-mix(in srgb, var(--muxui-semantic-surface-raised) 50%, #00000000);
     --muxui-semantic-surface-hover: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 12%, #00000000);
     --muxui-semantic-surface-muted: #5b6770;
     --muxui-semantic-surface-pressed: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 76%, #00000000);
@@ -1116,6 +1119,7 @@
     --muxui-semantic-surface-contrast: #f1f4f6;
     --muxui-semantic-surface-disabled: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 77%, var(--muxui-semantic-surface-background));
     --muxui-semantic-surface-emphasis: #c4cbd1;
+    --muxui-semantic-surface-faint: color-mix(in srgb, var(--muxui-semantic-surface-raised) 50%, #00000000);
     --muxui-semantic-surface-hover: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 12%, #00000000);
     --muxui-semantic-surface-muted: #5b6770;
     --muxui-semantic-surface-pressed: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 76%, #00000000);
