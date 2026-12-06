@@ -146,6 +146,8 @@ export function Activity({ data, path }: { data: ProfileData; path: string }) {
                   thumbnailSrc={entry.item.thumbnailSrc}
                   authorAvatarSrc={entry.item.authorAvatarSrc}
                   authorInitial={entry.item.authorInitial}
+                  communityAvatarSrc={entry.item.communityAvatarSrc}
+                  communityInitial={entry.item.communityInitial}
                 />
               </li>
             ) : (

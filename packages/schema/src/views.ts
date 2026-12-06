@@ -55,6 +55,8 @@ export const PostView = type({
   authorIconUrl: 'string | null',
   authorBadge: AuthorBadge,
   community: ActorRef,
+  /** The community's raw icon URL, null when it has none: pages pass it through the renderer's `image()`, as `authorIconUrl`. */
+  communityIconUrl: 'string | null',
   publishedAt: IsoDate,
   editedAt: IsoDate.or('null'),
   sensitive: 'boolean',

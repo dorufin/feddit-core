@@ -79,6 +79,10 @@ export interface PostRowProps {
   authorAvatarSrc: string | null;
   /** What the avatar shows without a picture: `avatarInitial()` of the author's name, worked out on the server. */
   authorInitial: string;
+  /** The community's icon, resolved as `authorAvatarSrc` is (the community as content); null shows the initial. Unused with `hideCommunity`. */
+  communityAvatarSrc: string | null;
+  /** What the community's avatar shows without a picture, worked out on the server as `authorInitial` is. */
+  communityInitial: string;
   /** Called with the viewer's new vote; see VoteControl. Without it the arrows still respond but save nothing. */
   onVote?: (value: Vote) => void | Promise<void>;
   /** The viewer cannot vote on this post. */
@@ -140,6 +144,25 @@ export function subscribeFailedAvatars(listener: () => void) {
   return () => void avatarListeners.delete(listener);
 }
 
+/**
+ * A row's small avatar, decorative: the handle beside it names the person or community. It sits
+ * inside that link, so it opens the same page and stays with the handle. A picture that failed
+ * here or on another row shows the initial instead.
+ */
+function RowAvatar({ src, initial }: { src: string | null; initial: string }) {
+  const gone = useSyncExternalStore(
+    subscribeFailedAvatars,
+    () => src !== null && avatarFailed(src),
+    () => false,
+  );
+  return (
+    <Avatar.Root size="sm" className="pb-post__avatar" aria-hidden="true">
+      {src && !gone && <Avatar.Image src={src} alt="" loading="lazy" decoding="async" onError={() => recordFailedAvatar(src)} />}
+      <Avatar.Fallback>{initial}</Avatar.Fallback>
+    </Avatar.Root>
+  );
+}
+
 /** A press on a row's own space, not on a control or a link, and not the end of a text selection. */
 const rowPress = (event: MouseEvent<HTMLElement>) =>
   !event.defaultPrevented &&
@@ -148,7 +171,7 @@ const rowPress = (event: MouseEvent<HTMLElement>) =>
 
 /**
  * One post in a feed, in one of three densities with the same parts in the same order: the meta
- * line (community, the author's avatar and handle, age, flags), the title, the media and the action row (vote, comments,
+ * line (the community's avatar and handle, the author's, age, flags), the title, the media and the action row (vote, comments,
  * share outside Compact, `actions`). Card adds the picture or link line and a text post's excerpt; Classic a
  * thumbnail beside the title; Compact is the meta, the title and a plain action row. The vote
  * keeps its place in the tree in every density, so switching never remounts it (an optimistic
@@ -166,6 +189,8 @@ export function PostRow({
   thumbnailSrc,
   authorAvatarSrc,
   authorInitial,
+  communityAvatarSrc,
+  communityInitial,
   onVote,
   voteDisabled,
   onShare,
@@ -177,11 +202,6 @@ export function PostRow({
 }: PostRowProps) {
   const [ownRevealed, setOwnRevealed] = useState(cover.revealed ?? false);
   const hydrated = useHydrated();
-  const avatarGone = useSyncExternalStore(
-    subscribeFailedAvatars,
-    () => authorAvatarSrc !== null && avatarFailed(authorAvatarSrc),
-    () => false,
-  );
   const revealed = cover.onRevealedChange ? (cover.revealed ?? false) : ownRevealed;
   const setRevealed = cover.onRevealedChange ?? setOwnRevealed;
   const kind = kindOf(post);
@@ -269,6 +289,7 @@ export function PostRow({
         {!hideCommunity && (
           <>
             <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
+              <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
               <Handle prefix="!" handle={post.community.handle} />
             </Link>
             <Text aria-hidden="true">·</Text>
@@ -276,19 +297,7 @@ export function PostRow({
         )}
         <span className="pb-post__by">
           <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
-            {/* Decorative: the handle beside it names the person. Inside the link, so it opens the profile and stays with the handle. */}
-            <Avatar.Root size="sm" className="pb-post__avatar" aria-hidden="true">
-              {authorAvatarSrc && !avatarGone && (
-                <Avatar.Image
-                  src={authorAvatarSrc}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  onError={() => recordFailedAvatar(authorAvatarSrc)}
-                />
-              )}
-              <Avatar.Fallback>{authorInitial}</Avatar.Fallback>
-            </Avatar.Root>
+            <RowAvatar src={authorAvatarSrc} initial={authorInitial} />
             <Handle prefix="@" handle={post.author.handle} />
           </Link>
           {post.authorBadge && <Badge kind={post.authorBadge} labels={labels.badges} />}

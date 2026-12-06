@@ -35,7 +35,7 @@ import { SlowVotes } from './-slow-votes.tsx';
 import { SavedFields } from './-saved-fields.tsx';
 import { TrimmedFields } from './-trimmed-fields.tsx';
 import { loadKitContent } from './-render.ts';
-import { authorAvatarSrc, authorInitial, feed, now, posts, thumbnailSrc } from './-samples.ts';
+import { authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, feed, now, posts, thumbnailSrc } from './-samples.ts';
 import kitCss from './-kit.css?url';
 
 // The component gallery: every @feddit-core/ui component in its states, for e2e (axe, density,
@@ -140,6 +140,8 @@ function KitPage() {
               thumbnailSrc={thumbnailSrc(post)}
               authorAvatarSrc={authorAvatarSrc(post)}
               authorInitial={authorInitial(post)}
+              communityAvatarSrc={communityAvatarSrc(post)}
+              communityInitial={communityInitial(post)}
               headingLevel={3}
               now={now}
               onShare={() => toast.add('Link copied')}
@@ -166,6 +168,8 @@ function KitPage() {
               thumbnailSrc={thumbnailSrc(posts.link)}
               authorAvatarSrc={authorAvatarSrc(posts.link)}
               authorInitial={authorInitial(posts.link)}
+              communityAvatarSrc={communityAvatarSrc(posts.link)}
+              communityInitial={communityInitial(posts.link)}
               headingLevel={4}
               now={now}
             />
@@ -178,6 +182,8 @@ function KitPage() {
               thumbnailSrc={thumbnailSrc(posts.text)}
               authorAvatarSrc={authorAvatarSrc(posts.text)}
               authorInitial={authorInitial(posts.text)}
+              communityAvatarSrc={communityAvatarSrc(posts.text)}
+              communityInitial={communityInitial(posts.text)}
               headingLevel={4}
               now={now}
             />
@@ -199,6 +205,8 @@ function KitPage() {
             thumbnailSrc={null}
             authorAvatarSrc={null}
             authorInitial={authorInitial(posts.withheld)}
+            communityAvatarSrc={null}
+            communityInitial={communityInitial(posts.withheld)}
             headingLevel={3}
             now={now}
           />

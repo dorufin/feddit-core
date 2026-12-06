@@ -28,6 +28,7 @@ const post = (extra: Partial<PostView>): PostView => ({
   excerpt: null,
   author: carol,
   authorIconUrl: null,
+  communityIconUrl: null,
   authorBadge: 'moderator',
   community: {
     id: '019a0000-0000-7000-8000-0000000c0111',

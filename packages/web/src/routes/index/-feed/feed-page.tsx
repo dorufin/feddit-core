@@ -675,7 +675,7 @@ export function FeedCards({
  * polite status beside them says for a few seconds.
  */
 function FeedRow({
-  row: { post, thumbnailSrc, authorAvatarSrc, authorInitial, now },
+  row: { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now },
   density,
   signedIn,
   actions,
@@ -724,6 +724,8 @@ function FeedRow({
       thumbnailSrc={thumbnailSrc}
       authorAvatarSrc={authorAvatarSrc}
       authorInitial={authorInitial}
+      communityAvatarSrc={communityAvatarSrc}
+      communityInitial={communityInitial}
       onShare={actions ? () => void share() : undefined}
       actions={
         actions && (

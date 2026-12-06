@@ -102,6 +102,16 @@ describe('the post view', () => {
     expect((await postViews([plain], null))[0]?.authorIconUrl).toBeNull();
   });
 
+  test("carries the community's icon address beside the community, not inside it", async () => {
+    const { world, plain } = await setup();
+    const icon = 'https://lemmy.test/pictrs/community.png';
+    expect((await postViews([plain], null))[0]?.communityIconUrl).toBeNull();
+    await writer().update(actors).set({ iconUrl: icon }).where(eq(actors.id, world.communities.open.id));
+    const [view] = await postViews([plain], null);
+    expect(view?.communityIconUrl).toBe(icon);
+    expect(JSON.stringify(view?.community)).not.toContain(icon);
+  });
+
   test('the admin badge needs two-factor, like the admin role', async () => {
     const { world } = await setup();
     const post = await seedPost(world.instances.local, world.communities.open, world.people.admin);

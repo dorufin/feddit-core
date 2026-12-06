@@ -58,6 +58,7 @@ function pageOf(extra: Partial<PostView>, moderator = false): PostPage {
     excerpt: null,
     author: carol,
     authorIconUrl: null,
+    communityIconUrl: null,
     authorBadge: null,
     community: { ...person('019a0000-0000-7000-8000-0000000c0111', 'news', 'feddit.test'), kind: 'Group', local: true, handle: 'news' },
     publishedAt: '2026-11-01T00:00:00.000Z',

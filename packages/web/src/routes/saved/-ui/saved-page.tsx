@@ -145,7 +145,7 @@ function SavedRow({ item, now, back, onRemoved }: { item: SavedItem; now: string
   const { t, locale } = useTranslate();
   const { prefs } = usePrefs();
   const toast = useToast();
-  const { post, thumbnailSrc, authorAvatarSrc, authorInitial } = item;
+  const { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial } = item;
   return (
     <PostRow
       post={post}
@@ -156,6 +156,8 @@ function SavedRow({ item, now, back, onRemoved }: { item: SavedItem; now: string
       thumbnailSrc={thumbnailSrc}
       authorAvatarSrc={authorAvatarSrc}
       authorInitial={authorInitial}
+      communityAvatarSrc={communityAvatarSrc}
+      communityInitial={communityInitial}
       now={new Date(now)}
       onVote={async (value) => {
         try {

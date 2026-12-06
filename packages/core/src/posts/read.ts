@@ -212,6 +212,8 @@ function describe(row: PostRow, c: Context, nsfw: NsfwChoice): PostPage {
       authorIconUrl: author.iconUrl,
       authorBadge: badge,
       community: actorRef(community),
+      // A deleted community's posts are never shown (Context.closed), so its icon needs no check here.
+      communityIconUrl: community.iconUrl,
       publishedAt: row.publishedAt.toISOString(),
       editedAt: row.editedAt?.toISOString() ?? null,
       sensitive: row.sensitive || community.sensitive,

@@ -29,6 +29,8 @@ const post: PostView = {
   authorIconUrl: 'https://tracker.example/avatar.png',
   authorBadge: null,
   community: actor('news', 'Group'),
+  // The raw icon address: the row draws only the page's resolved `communityAvatarSrc`.
+  communityIconUrl: 'https://tracker.example/icon.png',
   publishedAt: '2026-11-09T09:00:00Z',
   editedAt: null,
   sensitive: false,
@@ -67,6 +69,8 @@ const render = (thumbnailSrc: string | null, extra: Partial<PostView> = {}) =>
       thumbnailSrc={thumbnailSrc}
       authorAvatarSrc={null}
       authorInitial="J"
+      communityAvatarSrc={null}
+      communityInitial="N"
       now={new Date('2026-11-09T12:00:00Z')}
     />,
   );
@@ -118,6 +122,8 @@ test('a revealed sensitive post shows its picture and a Hide action; one the pag
       thumbnailSrc="/media/proxy/signed/thumb"
       authorAvatarSrc={null}
       authorInitial="J"
+      communityAvatarSrc={null}
+      communityInitial="N"
       cover={{ revealed: true }}
     />,
   );
@@ -150,6 +156,8 @@ const renderWith = (labels: PostRowLabels, extra: Partial<PostView> = {}) =>
       thumbnailSrc={null}
       authorAvatarSrc={null}
       authorInitial="J"
+      communityAvatarSrc={null}
+      communityInitial="N"
       now={new Date('2026-11-09T12:00:00Z')}
     />,
   );
@@ -196,6 +204,8 @@ test('Share needs scripts: the server draws it disabled and marked to give way w
         thumbnailSrc={null}
         authorAvatarSrc={null}
         authorInitial="J"
+        communityAvatarSrc={null}
+        communityInitial="N"
         now={new Date('2026-11-09T12:00:00Z')}
         onShare={() => undefined}
       />,
@@ -206,8 +216,8 @@ test('Share needs scripts: the server draws it disabled and marked to give way w
   }
 });
 
-/** The author link's own markup, and the meta line's, from a row drawn in `density`. */
-function authorOf(density: Density, avatar: string | null, extra: { hideCommunity?: boolean } = {}) {
+/** The author link's own markup, the community link's and the meta line's, from a row drawn in `density`. */
+function authorOf(density: Density, avatar: string | null, extra: { hideCommunity?: boolean; communityAvatarSrc?: string | null } = {}) {
   const html = renderToStaticMarkup(
     <PostRow
       post={post}
@@ -218,12 +228,15 @@ function authorOf(density: Density, avatar: string | null, extra: { hideCommunit
       thumbnailSrc={null}
       authorAvatarSrc={avatar}
       authorInitial="J"
+      communityAvatarSrc={null}
+      communityInitial="N"
       now={new Date('2026-11-09T12:00:00Z')}
       {...extra}
     />,
   );
   return {
     link: /<a [^>]*class="[^"]*pb-post__author[^"]*"[^>]*href="\/u\/jun"[^>]*>([^]*?)<\/a>/.exec(html)?.[1] ?? '',
+    community: /<a [^>]*class="[^"]*pb-post__community[^"]*"[^>]*href="\/c\/news"[^>]*>([^]*?)<\/a>/.exec(html)?.[1] ?? '',
     meta: /<div class="[^"]*pb-post__meta[^"]*">([^]*?)<\/div>/.exec(html)?.[1] ?? '',
   };
 }
@@ -264,4 +277,19 @@ test('a failed avatar address is kept for half a minute, and rows are told', () 
   expect(told).toHaveLength(1);
   // The server never records one, so a page is always drawn with its pictures.
   expect(authorOf('classic', src).link).toMatch(/<img [^>]*src="\/media\/proxy\/signed\/failed-/);
+});
+
+test("in every density the community's avatar leads its handle inside the community link, as the author's does", () => {
+  for (const density of ['card', 'classic', 'compact'] as const) {
+    const { community } = authorOf(density, null, { communityAvatarSrc: '/media/proxy/signed/icon' });
+    expect(community, density).toMatch(/^<span aria-hidden="true" class="muxui-avatar[^"]*pb-post__avatar/);
+    expect(community.indexOf('muxui-avatar'), density).toBeLessThan(community.indexOf('pb-handle'));
+    expect(community, density).toMatch(/<img [^>]*alt="" [^>]*src="\/media\/proxy\/signed\/icon"/);
+    expect(community, density).toMatch(/<img [^>]*loading="lazy"[^>]*decoding="async"/);
+    expect(community, density).not.toContain('tracker.example');
+  }
+  // Without an icon it shows the initial and loads nothing.
+  const { community } = authorOf('classic', null);
+  expect(community).not.toContain('<img');
+  expect(community).toMatch(/<span class="muxui-avatar__fallback">N<\/span>/);
 });

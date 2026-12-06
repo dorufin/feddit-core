@@ -8,6 +8,8 @@ const item = (id: string, myVote: PostView['myVote'], upvotes: number, comments 
   thumbnailSrc: null,
   authorAvatarSrc: null,
   authorInitial: 'A',
+  communityAvatarSrc: null,
+  communityInitial: 'C',
 });
 const shown = (items: FeedItem[], asked: number) =>
   withVotes(acknowledgedVotes(), items, asked).map(({ post }) => [post.myVote, post.counts.upvotes, post.counts.comments]);
