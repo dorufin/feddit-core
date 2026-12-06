@@ -127,8 +127,7 @@
 
   /* Mux gap: Text sets its own colour and type, with no tone that takes them from the control around it. */
   .post-pill__label,
-  .post-pill__count,
-  .post-mod-open__label {
+  .post-pill__count {
     color: inherit;
     font: inherit;
   }
@@ -190,52 +189,9 @@
     text-decoration: none;
   }
 
-  /* A moderator's tools (mod-tools.tsx): the aside's Moderation panel, its buttons side by side, each as wide
-     as its words, wrapping when they do not fit. */
-  .post-mod__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--muxui-semantic-layout-control-gap);
-  }
-
-  /* Their forms in a dialog take the dialog's room; mod.css's padding is for a form under a disclosure. */
-  .mod-dialog .mod-form {
-    padding-block: 0;
-  }
-
-  /* Where the rail gives way (shell.css's own two queries, so the two are never both shown or both missing),
-     Mod tools joins the action row. */
-  .post-mod-open {
-    display: none;
-  }
-
-  @container page (width < 62rem) {
-    .post-mod-open {
-      display: inline-flex;
-    }
-  }
-
-  /* Below WIDE_AT (side-state.ts, 1289px), as shell.css. */
-  @media (width < 1289px) {
-    .post-mod-open {
-      display: inline-flex;
-    }
-  }
-
-  /* The post's own panels are the forms without scripts (actions/moderate.tsx); while scripts run the page
-     hydrates without them. */
-  @media (scripting: enabled) {
-    .post-manage > .mod-slot {
-      display: none;
-    }
-  }
-
-  /* Share and Copy link need scripts, as do the moderator's dialogs. */
+  /* Share and Copy link need scripts. */
   @media (scripting: none) {
-    .post-share,
-    .post-mod,
-    .post-mod-open {
+    .post-share {
       display: none;
     }
   }

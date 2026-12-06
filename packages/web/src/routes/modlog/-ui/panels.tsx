@@ -93,7 +93,7 @@ const PanelError = createContext<{ error: string | undefined; settle: (code: str
   settle: () => undefined,
 });
 
-type Intent = 'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban';
+export type Intent = 'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban';
 
 /** What a panel posts and how it is named, the same in a disclosure and in a dialog. */
 type PanelForm = {

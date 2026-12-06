@@ -128,8 +128,11 @@ test('without scripts the post keeps its own panels, and the ban link lands on t
     await page.setViewportSize(size);
     await page.goto(post());
     await expect(page.getByTestId('post-moderate').getByRole('link', { name: 'Remove post', exact: true })).toBeVisible();
-    await expect(page.locator('.post-mod')).toBeHidden();
-    await expect(page.locator('.post-mod-open')).toBeHidden();
+    // Sent, and not drawn.
+    for (const tools of [page.locator('.mod-rail'), page.locator('.mod-menu')]) {
+      await expect(tools).toHaveCount(1);
+      await expect(tools).toBeHidden();
+    }
   }
   await page.goto(banLink());
   const panel = page.locator(`#mod-ban-${world.posts.spam}`);
@@ -147,7 +150,7 @@ test('a member who moderates nothing sees neither the panel nor Mod tools', asyn
     await page.setViewportSize(size);
     await gotoHydrated(page, post());
     await expect(page.getByRole('heading', { name: 'Moderation' })).toHaveCount(0);
-    await expect(page.locator('.post-mod-open')).toHaveCount(0);
+    await expect(page.locator('.mod-menu')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Ban author' })).toHaveCount(0);
   }
 });

@@ -21,6 +21,7 @@ import { castVoteFn } from '../-vote.ts';
 import type { PostPageData } from '../-load.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
 import { NameCardsProvider } from '../../-cards/name-cards.tsx';
+import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../modlog/-ui/mod-tools.tsx';
 import { ThreadSection } from '../$id/comments/-ui/thread-section.tsx';
 import { PostBlock } from './actions/block.tsx';
 import { PostModerate } from './actions/moderate.tsx';
@@ -31,7 +32,6 @@ import { asPostError, errorKey } from './errors.ts';
 import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
 import { PostHeader } from './post-header.tsx';
 import { GateRail, PostRail, ThreadFactsPanel } from './post-rail.tsx';
-import { ModerationPanel, ModToolsMenu, PostModDialogs, postModTools, usePostModDialog } from './mod-tools.tsx';
 import { PostPills } from './post-pills.tsx';
 import { isWithheld } from '../-withheld.ts';
 
@@ -136,9 +136,9 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           back,
         }
       : null;
-  // A moderator's tools, in the aside and (where it gives way) the action row, opening dialogs (mod-tools.tsx).
-  const modTools = postModTools(actions);
-  const modDialog = usePostModDialog(actions, modTools);
+  // A moderator's tools, in the aside and (where it gives way) the action row, opening dialogs (modlog/-ui/mod-tools.tsx).
+  const modForms = actions ? contentModForms(t, 'post', actions) : [];
+  const modDialog = useModDialog(modForms);
 
   let body: ReactNode;
   if (withheld) {
@@ -250,7 +250,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
                     <PostReport {...actions} />
                     <PostBlock {...actions} />
                     <PostModerate {...actions} />
-                    {modTools && <ModToolsMenu tools={modTools} onOpen={modDialog.open} />}
+                    <ModMenu items={modForms} onOpen={modDialog.open} />
                   </>
                 )}
               </div>
@@ -268,9 +268,9 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
         post={post}
         withheld={withheld !== null}
         facts={data.facts}
-        moderation={modTools && <ModerationPanel tools={modTools} onOpen={modDialog.open} />}
+        moderation={<ModRailPanel items={modForms} onOpen={modDialog.open} />}
       />
-      {actions && modTools && <PostModDialogs actions={actions} tools={modTools} shown={modDialog.shown} onClose={modDialog.close} />}
+      <ModDialogs forms={modForms} shown={modDialog.shown} onClose={modDialog.close} />
     </>
   );
 }

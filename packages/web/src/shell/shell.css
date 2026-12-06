@@ -591,13 +591,19 @@
     display: none;
   }
 
+  /* What stands in for the rail where it gives way (a page's Mod tools, modlog/-ui/mod-tools.tsx): a wrapper drawn
+     only then, by the rail's two queries below (the page container under 62rem, the window under WIDE_AT). */
+  .pb-without-rail {
+    display: none;
+  }
+
   /* Too narrow for the centre and the rail side by side: the rail gives way, before the phone layout
      does, and the centre keeps the width it had beside it. Every page's column, a rail's or not, then sits
      in the middle of the page beside the sidebar rather than on the window's centre line, so a navigation
      between them never moves it. It gives way where the page is narrower than 62rem, and in a window
      narrower than the open sidebar's (the media block below), so folding the sidebar there never brings
-     it back. The routes that fill in for the rail there (post, community, modlog, submit and profile CSS)
-     repeat both queries. */
+     it back. The routes that fill in for the rail there (community, modlog, submit and profile CSS) repeat both
+     queries, or take .pb-without-rail (above). */
   @container page (width < 62rem) {
     .pb-frame {
       margin-inline: auto;
@@ -613,7 +619,8 @@
     }
 
     /* Where it gives way, the view header's info button (rail-info.tsx) opens its panels. */
-    .pb-rail-info {
+    .pb-rail-info,
+    .pb-without-rail {
       display: contents;
     }
   }
@@ -633,7 +640,8 @@
       display: none;
     }
 
-    .pb-rail-info {
+    .pb-rail-info,
+    .pb-without-rail {
       display: contents;
     }
   }
