@@ -56,6 +56,18 @@
     min-inline-size: 0;
   }
 
+  /* On hover only the handle is underlined, never the avatar's initial, as a name card's and a community page's
+     moderator links do. */
+  .pb-post__community.pb-link-quiet:is(:hover, [data-muxui-state-hovered]),
+  .pb-post__author:is(:hover, [data-muxui-state-hovered]) {
+    text-decoration: none;
+  }
+
+  .pb-post__community:is(:hover, [data-muxui-state-hovered]) .pb-handle,
+  .pb-post__author:is(:hover, [data-muxui-state-hovered]) .pb-handle {
+    text-decoration: underline;
+  }
+
   /* Sized to the meta line, under its 24px link targets, so no row grows (as the sidebar's .pb-nav__avatar). */
   .pb-post__avatar.muxui-avatar {
     inline-size: 1.25rem;
