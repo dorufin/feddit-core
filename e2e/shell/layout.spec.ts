@@ -155,7 +155,7 @@ test('on a long page the header stays at the top and the sidebar under it, and t
   // and its hairline wide and the rest of the screen tall.
   expect(await rounded('.pb-top')).toEqual([0, 0, 1300, 65]);
   expect(await rounded('.pb-side')).toEqual([0, 65, Math.round((await openSize(page)) + 1), 735]);
-  // The centre column's hairlines run from under the header to the page's end.
+  // The centre column runs from under the header to the page's end.
   const frame = await page.locator('#pb-main').evaluate((element) => {
     const box = element.getBoundingClientRect();
     return { top: Math.round(box.top + window.scrollY), bottom: Math.round(box.bottom + window.scrollY) };

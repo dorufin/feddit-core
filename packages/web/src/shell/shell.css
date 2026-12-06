@@ -505,28 +505,26 @@
   }
 
   /* The centre column sits on the window's centre line, under the header's finder, whether the sidebar is open
-     or folded: the frame moves in the page, the page (the rail's query box) keeps its width. --pb-frame-w is the
-     frame's outer width at its widest, its column's hairlines and a rail's included. */
+     or folded (narrower than a rail's breakpoint, in the middle of the page instead: below). The frame moves in
+     the page, the page (the rail's query box) keeps its width. --pb-frame-w is the frame's width at its widest,
+     a rail's included. The column draws no side rules: the page's ground runs up to it. */
   .pb-frame {
-    --pb-frame-w: calc(var(--pb-centre-w) + 2px);
-    box-sizing: content-box;
+    --pb-frame-w: var(--pb-centre-w);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     min-block-size: 100%;
     max-inline-size: var(--pb-centre-w);
     /* Its start: the page's own start (100% and the gutter, where the sidebar's width cancels out) to the app's
-       middle, less half the column and its first hairline. Where the window cannot centre it, it slides only as
-       far as it must, from the page's start gutter (never under the sidebar) to its end one. */
-    margin-inline: clamp(0px, 100% + var(--pb-gutter) - var(--pb-app-w) / 2 - var(--pb-centre-w) / 2 - 1px, 100% - var(--pb-frame-w)) auto; /* layout */
-    border-inline: 1px solid var(--pb-rule);
+       middle, less half the column. Where the window cannot centre it, it slides only as far as it must, from
+       the page's start gutter (never under the sidebar) to its end one. */
+    margin-inline: clamp(0px, 100% + var(--pb-gutter) - var(--pb-app-w) / 2 - var(--pb-centre-w) / 2, 100% - var(--pb-frame-w)) auto; /* layout */
   }
 
   .pb-frame:has(> .pb-rail) {
-    --pb-frame-w: calc(var(--pb-page-max) + 1px);
+    --pb-frame-w: var(--pb-page-max);
     grid-template-columns: minmax(0, 1fr) var(--pb-rail-w);
     max-inline-size: var(--pb-page-max);
-    border-inline-end: 0;
   }
 
   /* A route's <main> keeps its own height: stretched to the frame's, a grid or flex main would spread
@@ -594,33 +592,26 @@
     scrollbar-width: thin;
   }
 
-  /* The rule between the centre and the rail is the frame's, so it runs the frame's whole height as the
-     frame's own outer rule does, not just the rail's (the rail is only as tall as its panels). */
-  .pb-frame:has(> .pb-rail)::after {
-    content: '';
-    grid-column: 2;
-    grid-row: 1 / -1;
-    border-inline-start: 1px solid var(--pb-rule);
-    pointer-events: none;
-  }
-
   /* Beside the rail a page's info button is not drawn (below). */
   .pb-rail-info {
     display: none;
   }
 
   /* Too narrow for the centre and the rail side by side: the rail gives way, before the phone layout
-     does, and the centre keeps the width it had beside it. */
+     does, and the centre keeps the width it had beside it. Every page's column, a rail's or not, then sits
+     in the middle of the page beside the sidebar rather than on the window's centre line, so a navigation
+     between them never moves it. */
   @container page (width < 62rem) {
-    .pb-frame:has(> .pb-rail) {
-      --pb-frame-w: calc(var(--pb-centre-w) + 2px);
-      grid-template-columns: minmax(0, 1fr);
-      max-inline-size: var(--pb-centre-w);
-      border-inline-end: 1px solid var(--pb-rule);
+    .pb-frame {
+      margin-inline: auto;
     }
 
-    .pb-rail,
-    .pb-frame:has(> .pb-rail)::after {
+    .pb-frame:has(> .pb-rail) {
+      grid-template-columns: minmax(0, 1fr);
+      max-inline-size: var(--pb-centre-w);
+    }
+
+    .pb-rail {
       display: none;
     }
 
@@ -792,12 +783,11 @@
       padding-inline: 0;
     }
 
-    /* Edge to edge, a rail's page too (the rail has given way, and its frame keeps no hairline). */
+    /* Edge to edge, a rail's page too (the rail has given way). */
     .pb-frame,
     .pb-frame:has(> .pb-rail) {
       max-inline-size: none;
       margin-inline: 0;
-      border-inline: 0;
     }
 
     /* A phone's gutter is the rows' (inset medium), on every page. */

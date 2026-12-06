@@ -217,9 +217,9 @@ test('the three widths at 1440, 1100 and 390: the frame and the rail, and text f
       break;
     }
   expect(withProse).not.toBe('');
-  // Frame widths include the frame's own hairline; the rail keeps its 312px and gives way on a phone. With the
-  // sidebar folded, 1100 leaves Wide less than its 1112.
-  const expected: Record<SiteWidth, number[]> = { narrow: [873, 873, 390], default: [953, 953, 390], wide: [1113, 1006, 390] };
+  // Frame widths are the column's and the rail's (the column draws no side rules); the rail keeps its 312px and
+  // gives way on a phone. With the sidebar folded, 1100 leaves Wide less than its 1112.
+  const expected: Record<SiteWidth, number[]> = { narrow: [872, 872, 390], default: [952, 952, 390], wide: [1112, 1006, 390] };
   for (const width of ['narrow', 'default', 'wide'] as const) {
     await seedSetting('site.width', width);
     const sizes = [];

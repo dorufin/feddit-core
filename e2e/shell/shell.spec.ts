@@ -88,8 +88,8 @@ test('the centre column sits in the middle of the window, and the sign-in card i
   const centre = (await page.locator('#pb-main').boundingBox())!;
   const card = (await form.boundingBox())!;
   const middle = (box: { x: number; width: number }) => box.x + box.width / 2;
-  // The default width: a 40rem column between its hairlines.
-  expect(Math.round(centre.width)).toBe(642);
+  // The default width: a 40rem column, with no side rules.
+  expect(Math.round(centre.width)).toBe(640);
   expect(Math.abs(middle(centre) - 1440 / 2)).toBeLessThan(2);
   expect(Math.abs(middle(card) - middle(centre))).toBeLessThan(2);
 });
@@ -100,12 +100,12 @@ test("the centre column and the header's finder share the window's centre line, 
   // The fold is instant, so each measure is of the settled frame.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 900 });
-  /** The window's, the finder's and the centre column's middles (the column between its hairlines, a rail's left out). */
+  /** The window's, the finder's and the centre column's middles (a rail's left out). */
   const middles = () =>
     page.evaluate(() => {
       const frame = document.querySelector('#pb-main')!;
       const box = frame.getBoundingClientRect();
-      const column = parseFloat(getComputedStyle(frame).gridTemplateColumns.split(' ')[0]!) + 2;
+      const column = parseFloat(getComputedStyle(frame).gridTemplateColumns.split(' ')[0]!);
       const find = document.querySelector('.pb-top .pb-find')!.getBoundingClientRect();
       return { line: document.documentElement.clientWidth / 2, finder: find.x + find.width / 2, column: box.x + column / 2 };
     });
@@ -363,6 +363,22 @@ test('the right rail a route puts beside its main sits beside the centre, and gi
   await page.setViewportSize({ width: 1000, height: 900 });
   await expect(rail).toBeHidden();
   expect(Math.round((await main.boundingBox())!.width)).toBeLessThanOrEqual(640);
+  // Where it gives way, the column sits in the middle of the space between the sidebar and the window's end, and a
+  // page that never has a rail (the about page) puts its column in the same place.
+  const gaps = () =>
+    page.evaluate(() => {
+      const frame = document.querySelector('#pb-main')!.getBoundingClientRect();
+      const side = document.querySelector('.pb-app__side')!.getBoundingClientRect();
+      return { start: frame.left - side.right, end: document.documentElement.clientWidth - frame.right };
+    });
+  const beside = await gaps();
+  expect(beside.start).toBeGreaterThan(100);
+  expect(Math.abs(beside.start - beside.end)).toBeLessThanOrEqual(1);
+  await gotoHydrated(page, '/about');
+  await expect(page.locator('#pb-main > .pb-rail')).toHaveCount(0);
+  const alone = await gaps();
+  expect(Math.abs(alone.start - beside.start)).toBeLessThanOrEqual(1);
+  expect(Math.abs(alone.start - alone.end)).toBeLessThanOrEqual(1);
 });
 
 test("the view header shows Back once the tab can go back, and the page's name once its heading has scrolled under", async ({ page }) => {
