@@ -69,7 +69,7 @@ function Card({ target, control }: { target: NameCardTarget; control: NameCardCo
     );
   if (!module) {
     const label = target.kind === 'community' ? t('communities', 'page.loading') : t('cards', 'loading.person');
-    return <NameCardSkeleton label={label} actions={viewer !== null} />;
+    return <NameCardSkeleton kind={target.kind} label={label} actions={viewer !== null} />;
   }
   const Host = module.default;
   const placed = target.kind === 'person' && !target.community && community ? { ...target, community } : target;

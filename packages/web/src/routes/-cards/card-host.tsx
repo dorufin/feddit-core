@@ -240,7 +240,8 @@ function CommunityHost({
     loadCommunityCard({ data: { handle: target.handle } }),
   );
   const { status, say, copy, block, report, labels, back } = useCardActions(control, viewer, 'community', onReport);
-  if (summary.status === 'loading') return <NameCardSkeleton label={t('communities', 'page.loading')} actions={viewer !== null} />;
+  if (summary.status === 'loading')
+    return <NameCardSkeleton kind="community" label={t('communities', 'page.loading')} actions={viewer !== null} />;
   if (summary.status === 'failed' || summary.card === null)
     return <Message summary={summary.status === 'failed' ? summary : { status: 'ready', card: null }} retry={retry} />;
   const card = summary.card;
