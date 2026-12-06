@@ -95,12 +95,13 @@ describe('rewriteSubstrateImports', () => {
 // more, Dialog's bottom sheet check (normalizeDialogPresentation), not exported and read only by Dialog. c17 had 54.
 // Candidate c18 has three fewer: the Popover's preset scope and the Tooltip's content scope share one colour scope
 // (readColorScope, sameScope, useColorScope), and Toast's fallback title moves to Mux's labels; none exported.
+// Candidate c21 adds one, the focus reveal Popover and PreviewTrigger share (revealFocusInScrollPadding), not exported.
 describe('the vendored Mux UI files', () => {
   const generated = join(import.meta.dirname, '../../ui/node_modules/@muxui/react/generated');
   test('substrate.js splits into 81 wrappers', () => expect(splitSubstrate(join(generated, 'substrate.js')).wrappers.size).toBe(81));
-  test('overlays.js splits into 51 declarations, 9 of them exported', () => {
+  test('overlays.js splits into 52 declarations, 9 of them exported', () => {
     const { declarations } = splitDeclarations(join(generated, 'overlays.js'));
-    expect(declarations.size).toBe(51);
+    expect(declarations.size).toBe(52);
     expect([...declarations.values()].filter(({ exported }) => exported)).toHaveLength(9);
   });
 });
