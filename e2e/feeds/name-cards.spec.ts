@@ -34,7 +34,9 @@ const row = (page: Page, post: string) => page.locator(`.feed-list > li[data-pos
 const communityName = (page: Page, post: string) => row(page, post).locator('.pb-post__community');
 const authorName = (page: Page, post: string) => row(page, post).locator('.pb-post__author');
 const card = (page: Page) => page.locator('.pb-name-card');
-const byline = (page: Page) => page.locator('.post-meta');
+const byline = (page: Page) => page.locator('.post .pb-post__meta');
+/** The post page's ban form for the couchette post's author, which a card's Ban opens. */
+const banDialog = (page: Page) => page.getByRole('dialog', { name: `Ban @${seed.people.wren} from !${seed.communities.nighttrains}` });
 
 /** The server function calls whose arguments name `handle`: the summaries the page asks for about that name. */
 function requestsAbout(page: Page, handle: string) {
@@ -177,8 +179,8 @@ test('a moderator’s menu: Copy link, Report, Block and Ban from the row’s co
   await expect(page.getByRole('menuitem')).toHaveText(['Copy link', 'Report', 'Block', `Ban from !${seed.communities.nighttrains}`]);
   await page.getByRole('menuitem', { name: `Ban from !${seed.communities.nighttrains}` }).click();
   await page.waitForURL(new RegExp(`/post/${seed.posts.couchette}\\?modFor=ban`));
-  await expect(page.locator(`#mod-ban-${seed.posts.couchette}`)).toBeVisible();
-  await expect(page.locator(`#mod-ban-${seed.posts.couchette}`)).toBeInViewport();
+  await expect(banDialog(page)).toBeVisible();
+  await expect(banDialog(page).getByRole('button', { name: 'Ban', exact: true })).toBeInViewport();
 });
 
 test('Ban from a comment’s author leads to the ban form on the comment’s own page, which has cards too, and from the byline to the post’s, in view', async ({
@@ -200,11 +202,16 @@ test('Ban from a comment’s author leads to the ban form on the comment’s own
 
   // The byline's author, on the page they are already on: the address changes and the post's ban form comes into view.
   await gotoHydrated(page, `/post/${seed.posts.couchette}`);
-  await rest(page, byline(page).locator('.post-meta__author'));
+  await rest(page, byline(page).locator('.pb-post__author'));
   await choose(page, `Ban from !${seed.communities.nighttrains}`);
   await page.waitForURL(new RegExp(`/post/${seed.posts.couchette}\\?modFor=ban`));
-  await expect(page.locator(`#mod-ban-${seed.posts.couchette}`)).toBeVisible();
-  await expect(page.locator(`#mod-ban-${seed.posts.couchette}`)).toBeInViewport();
+  await expect(banDialog(page)).toBeVisible();
+  // Cancelled, the same Ban from the card opens it again.
+  await banDialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(banDialog(page)).toHaveCount(0);
+  await rest(page, byline(page).locator('.pb-post__author'));
+  await choose(page, `Ban from !${seed.communities.nighttrains}`);
+  await expect(banDialog(page)).toBeVisible();
 });
 
 test('Report from a card opens the report dialog for that person, outside the card, which has closed', async ({ page }) => {
@@ -237,8 +244,8 @@ test('the post page’s byline: both avatars, cards on hover and on keyboard foc
   const asked = requestsAbout(page, seed.people.juniper);
   await gotoHydrated(page, `/post/${seed.posts.vienna}`);
   // The avatars as a feed row's: decorative, inside the names' links, an initial without a picture.
-  const community = byline(page).locator('.post-meta__community');
-  const author = byline(page).locator('.post-meta__author');
+  const community = byline(page).locator('.pb-post__community');
+  const author = byline(page).locator('.pb-post__author');
   await expect(community.locator('.pb-post__avatar[aria-hidden="true"]')).toHaveText('N');
   await expect(author.locator('.pb-post__avatar[aria-hidden="true"]')).toHaveText('J');
   await expect(community).toHaveAccessibleName(`!${seed.communities.nighttrains}`);

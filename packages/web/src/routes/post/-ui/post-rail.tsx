@@ -1,6 +1,7 @@
 import type { ThreadFacts } from '@feddit-core/core/posts/facts';
 import type { ActorRef, PostView } from '@feddit-core/schema/views';
-import { FactList } from '@feddit-core/ui/components/fact-list';
+import type { ReactNode } from 'react';
+import { FactList, type Fact } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
@@ -16,14 +17,29 @@ import { useThreadFacts } from './thread-facts.tsx';
  * posted, then the thread's facts (comments, who started it, when). Left out until their data exists: the
  * community's description, subscribers and Join; the thread's people, last activity and language are
  * `facts` (thread-facts.tsx). Below 62rem the frame hides the rail; the page itself already says the rest (the view
- * header, the meta line, the comments' heading), and the view header's info button opens the facts (ThreadFactsPanel).
+ * header, the meta line, the comments' heading), and the view header's info button opens the times and the facts
+ * (ThreadFactsPanel).
  * A withheld post (deleted, or removed to a reader who does not moderate) keeps only where it was posted.
+ * A moderator's `moderation` panel (mod-tools.tsx) comes first; the info button does not carry it, since where
+ * the rail gives way the action row has Mod tools.
  */
-export function PostRail({ post, withheld, facts = null }: { post: PostView; withheld: boolean; facts?: ThreadFacts | null }) {
+export function PostRail({
+  post,
+  withheld,
+  facts = null,
+  moderation,
+}: {
+  post: PostView;
+  withheld: boolean;
+  facts?: ThreadFacts | null;
+  moderation?: ReactNode;
+}) {
   const { t, locale } = useTranslate();
   const threadFacts = useThreadFacts(facts);
+  const times = usePostTimes(post);
   return (
     <Rail label={t('posts', 'rail.label')}>
+      {moderation}
       <PostedIn community={post.community} />
       {!withheld && (
         <RailPanel title={t('posts', 'rail.thread')}>
@@ -40,11 +56,7 @@ export function PostRail({ post, withheld, facts = null }: { post: PostView; wit
                   </Link>
                 ),
               },
-              {
-                key: 'posted',
-                label: t('posts', 'rail.posted'),
-                value: <Time iso={post.publishedAt} locale={locale} format="date-time" />,
-              },
+              ...times,
               ...threadFacts,
             ]}
           />
@@ -55,12 +67,27 @@ export function PostRail({ post, withheld, facts = null }: { post: PostView; wit
 }
 
 /**
- * What the rail's In this thread holds that the page does not say itself (who took part, when it last moved, its
- * language), for the view header's info button (RailInfo) where the rail has given way.
+ * When the post was posted and last edited, to the minute: the meta line gives only its age, as a feed row's
+ * does (its exact time only in a title a pointer reaches).
  */
-export function ThreadFactsPanel({ facts }: { facts: ThreadFacts }) {
+function usePostTimes(post: Pick<PostView, 'publishedAt' | 'editedAt'>): Fact[] {
+  const { t, locale } = useTranslate();
+  return [
+    { key: 'posted', label: t('posts', 'rail.posted'), value: <Time iso={post.publishedAt} locale={locale} format="date-time" /> },
+    ...(post.editedAt
+      ? [{ key: 'edited', label: t('posts', 'rail.edited'), value: <Time iso={post.editedAt} locale={locale} format="date-time" /> }]
+      : []),
+  ];
+}
+
+/**
+ * What the rail's In this thread holds that the page does not say itself (when it was posted and edited, who
+ * took part, when it last moved, its language), for the view header's info button (RailInfo) where the rail
+ * has given way.
+ */
+export function ThreadFactsPanel({ post, facts }: { post: Pick<PostView, 'publishedAt' | 'editedAt'>; facts: ThreadFacts }) {
   const { t } = useTranslate();
-  const items = useThreadFacts(facts);
+  const items = [...usePostTimes(post), ...useThreadFacts(facts)];
   return (
     <RailPanel title={t('posts', 'rail.thread')}>
       <FactList size="xs" items={items} />

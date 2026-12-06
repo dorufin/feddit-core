@@ -5,7 +5,6 @@
     "vote.group": "Vote on this post",
     "meta.by": "by",
     "meta.in": "in",
-    "meta.edited": "edited {date}",
     "badge.admin": "Admin",
     "badge.moderator": "Mod",
     "flag.locked": "Locked",
@@ -48,10 +47,12 @@
     "share.failed": "Copy this link:",
     "rail.label": "About this post",
     "rail.postedIn": "Posted in",
+    "rail.moderation": "Moderation",
     "rail.thread": "In this thread",
     "rail.comments": "Comments",
     "rail.startedBy": "Started by",
-    "rail.posted": "Posted"
+    "rail.posted": "Posted",
+    "rail.edited": "Edited"
   },
   "de": {
     "page.fallbackTitle": "Beitrag",
@@ -59,7 +60,6 @@
     "vote.group": "Für diesen Beitrag abstimmen",
     "meta.by": "von",
     "meta.in": "in",
-    "meta.edited": "bearbeitet {date}",
     "badge.admin": "Admin",
     "badge.moderator": "Mod",
     "flag.locked": "Gesperrt",
@@ -102,9 +102,11 @@
     "share.failed": "Kopiere diesen Link:",
     "rail.label": "Über diesen Beitrag",
     "rail.postedIn": "Gepostet in",
+    "rail.moderation": "Moderation",
     "rail.thread": "In diesem Thread",
     "rail.comments": "Kommentare",
     "rail.startedBy": "Begonnen von",
-    "rail.posted": "Gepostet"
+    "rail.posted": "Gepostet",
+    "rail.edited": "Bearbeitet"
   }
 }

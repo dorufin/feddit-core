@@ -9,39 +9,6 @@
     border-block-end: 1px solid var(--muxui-semantic-border-faint);
   }
 
-  .post-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-tight-gap);
-    margin: 0;
-  }
-
-  /* The meta line's links are 24px targets (WCAG 2.2, 2.5.8). */
-  .post-meta .muxui-link {
-    display: inline-flex;
-    align-items: center;
-    max-inline-size: 100%;
-    min-inline-size: 24px;
-    min-block-size: 24px;
-    line-height: inherit;
-  }
-
-  /* The community's and the author's avatars lead their names inside their links, as in a feed row. */
-  .post-meta :is(.post-meta__community, .post-meta__author) {
-    gap: var(--muxui-semantic-layout-dense-gap);
-  }
-
-  .post-meta :is(.post-meta__community, .post-meta__author) .pb-handle {
-    min-inline-size: 0;
-  }
-
-  .post-meta__by {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-dense-gap);
-  }
-
   .post-content {
     display: flex;
     flex-direction: column;
@@ -160,7 +127,8 @@
 
   /* Mux gap: Text sets its own colour and type, with no tone that takes them from the control around it. */
   .post-pill__label,
-  .post-pill__count {
+  .post-pill__count,
+  .post-mod-open__label {
     color: inherit;
     font: inherit;
   }
@@ -222,9 +190,45 @@
     text-decoration: none;
   }
 
-  /* Share and Copy link need scripts. */
+  /* A moderator's tools (mod-tools.tsx): the aside's Moderation panel, its buttons side by side, each as wide
+     as its words, wrapping when they do not fit. */
+  .post-mod__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--muxui-semantic-layout-control-gap);
+  }
+
+  /* Their forms in a dialog take the dialog's room; mod.css's padding is for a form under a disclosure. */
+  .mod-dialog .mod-form {
+    padding-block: 0;
+  }
+
+  /* Where the rail gives way (shell.css's own query, so the two are never both shown or both missing), Mod
+     tools joins the action row. */
+  .post-mod-open {
+    display: none;
+  }
+
+  @container page (width < 62rem) {
+    .post-mod-open {
+      display: inline-flex;
+    }
+  }
+
+  /* The post's own panels are the forms without scripts (actions/moderate.tsx); while scripts run the page
+     hydrates without them. */
+  @media (scripting: enabled) {
+    .post-manage > .mod-slot {
+      display: none;
+    }
+  }
+
+  /* Share and Copy link need scripts, as do the moderator's dialogs. */
   @media (scripting: none) {
-    .post-share {
+    .post-share,
+    .post-mod,
+    .post-mod-open {
       display: none;
     }
   }
@@ -236,8 +240,7 @@
       min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
     }
 
-    /* The meta line's links and the manage row's controls (the author's own, report, block, moderate). */
-    .post-meta .muxui-link,
+    /* The manage row's controls (the author's own, report, block, Mod tools); the meta line keeps a feed row's targets. */
     .post-manage :is(.muxui-link, .muxui-button) {
       min-inline-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
       min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));

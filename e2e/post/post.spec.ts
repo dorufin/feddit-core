@@ -217,14 +217,16 @@ test.describe('a German browser', () => {
   test('the post page speaks German to a German browser, hydrates keeping the server’s date, with no axe violations', async ({ page }) => {
     const log = recordConsole(page);
     const response = await page.goto(url(seed.posts.plain), { waitUntil: 'commit' });
-    const [, title, server] = /<time[^>]*title="([^"]*)"[^>]*>([^<]*)<\/time>/.exec((await response?.text()) ?? '') ?? [];
+    // The first time printed in full: the rail's Posted (the meta line's age is a span, its date its title).
+    const [, title, server] = /<time[^>]*title="([^"]*)"[^>]*>([^<]+)<\/time>/.exec((await response?.text()) ?? '') ?? [];
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
     await expect(page.getByRole('group', { name: 'Für diesen Beitrag abstimmen' })).toBeVisible();
     // The date and time are German and were formatted once, on the server: hydration printed the same text. The
-    // meta line shows them in full, as its title does.
+    // rail shows them in full, as its title and the meta line's do.
     expect(server).toMatch(/^\d{1,2}\. \p{L}+\.? \d{4}, \d{2}:\d{2} UTC$/u);
     expect(title).toBe(server);
-    const time = page.locator('.post-meta time');
+    await expect(page.locator('.post .pb-post__meta time')).toHaveAttribute('title', server ?? '');
+    const time = page.locator('.pb-rail time').first();
     await expect(time).toHaveText(server ?? '');
     await expect(time).toHaveAttribute('title', title ?? '');
     await page.waitForLoadState('networkidle');

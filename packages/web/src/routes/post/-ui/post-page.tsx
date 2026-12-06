@@ -3,16 +3,14 @@ import { useRouterState } from '@tanstack/react-router';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Card } from '@feddit-core/ui/components/card';
 import { Group } from '@feddit-core/ui/components/group';
-import { BidiText, Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { BidiText, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { ExternalLinkIcon } from '@feddit-core/ui/components/icons';
 import { Image } from '@feddit-core/ui/components/image';
 import { Link } from '@feddit-core/ui/components/link';
-import { NameCard } from '@feddit-core/ui/components/name-card';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { RowAvatar } from '@feddit-core/ui/components/row-avatar';
+import { PostMeta } from '@feddit-core/ui/components/post-row';
 import { Prose } from '@feddit-core/ui/components/prose';
 import { Text } from '@feddit-core/ui/components/text';
-import { Time } from '@feddit-core/ui/components/time';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
@@ -33,11 +31,11 @@ import { asPostError, errorKey } from './errors.ts';
 import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
 import { PostHeader } from './post-header.tsx';
 import { GateRail, PostRail, ThreadFactsPanel } from './post-rail.tsx';
+import { ModerationPanel, ModToolsMenu, PostModDialogs, postModTools, usePostModDialog } from './mod-tools.tsx';
 import { PostPills } from './post-pills.tsx';
 import { isWithheld } from '../-withheld.ts';
 
-// The post page (Commons' Thread.tsx, PostDetail): its view header, the post (meta line with the exact
-// time, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
+// The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
 // the author's own actions and the action slots: Save, report for REP, block for E1, moderate for MODF, for
 // a signed-in viewer), the thread, and the rail. Left out on purpose: lock and pin authoring, hide,
 // crosspost and post series. Follow thread is the view header's bell (follow-thread.tsx). The NSFW gate
@@ -138,6 +136,9 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           back,
         }
       : null;
+  // A moderator's tools, in the aside and (where it gives way) the action row, opening dialogs (mod-tools.tsx).
+  const modTools = postModTools(actions);
+  const modDialog = usePostModDialog(actions, modTools);
 
   let body: ReactNode;
   if (withheld) {
@@ -186,7 +187,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
             {followable && <FollowBell postId={post.id} follow={follow} />}
             {!withheld && data.facts && (
               <RailInfo label={t('posts', 'rail.label')}>
-                <ThreadFactsPanel facts={data.facts} />
+                <ThreadFactsPanel post={post} facts={data.facts} />
               </RailInfo>
             )}
           </>
@@ -198,48 +199,16 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
       <NameCardsProvider community={post.community.handle}>
         <main key={post.id} className="pb-page post-page" data-state={withheld ?? 'visible'}>
           <article className="post" aria-labelledby={withheld ? undefined : 'post-title'}>
-            <Text as="div" size="sm" color="muted" className="post-meta">
-              {/* The avatars as a feed row's (PostRow's RowAvatar): decorative, inside the name's link. */}
-              <NameCard target={{ kind: 'community', handle: post.community.handle }}>
-                <Link className="pb-link-quiet post-meta__community" href={communityPath(post.community)}>
-                  <RowAvatar src={data.avatars.community.src} initial={data.avatars.community.initial} />
-                  <Handle prefix="!" handle={post.community.handle} />
-                </Link>
-              </NameCard>
-              <Text aria-hidden="true">·</Text>
-              {!withheldAuthor && data.avatars.author && (
-                <>
-                  <span className="post-meta__by">
-                    <NameCard
-                      target={{
-                        kind: 'person',
-                        handle: post.author.handle,
-                        post: post.id,
-                        community: post.community.handle,
-                        moderator: post.authorBadge === 'moderator',
-                      }}
-                    >
-                      <Link className="pb-link-muted post-meta__author" href={userPath(post.author)}>
-                        <RowAvatar src={data.avatars.author.src} initial={data.avatars.author.initial} />
-                        <Handle prefix="@" handle={post.author.handle} />
-                      </Link>
-                    </NameCard>
-                    {post.authorBadge && <Badge kind={post.authorBadge} labels={badgeLabels} />}
-                  </span>
-                  <Text aria-hidden="true">·</Text>
-                </>
-              )}
-              {/* The exact time, in full: a reader of a thread needs it, and a title is out of reach of touch and keys. */}
-              <Time iso={post.publishedAt} locale={locale} format="date-time" />
-              {data.edited && (
-                <>
-                  <Text aria-hidden="true">·</Text>
-                  <Text size="sm" color="muted">
-                    {t('posts', 'meta.edited', { date: data.edited })}
-                  </Text>
-                </>
-              )}
-            </Text>
+            {/* The feed row's meta line (PostMeta), the age included: the exact time is the rail's Posted. */}
+            <PostMeta
+              post={post}
+              hrefs={{ community: communityPath(post.community), author: userPath(post.author) }}
+              badges={badgeLabels}
+              locale={locale}
+              communityAvatarSrc={data.avatars.community.src}
+              communityInitial={data.avatars.community.initial}
+              author={withheldAuthor ? null : data.avatars.author}
+            />
             {body}
             {shownError && (
               <Notice tone="danger" role="alert" className="post-error">
@@ -281,6 +250,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
                     <PostReport {...actions} />
                     <PostBlock {...actions} />
                     <PostModerate {...actions} />
+                    {modTools && <ModToolsMenu tools={modTools} onOpen={modDialog.open} />}
                   </>
                 )}
               </div>
@@ -294,7 +264,13 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           )}
         </main>
       </NameCardsProvider>
-      <PostRail post={post} withheld={withheld !== null} facts={data.facts} />
+      <PostRail
+        post={post}
+        withheld={withheld !== null}
+        facts={data.facts}
+        moderation={modTools && <ModerationPanel tools={modTools} onOpen={modDialog.open} />}
+      />
+      {actions && modTools && <PostModDialogs actions={actions} tools={modTools} shown={modDialog.shown} onClose={modDialog.close} />}
     </>
   );
 }

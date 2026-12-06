@@ -205,7 +205,7 @@ test('editing: the author changes the post, and Preview already carries the publ
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('After the edit');
-  await expect(page.getByText('edited')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'About this post' })).toContainText('Edited');
   expect(await page.locator('.post-text').innerHTML()).toBe(previewed);
   await page.close();
 });

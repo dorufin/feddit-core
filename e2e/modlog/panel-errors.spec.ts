@@ -62,7 +62,8 @@ test('at a refusal address the server rendered, a corrected reason removes the p
   const sent = await moderator(page);
   const id = world.posts.spam;
   await gotoHydrated(page, `/post/${id}?${new URLSearchParams({ modFor: `content:${id}`, modError: 'reason.required' })}`);
-  const panel = page.locator(`#mod-content-${id}`);
+  // With scripts the post's panels are dialogs, and the address opens the one it names.
+  const panel = page.getByRole('dialog', { name: 'Remove post' });
   await expect(panel.getByText('Give a reason.')).toBeVisible();
   await expect(reason(panel)).toHaveAttribute('aria-invalid', 'true');
   await reason(panel).fill('Spam post');
@@ -75,8 +76,8 @@ test('at a refusal address the server rendered, a corrected reason removes the p
 test('a missing end date stops counting once the length is a fixed one, and the next click bans', async ({ page }) => {
   const sent = await moderator(page);
   await gotoHydrated(page, `/post/${world.posts.author}`);
-  const panel = page.getByTestId('post-moderate').getByTestId('mod-panel-ban');
-  await panel.getByRole('button', { name: /^Ban from !/ }).click();
+  await page.getByRole('complementary', { name: 'About this post' }).getByRole('button', { name: 'Ban author' }).click();
+  const panel = page.getByRole('dialog', { name: /^Ban @/ });
   await reason(panel).fill('Rule 2: flooding');
   await panel.getByLabel('Length').selectOption('custom');
   await panel.getByRole('button', { name: 'Ban', exact: true }).click();
@@ -85,7 +86,7 @@ test('a missing end date stops counting once the length is a fixed one, and the 
   await panel.getByLabel('Length').selectOption('30');
   await expect(panel.getByText('Fill in this field.')).toHaveCount(0);
   await panel.getByRole('button', { name: 'Ban', exact: true }).click();
-  await expect(panel.locator('form')).toBeHidden();
+  await expect(panel).toHaveCount(0);
   expect(sent).toHaveLength(1);
   expect(sent[0]!.get('duration')).toBe('30');
 });
