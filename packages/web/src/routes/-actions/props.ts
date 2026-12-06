@@ -28,6 +28,8 @@ export type ProfileActionProps = {
   person: ActorRef;
   viewer: SlotViewer;
   moderatedCommunities: ActorRef[];
+  /** Communities the viewer may lift this person's ban in (as /modlog/act's `unban` allows) where the person is banned now. */
+  bannedFrom: ActorRef[];
   back: string;
 };
 

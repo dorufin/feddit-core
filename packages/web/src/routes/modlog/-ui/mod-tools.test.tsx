@@ -55,6 +55,7 @@ test('a profile’s forms: a community ban for a moderator, the instance ban for
     person: actor('tobi'),
     viewer: { actorId: 'mod', moderator: true, admin: false },
     moderatedCommunities: [actor('rust', 'Group')],
+    bannedFrom: [],
     back: '/u/tobi',
     ...change,
   });
@@ -69,6 +70,29 @@ test('a profile’s forms: a community ban for a moderator, the instance ban for
   expect(profileModForms(t, admin).map((form) => [form.panel, form.id])).toEqual([['site_ban:tobi', 'mod-site_ban-tobi']]);
   expect(profileModForms(t, props({ person: actor('mod') }))).toEqual([]);
   expect(profileModForms(t, props({ moderatedCommunities: [] }))).toEqual([]);
+});
+
+test('a profile’s Lift ban: named for one community, picked among several, and no Ban where the person is banned already', () => {
+  const props = (change: Partial<ProfileActionProps> = {}): ProfileActionProps => ({
+    person: actor('tobi'),
+    viewer: { actorId: 'mod', moderator: true, admin: false },
+    moderatedCommunities: [actor('rust', 'Group'), actor('art', 'Group')],
+    bannedFrom: [actor('rust', 'Group')],
+    back: '/u/tobi',
+    ...change,
+  });
+  // Banned from rust: Ban offers art alone, Lift ban rust alone.
+  expect(profileModForms(t, props()).map((form) => [form.intent, form.panel, form.id, form.label, form.fields])).toEqual([
+    ['ban', 'ban:tobi', 'mod-ban-tobi', 'panel.ban.community', { community: 'art', person: 'tobi' }],
+    ['unban', 'unban:tobi', 'mod-unban-tobi', 'panel.unban.community', { community: 'rust', person: 'tobi' }],
+  ]);
+  // Banned from both: no Ban, and the picker is Lift ban's community field.
+  const both = profileModForms(t, props({ bannedFrom: [actor('rust', 'Group'), actor('art', 'Group')] }));
+  expect(both.map((form) => [form.intent, form.label, form.fields])).toEqual([['unban', 'panel.unban.aCommunity', { person: 'tobi' }]]);
+  // An admin may lift where they moderate nothing; the instance ban stays theirs.
+  const admin = props({ moderatedCommunities: [], viewer: { actorId: 'boss', moderator: false, admin: true } });
+  expect(profileModForms(t, admin).map((form) => form.intent)).toEqual(['unban', 'site_ban']);
+  expect(profileModForms(t, props({ person: actor('mod') }))).toEqual([]);
 });
 
 test('the rail panel draws a form as a button and a link as a link, each with the class mod.css hides or keeps without scripts', () => {

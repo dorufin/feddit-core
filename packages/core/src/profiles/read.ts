@@ -1,6 +1,6 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef, CommentView, Page, PostView } from '@feddit-core/schema/views';
-import { and, count, eq, getTableColumns, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, count, eq, getTableColumns, gt, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { freshModerator } from '../authz/roles.ts';
 import { hideNsfw, type NsfwChoice } from '../communities/gate.ts';
 import { actorBlockedBy, blockOf } from '../blocks/predicate.ts';
@@ -11,7 +11,7 @@ import { authUser } from '../db/tables/auth.ts';
 import { comments, posts, votes } from '../db/tables/content.ts';
 import { instances } from '../db/tables/instances.ts';
 import { communityModerators } from '../db/tables/moderation.ts';
-import { communityRemovals } from '../moderation/tables.ts';
+import { communityBans, communityRemovals } from '../moderation/tables.ts';
 import { decodeCursor, encodeCursor, type Cursor } from '../feeds/cursor.ts';
 import { defaultPageSize, maxPageSize } from '../feeds/input.ts';
 import { visible } from '../feeds/read.ts';
@@ -111,6 +111,58 @@ async function moderatedWith(q: Queryable, viewerId: Uuid, personId: Uuid): Prom
     )
     .orderBy(actors.name)
     .limit(moderatedCommunitiesMax);
+  return rows.map(refOf);
+}
+
+/** The most communities `liftableBans` lists. */
+export const liftableBansMax = 25;
+
+/**
+ * Communities where `personId` is banned now and the viewer may lift it, by the rule of mod.unban
+ * (authz/actions/moderation.ts's `member(false)`): a ban that has not expired, in a community that is
+ * neither deleted nor removed, which a site admin may lift anywhere and a moderator in a community they
+ * moderate and are not banned from themselves. By name, at most `liftableBansMax`. Not part of
+ * readProfile, which name cards read too: the profile page asks for it on its own.
+ */
+export async function liftableBans(viewer: NonNullable<Viewer>, personId: Uuid, q: Queryable = db()): Promise<ActorRef[]> {
+  if (viewer.actorId === personId) return [];
+  const admin = viewer.siteRole === 'admin';
+  const rows = await q
+    .select({
+      id: actors.id,
+      apId: actors.apId,
+      kind: actors.kind,
+      name: actors.name,
+      displayName: actors.displayName,
+      local: actors.local,
+      domain: instances.domain,
+    })
+    .from(communityBans)
+    .innerJoin(actors, eq(actors.id, communityBans.communityId))
+    .innerJoin(instances, eq(instances.id, actors.instanceId))
+    .where(
+      and(
+        eq(communityBans.actorId, personId),
+        or(isNull(communityBans.expiresAt), gt(communityBans.expiresAt, sql`now()`)),
+        eq(actors.kind, 'Group'),
+        isNull(actors.deletedAt),
+        // The age gate moderatedCommunities applies: a sensitive community only once the viewer declared 16+.
+        ageClear(sql`(${actors.sensitive} or ${actors.nsfl})`, { actorId: viewer.actorId }),
+        sql`not exists (select 1 from ${communityRemovals} where ${communityRemovals.communityId} = ${actors.id})`,
+        admin
+          ? undefined
+          : and(
+              sql`exists (select 1 from ${communityModerators} where ${communityModerators.communityId} = ${actors.id} and ${communityModerators.moderatorId} = ${viewer.actorId} and ${freshModerator})`,
+              sql`not exists (
+                select 1 from ${communityBans} as own_ban
+                where own_ban.community_id = ${actors.id} and own_ban.actor_id = ${viewer.actorId}
+                  and (own_ban.expires_at is null or own_ban.expires_at > now())
+              )`,
+            ),
+      ),
+    )
+    .orderBy(actors.name)
+    .limit(liftableBansMax);
   return rows.map(refOf);
 }
 

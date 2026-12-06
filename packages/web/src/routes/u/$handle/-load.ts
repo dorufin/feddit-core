@@ -4,7 +4,7 @@ import type { Viewer } from '@feddit-core/core/posts/read';
 import { peerSoftware } from '@feddit-core/core/peers/public';
 import { readModerates } from '@feddit-core/core/profiles/moderates';
 import { profileSorts, profileTabs } from '@feddit-core/core/profiles/input';
-import { publicActorRef, readActivity, readProfile, type Profile } from '@feddit-core/core/profiles/read';
+import { liftableBans, publicActorRef, readActivity, readProfile, type Profile } from '@feddit-core/core/profiles/read';
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
@@ -41,6 +41,8 @@ export type ProfileData = {
   state: Profile['state'];
   blocked: Profile['blocked'];
   moderatedCommunities: ActorRef[];
+  /** Where the person is banned now and this viewer may lift it (core's liftableBans); empty on one's own page and a deleted account's. */
+  bannedFrom: ActorRef[];
   /** The communities the person moderates, verified here, that this viewer may see (the rail's Moderates; the contract's `moderates`). */
   moderates: ActorRef[];
   /** More communities than `moderates` lists. */
@@ -105,11 +107,13 @@ async function buildProfile(
   });
 
   // The rail's facts: not for a deleted account, and no list of a person the viewer blocks.
-  const [moderates, homeSoftware] = await Promise.all([
+  const [moderates, homeSoftware, bannedFrom] = await Promise.all([
     withActivity && profile.state === 'live' && profile.blocked === null
       ? readModerates(profile.actor.id, viewer)
       : { communities: [], more: false },
     withActivity && profile.home ? peerSoftware(profile.home.host) : null,
+    // The moderator's tools: not on the edit page, nor for a deleted account (no actions there).
+    withActivity && viewer && profile.state === 'live' ? liftableBans(viewer, profile.actor.id) : [],
   ]);
 
   const person = { kind: 'actor', id: profile.actor.id, apId: profile.actor.apId } as const;
@@ -138,6 +142,7 @@ async function buildProfile(
       state: profile.state,
       blocked: profile.blocked,
       moderatedCommunities: profile.moderatedCommunities.map(publicActorRef),
+      bannedFrom: bannedFrom.map(publicActorRef),
       moderates: moderates.communities.map(publicActorRef),
       moderatesMore: moderates.more,
       homeSoftware,

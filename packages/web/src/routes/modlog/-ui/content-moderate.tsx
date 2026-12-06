@@ -22,12 +22,12 @@ export function ContentModerate({
 }
 
 /**
- * A profile: ban the person from a community the viewer moderates (they pick one when there are
- * several), and, for an admin, from the whole instance.
+ * A profile: ban the person from a community the viewer moderates, lift a ban (they pick one when there are
+ * several), and, for an admin, ban from the whole instance. `fallback`: as ContentModerate's.
  */
-export function ProfileModerateTools(props: ProfileActionProps) {
+export function ProfileModerateTools({ fallback, ...props }: ProfileActionProps & { fallback?: boolean | undefined }) {
   const { t } = useTranslate();
-  return <ModPanels forms={profileModForms(t, props)} testId="profile-moderate" />;
+  return <ModPanels forms={profileModForms(t, props)} testId="profile-moderate" fallback={fallback} />;
 }
 
 /** The community page's Mod tools: the way into this community's modlog. */

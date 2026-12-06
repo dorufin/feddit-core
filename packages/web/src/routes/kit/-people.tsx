@@ -36,6 +36,7 @@ const person: ProfileData = {
   state: 'live',
   blocked: null,
   moderatedCommunities: [],
+  bannedFrom: [],
   moderates: [],
   moderatesMore: false,
   homeSoftware: null,

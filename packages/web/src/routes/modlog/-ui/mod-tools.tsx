@@ -23,9 +23,10 @@ import { placeholders, withNames } from './rich.tsx';
  *
  * A page:
  * 1. Builds its forms with `contentModForms(t, kind, props)` (a post or comment: remove or restore, ban the
- *    author from the community) or `profileModForms(t, props)` (ban from a community, with a picker when there
- *    are several, and an admin's instance ban). Either returns [] to a viewer who may do none of it. A page with
- *    plain links (a community's Reports, Edit, Modlog) passes ModLink items beside or instead of forms.
+ *    author from the community) or `profileModForms(t, props)` (ban from a community and lift a community ban,
+ *    each with a picker when there are several, and an admin's instance ban). Either returns [] to a viewer who
+ *    may do none of it. A page with plain links (a community's Reports, Edit, Modlog) passes ModLink items beside
+ *    or instead of forms.
  * 2. Calls `const dialog = useModDialog(forms)` once.
  * 3. Renders `<ModRailPanel items onOpen={dialog.open} />` inside its <Rail>, `<ModMenu items onOpen={dialog.open} />`
  *    where the menu belongs in the page (an action row), and `<ModDialogs forms shown={dialog.shown}
@@ -132,31 +133,24 @@ export function contentModForms(t: Translate, kind: 'post' | 'comment', props: C
 }
 
 /**
- * A profile: ban the person from a community the viewer moderates (picked in the form when there are several),
- * and, for an admin, from the whole instance.
+ * A profile: ban the person from a community the viewer moderates where they are not banned already, lift a
+ * ban the viewer may lift (`bannedFrom`), each with a picker when there are several communities, and, for an
+ * admin, ban them from the whole instance.
  */
-export function profileModForms(t: Translate, { person, viewer, moderatedCommunities: communities, back }: ProfileActionProps): ModForm[] {
+export function profileModForms(t: Translate, props: ProfileActionProps): ModForm[] {
+  const { person, viewer, moderatedCommunities, bannedFrom, back } = props;
   if (person.id === viewer.actorId || person.kind !== 'Person') return [];
-  const forms: ModForm[] = [];
-  const only = communities.length === 1 ? communities[0] : undefined;
-  if (communities.length > 0) {
-    const names = { author: `@${person.handle}`, community: only ? `!${only.handle}` : '' };
-    forms.push({
-      panel: `ban:${person.id}`,
-      id: `mod-ban-${person.id}`,
-      label: only
-        ? t('modlog', 'panel.ban.community', { community: neutraliseBidi(names.community, '') })
-        : t('modlog', 'panel.ban.aCommunity'),
-      title: only ? <BidiText text={t('modlog', 'panel.ban.title', names)} /> : t('modlog', 'panel.ban.aCommunity'),
-      summary: only ? <BidiText text={t('modlog', 'panel.ban.community', names)} /> : t('modlog', 'panel.ban.aCommunity'),
-      intent: 'ban',
-      // With a choice, the select itself is the `community` field, so a form sent before hydration posts the chosen one.
-      fields: only ? { community: only.id, person: person.id } : { person: person.id },
+  const banned = new Set(bannedFrom.map((community) => community.id));
+  const forms = [
+    communityForm(
+      t,
+      'ban',
+      person,
+      moderatedCommunities.filter((community) => !banned.has(community.id)),
       back,
-      submit: t('modlog', 'panel.submit.ban'),
-      body: <CommunityBanFields person={person} communities={communities} />,
-    });
-  }
+    ),
+    communityForm(t, 'unban', person, bannedFrom, back),
+  ].filter((form) => form !== null);
   if (viewer.admin) {
     const names = { person: `@${person.handle}` };
     forms.push({
@@ -182,13 +176,35 @@ export function profileModForms(t: Translate, { person, viewer, moderatedCommuni
   return forms;
 }
 
-/** A profile's community ban: the picker when there are several (its choice kept here), and the counts for the chosen one. */
-function CommunityBanFields({ person, communities }: { person: ActorRef; communities: ActorRef[] }) {
+/** A profile's ban from, or lift of a ban in, one of `communities` (named when there is one, picked when there are several); null for none. */
+function communityForm(t: Translate, intent: 'ban' | 'unban', person: ActorRef, communities: ActorRef[], back: string): ModForm | null {
+  if (communities.length === 0) return null;
+  const only = communities.length === 1 ? communities[0] : undefined;
+  const names = { author: `@${person.handle}`, community: only ? `!${only.handle}` : '' };
+  const several = t('modlog', `panel.${intent}.aCommunity`);
+  return {
+    panel: `${intent}:${person.id}`,
+    id: `mod-${intent}-${person.id}`,
+    label: only ? t('modlog', `panel.${intent}.community`, { community: neutraliseBidi(names.community, '') }) : several,
+    title: only ? <BidiText text={t('modlog', `panel.${intent}.title`, names)} /> : several,
+    summary: only ? <BidiText text={t('modlog', `panel.${intent}.community`, names)} /> : several,
+    intent,
+    // With a choice, the select itself is the `community` field, so a form sent before hydration posts the chosen one.
+    fields: only ? { community: only.id, person: person.id } : { person: person.id },
+    back,
+    submit: t('modlog', `panel.submit.${intent}`),
+    body: <CommunityFields intent={intent} person={person} communities={communities} />,
+  };
+}
+
+/** A profile's community ban or lift: the picker when there are several (its choice kept here), then the chosen one's note and fields. */
+function CommunityFields({ intent, person, communities }: { intent: 'ban' | 'unban'; person: ActorRef; communities: ActorRef[] }) {
   const { t } = useTranslate();
   const [chosen, setChosen] = useState(communities[0]?.id);
   const community = communities.find((one) => one.id === chosen) ?? communities[0];
   if (!community) return null;
   const names = { author: `@${person.handle}`, community: `!${community.handle}` };
+  const id = `${intent}-${person.id}`;
   return (
     <>
       {communities.length > 1 && (
@@ -201,10 +217,10 @@ function CommunityBanFields({ person, communities }: { person: ActorRef; communi
         />
       )}
       <Text as="p" size="sm" color="muted" className="mod-note">
-        {withNames(t('modlog', 'panel.ban.who', placeholders(names)), names)}
+        {withNames(t('modlog', `panel.${intent}.who`, placeholders(names)), names)}
       </Text>
-      <BanFields id={`ban-${person.id}`} person={person.id} community={community.id} />
-      <ReasonFields required id={`ban-${person.id}`} />
+      {intent === 'ban' && <BanFields id={id} person={person.id} community={community.id} />}
+      <ReasonFields required={intent === 'ban'} id={id} />
     </>
   );
 }
