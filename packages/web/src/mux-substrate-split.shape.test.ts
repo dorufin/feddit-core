@@ -90,7 +90,7 @@ describe('rewriteSubstrateImports', () => {
   ])('rejects %s', (_, code, error) => expect(rewrite(code)).toThrow(error));
 });
 
-// The vendored files pass every check. Candidate c1 adds four to overlays.js (the Tooltip's content scope:
+// The installed files pass every check. Candidate c1 adds four to overlays.js (the Tooltip's content scope:
 // SCOPE_ATTRIBUTES, readContentScope, useContentScope, CONTENT_SCOPE_STYLE), none exported. Candidate c9 adds one
 // more, Dialog's bottom sheet check (normalizeDialogPresentation), not exported and read only by Dialog. c17 had 54.
 // Candidate c18 has three fewer: the Popover's preset scope and the Tooltip's content scope share one colour scope
@@ -99,7 +99,7 @@ describe('rewriteSubstrateImports', () => {
 // Candidate c23 adds six, PreviewTrigger's own open state and its one-open-at-a-time registry (previewRegistry,
 // PREVIEW_COOLDOWN, relatedPreviews, coolPreviews, PreviewAncestorsContext, usePreviewTriggerState), none exported.
 // Candidate c25 adds one, the zero transition a warm swap renders with (INSTANT_TRANSITION), not exported.
-describe('the vendored Mux UI files', () => {
+describe('the installed Mux UI files', () => {
   const generated = join(import.meta.dirname, '../../ui/node_modules/@muxui/react/generated');
   test('substrate.js splits into 81 wrappers', () => expect(splitSubstrate(join(generated, 'substrate.js')).wrappers.size).toBe(81));
   test('overlays.js splits into 59 declarations, 9 of them exported', () => {
