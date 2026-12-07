@@ -1,7 +1,7 @@
 /* Feddit's brand pack: linked after the app's stylesheet and after Feddit's theme (theme.css beside it) only when
    the site setting site.brand is 'feddit' (packages/web/src/shell/brand-head.ts). Feddit's colours, radii, label
    weight and line-heights (1.25 for label, title, heading and display type; body text keeps Mux's) are theme.json,
-   which Mux UI compiles into theme.css (vendor/muxui/README.md says how); this sheet holds only what Mux does not:
+   which Mux UI compiles into theme.css (packages/ui/MUX.md says how); this sheet holds only what Mux does not:
    the wordmark's face and weight, and the one listed focus ring line below. The guard's css-brand-pack rule keeps it
    to that (scripts/mux-guard.ts). */
 @layer app {

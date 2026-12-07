@@ -3,8 +3,8 @@
  * the site setting `site.brand`. The folder holds:
  *
  * - `theme.json`, the pack's Mux UI theme document (its colours, radii and weights, authored in Scale), and
- *   `theme.css`, the stylesheet Mux UI compiles from it, never edited (vendor/muxui/README.md says how to
- *   regenerate it; the guard's css-theme-sheet rule checks its header against the vendored Mux UI);
+ *   `theme.css`, the stylesheet Mux UI compiles from it, never edited (packages/ui/MUX.md says how to
+ *   regenerate it; the guard's css-theme-sheet rule checks its header against the installed Mux UI);
  * - `pack.css`, the wordmark's `--pb-brand-wordmark-font` and `--pb-brand-wordmark-weight` on `:root` in
  *   `@layer app`, the wordmark's `@font-face`, and no Mux token but an exception listed in
  *   scripts/mux-guard.exceptions.json (the guard's css-brand-pack rule);

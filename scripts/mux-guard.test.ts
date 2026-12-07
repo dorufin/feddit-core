@@ -12,7 +12,7 @@ import {
   isThemeSheet,
   muxBuild,
   muxColourTokens,
-  muxTarball,
+  muxPackage,
   muxTokens,
   parseExceptions,
   pureAliases,
@@ -20,10 +20,8 @@ import {
   scanCss,
   scanScript,
   scriptGlob,
-  tarFile,
   themeSheetProblems,
   type CssContext,
-  vendoredTarball,
   type Violation,
   walked,
 } from './mux-guard.ts';
@@ -859,7 +857,7 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
   ]);
   expect(problems(themeFile('acme', body, { ...fields, document: sha('{}') }))).toEqual([expect.stringMatching(/another theme\.json/)]);
   expect(problems(themeFile('other', body, fields))).toEqual([expect.stringMatching(/muxui:theme:other, not/)]);
-  // A tarball that records no commit (a plain pack) leaves the commit as information.
+  // A package that records no commit (a plain pack) leaves the commit as information.
   expect(
     problems(themeFile('acme', body, { ...fields, commit: 'unknown' }), { ...context, build: { tokenSource: build.tokenSource } }),
   ).toEqual([]);
@@ -867,12 +865,12 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
   expect(problems(good.replaceAll('\n', '\r\n'))).toEqual([expect.stringMatching(/^no Mux UI header/)]);
 });
 
-test("the feddit theme sheet is Mux UI's output for its theme.json at the vendored candidate", () => {
+test("the feddit theme sheet is Mux UI's output for its theme.json at the installed release", () => {
   const build = muxBuild();
-  // c27 records the commit it was packed from; its token source is the one theme:css hashed.
+  // 0.0.1 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
   expect(build).toEqual({
     tokenSource: '92ed0089beb15a9fa3955ec5ee09412f169118020a29a202c6a2bb302ca7887e',
-    commit: 'd1dc17807b47988c048a06ecb5a3ceaa4b8e410d',
+    commit: '1dcfcc5908762b0feae386b590abfccbdd25b007',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
@@ -992,27 +990,24 @@ test('an alias counts as a token only when every definition is purely Mux tokens
   expect([...pureAliases(tokens)]).toEqual(['--pb-fg', '--pb-font']);
 });
 
-test("the vendored tarball is the one packages/ui's file: dependency names", () => {
-  const dependency = (spec: string) => JSON.stringify({ dependencies: { '@muxui/react': spec } });
-  expect(vendoredTarball(dependency('file:../../vendor/muxui/muxui-react-9.tgz'))).toBe(
-    join(import.meta.dirname, '../vendor/muxui/muxui-react-9.tgz'),
-  );
-  expect(() => vendoredTarball(dependency('0.1.0'))).toThrow(/file: tarball/);
-  expect(readFileSync(muxTarball).length).toBeGreaterThan(0);
+test('the guard reads the Mux UI release packages/ui pins, as installed', () => {
+  const read = (path: string) =>
+    JSON.parse(readFileSync(path, 'utf8')) as { name: string; version: string; dependencies: Record<string, string> };
+  const installed = read(join(muxPackage, 'package.json'));
+  expect(installed.name).toBe('@muxui/react');
+  expect(installed.version).toBe(read(join(import.meta.dirname, '../packages/ui/package.json')).dependencies['@muxui/react']);
 });
 
-test('the Mux token list comes from the vendored tarball', () => {
-  const tarball = muxTarball;
+test('the Mux token list comes from the installed package', () => {
   const tokens = muxTokens();
-  // Candidates c26 and c27 have 1274: c19 to c23's 1272 (c18's 1267 plus the sheet close button's five
+  // 0.0.1 has 1274, as candidates c26 and c27 did: c19 to c23's 1272 (c18's 1267 plus the sheet close button's five
   // `--muxui-dialog-sheet-close-*` properties) plus c25's `--muxui-semantic-surface-raised-opaque` and c26's
   // `--muxui-semantic-surface-faint`.
-  // Count again whenever the vendored candidate changes.
+  // Count again whenever the Mux UI release changes.
   expect(tokens.size).toBe(1274);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);
   expect(tokens.has('--muxui-semantic-content-danger')).toBe(false);
   expect(muxTokens()).toBe(tokens);
-  expect(tarFile(readFileSync(tarball), 'package/missing.css')).toBeUndefined();
 });
 
 test('an exception hides exactly its count of violations; a stale or too broad one is a problem', () => {
