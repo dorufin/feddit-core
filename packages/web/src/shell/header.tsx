@@ -40,6 +40,8 @@ export function FindLink({ compact = false }: { compact?: boolean }) {
   const [top, setTop] = useState<number | undefined>(undefined);
   // The finder's code, once loaded.
   const [Finder, setFinder] = useState<FinderView | null>(null);
+  // Whether this open shows the loading stand-in first: the finder then takes its place with no motion.
+  const [fromPending, setFromPending] = useState(false);
   const load = () => loadFinder().then(({ default: loaded }) => setFinder(() => loaded));
   // Each press that opens the finder: one let go before its code arrived is not followed to the directory.
   const request = useRef(0);
@@ -67,6 +69,7 @@ export function FindLink({ compact = false }: { compact?: boolean }) {
       if (modified || event.defaultPrevented) return;
       event.preventDefault();
       setTop(event.currentTarget.closest('.pb-frame-vh')?.getBoundingClientRect().bottom);
+      setFromPending(!Finder);
       setOpen(true);
       const press = ++request.current;
       load().catch(() => {
@@ -100,7 +103,7 @@ export function FindLink({ compact = false }: { compact?: boolean }) {
       )}
       {open &&
         (Finder ? (
-          <Finder key={viewer} id={popup} top={top} onClose={() => setOpen(false)} />
+          <Finder key={viewer} id={popup} top={top} instant={fromPending} onClose={() => setOpen(false)} />
         ) : (
           <FinderPending label={t('finder', 'placeholder')} loading={t('finder', 'loading')} top={top} />
         ))}

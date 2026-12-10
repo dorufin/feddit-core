@@ -214,23 +214,26 @@ export interface CommunityFinderProps extends FinderPanelProps {
   id?: string;
   /** Where the phone's top bar ends (its bottom, read from the frame as it opens); the popup starts there on a phone. */
   top?: number;
+  /** Opens with no motion, as when it takes the place of its loading stand-in (community-finder-pending). */
+  instant?: boolean;
 }
 
 /**
- * The header's finder as a popup: Mux CommandPalette, frosted (`translucent`), at full strength from its first frame
- * (Mux's own reduced-motion scope on the backdrop, so neither the panel nor its blur fades in). No trigger part: the
- * shell's link opens it, and the palette's modal returns focus to that link when it closes.
+ * The header's finder as a popup: Mux CommandPalette's opaque popup over a page it leaves undimmed, opening with Mux's
+ * modal motion. No trigger part: the shell's link opens it, and the palette's modal returns focus to that link when it
+ * closes.
  */
-export function CommunityFinder({ open, onOpenChange, id, top, ...panel }: CommunityFinderProps) {
+export function CommunityFinder({ open, onOpenChange, id, top, instant = false, ...panel }: CommunityFinderProps) {
   return (
     <CommandPalette.Root open={open} onOpenChange={onOpenChange} className="pb-finder-root">
       {/* The bar's end is set on the backdrop, whose child the popup is (Popup's own props reach its dialog inside). */}
       <CommandPalette.Backdrop
-        data-muxui-motion="reduced"
+        // Mux's reduced-motion scope: the popup lands at full strength where the stand-in stood, with no fade.
+        data-muxui-motion={instant ? 'reduced' : undefined}
         className="pb-finder-backdrop"
         style={top === undefined ? undefined : { '--pb-finder-top': top }}
       >
-        <CommandPalette.Popup id={id} aria-label={panel.labels.field} translucent>
+        <CommandPalette.Popup id={id} aria-label={panel.labels.field}>
           <FinderPanel {...panel} />
         </CommandPalette.Popup>
       </CommandPalette.Backdrop>

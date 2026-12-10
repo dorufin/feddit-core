@@ -1,4 +1,4 @@
-/* The community finder (community-finder.tsx): Mux CommandPalette with its frost and its rows as shipped. */
+/* The community finder (community-finder.tsx): Mux CommandPalette's opaque popup with its rows as shipped. */
 @layer app {
   /* The search row's leading glyph, in the field's muted tone (Mux's SearchField is a flex row). */
   .pb-finder__field-icon {
@@ -58,34 +58,12 @@
     gap: var(--muxui-semantic-layout-tight-gap);
   }
 
-  /* The finder loading (community-finder-pending.tsx): Mux's scrim, and the popup where Mux will put it, with the same
-     field row and results height, so the finder lands on it without a jump. */
+  /* The finder loading (community-finder-pending.tsx): a layer over the page that dims nothing, as the palette's
+     backdrop does, holding Mux's own popup and search row, so the finder lands on it without a jump. */
   .pb-finder-pending {
     position: fixed;
     inset: 0;
     z-index: 100;
-    background-color: var(--muxui-modal-backdrop-bg);
-  }
-
-  .pb-finder-pending__popup {
-    position: fixed;
-    /* layout: the palette popup's own place (Mux CommandPalette) */
-    top: 12vh;
-    left: 50%;
-    inline-size: min(92vw, 40rem);
-    transform: translateX(-50%);
-    border-radius: var(--muxui-semantic-shape-overlay-radius);
-    background-color: var(--muxui-semantic-surface-raised-opaque);
-    overflow: hidden;
-  }
-
-  .pb-finder-pending__field {
-    display: flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-control-gap);
-    min-block-size: var(--muxui-semantic-control-size-lg);
-    padding-inline: var(--muxui-semantic-layout-inset-small);
-    border-block-end: 1px solid var(--muxui-semantic-border-default);
   }
 
   /* The phone: a full-width field just under the top bar, from where the bar ends as it opens (`--pb-finder-top`,
