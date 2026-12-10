@@ -1,5 +1,7 @@
 import type { FeedName, Period, Sort } from '@feddit-core/core/feeds/input';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -49,6 +51,7 @@ import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { useDensityLabels, usePostCardLabels } from '../../../shell/labels.ts';
 import { communityPath, directoryPaths, feedPaths, postPath, userPath } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
+import { recentKey, subscribeRecent } from '../../../shell/recent-posts.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
@@ -218,6 +221,7 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedN
             />
             <RailInfo label={t('feeds', 'rail.label')}>
               <FeedPanel feed={feed} />
+              <RecentPostsTile />
             </RailInfo>
           </span>
         }
@@ -807,13 +811,37 @@ function useVoteFailedToast() {
   };
 }
 
-/** The feed's rail (FeedPanel); where it has given way, the view header's info button opens the same panel. */
+/** The feed's rail (FeedPanel, then Recent posts); where it has given way, the view header's info button opens the same panels. */
 function FeedRail({ feed }: { feed: FeedName }) {
   const { t } = useTranslate();
   return (
     <Rail label={t('feeds', 'rail.label')}>
       <FeedPanel feed={feed} />
+      <RecentPostsTile reads />
     </Rail>
+  );
+}
+
+const RecentPostsPanel = lazy(() => import('./recent-tile.tsx'));
+
+/**
+ * The posts this browser opened lately (shell/recent-posts.ts), once it holds any for the viewer: only then does
+ * the tile's code load, so a first visit loads none of it. Never drawn on the server, on the first render in the
+ * browser or without scripts. `reads`: the copy that reads the rows (the rail's; see recent-tile.tsx).
+ */
+function RecentPostsTile({ reads = false }: { reads?: boolean }) {
+  const viewer = root.useLoaderData().session?.actorId ?? '';
+  const held = useSyncExternalStore(
+    subscribeRecent,
+    () => recentKey(viewer) !== '',
+    () => false,
+  );
+  return (
+    held && (
+      <Suspense fallback={null}>
+        <RecentPostsPanel viewer={viewer} reads={reads} />
+      </Suspense>
+    )
   );
 }
 

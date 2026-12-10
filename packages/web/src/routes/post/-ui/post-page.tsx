@@ -15,6 +15,7 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
 import { RailInfo } from '../../../shell/rail-info.tsx';
+import { useRecordRecent } from '../../../shell/recent-posts.ts';
 import { GateNotice, HideNsfwForm } from '../../c/-ui/gate.tsx';
 import { acknowledgeVote } from '../../index/-feed/votes.ts';
 import { castVoteFn } from '../-vote.ts';
@@ -112,6 +113,8 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
   const back = postPath(post.id);
   const isAuthor = viewerId === post.author.id;
   const withheld = post.deleted ? 'deleted' : post.removed && !moderator ? 'removed' : null;
+  // Recent posts (the feeds' tile) remembers a post that is shown, not a tombstone or one removed.
+  useRecordRecent(post.deleted || post.removed ? null : post.id);
   const count = post.counts.comments;
   const countLabel = count === 1 ? t('posts', 'comments.one') : t('posts', 'comments.other', { count });
   const shownError = asPostError(error);

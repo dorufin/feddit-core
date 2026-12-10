@@ -16,6 +16,7 @@ import { NameCardsProvider } from '../../../../-cards/name-cards.tsx';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
 import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../../../modlog/-ui/mod-tools.tsx';
 import { RailInfo } from '../../../../../shell/rail-info.tsx';
+import { useRecordRecent } from '../../../../../shell/recent-posts.ts';
 import { PostHeader } from '../../../-ui/post-header.tsx';
 import { GateRail, PostRail, ThreadFactsPanel } from '../../../-ui/post-rail.tsx';
 import { ThreadSection } from './thread-section.tsx';
@@ -71,6 +72,7 @@ function PermalinkThread({
 }) {
   const { t } = useTranslate();
   const { thread, rail } = data;
+  useRecordRecent(rail.withheld ? null : postId);
   const focus = thread.comments.find((comment) => comment.id === thread.focus?.id);
   const { actions } = thread;
   // The comment's slot props, as its row in the thread has them (thread-section.tsx): a tombstone's only for its moderators.

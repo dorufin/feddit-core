@@ -6,10 +6,11 @@ import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedBan, seedModerator, seedPost } from '../testing/seed-az.ts';
 import { declareAge } from '../testing/seed-b1.ts';
+import { seedBlock } from '../testing/seed-e1.ts';
 import { seedFeedPost, seedFeedWorld, seedFollow } from '../testing/seed-c1.ts';
 import { decodeCursor } from './cursor.ts';
 import { periods, sorts, type Period, type Sort } from './input.ts';
-import { feedHasPosts, readFeed, readFeedSnapshot, type FeedRequest } from './read.ts';
+import { feedHasPosts, readFeed, readFeedSnapshot, readPostsById, type FeedRequest } from './read.ts';
 
 // The feed read model against a real database: who sees what in each feed, the order of each
 // sort, and that a page boundary never repeats or skips a post, even when a post is added
@@ -403,5 +404,32 @@ describe('a server with no local posts yet', () => {
     await post(communities.art, 'last week', { ago: 7 * 24 * 3_600_000 });
     expect(await titles({ feed: 'local', sort: 'top', period: 'day' }, null)).toEqual([]);
     expect(await feedHasPosts('local', null)).toBe(true);
+  });
+});
+
+describe("posts by id (a browser's recently viewed posts)", () => {
+  test('in the order asked, each once, and only what the All feed would show this viewer', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const post = async (community: { id: string }, title: string, extra = {}) =>
+      (await seedFeedPost(instances.local, community, people.author, { title, ...extra })).id;
+    const older = await post(communities.news, 'older', { ago: 3_600_000 });
+    const remote = await post(communities.remoteTech, 'remote');
+    const removed = await post(communities.news, 'removed', { removedAt: new Date() });
+    const deleted = await post(communities.news, 'deleted', { deletedAt: new Date() });
+    const closed = await post(communities.gone, 'in a removed community');
+    const flagged = await post(communities.adult, 'in a sensitive community');
+    const predicate = await post(communities.news, 'hidden by a predicate');
+    const art = await post(communities.art, 'art');
+    const ids = [art, removed, older, deleted, remote, closed, flagged, predicate, older, crypto.randomUUID()];
+    const read = async (viewer: ReturnType<typeof viewerOf> | null) => (await readPostsById(ids, viewer)).map((view) => view.title);
+
+    expect(await read(null)).toEqual(['art', 'older', 'remote']);
+    // A 16+ declaration lets the sensitive community's post in; a block takes a community out again.
+    expect(await read(viewerOf(people.viewer))).toEqual(['art', 'older', 'remote', 'in a sensitive community']);
+    await seedBlock(people.viewer, { ...communities.art, kind: 'Group' });
+    expect(await read(viewerOf(people.viewer))).toEqual(['older', 'remote', 'in a sensitive community']);
+    // A moderator of the community does not get the removed post back: it leaves this list for everyone.
+    expect(await readPostsById([removed], viewerOf(people.viewer))).toEqual([]);
+    expect(await readPostsById([], null)).toEqual([]);
   });
 });

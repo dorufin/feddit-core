@@ -303,6 +303,28 @@ export async function readFeed(request: FeedRequest, viewer: Viewer, q: Queryabl
 }
 
 /**
+ * The posts among `ids` that the All feed would show `viewer` now, as views in the order asked: a browser's
+ * recently viewed posts (web: routes/index/-feed/recent.ts). The feed's own conditions (`visible`) decide, so a
+ * deleted or removed post, one in a closed community, one past a block or a blocked peer, and a flagged one for
+ * a viewer without a 16+ declaration are left out as if they did not exist; a post that is shown is withheld as
+ * in a feed (postViews). Duplicates are read once.
+ */
+export async function readPostsById(ids: readonly Uuid[], viewer: Viewer, q: Queryable = db()): Promise<PostView[]> {
+  const asked = [...new Set(ids)];
+  if (asked.length === 0) return [];
+  const rows = await q
+    .select()
+    .from(posts)
+    .where(and(inArray(posts.id, asked), ...visible('all', viewer, Date.now())));
+  const byId = new Map<string, PostRow>(rows.map((row) => [row.id, row]));
+  return postViews(
+    asked.flatMap((id) => byId.get(id) ?? []),
+    viewer,
+    q,
+  );
+}
+
+/**
  * readFeed in one read-only snapshot: its key queries (Hot's two among them), its rows and their context all
  * see the data as it stood when the read began, so a read of many rows (a feed's address at depth, up to
  * `maxDepth`) is one read of its range. The feed routes read through this; a community page reads one page.
