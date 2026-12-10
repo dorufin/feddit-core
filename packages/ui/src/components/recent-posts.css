@@ -40,8 +40,7 @@
   }
 
   /* Inline, not a flexbox, so the handle stays one left-to-right run and a copy or the text read out has no break in
-     it. Its parts are inline blocks, so a handle too long for the line breaks at its @ and the age follows the host;
-     each item is centred on the line and spaces itself from the next. */
+     it. Its parts are inline blocks, each item centred on the line and spacing itself from the next. */
   .pb-recent__meta {
     display: block;
     grid-column: 1 / -1;
@@ -58,6 +57,13 @@
     margin-inline-end: var(--muxui-semantic-layout-tight-gap);
   }
 
+  /* The handle ends with room for the age, which the age then draws back into: the line breaks as if the age were
+     part of the handle, so a handle too long for the line takes its age to the next line with its host, and the age
+     never starts a line by itself. 3.5em holds "· 11m". */
+  .pb-recent__meta > .pb-recent__community {
+    margin-inline-end: calc(var(--muxui-semantic-layout-tight-gap) + 3.5em); /* layout */
+  }
+
   .pb-recent__community {
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
@@ -68,8 +74,8 @@
 
   /* Each part on one line, cut with an ellipsis when it is wider than the tile. Only here is a host ever cut: the
      link's title attribute (recent-posts.tsx) shows the whole handle on a hover anywhere on the row, and the text read
-     out is whole. The name keeps room for the avatar, so it stays on the first line; the host keeps room for the age
-     (3.5em holds "· 11m" and its spacing), so the host gives way and not the age. */
+     out is whole. The name keeps room for the avatar, so it stays on the first line; the host keeps room for the age,
+     so the host gives way and not the age. */
   .pb-recent__community :is(.pb-handle__name, .pb-handle__host) {
     display: inline-block;
     overflow: hidden;
@@ -78,17 +84,23 @@
   }
 
   .pb-recent__community .pb-handle__name {
-    max-inline-size: calc(100% - 1.25rem - var(--muxui-semantic-layout-dense-gap) - var(--muxui-semantic-layout-tight-gap));
+    max-inline-size: calc(100% - 1.25rem - var(--muxui-semantic-layout-dense-gap));
+  }
+
+  /* A local handle has no host to break before, so its name keeps room for the age as well. */
+  .pb-recent__community .pb-handle__name:last-child {
+    max-inline-size: calc(100% - 1.25rem - var(--muxui-semantic-layout-dense-gap) - var(--muxui-semantic-layout-tight-gap) - 3.5em);
   }
 
   .pb-recent__community .pb-handle__host {
-    max-inline-size: calc(100% - 3.5em);
+    max-inline-size: calc(100% - var(--muxui-semantic-layout-tight-gap) - 3.5em);
   }
 
   .pb-recent__when {
     display: inline-flex;
     align-items: center;
     gap: var(--muxui-semantic-layout-tight-gap);
+    margin-inline-start: -3.5em; /* layout */
     white-space: nowrap;
   }
 

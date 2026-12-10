@@ -248,8 +248,10 @@ test('a long handle breaks at its @ in the tile, each part on one line, a host t
   const [fits, tooLong] = [`!${seed.handles[0]}`, `!${seed.handles[1]}`];
 
   // A short handle keeps its age on its line.
-  const local = await metaLayout(row(title(0)));
-  expect(local.when.middle).toBe(local.name.middle);
+  const [shortName, shortWhen] = await Promise.all(
+    ['.pb-handle__name', '.pb-recent__when'].map((part) => row(title(0)).locator(part).boundingBox()),
+  );
+  expect(Math.abs(shortName!.y + shortName!.height / 2 - (shortWhen!.y + shortWhen!.height / 2))).toBeLessThan(2);
 
   // The name beside the avatar, the host and the age on the next line; neither part broken or cut.
   const split = await metaLayout(row(`${seed.suffix} 8`));

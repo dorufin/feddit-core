@@ -89,7 +89,9 @@
 
   /* A break opportunity before the @, so a handle too long for its line breaks there first and the host starts the
      next line; only a part longer than a whole line still breaks inside itself. A zero-width space drawn by CSS:
-     the text, what a copy gives and what assistive technology reads (the empty alternative) stay the handle. */
+     the text, what a copy gives and what assistive technology reads (the empty alternative) stay the handle. A hyphen
+     in a host stays a break of its own, taken when the name and the start of the host fit: accepted, as an inline-block
+     host (the only way round it) would lose the underline a link draws under the handle. */
   .pb-handle__host::before {
     content: '\200B';
     content: '\200B' / '';

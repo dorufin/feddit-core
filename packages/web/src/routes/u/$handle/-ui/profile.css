@@ -34,7 +34,7 @@
     min-inline-size: 0;
   }
 
-  /* Handle keeps itself on one line elsewhere; here a long remote one breaks anywhere, host included. */
+  /* A long remote handle breaks at its @ first (post-row.css), then anywhere, host included; so does a long value. */
   .prof-hero .pb-handle,
   .prof-hero dd {
     white-space: normal;

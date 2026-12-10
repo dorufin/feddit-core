@@ -96,7 +96,7 @@
     min-block-size: 24px;
   }
 
-  /* A long remote handle or title breaks anywhere rather than run past the row; Handle keeps itself on one line elsewhere. */
+  /* A long remote handle or title breaks rather than run past the row: a handle at its @ first (post-row.css), then anywhere. */
   .pb-notice__title,
   .pb-notice__context {
     overflow-wrap: anywhere;
