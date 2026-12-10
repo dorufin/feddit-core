@@ -295,9 +295,19 @@ test('a press before the finder’s code is in shows the finder loading at once,
   const pending = page.locator('.pb-finder-pending');
   await expect(pending).toBeVisible({ timeout: 1_000 });
   await expect(pending.getByRole('status')).toHaveText('Loading communities');
+  // The finder lands on its stand-in: the same box and fill, so nothing jumps or flashes (the popup is the dialog's parent).
+  const look = (popup: Locator) =>
+    popup.evaluate((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { box: [x, y, width, height], fill: getComputedStyle(element).backgroundColor };
+    });
+  const standIn = await look(page.locator('.pb-finder-pending__popup'));
   release();
   await expect(field(page)).toBeFocused();
   await expect(pending).toHaveCount(0);
+  const loaded = await look(finder(page).locator('xpath=..'));
+  expect(loaded.fill).toBe(standIn.fill);
+  loaded.box.forEach((value, i) => expect(Math.abs(value - standIn.box[i]!)).toBeLessThanOrEqual(1));
   await context.close();
 });
 
