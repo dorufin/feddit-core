@@ -2,9 +2,9 @@ import { useId, useState } from 'react';
 import { Badge } from './badge.tsx';
 import { Button } from './button.tsx';
 import { BidiText, Handle } from './handle.tsx';
-import { CoverIcon } from './icons.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
+import { NsfwCoverMark } from './nsfw-cover.tsx';
 import { RowAvatar } from './row-avatar.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
@@ -125,11 +125,7 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
       {post.thumbnailSrc ? (
         <Image src={post.thumbnailSrc} alt="" loading="lazy" decoding="async" fit="cover" radius="sm" className="pb-recent__thumb" />
       ) : (
-        post.covered && (
-          <span className="pb-cover pb-recent__thumb" data-size="thumb">
-            <CoverIcon aria-hidden="true" />
-          </span>
-        )
+        post.covered && <NsfwCoverMark className="pb-recent__thumb" />
       )}
     </div>
   );

@@ -72,7 +72,7 @@ function PermalinkThread({
 }) {
   const { t } = useTranslate();
   const { thread, rail } = data;
-  useRecordRecent(rail.withheld ? null : postId);
+  useRecordRecent(data.recent);
   const focus = thread.comments.find((comment) => comment.id === thread.focus?.id);
   const { actions } = thread;
   // The comment's slot props, as its row in the thread has them (thread-section.tsx): a tombstone's only for its moderators.

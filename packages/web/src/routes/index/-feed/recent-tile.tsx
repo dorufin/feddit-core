@@ -5,47 +5,32 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { postPath } from '../../../shell/paths.ts';
-import { clearRecent, pruneRecent, recentKey, subscribeRecent } from '../../../shell/recent-posts.ts';
-import { loadRecentPosts, type RecentPost } from './recent.ts';
+import { clearRecent, recentKey, subscribeRecent } from '../../../shell/recent-posts.ts';
+import { readRows, recentRows, subscribeRows } from './recent-rows.ts';
 
 // The feeds' Recent posts tile, loaded only once the browser holds a list (feed-page.tsx: RecentPostsTile). The
-// rail's copy and the info panel's are one tile: they share the rows read here (one request for both), and
-// Clear empties the list both draw.
+// rail's copy and the info panel's are one tile: they share the rows read once (recent-rows.ts), and Clear
+// empties the list both draw.
 
-type Answer = { viewer: string; asked: ReadonlySet<string>; posts: ReadonlyMap<string, RecentPost>; now: string };
-
-let answer: Answer | null = null;
-let asking: string | null = null;
-const listeners = new Set<() => void>();
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
+/** What can take focus (a Mux Button or Link is a native button or link). */
+const focusable = 'a[href], button:not([disabled])';
 
 /**
- * Reads `ids` for `viewer` fresh, once at a time for the same list. Only an answer prunes the list (the ids it
- * left out), and one that lands after the list was cleared, or for another viewer, prunes nothing it was not asked.
- * A failed or aborted read changes nothing.
+ * Clear removes the tile, its own button with it, so focus goes first to the last control before the tile in what
+ * holds it (the rail, or the info panel's popover or sheet, which stays usable and still gives focus back to its
+ * button): the feed tile's Browse communities.
  */
-async function read(viewer: string, ids: readonly string[]) {
-  const key = `${viewer}:${ids.join(',')}`;
-  if (asking === key) return;
-  asking = key;
-  try {
-    const { posts, now } = await loadRecentPosts({ data: { ids: [...ids] } });
-    if (asking !== key) return;
-    pruneRecent(
-      viewer,
-      ids,
-      posts.map(({ id }) => id),
-    );
-    answer = { viewer, asked: new Set(ids), posts: new Map(posts.map((post) => [post.id, post])), now };
-    for (const listener of listeners) listener();
-  } catch {
-    // Kept as it was; the next visit to a feed asks again.
-  } finally {
-    if (asking === key) asking = null;
-  }
+function clearFrom(button: HTMLElement) {
+  const tile = button.closest('section');
+  const holder = tile?.parentElement?.closest('[role="dialog"], aside');
+  const before =
+    tile && holder
+      ? [...holder.querySelectorAll<HTMLElement>(focusable)].filter(
+          (element) => tile.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING,
+        )
+      : [];
+  before.at(-1)?.focus();
+  clearRecent();
 }
 
 /**
@@ -61,18 +46,14 @@ export default function RecentPostsPanel({ viewer, reads }: { viewer: string; re
     () => '',
   );
   const ids = useMemo(() => (key ? key.split(',') : []), [key]);
-  const latest = useSyncExternalStore(
-    subscribe,
-    () => answer,
-    () => null,
-  );
+  const latest = useSyncExternalStore(subscribeRows, recentRows, () => null);
   const known = latest?.viewer === viewer ? latest : null;
 
   // Once per page, and again for a post opened since that the last answer was not asked about.
   const fresh = useRef(true);
   useEffect(() => {
     if (!reads || ids.length === 0) return;
-    if (fresh.current || ids.some((id) => !known?.asked.has(id))) void read(viewer, ids);
+    if (fresh.current || ids.some((id) => !known?.asked.has(id))) void readRows(viewer, ids);
     fresh.current = false;
   }, [reads, viewer, ids, known]);
 
@@ -85,7 +66,7 @@ export default function RecentPostsPanel({ viewer, reads }: { viewer: string; re
     <RailPanel
       title={t('feeds', 'recent.title')}
       action={
-        <Button variant="ghost" size="sm" onActivate={clearRecent}>
+        <Button variant="ghost" size="sm" onActivate={({ target }) => clearFrom(target)}>
           {t('feeds', 'recent.clear')}
         </Button>
       }

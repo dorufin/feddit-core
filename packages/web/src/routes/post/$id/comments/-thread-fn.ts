@@ -68,6 +68,8 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
     const withheld = page.view.deleted || (page.view.removed && !page.moderator);
     return {
       kind: 'thread' as const,
+      /** The post this page adds to the browser's Recent posts: its id as stored, or null when it is removed or deleted (for moderators too). */
+      recent: page.view.deleted || page.view.removed ? null : page.view.id,
       postTitle: page.view.title,
       communityHandle: page.view.community.handle,
       thread,

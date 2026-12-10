@@ -17,14 +17,16 @@ vi.mock('@tanstack/react-start', () => ({
     },
   }),
 }));
-vi.mock('../../../server/auth.ts', () => ({ pageSession: async () => null }));
+const session = vi.hoisted(() => ({ view: null as { actorId: string; siteRole: 'user' | 'admin' } | null }));
+vi.mock('../../../server/auth.ts', () => ({ pageSession: async () => (session.view ? { view: session.view } : null) }));
 vi.mock('../../../server/markdown.ts', () => ({
   createMarkdownRenderer: async () => ({ image: (url: string | null) => url && `/media/proxy?u=${url}` }),
 }));
-const asked = vi.hoisted(() => ({ ids: [] as readonly string[], views: [] as PostView[] }));
+const asked = vi.hoisted(() => ({ ids: [] as readonly string[], viewer: undefined as unknown, views: [] as PostView[] }));
 vi.mock('@feddit-core/core/feeds/read', () => ({
-  readPostsById: async (ids: readonly string[]) => {
+  readPostsById: async (ids: readonly string[], viewer: unknown) => {
     asked.ids = ids;
+    asked.viewer = viewer;
     return asked.views;
   },
 }));
@@ -107,4 +109,14 @@ test('each post as the tile draws it, in the order read; a sensitive post sends 
       'title',
     ].sort(),
   );
+});
+
+test('the read is for who asks: the signed-in person with their role, or no one when signed out', async () => {
+  asked.views = [];
+  session.view = { actorId: id(77), siteRole: 'admin' };
+  await handler({ data: { ids: [id(1)] } });
+  expect(asked.viewer).toEqual({ actorId: id(77), siteRole: 'admin' });
+  session.view = null;
+  await handler({ data: { ids: [id(1)] } });
+  expect(asked.viewer).toBeNull();
 });

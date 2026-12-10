@@ -89,12 +89,6 @@
     block-size: 3rem;
   }
 
-  /* A sensitive post's cover in the picture's place: the glyph alone at this size. */
-  .pb-recent__thumb.pb-cover[data-size='thumb'] {
-    aspect-ratio: auto;
-    padding: 0;
-  }
-
   /* Its hover box lines up with the rows'. */
   .pb-recent__more {
     align-self: flex-start;

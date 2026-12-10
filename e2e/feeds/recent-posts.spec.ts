@@ -128,7 +128,9 @@ test('a comment’s own page records its post too', async ({ page }) => {
   await expect(rows(rail(page))).toHaveText([new RegExp(title(0))]);
 });
 
-test('the info panel shows the same tile without asking again, and its Clear empties it there and in the rail', async ({ page }) => {
+test('the info panel shows the same tile without asking again, and its Clear empties it there and in the rail, keeping focus', async ({
+  page,
+}) => {
   await open(page, 0);
   await open(page, 2);
   await page.setViewportSize({ width: 1000, height: 800 });
@@ -139,13 +141,25 @@ test('the info panel shows the same tile without asking again, and its Clear emp
   const panel = page.getByRole('dialog', { name: 'About this feed', exact: true });
   await expect(rows(panel)).toHaveText([new RegExp(title(2)), new RegExp(title(0))]);
   expect(seen).toHaveLength(1);
-  await tileIn(panel).getByRole('button', { name: 'Clear' }).click();
+  await tileIn(panel).getByRole('button', { name: 'Clear' }).focus();
+  await page.keyboard.press('Enter');
   await expect(tileIn(panel)).toHaveCount(0);
   expect(await stored(page)).toBeNull();
+  // Focus stays in the panel, on the control before the tile, and Escape still gives it back to the info button.
+  await expect(panel.getByRole('link', { name: 'Browse communities' })).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'About this feed', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(rail(page).getByRole('heading', { name: 'All' })).toBeVisible();
   await expect(tileIn(rail(page))).toHaveCount(0);
+
+  // In the rail, Clear hands focus to the feed tile's Browse communities.
+  await open(page, 3);
+  await gotoHydrated(page, '/all');
+  await tileIn(rail(page)).getByRole('button', { name: 'Clear' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(tileIn(rail(page))).toHaveCount(0);
+  await expect(rail(page).getByRole('link', { name: 'Browse communities' })).toBeFocused();
 });
 
 test('signing out clears the list, and another account in the same browser never sees one', async ({ page }) => {
