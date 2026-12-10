@@ -660,17 +660,11 @@
     }
   }
 
-  /* In the info button's popover or sheet the rail's panels are the overlay's content, not boxes inside it. */
+  /* In the info button's popover or sheet the rail's panels are the same tiles as in the rail, the rail's gap apart. */
   .pb-rail-info__body {
     display: flex;
     flex-direction: column;
     gap: var(--muxui-semantic-layout-action-gap);
-  }
-
-  .pb-rail-info__body .pb-panel {
-    padding: 0;
-    border: 0;
-    background: none;
   }
 
   /* The popover is one width whatever it holds (a thread's three facts too), within Mux's 20rem. */
