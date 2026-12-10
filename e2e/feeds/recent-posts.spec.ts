@@ -12,7 +12,19 @@ test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1440, height: 900 } });
 
-type Seed = { password: string; people: [string, string]; suffix: string; community: string; posts: string[]; comment: string };
+type Seed = {
+  password: string;
+  people: [string, string];
+  suffix: string;
+  community: string;
+  posts: string[];
+  comment: string;
+  /** Two remote posts: one whose community's name and host fit the tile each but not together, one whose host is too long for it. */
+  far: [string, string];
+  handles: [string, string];
+  /** The first remote post's author, as long as its community. */
+  author: string;
+};
 
 const run = (...args: string[]) =>
   execFileSync('node', ['packages/core/src/testing/seed-recent.ts', ...args], {
@@ -193,6 +205,95 @@ test('a post removed since it was opened drops out of the tile and of the list',
   await expect(rows(rail(page))).toHaveText([new RegExp(title(6)), new RegExp(title(4))]);
   await expect.poll(async () => (await stored(page)) ?? '').not.toContain(seed.posts[5]!);
   expect(await stored(page)).toContain(seed.posts[4]!);
+});
+
+/** Where a tile row's meta line draws its parts: each part's line boxes, and whether it is cut. */
+const metaLayout = (row: ReturnType<Page['getByRole']>) =>
+  row.evaluate((item) => {
+    const meta = item.querySelector('.pb-recent__meta')!;
+    const box = meta.getBoundingClientRect();
+    const part = (selector: string) => {
+      const element = meta.querySelector(selector)!;
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)));
+      const rect = element.getBoundingClientRect();
+      return {
+        // The middle of its box, to the nearest 2px: the line's items are centred on it.
+        middle: Math.round((rect.top + rect.height / 2) / 2) * 2,
+        lines: lines.size,
+        cut: element.scrollWidth > element.clientWidth + 1,
+        inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+        text: element.textContent,
+      };
+    };
+    return {
+      avatar: part('.muxui-avatar'),
+      name: part('.pb-handle__name'),
+      host: part('.pb-handle__host'),
+      when: part('.pb-recent__when'),
+    };
+  });
+
+test('a long handle breaks at its @ in the tile, each part on one line, a host too long cut and still whole when read or hovered', async ({
+  page,
+}) => {
+  await open(page, 0);
+  for (const n of [0, 1] as const) {
+    await gotoHydrated(page, `/post/${seed.far[n]}`);
+    await expect.poll(async () => (await stored(page)) ?? '').toContain(seed.far[n]);
+  }
+  await gotoHydrated(page, '/all');
+  const row = (name: string) => rows(rail(page)).filter({ hasText: name });
+  const [fits, tooLong] = [`!${seed.handles[0]}`, `!${seed.handles[1]}`];
+
+  // A short handle keeps its age on its line.
+  const local = await metaLayout(row(title(0)));
+  expect(local.when.middle).toBe(local.name.middle);
+
+  // The name beside the avatar, the host and the age on the next line; neither part broken or cut.
+  const split = await metaLayout(row(`${seed.suffix} 8`));
+  expect(split.name.text + split.host.text).toBe(fits);
+  expect(split.name.middle).toBe(split.avatar.middle);
+  expect(split.host.middle).toBeGreaterThan(split.name.middle);
+  expect(split.when.middle).toBe(split.host.middle);
+  for (const part of [split.name, split.host]) expect(part).toMatchObject({ lines: 1, cut: false, inside: true });
+
+  // A host wider than the tile is cut inside it, its whole text kept, and the age stays on its line.
+  const cut = await metaLayout(row(`${seed.suffix} 9`));
+  expect(cut.name.text + cut.host.text).toBe(tooLong);
+  expect(cut.host).toMatchObject({ lines: 1, cut: true, inside: true });
+  expect(cut.when).toMatchObject({ middle: cut.host.middle, inside: true });
+
+  // The whole handle on a hover anywhere on the row, and read once, whole, in the link's description (the name and
+  // the host, inline blocks here, are read as two words).
+  const link = row(`${seed.suffix} 9`).getByRole('link');
+  await expect(link).toHaveAttribute('title', tooLong);
+  await expect(link).toHaveAccessibleName(title(8));
+  const [name, host] = [cut.name.text, cut.host.text].map((part) => part!.replaceAll('.', '\\.'));
+  await expect(link).toHaveAccessibleDescription(new RegExp(`^${name} ?${host} (?!.*${host})`));
+  await expectAccessible(page);
+});
+
+test('a long handle in a narrow feed row breaks at its @, the host whole on the next line', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await gotoHydrated(page, `/c/${seed.handles[0]}`);
+  const handle = page
+    .getByRole('main')
+    .locator('article', { has: page.locator(`a[href="/post/${seed.far[0]}"]`) })
+    .locator('.pb-post__by .pb-handle');
+  await expect(handle).toHaveText(`@${seed.author}`);
+  const drawn = await handle.evaluate((element) => {
+    const lines = (selector: string) => {
+      const range = document.createRange();
+      range.selectNodeContents(element.querySelector(selector)!);
+      return [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top));
+    };
+    const [name, host] = [lines('.pb-handle__name'), lines('.pb-handle__host')];
+    return { nameLines: new Set(name).size, hostLines: new Set(host).size, hostBelow: Math.min(...host) > Math.max(...name) };
+  });
+  expect(drawn).toEqual({ nameLines: 1, hostLines: 1, hostBelow: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
 });
 
 test.describe('without scripts', () => {

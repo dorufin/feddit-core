@@ -12,7 +12,7 @@
     border-block-start: 1px solid var(--muxui-semantic-border-faint);
   }
 
-  /* The meta line across the row, so a long handle keeps its age on its line; the picture beside the title and counts. */
+  /* The meta line across the row, the picture beside the title and counts. */
   .pb-recent__row {
     position: relative;
     display: grid;
@@ -39,25 +39,50 @@
     inset: 0;
   }
 
+  /* Inline, not a flexbox, so the handle stays one left-to-right run and a copy or the text read out has no break in
+     it. Its parts are inline blocks, so a handle too long for the line breaks at its @ and the age follows the host;
+     each item is centred on the line and spaces itself from the next. */
   .pb-recent__meta {
-    display: flex;
-    flex-wrap: wrap;
+    display: block;
     grid-column: 1 / -1;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-tight-gap);
     min-inline-size: 0;
+  }
+
+  .pb-recent__meta > *,
+  .pb-recent__community > *,
+  .pb-recent__community :is(.pb-handle__name, .pb-handle__host) {
+    vertical-align: middle;
+  }
+
+  .pb-recent__meta > :not(:last-child) {
+    margin-inline-end: var(--muxui-semantic-layout-tight-gap);
   }
 
   .pb-recent__community {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-dense-gap);
-    min-inline-size: 0;
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
-  .pb-recent__community .pb-handle {
-    min-inline-size: 0;
+  .pb-recent__community .pb-post__avatar {
+    margin-inline-end: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  /* Each part on one line, cut with an ellipsis when it is wider than the tile. Only here is a host ever cut: the
+     link's title attribute (recent-posts.tsx) shows the whole handle on a hover anywhere on the row, and the text read
+     out is whole. The name keeps room for the avatar, so it stays on the first line; the host keeps room for the age
+     (3.5em holds "· 11m" and its spacing), so the host gives way and not the age. */
+  .pb-recent__community :is(.pb-handle__name, .pb-handle__host) {
+    display: inline-block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pb-recent__community .pb-handle__name {
+    max-inline-size: calc(100% - 1.25rem - var(--muxui-semantic-layout-dense-gap) - var(--muxui-semantic-layout-tight-gap));
+  }
+
+  .pb-recent__community .pb-handle__host {
+    max-inline-size: calc(100% - 3.5em);
   }
 
   .pb-recent__when {

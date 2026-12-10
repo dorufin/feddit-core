@@ -87,6 +87,14 @@
     overflow-wrap: anywhere;
   }
 
+  /* A break opportunity before the @, so a handle too long for its line breaks there first and the host starts the
+     next line; only a part longer than a whole line still breaks inside itself. A zero-width space drawn by CSS:
+     the text, what a copy gives and what assistive technology reads (the empty alternative) stay the handle. */
+  .pb-handle__host::before {
+    content: '\200B';
+    content: '\200B' / '';
+  }
+
   .pb-handle__host {
     /* Muted, not secondary: secondary falls under 4.5:1 on the hover fill. */
     color: var(--muxui-semantic-content-muted);

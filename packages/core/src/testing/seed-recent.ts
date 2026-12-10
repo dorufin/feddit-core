@@ -7,12 +7,13 @@ import { writer } from '../db/write.ts';
 import { PASSWORD, seedAccount } from './seed-a.ts';
 import { seedPost } from './seed-az.ts';
 import { seedReply } from './seed-d.ts';
-import { seedActor } from './seed.ts';
+import { seedActor, seedInstance } from './seed.ts';
 
 // e2e/feeds/recent-posts.spec.ts's seed, on the lane database (DATABASE_URL from scripts/lane.sh), fresh names
 // every run. Test code only.
-//   node packages/core/src/testing/seed-recent.ts                      two people who can sign in, and seven posts
-//                                                                      in a local community, the first with a comment;
+//   node packages/core/src/testing/seed-recent.ts                      two people who can sign in, seven posts in a
+//                                                                      local community, the first with a comment, and
+//                                                                      two in remote communities with long handles;
 //                                                                      prints them as JSON
 //   node packages/core/src/testing/seed-recent.ts remove <id>          a moderator removes the post
 //   node packages/core/src/testing/seed-recent.ts score <id> <score>   the post's score moves on
@@ -61,6 +62,22 @@ if (import.meta.main) {
       }
       // A comment on the newest post, for its own page.
       const comment = await seedReply(instance, { id: ids[0]! }, null, author);
+      // Two remote posts for the tile's long handles: a name and a host that fit the tile each but not together, by
+      // an author as long; and a host too long for the tile. No hyphen in the first host, so it has no break of its own.
+      const blahaj = await seedInstance(`lemmy.blahaj${suffix}.zone`, false);
+      const longer = await seedInstance(`a-host-name-much-too-long-for-the-tile-${suffix}.example`, false);
+      const far = [
+        await seedPost(
+          blahaj,
+          await seedActor(blahaj, 'Group', `onehundredninetysix_${suffix}`),
+          await seedActor(blahaj, 'Person', `twohundredandthirteen_${suffix}`),
+          { title: `Recent ${suffix} 8`, publishedAt: new Date(Date.now() - 8_000) },
+        ),
+        await seedPost(longer, await seedActor(longer, 'Group', `weather_${suffix}`), author, {
+          title: `Recent ${suffix} 9`,
+          publishedAt: new Date(Date.now() - 9_000),
+        }),
+      ];
       console.log(
         JSON.stringify({
           password: PASSWORD,
@@ -69,6 +86,9 @@ if (import.meta.main) {
           community: community.name,
           posts: ids,
           comment: comment.id,
+          far: far.map((post) => post.id),
+          handles: [`onehundredninetysix_${suffix}@${blahaj.domain}`, `weather_${suffix}@${longer.domain}`],
+          author: `twohundredandthirteen_${suffix}@${blahaj.domain}`,
         }),
       );
     } else throw new Error('usage: node packages/core/src/testing/seed-recent.ts [remove <id> | score <id> <score>]');

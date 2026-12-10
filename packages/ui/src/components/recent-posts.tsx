@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Badge } from './badge.tsx';
 import { Button } from './button.tsx';
-import { BidiText, Handle } from './handle.tsx';
+import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { NsfwCoverMark } from './nsfw-cover.tsx';
@@ -49,7 +49,9 @@ const folded = 5;
  * whole row (recent-posts.css), so the link's name is the title it shows; its meta line and counts describe it.
  * The row: the community's avatar and handle, the age and the flags, as a feed row's meta line has them; the
  * title on at most two lines; the score and comments; and the post's picture at the end, or for a sensitive
- * post the cover's glyph (a feed row never blurs, and this row has no Show).
+ * post the cover's glyph (a feed row never blurs, and this row has no Show). A handle too wide for the tile is
+ * cut (recent-posts.css), so the link's `title` gives it whole on a hover anywhere on the row; read out, the
+ * handle comes once, whole, from the meta line its description points to (the description wins over `title`).
  */
 export function RecentPosts({
   posts,
@@ -111,7 +113,12 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
         {post.nsfl && <Badge kind="nsfl">{labels.nsfl}</Badge>}
       </Text>
       <Text variant="label" size="sm" className="pb-recent__title">
-        <Link href={post.href} className="pb-recent__link pb-link-quiet" aria-describedby={`${meta} ${counts}`}>
+        <Link
+          href={post.href}
+          className="pb-recent__link pb-link-quiet"
+          aria-describedby={`${meta} ${counts}`}
+          title={neutraliseBidi(`!${post.community}`)}
+        >
           <BidiText text={post.title} />
         </Link>
       </Text>
