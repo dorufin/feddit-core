@@ -67,6 +67,7 @@ export async function readSettingsChecked(q: Queryable = db()): Promise<{ values
     'site.brand': read('site.brand'),
     'site.width': read('site.width'),
     'site.banner': read('site.banner'),
+    'api.enabled': read('api.enabled'),
   };
   return { values, unreadable: unreadable.sort() };
 }

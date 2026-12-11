@@ -175,7 +175,7 @@ async function loadContext(q: Queryable, postId: Uuid, communityId: Uuid, rows: 
           .innerJoin(comments, eq(comments.id, votes.commentId))
           .where(and(eq(votes.voterId, viewer.actorId), eq(comments.postId, postId)))
       : [],
-    viewer && viewer.siteRole !== 'admin'
+    viewer && viewer.siteRole !== 'admin' && !viewer.asMember
       ? q
           .select({ moderatorId: communityModerators.moderatorId })
           .from(communityModerators)
@@ -190,7 +190,7 @@ async function loadContext(q: Queryable, postId: Uuid, communityId: Uuid, rows: 
     admins: new Set(admins.map(({ id }) => id)),
     moderators: new Set(moderators.map(({ moderatorId }) => moderatorId)),
     mine: new Map(mine.flatMap(({ commentId, value }) => (commentId ? [[commentId, value === 1 ? 1 : -1] as const] : []))),
-    moderator: viewer?.siteRole === 'admin' || viewerRole.length > 0,
+    moderator: !viewer?.asMember && (viewer?.siteRole === 'admin' || viewerRole.length > 0),
   };
 }
 

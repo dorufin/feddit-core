@@ -1,0 +1,117 @@
+import { isOfferedScope, offeredScopes } from '@feddit-core/schema/api/scopes';
+import { type } from 'arktype';
+import { expect, test } from 'vitest';
+import { apiOperations } from '../registry/api-operations.gen.ts';
+import { openApiDocument } from './openapi.ts';
+import { defineOperation } from './operation.ts';
+
+test('every registered operation exports each of its validators to JSON Schema', () => {
+  expect(apiOperations.length).toBeGreaterThan(0);
+  for (const operation of apiOperations) {
+    expect(() => operation.schemas(), `${operation.method} ${operation.path}`).not.toThrow();
+  }
+});
+
+test('a validator that cannot export (a morph) makes schemas() throw, so the check above has teeth', () => {
+  const morph = defineOperation({
+    method: 'GET',
+    path: '/morph',
+    scope: 'none',
+    summary: 'Morph.',
+    response: type('string').pipe((value) => value.length),
+    handle: async () => 1,
+  });
+  expect(() => morph.schemas()).toThrow();
+});
+
+test('a token is offered exactly the scopes some operation requires', () => {
+  const required = new Set(apiOperations.map((operation) => operation.scope).filter((scope) => scope !== 'any' && scope !== 'none'));
+  expect(
+    [...required].filter((scope) => !isOfferedScope(scope)),
+    'required by an operation but not offered',
+  ).toEqual([]);
+  expect(
+    offeredScopes.filter((scope) => !required.has(scope)),
+    'offered without an operation',
+  ).toEqual([]);
+});
+
+test('no two operations share a method and path', () => {
+  const keys = apiOperations.map((operation) => `${operation.method} ${operation.path}`);
+  expect(new Set(keys).size).toBe(keys.length);
+});
+
+test('the OpenAPI document lists every operation with its scope and the bearer scheme', () => {
+  const document = openApiDocument(apiOperations, { origin: 'https://feddit.test', version: '0.1.0' });
+  expect(document.openapi).toBe('3.1.0');
+  expect(document.servers).toEqual([{ url: 'https://feddit.test/api/v1' }]);
+  expect(document.components.securitySchemes.token).toMatchObject({ type: 'http', scheme: 'bearer' });
+  for (const operation of apiOperations) {
+    const entry = document.paths[operation.path]?.[operation.method.toLowerCase()];
+    expect(entry, operation.path).toMatchObject({ 'x-feddit-core-scope': operation.scope });
+  }
+  expect(document.paths['/site']?.get).toMatchObject({ security: [] });
+  expect(document.paths['/token']?.get).toMatchObject({ security: [{ token: [] }] });
+  expect(JSON.stringify(document)).not.toContain('"$schema"');
+});
+
+test('operation ids are unique; tags, success statuses and the shared error responses', () => {
+  const made = defineOperation({
+    method: 'POST',
+    path: '/posts/{id}/comments',
+    scope: 'comments:write',
+    status: 201,
+    summary: 'x',
+    params: type({ '+': 'reject', id: 'string' }),
+    response: type({ id: 'string' }),
+    handle: async () => ({ id: 'a' }),
+  });
+  const gone = defineOperation({
+    method: 'DELETE',
+    path: '/posts/{id}',
+    scope: 'posts:write',
+    status: 204,
+    summary: 'x',
+    params: type({ '+': 'reject', id: 'string' }),
+    handle: async () => {},
+  });
+  const operations = [...apiOperations, made, gone];
+  const document = openApiDocument(operations, { origin: 'https://feddit.test', version: '0.1.0' });
+  const entries = operations.map(
+    (operation) => document.paths[operation.path]?.[operation.method.toLowerCase()] as Record<string, unknown>,
+  );
+  const ids = entries.map((entry) => entry.operationId);
+  expect(new Set(ids).size).toBe(ids.length);
+
+  expect(document.paths['/openapi.json']?.get).toMatchObject({ tags: ['openapi'] });
+  const create = document.paths['/posts/{id}/comments']?.post as { tags: string[]; responses: Record<string, unknown> };
+  expect(create.tags).toEqual(['posts']);
+  expect(Object.keys(create.responses).sort()).toEqual(['201', '401', '403', '404', '408', '422', '429', '503', 'default']);
+  expect(create.responses['404']).toEqual({ $ref: '#/components/responses/404' });
+  expect((document.paths['/posts/{id}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
+    description: 'No Content',
+  });
+  const site = Object.keys((document.paths['/site']?.get as { responses: object }).responses);
+  expect(site).not.toContain('401');
+  expect(site).not.toContain('408');
+  expect(Object.keys(document.components.responses).sort()).toEqual(['401', '403', '404', '408', '422', '429', '503']);
+});
+
+test('a body is required only when one of its fields is', () => {
+  const body = (fields: Record<string, string>) =>
+    defineOperation({ method: 'POST', path: '/x', scope: 'any', status: 204, summary: 'x', body: type(fields), handle: async () => {} });
+  const required = (operation: ReturnType<typeof body>) =>
+    (
+      openApiDocument([operation], { origin: 'https://feddit.test', version: '0.1.0' }).paths['/x']?.post as {
+        requestBody: { required: boolean };
+      }
+    ).requestBody.required;
+  expect(required(body({ name: 'string' }))).toBe(true);
+  expect(required(body({ 'reason?': 'string' }))).toBe(false);
+});
+
+test('an operation without a scope does not compile', () => {
+  // @ts-expect-error: scope is required
+  const unscoped = defineOperation({ method: 'GET', path: '/x', summary: 'x', response: type({}), handle: async () => ({}) });
+  expect(unscoped.scope).toBeUndefined();
+});

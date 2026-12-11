@@ -18,18 +18,19 @@ const owners = () => Object.fromEntries([...sessions].sort());
 const core = vi.hoisted(() => ({
   revokeSession: vi.fn(),
   revokeOtherSessions: vi.fn(),
-  disableTwoFactor: vi.fn(),
+  turnOffTwoFactor: vi.fn(),
   changePasswordAs: vi.fn(),
   startTotpSetup: vi.fn(),
   confirmTotpSetup: vi.fn(),
 }));
 vi.mock('@feddit-core/core/identity/session', () => ({ revokeSession: core.revokeSession, deviceSessions: async () => [] }));
 vi.mock('@feddit-core/core/identity/auth', () => ({
-  auth: async () => ({ api: { disableTwoFactor: core.disableTwoFactor, revokeOtherSessions: core.revokeOtherSessions } }),
+  auth: async () => ({ api: { revokeOtherSessions: core.revokeOtherSessions } }),
   authErrorCode: (error: unknown) => (error instanceof Error && error.message.startsWith('auth:') ? error.message.slice(5) : undefined),
 }));
 vi.mock('@feddit-core/core/identity/two-factor', () => ({
   changePasswordAs: core.changePasswordAs,
+  turnOffTwoFactor: core.turnOffTwoFactor,
   startTotpSetup: core.startTotpSetup,
   confirmTotpSetup: core.confirmTotpSetup,
   pendingTotp: async () => null,
@@ -73,7 +74,7 @@ beforeEach(() => {
   core.revokeOtherSessions.mockReset().mockImplementation(async () => {
     for (const [id, owner] of sessions) if (owner === mine.userId && id !== current) sessions.delete(id);
   });
-  core.disableTwoFactor.mockReset().mockResolvedValue({ headers: new Headers() });
+  core.turnOffTwoFactor.mockReset().mockResolvedValue([]);
   core.changePasswordAs.mockReset().mockResolvedValue([]);
   core.startTotpSetup.mockReset().mockResolvedValue(undefined);
   core.confirmTotpSetup.mockReset().mockResolvedValue([]);
@@ -106,7 +107,7 @@ test('the body’s intent wins over the address’s', async () => {
   // Two-factor off in the address, revoke in the body: only the session ends.
   await post({ intent: 'totp-off', password: 'x' }, { intent: 'revoke', session: laptop });
   expect(calls()).toEqual({ changePasswordAs: 1, revokeSession: 1 });
-  expect(core.disableTwoFactor).not.toHaveBeenCalled();
+  expect(core.turnOffTwoFactor).not.toHaveBeenCalled();
   expect(owners()).toEqual({ [current]: mine.userId, [phone]: mine.userId, [stranger]: theirs.userId });
 });
 
@@ -190,7 +191,7 @@ test('the redirect stays on the security page whatever the address says', async 
     '/settings/security?error=form.invalid',
   ]);
   // A refusal from better-auth comes back to the page too, naming the form it belongs to.
-  core.disableTwoFactor.mockRejectedValueOnce(new Error('auth:INVALID_PASSWORD'));
+  core.turnOffTwoFactor.mockRejectedValueOnce(new Error('auth:INVALID_PASSWORD'));
   expect(where(await post(hostile, { intent: 'totp-off', password: 'wrong' }))).toEqual([
     303,
     '/settings/security?error=password.wrong&form=totp-off',

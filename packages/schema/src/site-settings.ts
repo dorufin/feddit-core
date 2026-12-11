@@ -54,6 +54,8 @@ const definitions = {
   'site.width': { schema: SiteWidth, default: 'default' as const },
   /** The site banner (banner.ts); off until an admin publishes one. */
   'site.banner': { schema: SiteBanner, default: defaultBanner },
+  /** The token-authenticated JSON API (/api/v1): off until an admin turns it on, so deploying it exposes nothing. */
+  'api.enabled': { schema: type('boolean'), default: false },
 };
 
 /** One key: the schema a stored value must pass, and the value when no row exists. */
@@ -70,4 +72,5 @@ export const killSwitches = [
   'uploads.enabled',
   'posting.enabled',
   'delivery.enabled',
+  'api.enabled',
 ] as const satisfies readonly SiteSettingKey[];

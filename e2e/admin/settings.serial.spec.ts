@@ -83,6 +83,7 @@ test('every kill switch is a row with its state, what pausing does and one butto
     ['remote_media.enabled', 'Remote media'],
     ['inbox.enabled', 'Inbox'],
     ['delivery.enabled', 'Sending and fetching'],
+    ['api.enabled', 'API'],
   ] as const) {
     const row = page.locator(`[data-switch="${key}"]`);
     await expect(row.getByText(label, { exact: true })).toBeVisible();
@@ -148,7 +149,10 @@ const switchKeys = [
   'remote_media.enabled',
   'inbox.enabled',
   'delivery.enabled',
+  'api.enabled',
 ];
+/** The switches that start off: uploads until scanning is live, the API until an admin turns it on. */
+const offByDefault = new Set(['uploads.enabled', 'api.enabled']);
 /** Each switch row's badge and button, in page order. */
 const switchStates = (on: Page) =>
   on.locator('[data-switch]').evaluateAll((rows) => rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim() ?? ''));
@@ -174,9 +178,7 @@ test('a refused switch post changes nothing, and every row keeps showing its sto
     await page.waitForURL(/error=/);
     await expect(page.getByRole('alert').filter({ hasText: 'Nothing was saved.' })).toBeVisible();
     expect(await switchStates(page)).toEqual(before);
-    await expect(
-      page.locator(`[data-switch="${key}"]`).getByText(key === 'uploads.enabled' ? 'Paused' : 'On', { exact: true }),
-    ).toBeVisible();
+    await expect(page.locator(`[data-switch="${key}"]`).getByText(offByDefault.has(key) ? 'Paused' : 'On', { exact: true })).toBeVisible();
   }
 });
 

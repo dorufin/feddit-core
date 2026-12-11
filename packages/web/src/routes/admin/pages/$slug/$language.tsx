@@ -55,8 +55,20 @@ const loadEditor = createServerFn({ method: 'GET' })
       setResponseStatus(403);
       return { access } as const;
     }
-    const [draft, rows, unresolved] = await Promise.all([readDraft(slug, language), listPages(), unresolvedTokens(slug, language)]);
-    const row = rows.find((candidate) => candidate.slug === slug && candidate.language === language);
+    const principal = principalOf(session.view);
+    const [read, listed, checked] = await Promise.all([
+      readDraft(principal, slug, language),
+      listPages(principal),
+      unresolvedTokens(principal, slug, language),
+    ]);
+    // Core checks admin standing again; a refusal here (two-factor turned off since) is the same denial.
+    if (!read.ok || !listed.ok || !checked.ok) {
+      setResponseStatus(403);
+      return { access: 'not-admin' } as const;
+    }
+    const { draft } = read;
+    const { unresolved } = checked;
+    const row = listed.pages.find((candidate) => candidate.slug === slug && candidate.language === language);
     return {
       access,
       slug,

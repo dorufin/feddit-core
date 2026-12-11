@@ -163,6 +163,10 @@ describe('the post view', () => {
         body: { kind: 'markdown', source: `${secret} body` },
         moderator: true,
       });
+      // Read as a member, the same people get what a member who moderates nothing gets.
+      const asMember = await readPost(plain.id, viewer && { ...viewer, asMember: true });
+      expect(asMember).toMatchObject({ view: { removed: true, title: '' }, body: null, moderator: false });
+      expect(JSON.stringify(asMember)).not.toContain(secret);
     }
   });
 

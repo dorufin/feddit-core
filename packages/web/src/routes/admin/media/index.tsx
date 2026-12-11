@@ -70,7 +70,13 @@ const loadMedia = createServerFn({ method: 'GET' }).handler(async () => {
     setResponseStatus(403);
     return { access } as const;
   }
-  const [overview, flash] = await Promise.all([mediaOverview(), takeFlash(session.sessionId, NOTICE)]);
+  const overview = await mediaOverview(principalOf(session.view));
+  // Core checks admin standing again; a refusal here (two-factor turned off since) is the same denial.
+  if (!overview.ok) {
+    setResponseStatus(403);
+    return { access: 'not-admin' } as const;
+  }
+  const flash = await takeFlash(session.sessionId, NOTICE);
   const parsed = flash ? Notice(JSON.parse(flash)) : null;
   const notice = parsed instanceof type.errors ? null : parsed;
   return { access, overview, notice } as const;

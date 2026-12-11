@@ -21,7 +21,8 @@ export type Scope =
   | 'comment'
   | 'resolve'
   | 'report'
-  | 'community-create';
+  | 'community-create'
+  | 'api-token';
 
 const minutes = (count: number) => count * 60;
 
@@ -50,6 +51,8 @@ export const budgets: Record<Scope, { ip?: Budget; id?: Budget }> = {
    * or not, counted before the policy and the signing key (communities/create.ts); never refunded.
    */
   'community-create': { id: { max: 10, seconds: minutes(60) } },
+  /** Making an API token, per account, refused or not, counted by the settings form before createToken; never refunded. */
+  'api-token': { id: { max: 10, seconds: minutes(60) } },
 };
 
 /** An address as its key: IPv4 as is (also when mapped into IPv6), IPv6 by its /64, one subscriber's block. */

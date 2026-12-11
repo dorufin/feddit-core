@@ -43,7 +43,13 @@ const loadPages = createServerFn({ method: 'GET' }).handler(async () => {
     setResponseStatus(403);
     return { access } as const;
   }
-  const rows = await listPages();
+  const listed = await listPages(principalOf(session.view));
+  // Core checks admin standing again; a refusal here (two-factor turned off since) is the same denial.
+  if (!listed.ok) {
+    setResponseStatus(403);
+    return { access: 'not-admin' } as const;
+  }
+  const rows = listed.pages;
   // The shipped texts are English: the button is for a slug that has none yet.
   const canSeed = shippedPages.some(({ slug }) =>
     rows.some((row) => row.slug === slug && row.language === 'en' && row.status === 'missing'),

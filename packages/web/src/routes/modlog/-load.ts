@@ -1,13 +1,13 @@
-import { findActorByHandle, moderatedCommunities } from '@feddit-core/core/bans/read';
+import { findActorByHandle } from '@feddit-core/core/bans/read';
 import { describeTargets, labelActors, type ActorLabel, type ModlogLine, type ModlogTarget } from '@feddit-core/core/modlog/describe';
-import type { ModlogViewer } from '@feddit-core/core/modlog/filters';
 import { actionGroups, isActionGroup, type ActionGroup } from '@feddit-core/core/modlog/groups';
 import { modlogFacets, readModlogPage, type ModlogFacets } from '@feddit-core/core/modlog/page';
+import { isStaff, modlogViewer } from '@feddit-core/core/modlog/viewer';
 import { Uuid } from '@feddit-core/schema/ids';
 import type { ModlogFilter } from '@feddit-core/schema/modlog';
 import { createServerFn } from '@tanstack/react-start';
 import { type } from 'arktype';
-import { pageSession } from '../../server/auth.ts';
+import { pageSession, principalOf } from '../../server/auth.ts';
 import { requestNsfw } from '../c/-gate.ts';
 import { input } from '../../server/input.ts';
 
@@ -84,9 +84,7 @@ export const loadModlog = createServerFn({ method: 'GET' })
   .validator(input(ModlogSearch))
   .handler(async ({ data }): Promise<ModlogData> => {
     const session = await pageSession();
-    const admin = session?.view.siteRole === 'admin';
-    const moderates = session ? (await moderatedCommunities(session.view.actorId)).map((community) => community.id) : [];
-    const viewer: ModlogViewer | null = session ? { admin, moderates, actorId: session.view.actorId } : null;
+    const viewer = session ? await modlogViewer(principalOf(session.view)) : null;
     const community = data.community ? await findActorByHandle(data.community, 'Group') : null;
     const group = data.action && isActionGroup(data.action) ? data.action : null;
     const filter: ModlogFilter = {
@@ -118,7 +116,7 @@ export const loadModlog = createServerFn({ method: 'GET' })
         cursor: Boolean(data.cursor),
         entry: Boolean(data.entry),
       },
-      staff: admin || moderates.length > 0,
+      staff: isStaff(viewer),
       signedIn: session !== null,
     };
   });

@@ -142,11 +142,12 @@ export const policies = {
   },
 
   /**
-   * The owner or a site admin appoints a moderator or an owner, changes a role, or removes the
-   * actor from the moderators (role null) in a local community. The target is a live Person
-   * other than yourself (target.protected: an owner is never left without one, since the last
-   * owner cannot remove themselves), not banned from the community when appointed, and the
-   * role must differ from the one held (community.role_unchanged).
+   * The owner or a site admin appoints a moderator, or removes one from the moderators (role
+   * null), in a local community. The target is a live Person other than yourself
+   * (target.protected), not banned from the community when appointed, and the role must differ
+   * from the one held (community.role_unchanged). Owners stay as they are: making someone an
+   * owner, or changing or removing an owner's role, is refused
+   * (community.owner_change_unavailable) until the website has a page for it.
    */
   'community.set_moderator': async (request: PolicyRequest<{ communityId: Uuid; actorId: Uuid; role: Role | null }>) => {
     const { principal, subject, db, lock } = request;
@@ -168,6 +169,7 @@ export const policies = {
     if (target?.kind !== 'Person' && target?.kind !== 'Application') return deny('target.not_found');
     if (target.kind === 'Application' || subject.actorId === principal.actorId) return deny('target.protected');
     if (target.deletedAt) return deny('target.deleted');
+    if (subject.role === 'owner') return deny('community.owner_change_unavailable');
     if (subject.role !== null && (await isBanned(request, community.id, subject.actorId))) return deny('target.banned');
 
     // The write body changes this row, so it is read FOR NO KEY UPDATE; an expired row holds no role.
@@ -179,6 +181,7 @@ export const policies = {
       lock,
     );
     const current = held && (!held.expiresAt || held.expiresAt.getTime() > Date.now()) ? held.role : null;
+    if (current === 'owner') return deny('community.owner_change_unavailable');
     if (current === subject.role) return deny('community.role_unchanged');
     return authority;
   },

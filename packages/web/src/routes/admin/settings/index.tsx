@@ -51,7 +51,14 @@ const loadSettings = createServerFn({ method: 'GET' }).handler(async () => {
     setResponseStatus(403);
     return { access } as const;
   }
-  return { access, ...(await settingsOverview()) } as const;
+  const overview = await settingsOverview(principalOf(session.view));
+  // Core checks admin standing again; a refusal here (two-factor turned off since) is the same denial.
+  if (!overview.ok) {
+    setResponseStatus(403);
+    return { access: 'not-admin' } as const;
+  }
+  const { values, unreadable, accounts, host } = overview;
+  return { access, values, unreadable, accounts, host } as const;
 });
 
 export const Route = createFileRoute('/admin/settings/')({

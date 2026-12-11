@@ -7,7 +7,9 @@ import { actors } from '../db/tables/actors.ts';
 import { follows } from '../db/tables/follows.ts';
 import { posts } from '../db/tables/content.ts';
 import { communityModerators } from '../db/tables/moderation.ts';
+import type { NsfwChoice } from '../communities/gate.ts';
 import { communityRemovals } from '../moderation/tables.ts';
+import { shownByChoice } from '../posts/feed-predicate.ts';
 import { postViews, type PostRow, type Viewer } from '../posts/read.ts';
 import { feedPredicates } from '../registry/feed-predicates.gen.ts';
 import { decodeCursor, encodeCursor, periodMs, type Cursor } from './cursor.ts';
@@ -33,6 +35,12 @@ export type FeedRequest = {
   limit?: number;
   /** One community's posts (its page) or one author's (a profile), on top of the feed's own conditions; use with feed 'all'. */
   scope?: FeedScope;
+  /**
+   * A Hide NSFW choice the list narrows by. Absent (the website), a feed lists every post the
+   * viewer's declaration allows, each under its own cover; the API passes its caller's choice,
+   * so every post it lists can be opened with the same choice.
+   */
+  nsfw?: NsfwChoice;
 };
 
 export type FeedScope = { communityId: Uuid } | { authorId: Uuid };
@@ -160,7 +168,16 @@ type Reading = {
   scope?: FeedScope | undefined;
   /** Subscribed only: followedCommunities(viewer). */
   followed?: readonly Uuid[] | undefined;
+  nsfw?: NsfwChoice | undefined;
 };
+
+/** `visible` for one key query, narrowed by the request's Hide NSFW choice when it gave one. */
+function listed({ feed, viewer, asOf, scope, followed, nsfw }: Reading): SQL[] {
+  const conditions = visible(feed, viewer, asOf, scope, followed);
+  const chosen = nsfw && shownByChoice(nsfw);
+  if (chosen) conditions.push(chosen);
+  return conditions;
+}
 
 const keyColumns = (rank: SQL | null) => ({
   id: posts.id,
@@ -170,8 +187,9 @@ const keyColumns = (rank: SQL | null) => ({
 });
 
 /** New and Old: by date, then id. */
-function byDate({ q, feed, viewer, asOf, cursor, scope, followed }: Reading, direction: 'new' | 'old', want: number) {
-  const conditions = visible(feed, viewer, asOf, scope, followed);
+function byDate(reading: Reading, direction: 'new' | 'old', want: number) {
+  const { q, cursor } = reading;
+  const conditions = listed(reading);
   if (cursor) conditions.push(beyond(direction === 'new' ? 'before' : 'after', cursor.pub, cursor.id));
   return q
     .select(keyColumns(null))
@@ -182,8 +200,9 @@ function byDate({ q, feed, viewer, asOf, cursor, scope, followed }: Reading, dir
 }
 
 /** Top: by score, then id, inside the period before `asOf`. */
-function byScore({ q, feed, viewer, period, asOf, cursor, scope, followed }: Reading, want: number) {
-  const conditions = visible(feed, viewer, asOf, scope, followed);
+function byScore(reading: Reading, want: number) {
+  const { q, period, asOf, cursor } = reading;
+  const conditions = listed(reading);
   if (period !== 'all') conditions.push(sql`${posts.publishedAt} > ${msToInstant(asOf - periodMs[period])}`);
   if (cursor && cursor.score !== undefined)
     conditions.push(sql`${score} <= ${cursor.score} and (${score}, ${posts.id}) < (${cursor.score}, ${cursor.id}::uuid)`);
@@ -196,8 +215,9 @@ function byScore({ q, feed, viewer, period, asOf, cursor, scope, followed }: Rea
 }
 
 /** Hot, first phase: the posts of the last week by rank, then date, then id. */
-function byRank({ q, feed, viewer, asOf, cursor, scope, followed }: Reading, want: number) {
-  const conditions = visible(feed, viewer, asOf, scope, followed);
+function byRank(reading: Reading, want: number) {
+  const { q, asOf, cursor } = reading;
+  const conditions = listed(reading);
   conditions.push(sql`${posts.publishedAt} > ${msToInstant(asOf - hotWindowMs)}`);
   const rank = hotRank(asOf);
   if (cursor && typeof cursor.rank === 'number')
@@ -213,8 +233,9 @@ function byRank({ q, feed, viewer, asOf, cursor, scope, followed }: Reading, wan
 }
 
 /** Hot, second phase: posts older than the window have no rank, so they follow newest first. */
-function afterWindow({ q, feed, viewer, asOf, cursor, scope, followed }: Reading, want: number) {
-  const conditions = visible(feed, viewer, asOf, scope, followed);
+function afterWindow(reading: Reading, want: number) {
+  const { q, asOf, cursor } = reading;
+  const conditions = listed(reading);
   conditions.push(lte(posts.publishedAt, msToInstant(asOf - hotWindowMs)));
   if (cursor && cursor.rank === null) conditions.push(beyond('before', cursor.pub, cursor.id));
   return q
@@ -280,7 +301,7 @@ export async function readFeed(request: FeedRequest, viewer: Viewer, q: Queryabl
 
   const asOf = cursor?.asOf ?? Date.now();
   const keys = await readKeys(
-    { q, feed: request.feed, sort: request.sort, period, viewer, asOf, cursor, scope: request.scope, followed },
+    { q, feed: request.feed, sort: request.sort, period, viewer, asOf, cursor, scope: request.scope, followed, nsfw: request.nsfw },
     limit + 1,
   );
   const page = keys.slice(0, limit);

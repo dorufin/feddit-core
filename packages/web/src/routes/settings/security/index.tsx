@@ -1,8 +1,16 @@
+import { listTokens } from '@feddit-core/core/identity/api-tokens';
 import { auth, authErrorCode } from '@feddit-core/core/identity/auth';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { deviceSessions, revokeSession } from '@feddit-core/core/identity/session';
 import { attempt } from '@feddit-core/core/identity/throttle';
-import { changePasswordAs, confirmTotpSetup, pendingTotp, startTotpSetup, takeRecoveryCodes } from '@feddit-core/core/identity/two-factor';
+import {
+  changePasswordAs,
+  confirmTotpSetup,
+  pendingTotp,
+  startTotpSetup,
+  takeRecoveryCodes,
+  turnOffTwoFactor,
+} from '@feddit-core/core/identity/two-factor';
 import type { DeviceSession } from '@feddit-core/schema/session';
 import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
@@ -50,6 +58,8 @@ const loadSecurity = createServerFn({ method: 'GET' }).handler(async () => {
     // Consumed here: the codes show on the first view after confirming, and never again.
     recoveryCodes: twoFactorEnabled ? await takeRecoveryCodes(userId, session.sessionId) : null,
     sessions: await deviceSessions(userId, session.sessionId),
+    // A password change revokes every API token (identity/two-factor.ts); the form says so when there are live ones.
+    liveTokens: (await listTokens(userId)).some((token) => token.revokedAt === null && token.expiresAt.getTime() > Date.now()),
   };
 });
 
@@ -99,7 +109,7 @@ export const Route = createFileRoute('/settings/security/')({
         try {
           switch (body.intent) {
             case 'password': {
-              // Other sessions end; this one gets a fresh cookie (and keeps its two-factor mark).
+              // Other sessions end and every API token is revoked; this one gets a fresh cookie (and keeps its two-factor mark).
               const cookies = await changePasswordAs(session.sessionId, headers, { current: body.current, next: body.next });
               await counted?.refund();
               return reply({ redirect: `${page}?saved=password`, cookies });
@@ -114,9 +124,10 @@ export const Route = createFileRoute('/settings/security/')({
               return reply({ redirect: page, cookies: cookies ?? [] });
             }
             case 'totp-off': {
-              const result = await api.disableTwoFactor({ body: { password: body.password }, headers, returnHeaders: true });
+              // Also revokes the API tokens made in a session that passed two-factor.
+              const cookies = await turnOffTwoFactor(session.view.userId, headers, body.password);
               await counted?.refund();
-              return reply({ redirect: page, cookies: result.headers.getSetCookie() });
+              return reply({ redirect: page, cookies });
             }
             case 'revoke':
               await revokeSession(session.view.userId, body.session);
@@ -154,6 +165,11 @@ function Security() {
             autoComplete="new-password"
             hint={t('settings', 'security.newHint')}
           />
+          {data.liveTokens && (
+            <Text as="p" size="sm" color="muted">
+              {t('tokens', 'security.password')}
+            </Text>
+          )}
           <Button type="submit" variant="primary" name="intent" value="password">
             {t('settings', 'security.change')}
           </Button>

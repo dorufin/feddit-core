@@ -1,6 +1,10 @@
 import { createOTP } from '@better-auth/utils/otp';
 import type { Uuid } from '@feddit-core/schema/ids';
-import { auth } from './auth.ts';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/read.ts';
+import { authSession } from '../db/tables/auth.ts';
+import { revokeAllTokens, revokeElevatedTokens } from './api-tokens.ts';
+import { auth, type Auth } from './auth.ts';
 import { sessionPassedTwoFactor } from './second-factor.ts';
 import { markSession, sessionIdOf } from './session-two-factor.ts';
 import { ownedSetup, recordSetupOwner, revealKey } from './totp-setup.ts';
@@ -50,6 +54,9 @@ export async function pendingTotp(userId: Uuid, sessionId: Uuid, email: string):
 export async function confirmTotpSetup(userId: Uuid, sessionId: Uuid, headers: Headers, code: string): Promise<string[] | null> {
   const instance = await auth();
   if (!(await ownedSetup(await instance.$context, userId, sessionId))) return null;
+  // Turning two-factor off revokes these (turnOffTwoFactor); should that step have stopped between its two
+  // writes, any left over are revoked here, before two-factor is on again.
+  await revokeElevatedTokens(userId);
   const { headers: answer } = await instance.api.verifyTOTP({ body: { code }, headers, returnHeaders: true });
   return answer.getSetCookie();
 }
@@ -65,20 +72,68 @@ export async function takeRecoveryCodes(userId: Uuid, sessionId: Uuid): Promise<
 }
 
 /**
- * better-auth's password change, ending every other session. The session it hands back keeps
- * this one's two-factor mark (session-two-factor.ts; the old mark goes with the old session).
- * Returns better-auth's Set-Cookie values; throws its APIError for a wrong or unacceptable password.
+ * Turns two-factor off (better-auth's disableTwoFactor, which checks the password), then revokes every
+ * API token the account made in a session that passed two-factor: a token keeps no admin power through
+ * two-factor going off and on again. Returns better-auth's Set-Cookie values; throws its APIError for a
+ * wrong password, and then revokes nothing.
+ */
+export async function turnOffTwoFactor(userId: Uuid, headers: Headers, password: string): Promise<string[]> {
+  const { headers: answer } = await (await auth()).api.disableTwoFactor({ body: { password }, headers, returnHeaders: true });
+  await revokeElevatedTokens(userId);
+  return answer.getSetCookie();
+}
+
+/** Whether better-auth will take `password` as a new one (its length bounds, auth.ts). */
+const acceptable = (context: Awaited<Auth['$context']>, password: string) =>
+  password.length >= context.password.config.minPasswordLength && password.length <= context.password.config.maxPasswordLength;
+
+/**
+ * better-auth's password change, ending every other session and revoking every API token of the
+ * account. better-auth's writes and the revoke cannot share a transaction, so the revoke goes first,
+ * once the current password and the new one are known good: a change that then fails leaves the
+ * tokens revoked, and a mistyped password revokes nothing. It runs again once the change is made
+ * and the old sessions are gone, so no token made in between survives. The session it hands back keeps this
+ * one's two-factor mark (session-two-factor.ts; the old mark goes with the old session). Returns
+ * better-auth's Set-Cookie values; throws its APIError for a wrong or unacceptable password.
  */
 export async function changePasswordAs(sessionId: Uuid, headers: Headers, passwords: { current: string; next: string }): Promise<string[]> {
   const passed = await sessionPassedTwoFactor(sessionId);
-  const { headers: answer, response } = await (
-    await auth()
-  ).api.changePassword({
+  const instance = await auth();
+  const context = await instance.$context;
+  const [session] = await db().select({ userId: authSession.userId }).from(authSession).where(eq(authSession.id, sessionId));
+  const account = session ? await context.internalAdapter.findCredentialAccount(session.userId) : null;
+  if (
+    session &&
+    account?.password &&
+    acceptable(context, passwords.next) &&
+    (await context.password.verify({ hash: account.password, password: passwords.current }))
+  )
+    await revokeAllTokens(session.userId);
+  const { headers: answer, response } = await instance.api.changePassword({
     body: { currentPassword: passwords.current, newPassword: passwords.next, revokeOtherSessions: true },
     headers,
     returnHeaders: true,
   });
+  if (session) await revokeAllTokens(session.userId);
   const replacement = response.token ? await sessionIdOf(response.token) : null;
   if (passed && replacement) await markSession(replacement);
   return answer.getSetCookie();
+}
+
+/**
+ * better-auth's password reset by the mailed link's token, which ends every session (auth.ts) and
+ * revokes every API token of the account. As in changePasswordAs the revoke goes first, once the
+ * token and the new password are known good, so a reset that then fails leaves the tokens revoked,
+ * and again once the reset is made and the sessions are gone.
+ * Throws better-auth's APIError for an unknown or expired token or an unacceptable password.
+ */
+export async function resetPasswordWithToken(token: string, password: string): Promise<void> {
+  const instance = await auth();
+  const context = await instance.$context;
+  // better-auth's own identifier for a reset token (its resetPassword reads the same row).
+  const pending = await context.internalAdapter.findVerificationValue(`reset-password:${token}`);
+  if (pending && pending.expiresAt > new Date() && acceptable(context, password)) await revokeAllTokens(pending.value);
+  await instance.api.resetPassword({ body: { token, newPassword: password } });
+  // The row is gone now; the reset succeeding shows it was this token's.
+  if (pending) await revokeAllTokens(pending.value);
 }

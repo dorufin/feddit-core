@@ -129,6 +129,12 @@ describe('readThread', () => {
       for (const who of [null, viewer(w.people.reader), viewer(w.people.author)]) expect(await reason(who)).toBeNull();
       expect((await readThread(post.id, viewer(w.people.moderator)))?.moderator).toBe(true);
       expect((await readThread(post.id, viewer(w.people.reader)))?.moderator).toBe(false);
+      // Read as a member, staff get neither the reason nor the moderator flag.
+      for (const who of [viewer(w.people.moderator), viewer(w.people.admin, 'admin')]) {
+        const thread = await readThread(post.id, { ...who, asMember: true });
+        expect(thread?.moderator).toBe(false);
+        expect(entry(thread, removed.id)?.removal).toBeNull();
+      }
     });
   });
 

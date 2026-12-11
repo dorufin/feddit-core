@@ -23,8 +23,8 @@ export const Body = type({
 });
 export type Body = typeof Body.infer;
 
-/** Codes only the web layer raises. */
-export type ActError = RefusalReason | 'form.invalid' | 'reason.required';
+/** Core's refusals (reason.required among them) and the form's own. */
+export type ActError = RefusalReason | 'form.invalid';
 
 export type Outcome = { ok: true } | { ok: false; reason: ActError };
 
@@ -51,8 +51,6 @@ export function readReason(raw: string | undefined): string | null | undefined {
   if (reason.length > 10_000) return undefined;
   return reason === '' ? null : reason;
 }
-
-export const needsReason = (intent: Body['intent']) => intent === 'remove' || intent === 'ban' || intent === 'site_ban';
 
 /** The page to go back to, with the form's error (or none) in its query: modFor names the panel to open again. */
 export function backTo(back: string, outcome: Outcome, panel: string): string {
