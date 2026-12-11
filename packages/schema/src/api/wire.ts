@@ -15,6 +15,20 @@ export const SiteRole = type("'user' | 'admin'");
 
 export const Scopes = ApiScope.array();
 
+/** Page sizes of a list operation. */
+export const listLimit = { default: 25, max: 50 } as const;
+
+/**
+ * The query fields every list operation takes, to spread into its own query:
+ * `type({ '+': 'reject', ...listQuery, 'sort?': ... })`. `cursor` is opaque, from an earlier
+ * page's nextCursor; `limit` defaults to 25 (web api/list.ts pageLimit, not a morph).
+ */
+export const listQuery = { 'cursor?': '0 < string <= 512', 'limit?': '1 <= number.integer <= 50' } as const;
+export const ListQuery = type({ '+': 'reject', ...listQuery });
+
+/** The answer of a list operation: a page of `item`, and the cursor of the next page (null on the last). */
+export const Page = type('<item>', { items: 'item[]', nextCursor: 'string | null' });
+
 /** One field a request got wrong: where (`body.name`, `query.limit`) and what was expected. */
 export const FieldError = type({ path: 'string', message: 'string' });
 export type FieldError = typeof FieldError.infer;

@@ -42,6 +42,46 @@ test('the OpenAPI document lists every operation with its scope and the bearer s
   expect(JSON.stringify(document)).not.toContain('"$schema"');
 });
 
+test('operation ids are unique; tags, success statuses and the shared error responses', () => {
+  const made = defineOperation({
+    method: 'POST',
+    path: '/posts/{id}/comments',
+    scope: 'comments:write',
+    status: 201,
+    summary: 'x',
+    params: type({ '+': 'reject', id: 'string' }),
+    response: type({ id: 'string' }),
+    handle: async () => ({ id: 'a' }),
+  });
+  const gone = defineOperation({
+    method: 'DELETE',
+    path: '/posts/{id}',
+    scope: 'posts:write',
+    status: 204,
+    summary: 'x',
+    params: type({ '+': 'reject', id: 'string' }),
+    handle: async () => {},
+  });
+  const operations = [...apiOperations, made, gone];
+  const document = openApiDocument(operations, { origin: 'https://feddit.test', version: '0.1.0' });
+  const entries = operations.map(
+    (operation) => document.paths[operation.path]?.[operation.method.toLowerCase()] as Record<string, unknown>,
+  );
+  const ids = entries.map((entry) => entry.operationId);
+  expect(new Set(ids).size).toBe(ids.length);
+
+  expect(document.paths['/openapi.json']?.get).toMatchObject({ tags: ['openapi'] });
+  const create = document.paths['/posts/{id}/comments']?.post as { tags: string[]; responses: Record<string, unknown> };
+  expect(create.tags).toEqual(['posts']);
+  expect(Object.keys(create.responses).sort()).toEqual(['201', '401', '403', '404', '422', '429', '503', 'default']);
+  expect(create.responses['404']).toEqual({ $ref: '#/components/responses/404' });
+  expect((document.paths['/posts/{id}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
+    description: 'No Content',
+  });
+  expect(Object.keys((document.paths['/site']?.get as { responses: object }).responses)).not.toContain('401');
+  expect(Object.keys(document.components.responses).sort()).toEqual(['401', '403', '404', '422', '429', '503']);
+});
+
 test('an operation without a scope does not compile', () => {
   // @ts-expect-error: scope is required
   const unscoped = defineOperation({ method: 'GET', path: '/x', summary: 'x', response: type({}), handle: async () => ({}) });

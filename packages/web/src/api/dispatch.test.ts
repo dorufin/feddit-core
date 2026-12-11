@@ -3,7 +3,9 @@ import type { ApiScope } from '@feddit-core/schema/api/scopes';
 import { type } from 'arktype';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { budgets, cap, resetLimits } from './limits.ts';
-import { defineOperation } from './operation.ts';
+import { defineOperation, type ApiOperation } from './operation.ts';
+import { refuse } from './problem.ts';
+import { callOperation, tokenCaller } from './testing.ts';
 
 // The dispatcher through the splat route's handler, with core stubbed: the api.enabled switch,
 // the token lookup and the instance's host. Operations of the tests' own exercise input checks,
@@ -31,6 +33,8 @@ vi.mock('@feddit-core/core/identity/api-tokens', () => ({ principalFromToken: to
 
 const { Route } = await import('../routes/api/$.ts');
 const { handleApi } = await import('./dispatch.ts');
+const { operation: siteOperation } = await import('./operations/site.ts');
+const { operation: tokenOperation } = await import('./operations/token.ts');
 
 const good = 'pblp_good';
 const caller = (scopes: ApiScope[]): TokenPrincipal & { ok: true } => ({
@@ -176,6 +180,35 @@ const post = (path: string, body: string, headers: Record<string, string> = {}) 
     [echo],
   );
 
+test('a literal path segment wins over a parameter, whatever the registry order', async () => {
+  const search = defineOperation({
+    method: 'GET',
+    path: '/posts/search',
+    scope: 'any',
+    summary: 'x',
+    response: type({ path: 'string' }),
+    handle: async () => ({ path: 'search' }),
+  });
+  const byId = defineOperation({
+    method: 'GET',
+    path: '/posts/{id}',
+    scope: 'any',
+    summary: 'x',
+    params: type({ '+': 'reject', id: 'string' }),
+    response: type({ path: 'string' }),
+    handle: async ({ params }) => ({ path: params.id }),
+  });
+  const get = async (path: string, operations: ApiOperation[]) =>
+    (await handleApi(new Request(`https://feddit.test/api/v1${path}`, bearer()), operations)).json();
+  for (const operations of [
+    [byId, search],
+    [search, byId],
+  ]) {
+    expect(await get('/posts/search', operations)).toEqual({ path: 'search' });
+    expect(await get('/posts/abc', operations)).toEqual({ path: 'abc' });
+  }
+});
+
 test('a scope the token lacks is 403', async () => {
   expect(await code(await post(`/echo/${id}`, '{"name":"x"}'))).toEqual([403, 'api.scope_missing']);
 });
@@ -245,4 +278,43 @@ test('an operation that throws is a 500 that says nothing of it', async () => {
   expect(await code(response)).toEqual([500, 'api.internal']);
   expect(error.mock.calls.flat().join(' ')).not.toContain(good);
   error.mockRestore();
+});
+
+test('the registered operations answer exactly their declared response shapes', async () => {
+  expect((await callOperation(siteOperation)).status).toBe(200);
+  expect((await callOperation(tokenOperation, { caller: tokenCaller(['read']) })).status).toBe(200);
+});
+
+test("an elevated admin's token: admin on an admin:* operation, a plain user elsewhere; GET /token reports admin", async () => {
+  const admin = { ok: true as const, ...tokenCaller(['read', 'admin:read'], 'admin') };
+  tokens.lookup.mockResolvedValue(admin);
+  const roleAt = (scope: 'read' | 'admin:read') =>
+    defineOperation({
+      method: 'GET',
+      path: `/role/${scope.replace(':', '-')}`,
+      scope,
+      summary: 'Role.',
+      response: type({ siteRole: "'user' | 'admin'" }),
+      handle: async ({ caller }) => ({ siteRole: caller.principal.siteRole }),
+    });
+  const operations = [roleAt('read'), roleAt('admin:read'), tokenOperation];
+  const get = async (path: string) => (await handleApi(new Request(`https://feddit.test/api/v1${path}`, bearer()), operations)).json();
+  expect(await get('/role/admin-read')).toEqual({ siteRole: 'admin' });
+  expect(await get('/role/read')).toEqual({ siteRole: 'user' });
+  expect(await get('/token')).toMatchObject({ owner: { siteRole: 'admin' } });
+});
+
+test("a handler's refusal leaves through the dispatcher with its status and its own Retry-After", async () => {
+  const limited = defineOperation({
+    method: 'GET',
+    path: '/limited',
+    scope: 'any',
+    summary: 'Limited.',
+    response: type({}),
+    handle: async () => refuse('rate.limited', { headers: { 'retry-after': '600' } }),
+  });
+  const response = await handleApi(new Request('https://feddit.test/api/v1/limited', bearer()), [limited]);
+  expect(await code(response)).toEqual([429, 'rate.limited']);
+  expect(response.headers.get('retry-after')).toBe('600');
+  expect(response.headers.get('ratelimit-policy')).toBe('"token";q=300;w=300');
 });

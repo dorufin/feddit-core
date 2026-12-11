@@ -2,11 +2,13 @@ import type { TokenPrincipal } from '@feddit-core/core/identity/api-tokens';
 import type { ApiScope } from '@feddit-core/schema/api/scopes';
 import type { FieldError } from '@feddit-core/schema/api/wire';
 import { type, type JsonSchema, type Type } from 'arktype';
+import { isApiRefusal, problem } from './problem.ts';
 
 // One API operation per file in api/operations/ (scripts/gen.ts registers them, so lanes add
 // files without editing a shared list). `scope` is required: a scope the token must carry,
 // 'any' for any valid token, or 'none' for the few operations that take no token. Validators come
 // from @feddit-core/schema/api and are plain data, so each exports to JSON Schema (api/openapi.ts).
+// README.md beside this file has the rules for writing one.
 
 export type OperationScope = ApiScope | 'any' | 'none';
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -17,16 +19,39 @@ export type RawInput = { params: Record<string, string>; query: Record<string, s
 /** What a part of the request was checked against, for the dispatcher and the OpenAPI document. */
 export type InputPart = 'params' | 'query' | 'body';
 
+/**
+ * The token's owner as an operation sees it. `principal.siteRole` is 'admin' only on an
+ * operation whose scope is an admin:* one; everywhere else the same caller acts as a plain
+ * user, so a token's admin reach is exactly its admin:* scopes. `grantedRole` is the role the
+ * token carries (GET /token reports it).
+ */
+export type ApiCaller = TokenPrincipal & { grantedRole: TokenPrincipal['principal']['siteRole'] };
+
+/** The caller an operation of `scope` receives. */
+export function callerFor(scope: OperationScope, caller: TokenPrincipal): ApiCaller {
+  const grantedRole = caller.principal.siteRole;
+  const siteRole = scope.startsWith('admin:') ? grantedRole : 'user';
+  return { ...caller, grantedRole, principal: { ...caller.principal, siteRole } };
+}
+
 type Context<C, P, Q, B> = {
   params: P;
   query: Q;
   body: B;
-  /** The token's owner; null for an operation with scope 'none'. */
+  /** The token's owner (see ApiCaller); null for an operation with scope 'none'. */
   caller: C;
   request: Request;
   /** Every registered operation (the OpenAPI document lists them). */
   operations: readonly ApiOperation[];
 };
+
+/** The success status: 200 by default, 201 for a create, 204 (no body, no response validator) for an answer with nothing to say. */
+export type SuccessStatus = 200 | 201 | 204;
+
+// Method syntax: the implementation of defineOperation takes every overload's handler.
+type Answer<C, P, Q, B, R> =
+  | { status?: 200 | 201; response: Type<R>; handle(context: Context<C, P, Q, B>): Promise<R> }
+  | { status: 204; response?: undefined; handle(context: Context<C, P, Q, B>): Promise<void> };
 
 type Spec<S extends OperationScope, C, P, Q, B, R> = {
   method: ApiMethod;
@@ -38,12 +63,9 @@ type Spec<S extends OperationScope, C, P, Q, B, R> = {
   params?: Type<P>;
   query?: Type<Q>;
   body?: Type<B>;
-  response: Type<R>;
-  // Method syntax: the implementation of defineOperation takes every overload's handler.
-  handle(context: Context<C, P, Q, B>): Promise<R>;
-};
+} & Answer<C, P, Q, B, R>;
 
-export type OperationSchemas = { [K in InputPart]?: JsonSchema } & { response: JsonSchema };
+export type OperationSchemas = { [K in InputPart]?: JsonSchema } & { response?: JsonSchema };
 
 export type Checked = { ok: true; value: unknown } | { ok: false; errors: FieldError[] };
 
@@ -53,14 +75,15 @@ export type ApiOperation = {
   path: `/${string}`;
   scope: OperationScope;
   summary: string;
+  status: SuccessStatus;
+  /** The response validator, for the tests' output check (api/testing.ts); none on a 204. */
+  response?: Type<unknown>;
   /** Each validator as JSON Schema; throws for one that cannot export (api/operations.test.ts checks them all). */
   schemas: () => OperationSchemas;
-  run: (
-    input: RawInput,
-    caller: TokenPrincipal | null,
-    extra: { request: Request; operations: readonly ApiOperation[] },
-  ) => Promise<Checked>;
+  run: (input: RawInput, caller: ApiCaller | null, extra: RunExtra) => Promise<Checked>;
 };
+
+type RunExtra = { request: Request; operations: readonly ApiOperation[] };
 
 /**
  * Field errors from the error's path and what was expected. ArkType's own message is not used:
@@ -98,12 +121,13 @@ const check = (part: InputPart, validator: Type<unknown> | undefined, value: unk
 };
 
 export function defineOperation<P, Q, B, R>(spec: Spec<'none', null, P, Q, B, R>): ApiOperation;
-export function defineOperation<P, Q, B, R>(spec: Spec<ApiScope | 'any', TokenPrincipal, P, Q, B, R>): ApiOperation;
-export function defineOperation(spec: Spec<OperationScope, TokenPrincipal | null, unknown, unknown, unknown, unknown>): ApiOperation {
+export function defineOperation<P, Q, B, R>(spec: Spec<ApiScope | 'any', ApiCaller, P, Q, B, R>): ApiOperation;
+export function defineOperation(spec: Spec<OperationScope, ApiCaller | null, unknown, unknown, unknown, unknown>): ApiOperation {
   let exported: OperationSchemas | undefined;
   const schemas = () => {
     if (exported) return exported;
-    const out: OperationSchemas = { response: spec.response.toJsonSchema() };
+    const out: OperationSchemas = {};
+    if (spec.response) out.response = spec.response.toJsonSchema();
     if (spec.params) out.params = spec.params.toJsonSchema();
     if (spec.query) out.query = spec.query.toJsonSchema();
     if (spec.body) out.body = spec.body.toJsonSchema();
@@ -114,6 +138,8 @@ export function defineOperation(spec: Spec<OperationScope, TokenPrincipal | null
     path: spec.path,
     scope: spec.scope,
     summary: spec.summary,
+    status: spec.status ?? 200,
+    response: spec.response,
     schemas,
     run: async (input, caller, { request, operations }) => {
       const coerced = coerceQuery(spec.query && schemas().query, input.query);
@@ -124,4 +150,23 @@ export function defineOperation(spec: Spec<OperationScope, TokenPrincipal | null
       return { ok: true, value: await spec.handle({ params, query, body, caller, request, operations }) };
     },
   };
+}
+
+/**
+ * Runs an operation for a caller the dispatcher authenticated and allowed (or none, for scope
+ * 'none'): the input checks, the handler, then the answer: 422 for bad input, the problem for
+ * a refusal, else the operation's success status. Anything else the handler throws propagates
+ * (the dispatcher answers 500). The tests' helper (testing.ts) runs operations through here too.
+ */
+export async function perform(operation: ApiOperation, input: RawInput, caller: TokenPrincipal | null, extra: RunExtra): Promise<Response> {
+  const acting = operation.scope === 'none' || !caller ? null : callerFor(operation.scope, caller);
+  try {
+    const result = await operation.run(input, acting, extra);
+    if (!result.ok) return problem('form.invalid', { errors: result.errors });
+    if (operation.status === 204) return new Response(null, { status: 204 });
+    return Response.json(result.value, { status: operation.status });
+  } catch (error) {
+    if (isApiRefusal(error)) return problem(error.code, error.extra);
+    throw error;
+  }
 }

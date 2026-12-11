@@ -1,0 +1,50 @@
+# Adding an API operation
+
+Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`, `problem.ts`, `budget.ts`, `list.ts`, `openapi.ts`) already give an operation everything it needs; an operation never edits them.
+
+## Files
+
+- One operation per file directly in `operations/` (no subfolders), exporting `operation = defineOperation({...})`. `pnpm gen` registers it; there is no list to edit.
+- A path with a literal segment wins over a parameter (`/posts/search` before `/posts/{id}`).
+- Name the file after the method and resource: `get-post.ts`, `create-comment.ts`, `list-community-posts.ts`. Files starting with `_` and `*.test.ts` are not registered, so helpers and tests may sit beside it.
+- Shapes go in `@feddit-core/schema/api/<area>.ts`, built from `wire.ts` and `refs.ts` (`Timestamp`, `Handle`, `PersonRef`, `CommunityRef`).
+
+## Scope and caller
+
+- `scope` is required: the one scope the token must carry, `'any'` for any valid token, `'none'` for no token.
+- Call core with `caller.principal`. Its `siteRole` is `'admin'` only on an `admin:*` operation; on every other scope the caller is a plain user, even with an elevated admin's token. `caller.grantedRole` is the token's own role, for reporting only.
+- Never re-check authority in the handler: core decides roles, bans and visibility.
+
+## Validators
+
+- Plain data only: no morphs, pipes or narrowing predicates (`string.url` included). Every validator must export with `toJsonSchema`.
+- Inputs reject unknown keys: `type({ '+': 'reject', ... })`.
+- Path parameters are strings; query values arrive as strings and are converted only where the schema declares a number, integer or boolean.
+- Timestamps out are `Timestamp` (`toISOString()`); ids are the existing UUIDs; people and communities are refs.
+
+## Refusals
+
+- Pass a core result through `unwrap(result)`, which returns the value or answers the refusal. Use `refuse(reason)` for a refusal of the handler's own.
+- The status comes from the table in `problem.ts`. Pass `{ status }` only when that table cannot know what the code means here.
+- Pass core's reason on unchanged. Something the caller may not see is core's `target.not_found` (404), never a 403 of the handler's own.
+- Anything else a handler throws is a 500 that says nothing; never throw to refuse.
+
+## Statuses
+
+- 200 by default. Declare `status: 201` for a create (answer the created resource) and `status: 204` for an answer with no body (no `response` then; the handler returns nothing).
+
+## Action budgets
+
+- Before a write the website counts, call `await spendActionBudget(caller, scope)` (`budget.ts`) with the scope the form spends: `comment`, `report`, `link-preview` or `resolve`. It shares the form's per-account budget and refuses 429 with Retry-After.
+- Never spend `community-create`: core spends it. Where a web module already counts a budget through a callback it takes (`-resolve.ts` `count`, `-submit.ts` `throttle`), do not also spend it. Never add a throttle scope.
+
+## Lists
+
+- Query: `type({ '+': 'reject', ...listQuery, ...ownFields })`, or `ListQuery` alone. Answer: `Page(Item)`.
+- Read the page size with `pageLimit(query)` (default 25), fetch `limit + 1` rows, and answer `pageOf(rows, limit, cursorOf)`.
+- Cursors are `encodeCursor(value)` of a small JSON value (the last row's sort key and id). Read one back with `decodeCursor(Shape, query.cursor)`; a bad one is a 422 on `query.cursor`.
+
+## Tests
+
+- Test each operation with `callOperation(operation, { caller: tokenCaller([...]), params, query, body })` from `testing.ts`. It runs the dispatcher's path after authentication and fails when a success answer does not match the declared response shape exactly, extra keys included.
+- `operations.test.ts` already checks that every operation exports its validators; keep it passing.

@@ -14,7 +14,7 @@ export const operation = defineOperation({
       name: caller.token.name,
       scopes: caller.token.scopes,
       expiresAt: caller.token.expiresAt.toISOString(),
-      owner: { id: caller.principal.actorId, handle: handle(caller.name).handle, siteRole: caller.principal.siteRole },
+      owner: { id: caller.principal.actorId, handle: handle(caller.name).handle, siteRole: caller.grantedRole },
     };
   },
 });
