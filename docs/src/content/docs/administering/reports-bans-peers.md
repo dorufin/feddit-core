@@ -9,7 +9,7 @@ This page covers three admin tabs: **Reports**, **Bans** and **Peers**.
 
 ## Reports
 
-The **Reports** tab (`/admin/reports`) is the report queue. Community moderators see the reports for the communities they moderate. As an admin you see every community's reports and the reports that go only to admins. For the moderator's view, see [Community tools](/moderating/community-tools/).
+The **Reports** tab (`/admin/reports`) is the report queue. Community moderators see the reports for the communities they moderate. As an admin you see every community's reports and the reports that go only to admins. For the moderator's view, see [The reports queue](/moderating/reports-queue/).
 
 ### Who sees which report
 
@@ -34,7 +34,8 @@ Narrow the list with **Community** and **Sort** (**Oldest first**, **Newest firs
 
 Reports about the same item and audience are grouped into one row. The row shows what was reported, how many reports it has, their categories, how long ago the oldest arrived, and who escalated it.
 
-- The reported text is blurred until you press **Show**. Sensitive content is not shown in the queue at all ("Sensitive content is not shown here. Open it to review."). The queue never shows images.
+- The reported text is blurred until you press **Show**. The queue never shows images.
+- Some text is not shown in the queue at all: content marked sensitive ("Sensitive content is not shown here. Open it to review."), content reported in an admins-only category ("Admins only. Open it to review."), and content that was removed or deleted.
 - **Open** goes to the post or comment itself.
 - **Reporters and details** lists each report: its number, category, the reporter's handle, "(from another instance)" for a report that came from elsewhere, the date and the reporter's details.
 
@@ -56,7 +57,7 @@ If someone else handled the row first, the page says "Someone already handled th
 
 1. Open **Remove** on the row.
 2. Choose the **Community rule** the content broke.
-3. Write the **Explanation**. The author sees it, so do not name the reporters.
+3. Write the **Explanation**, up to 2,000 characters. The author sees it, so do not name the reporters.
 4. Press **Remove and resolve**.
 
 The author is notified of the removal. Its reason is a statement of reasons that names the case number, your site name, the rule and your explanation, and tells the author how to ask for a review: by replying to your **Contact email** if you set one in [Site settings](/administering/site-settings/#operator).
@@ -94,7 +95,7 @@ A site ban stops a person from posting, commenting or voting anywhere on your in
 
 You can also ban from a person's profile: open **Mod tools** and choose **Ban from this instance**.
 
-A person from another instance can be banned only once your server has seen them ("No one is held under @name@host. A person of a peer has to have been seen here first."). Bot accounts can be banned like people. You cannot ban yourself or another admin.
+A person from another instance can be banned only once your server has seen them ("No one is held under @name@host. A person of a peer has to have been seen here first."). Bot accounts can be banned like people. You cannot ban yourself or another admin of this instance.
 
 ### How long a ban lasts
 
@@ -145,7 +146,7 @@ At the bottom, the page lists the instances **Trusted for modlog reasons**, with
 
 ### The controls
 
-Each control takes effect at once. The optional **Reason** goes with the button you press, and replaces the reason shown before.
+Each control takes effect at once. The optional **Reason** goes with the button you press, and replaces the reason shown before. Left empty, it clears that reason.
 
 | Control                            | What it does                                                                                                                                                                                     |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

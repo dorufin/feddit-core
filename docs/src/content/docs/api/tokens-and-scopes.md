@@ -31,7 +31,7 @@ Tokens are created on the website, never through the API. You need a local accou
 
 Open the account menu, choose **Settings**, then the **API tokens** tab. The tab shows while the API is turned on, and whenever your account has tokens listed, so you can always find and revoke them. While the API is off, the tab says "The API is not turned on for this site, so tokens cannot be made or used." and offers no new token.
 
-Each token is a card with its name, badges, what it can do and its scopes, and three dates: **Created**, **Last used** (**Never used** until its first request) and **Expires**. **Last used** is updated at most once every 10 minutes. A token that expires within 14 days shows how many days it has left.
+Each token is a card with its name, badges, what it can do and its scopes, and three dates: **Created**, **Last used** (**Never used** until its first request) and **Expires** (**Expired** once it has passed, or **Revoked** with the day it was revoked). **Last used** is updated at most once every 10 minutes. A token that expires within 14 days shows how many days it has left.
 
 The badges are **Admin** for a token with an `admin:` scope, **Moderation** for one with a `mod:` scope, **New** for the one you just made, and **Revoked** or **Expired** for a token that no longer works.
 
@@ -44,7 +44,7 @@ Revoked and expired tokens stay listed for 30 days, after the live ones, so you 
 3. Under **What it can do**, pick a preset:
    - **Read only**: `read`.
    - **Moderation bot**: `read`, `mod:read` and `mod:write`. Offered to moderators and site admins.
-   - **Admin tool**: `read`, `admin:read`, `admin:reports` and `admin:bans`. Offered to site admins, and only in a session signed in with two-factor.
+   - **Admin tool**: `read`, `admin:read`, `admin:reports` and `admin:bans`. Shown to site admins, and can be chosen only in a session signed in with two-factor.
 4. To pick single scopes instead, open **Choose exactly**. It starts from the preset and lists every scope you may choose, in the groups **Reading**, **Your account**, **Posting**, **Moderation** and **Site admin**. No preset includes the account and posting scopes: choose them here.
 5. Under **Expires**, choose **in 30 days**, **in 60 days**, **in 90 days** (the default) or **in 1 year**. A token with moderation or admin powers lasts at most 90 days.
 6. If the token has any admin scope, enter the current 6 digit code from your authenticator app under **Two-factor code**. See [The two-factor code](#the-two-factor-code).
@@ -92,7 +92,7 @@ A request whose token lacks the operation's scope is refused with `403` and `api
 
 ### Reading
 
-`read` always answers what an ordinary member sees, even when the token's owner moderates the community or is a site admin: a removed post comes without its content, and removed comments without their authors. To read removed content in a community you moderate, use the `mod:read` operations. See [Moderation and admin](/api/moderation-and-admin/).
+`read` always answers what an ordinary member sees, even when the token's owner moderates the community or is a site admin: a removed post comes without its content, and removed comments without their authors or text. To read removed content in a community you moderate, use the `mod:read` operations. See [Moderation and admin](/api/moderation-and-admin/).
 
 ### Moderator scopes
 
@@ -108,7 +108,7 @@ The `admin:` scopes are for site admins, and are guarded more closely:
 - A token acts as an admin only while its owner is a site admin with two-factor on, and only if it was created under the two-factor the account has now: a token made before two-factor was turned off and on again never acts as an admin. Otherwise its `admin:` operations are refused with `403` and `auth.admin_required`. This is checked on every request.
 - Admin power applies only on operations that need an `admin:` scope. On every other operation the token acts as an ordinary member.
 
-`GET /api/v1/token` reports `owner.siteRole` as `admin` when the token can act as an admin, and `user` otherwise.
+`GET /api/v1/token` reports `owner.siteRole` as `admin` when its owner is a site admin and the token meets the rule above, whatever its scopes, and `user` otherwise. Only its `admin:` scopes, if it has any, use that role.
 
 ### The two-factor code
 

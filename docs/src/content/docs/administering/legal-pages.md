@@ -39,7 +39,7 @@ The list has one row per page, with its **URL** and a status for **English** and
 - **Published**, with the date and who published it.
 - **Unpublished changes**: published, and the draft has been saved again since. Visitors still see the published version.
 
-Each language has an **Edit** link. **View** opens the live page.
+Each language has an **Edit** link. For a published page, **View** opens it.
 
 ## Start from the shipped drafts
 

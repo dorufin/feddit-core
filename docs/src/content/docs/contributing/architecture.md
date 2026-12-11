@@ -9,17 +9,17 @@ feddit-core is a pnpm workspace of five packages, plus private tool packages and
 
 ## The packages
 
-| Package               | Licence       | What it holds                                                                                                       | May import from the workspace                                            |
-| --------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `packages/schema`     | MIT           | ArkType contracts: entities, refusal reasons, the outbox event types, view models, site setting keys                | nothing                                                                  |
-| `packages/core`       | AGPL-3.0-only | Database tables and migrations, transactions and the outbox, the background worker's loops, authorization, services | `schema`                                                                 |
-| `packages/federation` | AGPL-3.0-only | Everything ActivityPub: serving, signing, delivery, the inbox                                                       | `core`, `schema`                                                         |
-| `packages/ui`         | MIT           | The component facade over Mux UI                                                                                    | `schema`                                                                 |
-| `packages/web`        | AGPL-3.0-only | The TanStack Start app and the worker process                                                                       | `core`, `schema`, `ui`, and `federation` through three entry points only |
-| `tools/*`             | AGPL-3.0-only | Developer and test tooling, one private package per tool                                                            | anything; nothing imports a tool                                         |
-| `e2e/`                | AGPL-3.0-only | The Playwright browser suite                                                                                        | not a workspace package                                                  |
+| Package               | Licence       | What it holds                                                                                                       | May import from the workspace                                          |
+| --------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `packages/schema`     | MIT           | ArkType contracts: entities, refusal reasons, the outbox event types, view models, site setting keys, API shapes    | nothing                                                                |
+| `packages/core`       | AGPL-3.0-only | Database tables and migrations, transactions and the outbox, the background worker's loops, authorization, services | `schema`                                                               |
+| `packages/federation` | AGPL-3.0-only | Everything ActivityPub: serving, signing, delivery, the inbox                                                       | `core`, `schema`                                                       |
+| `packages/ui`         | MIT           | The component facade over Mux UI                                                                                    | `schema`                                                               |
+| `packages/web`        | AGPL-3.0-only | The TanStack Start app, the `/api/v1` API and the worker process                                                    | `core`, `schema`, `ui`, and `federation` through its entry points only |
+| `tools/*`             | AGPL-3.0-only | Developer and test tooling, one private package per tool                                                            | anything; nothing imports a tool                                       |
+| `e2e/`                | AGPL-3.0-only | The Playwright browser suite                                                                                        | not a workspace package                                                |
 
-Packages export their source through subpath wildcards, with no barrel files: import `@feddit-core/core/tx/tx`, not `@feddit-core/core`. In `@feddit-core/ui`, `.tsx` modules are imported without an extension (`@feddit-core/ui/components/button`) and `.ts` modules with it (`@feddit-core/ui/tokens/spacing.ts`).
+Packages export their source through subpath wildcards, with no barrel files: import `@feddit-core/core/tx/tx`, not `@feddit-core/core`. In `@feddit-core/ui`, `.tsx` modules are imported without an extension (`@feddit-core/ui/components/button`) and `.ts` modules with it (`@feddit-core/ui/composer/use-hydrated.ts`).
 
 ## Boundary rules
 
@@ -78,7 +78,7 @@ Two more rules have no automatic check, so reviews hold them:
 ### Consumers and jobs
 
 - A consumer is `packages/{core,federation}/src/<area>/consumer.ts`, exporting `consumer = defineConsumer({ name, events, emits, startAt, handle })`. It may emit follow-up events of the types it declares, or run a mutation inside its own transaction; both commit together with its position in the outbox. A consumer may not emit a type it consumes.
-- A job is `packages/{core,federation}/src/<area>/job.ts`, exporting `job = defineJob({ name, everyMs, run })`. The worker runs each job outside any transaction, one run at a time. A job writes through mutations and must stay safe when two workers run it.
+- A job is `packages/{core,federation}/src/<area>/job.ts`, exporting `job = defineJob({ name, everyMs, run })`. The worker runs each job outside any transaction, one run at a time. A job writes through mutations, or through a raw transaction where `core-tx-access` allows one, and must stay safe when two workers run it at once.
 - Names are unique across every consumer and job. The worker refuses to start on a clash, and `tests/registries.test.ts` checks the registered lists.
 
 ## Outbound requests
@@ -87,7 +87,7 @@ Every request to a host a person or a peer chose (link previews, actor and docum
 
 ## Generated registries
 
-Areas register their pieces by adding a file whose path matches a pattern, so no shared index file is ever edited. `pnpm gen` (`scripts/gen.ts`) writes the registries as `*.gen.ts` files, which are gitignored. `pnpm dev`, `pnpm build`, `pnpm test` and `pnpm typecheck` run it first. Files whose name starts with `_` are helpers and are never registered.
+Areas register their pieces by adding a file whose path matches a pattern, so no shared index file is ever edited. `pnpm gen` (`scripts/gen.ts`) writes the registries as `*.gen.ts` files, which are gitignored. `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm typecheck`, `pnpm lint` and `pnpm openapi` run it first. Files whose name starts with `_` are helpers and are never registered.
 
 | To add                         | Write a file at                                        | Exporting       |
 | ------------------------------ | ------------------------------------------------------ | --------------- |
@@ -98,9 +98,12 @@ Areas register their pieces by adding a file whose path matches a pattern, so no
 | A job                          | `packages/{core,federation}/src/**/job.ts`             | `job`           |
 | A feed predicate               | `packages/core/src/<area>/feed-predicate.ts`           | `feedPredicate` |
 | An inbound ActivityPub handler | `packages/federation/src/inbound/handlers/<type>.ts`   | `handler`       |
+| An API operation               | `packages/web/src/api/operations/<name>.ts`            | `operation`     |
 | UI strings                     | `packages/web/src/i18n/<area>.json`, keyed by language | the JSON itself |
 
 `pnpm gen` also writes the web app's route tree. A page is a route file under `packages/web/src/routes/`.
+
+An API operation is one file per method and path, named after them (`get-post.ts`, `create-comment.ts`), exporting `operation = defineOperation({...})`. Its request and response shapes go in `@feddit-core/schema/api/<area>.ts`. `packages/web/src/api/README.md` has the rules every operation follows: its scope, its refusals, the action budgets it spends and how to test it with `callOperation`. The [API](/api/getting-started/) section documents the API for its users.
 
 ## Tables and migrations
 
@@ -108,4 +111,4 @@ An area's tables live in `packages/core/src/<area>/tables.ts`. After changing on
 
 ## Where federation meets the web server
 
-`packages/web/src/server.ts` hands federation requests to `@feddit-core/federation/http` before any page route matches. The ActivityPub endpoints are always federation's. `/`, `/u/<name>` and `/c/<name>` are federation's only when the request asks for ActivityPub JSON, and are the human page otherwise; every response on them carries `Vary: Accept`. The [Federation](/federation/endpoints/) section lists the endpoints.
+`packages/web/src/server.ts` hands federation requests to `@feddit-core/federation/http` before any page route matches. The ActivityPub endpoints are always federation's. `/`, `/actor`, `/u/<name>` and `/c/<name>` are federation's only when the request asks for ActivityPub JSON, and are the human page otherwise; every response on them carries `Vary: Accept`. The [Federation](/federation/endpoints/) section lists the endpoints.

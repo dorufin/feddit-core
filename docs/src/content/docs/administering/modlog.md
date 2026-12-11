@@ -13,7 +13,7 @@ Signed in as an admin, the modlog says "Moderator view: private rows and reasons
 
 - every public entry;
 - private entries from every community, marked **[mods only]**;
-- the private site-wide entries: changes to settings, pages and peers.
+- the private site-wide entries: changes to settings, pages and peers, and decisions and blocked hashes on the **Media** tab.
 
 Community moderators see private entries only for the communities they moderate. Signed-out visitors and members see public entries only.
 
@@ -36,7 +36,7 @@ When you ban someone, lift a ban, or remove a post or comment with its mod tools
 Entries can come from other instances, such as a removal in one of their communities. Whether the reason shows depends on **Trusted for modlog reasons** in [Site settings](/administering/site-settings/#federation):
 
 - Reasons written on your own instance always show.
-- Reasons from an instance on the trusted list show.
+- Reasons from another instance show when that instance is on the trusted list. For an action a community announced on behalf of a moderator elsewhere, the community's instance must be on the list too.
 - Reasons from any other instance are marked **[withheld]** ("reason from an instance this server does not trust"), for everyone, admins included.
 
 Add an instance to the list when you trust its moderators' reasons enough to show them to your readers.

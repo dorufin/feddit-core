@@ -11,7 +11,7 @@ The entries for Lemmy, PieFed and Mbin were observed in feddit-core's interopera
 
 - **Strict parsing.** Lemmy rejects documents whose shape differs from its own: one-element arrays collapsed to a value, missing terms, or `Announce(Page)`. feddit-core therefore sends Lemmy's dialect to every server and relays other servers' activities byte for byte.
 - **Delete addressing.** Lemmy requires the full Public IRI in a `Delete`'s `to`. feddit-core always sends it.
-- **Locks and pins.** Lemmy leaves `commentsEnabled` and `stickied` off its `Page` and federates `Lock` and the featured collection instead. feddit-core keeps the stored value when a flag is absent.
+- **Locks and pins.** Lemmy leaves `commentsEnabled` and `stickied` off its `Page` and federates `Lock` and the featured collection instead. feddit-core reads locks and pins only from those activities and ignores the flags on any server's `Page`.
 - **Vote undo.** Lemmy's `Undo(Like)` embeds a newly minted `Like` id, not the original. feddit-core matches votes by voter and target.
 - **Community edits.** Lemmy refuses an `Update(Group)` whose actor is the community itself, reading the embedded object as a person (`400 unknown variant "Group"`). feddit-core sends a community edit as Lemmy does: an `Update(Group)` by the moderator, announced by the community.
 - **Account deletion.** Lemmy keeps a deleted person's posts unless the `Delete` carries `removeData: true`. feddit-core sends `removeData: false`, because deleting a feddit-core account keeps its content.
@@ -28,7 +28,6 @@ The entries for Lemmy, PieFed and Mbin were observed in feddit-core's interopera
 - **New remote authors.** PieFed answers `200` to every post from a remote account in its first day but shows only some of them.
 - **Batched announces.** PieFed may send one `Announce` carrying many activities (FEP-1a11). feddit-core applies up to 200 members, each on its own.
 - **Image attachments** may arrive without `mediaType`; feddit-core still treats the post as an image post.
-- **Permanent site bans** arrive as a ban ending in the year 2100; feddit-core stores them as permanent.
 
 ## Mbin 1.11
 
@@ -56,3 +55,4 @@ No Mastodon-like server is run in the tests. What follows is feddit-core's behav
 - Some servers use JSON-LD compaction and send `as:Public` or `Public` for the Public collection, or a single value where Lemmy sends an array. feddit-core reads all of these.
 - Some servers publish a key at its own URL (with no fragment) that names its `owner`. feddit-core resolves the owner and takes the key from the owner's document.
 - PeerTube-style objects may list a `Person` and a `Group` in `attributedTo`; feddit-core takes the `Person` as the author.
+- A site ban that ends in the year 2100 or later, the way PieFed writes a permanent ban, is stored as permanent.

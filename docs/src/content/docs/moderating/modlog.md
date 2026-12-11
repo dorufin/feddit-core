@@ -27,11 +27,11 @@ Each entry shows:
 - the reason, or "none given";
 - for a ban, how long it lasts, and how many posts and comments it removed.
 
-The modlog says what was removed and why, not what it said. A removed post's title shows as "(hidden while removed)" to anyone who is not a moderator of its community.
+The modlog says what was removed and why, not what it said. A removed post's title shows as "(hidden while removed)" to anyone but the moderators of its community and site admins.
 
 ## Who sees what
 
-Most entries are public. An entry is private when the moderator turned off **Show the reason in the public modlog**, and for some decisions by site admins.
+Most entries are public. An entry is private when the moderator turned off **Show the reason in the public modlog**. Site changes, such as changes to the site settings, pages and peer controls, are always private, and so are some other decisions by site admins.
 
 | Reader                     | Sees                                                                                      |
 | -------------------------- | ----------------------------------------------------------------------------------------- |

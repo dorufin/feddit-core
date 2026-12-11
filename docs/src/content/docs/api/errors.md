@@ -47,7 +47,7 @@ Every error is a problem document ([RFC 9457](https://www.rfc-editor.org/rfc/rfc
 | `413`  | The body is larger than 256 KiB. The connection is closed after the answer.                                                                                                                           |
 | `415`  | The body is not `application/json`.                                                                                                                                                                   |
 | `422`  | The input does not match what the operation takes (`form.invalid`), or the operation understood it but cannot act on it.                                                                              |
-| `429`  | A budget is spent: the request budget, the write budget, or one shared with the website. Wait for `Retry-After`. See [Rate limits](/api/rate-limits/).                                                |
+| `429`  | A budget is spent: the request budget, the write budget, the allowance for creating posts, or one shared with the website. Wait for `Retry-After`. See [Rate limits](/api/rate-limits/).              |
 | `500`  | The operation failed on the server.                                                                                                                                                                   |
 | `503`  | The API is serving as many requests as it may at once, for this account, this address or the whole site: wait for `Retry-After`. Also a lookup on another server that cannot go out or get an answer. |
 
@@ -105,26 +105,26 @@ The codes a client is most likely to meet. Operations pass on the same codes the
 
 ### The request and the token
 
-| Code                         | Status | Meaning                                                                                                  |
-| ---------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| `api.malformed_json`         | 400    | The body is not valid JSON.                                                                              |
-| `auth.required`              | 401    | The operation needs a token and none was sent.                                                           |
-| `auth.token_invalid`         | 401    | The token is malformed, fails its checksum, is unknown or was revoked.                                   |
-| `auth.token_expired`         | 401    | The token has passed its expiry.                                                                         |
-| `auth.actor_deleted`         | 401    | The token's owner has been deleted.                                                                      |
-| `auth.site_banned`           | 401    | The token's owner is banned from this site.                                                              |
-| `api.scope_missing`          | 403    | The token lacks the scope the operation needs.                                                           |
-| `auth.admin_required`        | 403    | The operation needs a site admin, and the token cannot act as one now.                                   |
-| `api.disabled`               | 404    | An admin has turned the API off.                                                                         |
-| `api.not_found`              | 404    | No operation has this path.                                                                              |
-| `api.method_not_allowed`     | 405    | The path does not take this method. See the `Allow` header.                                              |
-| `api.body_timeout`           | 408    | The body did not arrive in full in time.                                                                 |
-| `api.body_too_large`         | 413    | The body is larger than 256 KiB.                                                                         |
-| `api.unsupported_media_type` | 415    | The body is not `application/json`.                                                                      |
-| `form.invalid`               | 422    | The input does not match what the operation takes. See `errors`.                                         |
-| `rate.limited`               | 429    | A budget is spent: the request budget, the write budget, or one shared with the website.                 |
-| `api.internal`               | 500    | The operation failed on the server.                                                                      |
-| `api.busy`                   | 503    | The API is serving as many requests as it may at once, for this account, this address or the whole site. |
+| Code                         | Status | Meaning                                                                                                                    |
+| ---------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `api.malformed_json`         | 400    | The body is not valid JSON.                                                                                                |
+| `auth.required`              | 401    | The operation needs a token and none was sent.                                                                             |
+| `auth.token_invalid`         | 401    | The token is malformed, fails its checksum, is unknown or was revoked.                                                     |
+| `auth.token_expired`         | 401    | The token has passed its expiry.                                                                                           |
+| `auth.actor_deleted`         | 401    | The token's owner has been deleted.                                                                                        |
+| `auth.site_banned`           | 401    | The token's owner is banned from this site.                                                                                |
+| `api.scope_missing`          | 403    | The token lacks the scope the operation needs.                                                                             |
+| `auth.admin_required`        | 403    | The operation needs a site admin, and the token cannot act as one now.                                                     |
+| `api.disabled`               | 404    | An admin has turned the API off.                                                                                           |
+| `api.not_found`              | 404    | No operation has this path.                                                                                                |
+| `api.method_not_allowed`     | 405    | The path does not take this method. See the `Allow` header.                                                                |
+| `api.body_timeout`           | 408    | The body did not arrive in full in time.                                                                                   |
+| `api.body_too_large`         | 413    | The body is larger than 256 KiB.                                                                                           |
+| `api.unsupported_media_type` | 415    | The body is not `application/json`.                                                                                        |
+| `form.invalid`               | 422    | The input does not match what the operation takes. See `errors`.                                                           |
+| `rate.limited`               | 429    | A budget is spent: the request budget, the write budget, the allowance for creating posts, or one shared with the website. |
+| `api.internal`               | 500    | The operation failed on the server.                                                                                        |
+| `api.busy`                   | 503    | The API is serving as many requests as it may at once, for this account, this address or the whole site.                   |
 
 ### What the account may do
 
@@ -155,19 +155,24 @@ The codes a client is most likely to meet. Operations pass on the same codes the
 
 Each of these answers `422`: the request has the right shape, but the operation cannot do what it asks.
 
-| Code                         | Meaning                                                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `post.kind_fixed`            | An edit cannot change a post's kind: a text post takes no link, and a link post keeps its link and takes no body. |
-| `comment.depth_exceeded`     | The comment replied to is at the deepest level a thread has, 50 levels, so it takes no reply.                     |
-| `report.self`                | An account cannot report its own post, comment or account.                                                        |
-| `report.category_invalid`    | The category does not fit what is reported.                                                                       |
-| `report.reason_required`     | The category `other` needs `details`, or a note on reports or a removal's explanation contains U+0000.            |
-| `report.forward_unavailable` | The report cannot be sent to another server: its category stays here, or there is no one there to send it to.     |
-| `block.own_instance`         | This server's own host cannot be blocked.                                                                         |
-| `profile.invalid`            | A profile field is too long once trimmed, or contains U+0000.                                                     |
-| `community.invalid`          | A community field is outside its limits, or contains U+0000.                                                      |
-| `page.invalid`               | A page's title or body contains U+0000.                                                                           |
-| `settings.invalid`           | A setting's value contains U+0000, or `modlog.trusted_instances` names something that is not a host.              |
+| Code                         | Meaning                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `post.kind_fixed`            | An edit cannot change a post's kind: a text post takes no link, and a link post keeps its link and takes no body.                              |
+| `comment.depth_exceeded`     | The comment replied to is at the deepest level a thread has, 50 levels, so it takes no reply.                                                  |
+| `report.self`                | An account cannot report its own post, comment or account.                                                                                     |
+| `report.category_invalid`    | The category does not fit what is reported.                                                                                                    |
+| `report.reason_required`     | The category `other` needs `details`, or a note on reports or a removal's explanation contains U+0000.                                         |
+| `report.forward_unavailable` | The report cannot be sent to another server: its category stays here, or there is no one there to send it to.                                  |
+| `block.own_instance`         | This server's own host cannot be blocked.                                                                                                      |
+| `profile.invalid`            | A profile field is too long once trimmed, or contains U+0000.                                                                                  |
+| `community.invalid`          | A community field is outside its limits, or contains U+0000.                                                                                   |
+| `page.invalid`               | A page's title or body is one the site does not take, such as text containing U+0000.                                                          |
+| `page.unresolved_tokens`     | The page still holds a placeholder, or a site detail it needs is empty, so it cannot be published.                                             |
+| `settings.invalid`           | A setting's value does not meet that setting's rules, such as text containing U+0000 or a `modlog.trusted_instances` entry that is not a host. |
+| `report.not_content`         | Removing reported content needs a post or comment; reports about a person or community are resolved instead.                                   |
+| `media.hold_invalid`         | The hold cannot be placed as sent, for example its date is not in the future.                                                                  |
+| `peer.invalid_domain`        | The server named is not a valid host name.                                                                                                     |
+| `peer.local_instance`        | The server named is this one, which is not a peer.                                                                                             |
 
 ### The state of the thing
 
@@ -209,6 +214,7 @@ A code that is not tied to a status answers `422`: the operation understood the 
 | `content.nsfw_rejected` | 403    | The post is in a community flagged sensitive or NSFL, which this server does not fetch. An account that has not declared it is 16 or older gets `target.not_found` instead. |
 | `target.not_found`      | 404    | Nothing was found, or the account may not see what was.                                                                                                                     |
 | `target.gone`           | 404    | The other server says the thing was deleted.                                                                                                                                |
+| `target.removed`        | 409    | A moderator has removed what the address names.                                                                                                                             |
 | `resolve.paused`        | 503    | An admin has paused the inbox, so this server looks nothing up on others.                                                                                                   |
 | `peer.unreachable`      | 503    | The other server did not answer in time or could not be reached.                                                                                                            |
 | `peer.invalid`          | 422    | The other server answered with something that is not a valid object.                                                                                                        |

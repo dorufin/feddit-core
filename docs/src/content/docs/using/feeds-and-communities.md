@@ -76,7 +76,7 @@ You cannot join a community that has banned you.
 
 ## Pin your favourite communities
 
-In the directory, each community you joined has a **Pin** button: "Pin to the top of your communities". Pinned communities come first in the sidebar.
+In the directory, each community you joined, or asked to join, has a **Pin** button: "Pin to the top of your communities". Pinned communities come first in the sidebar.
 
 Your pinned communities are listed above the directory. Use **Move up** and **Move down** to change their order, and **Unpin** to remove one. You need to join a community before you can pin it.
 

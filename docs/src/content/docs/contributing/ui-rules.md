@@ -44,7 +44,7 @@ Every string a person reads comes from a catalogue: `packages/web/src/i18n/<area
 `scripts/mux-guard.ts` reads every script and stylesheet the build can import in `packages/*` and `tools/*`. It skips `node_modules`, build output, generated `*.gen.ts` files, tests, fixtures and pure wrapper modules. `pnpm lint:mux`, part of `pnpm lint`, runs it with `--enforce` and fails on any violation. Run it on its own to see the report:
 
 ```sh
-node scripts/mux-guard.ts            # report
+node scripts/mux-guard.ts            # report; fails only when a file got worse than its baseline
 node scripts/mux-guard.ts --enforce  # fail on any violation, as the lint does
 ```
 

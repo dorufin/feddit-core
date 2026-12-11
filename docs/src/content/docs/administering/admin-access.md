@@ -19,7 +19,7 @@ Being an admin takes three things at once:
 
 If any of these is missing, your account works like any other member's. The admin pages refuse you, and actions that need an admin are refused too.
 
-Most admin actions can also be automated through the API, with a token that has `admin:` scopes. Such a token can be created only in a session that passed two-factor, and acts as an admin only while all three hold. See [Moderation and admin](/api/moderation-and-admin/).
+Most admin actions can also be automated through the API, with a token that has `admin:` scopes. You can create such a token only in a session that passed two-factor, and only by typing a current code from your authenticator app when you create it. It acts as an admin only while all three hold, and turning two-factor off revokes it. See [Moderation and admin](/api/moderation-and-admin/).
 
 ## Turn on two-factor
 
@@ -55,4 +55,4 @@ Some tabs word the first two messages for their own area, such as "Only site adm
 
 The **Reports** tab is also open to community moderators, for the communities they moderate. Every other tab is for admins only.
 
-Changes you make on these tabs are written to the modlog. See [The modlog for admins](/administering/modlog/).
+Most changes you make on these tabs are written to the modlog: settings, publishing and unpublishing pages, bans, peer controls, media decisions and blocked hashes, and removals from the report queue. Saving a page draft, creating or revoking an invite, and resolving, dismissing or escalating a report are not. See [The modlog for admins](/administering/modlog/).

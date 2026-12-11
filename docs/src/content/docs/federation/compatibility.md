@@ -52,7 +52,7 @@ Notes on the _known_ and _n/a_ results:
 - **Peer moderation from Mbin**: a moderator's trash applies on feddit-core as a removal, but Mbin sends nothing when it is restored.
 - **Peer site ban from PieFed**: PieFed sends site bans only to servers whose NodeInfo names certain threadiverse software, and feddit-core is not among them.
 - **feddit-core site-bans a Lemmy user**: Lemmy answers the `Block` and its `Undo` with a 400 by design (a remote server's site ban cannot affect a user's home instance). The ban still holds on feddit-core.
-- **n/a on Mbin**: the test accounts are bots driven through Mbin's API, which cannot downvote, be made feddit-core moderators or be site-banned on Mbin. PieFed and Mbin delete accounts only outside their API.
+- **n/a on Mbin**: the test accounts are bots driven through Mbin's API, which cannot downvote or be made feddit-core moderators, and the test clients have no admin rights for a site ban on Mbin. PieFed and Mbin delete accounts only outside their API.
 - **Burst of posts on PieFed**: PieFed answers 200 to all six posts from a new remote author but shows only some of them on the first day.
 
 ## Also checked

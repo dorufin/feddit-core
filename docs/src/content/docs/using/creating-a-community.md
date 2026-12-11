@@ -19,6 +19,7 @@ There are limits too:
 
 - You can have at most 3 communities you created that are still live.
 - You can create at most 2 communities a day. A deleted community still counts towards the daily limit.
+- Each press of **Create community** counts as a try, whether it works or not. After 10 tries in an hour, wait before trying again.
 
 If something is missing, the form page tells you what it is.
 
@@ -34,13 +35,17 @@ You become the community's owner.
 
 ### Basics
 
-- **Name**: letters, numbers and underscores, up to 50. The name becomes part of the community's address, `!name@host`, and cannot be changed later. It cannot match any person or community already on this server.
+- **Name**: letters, numbers and underscores, up to 50. The name becomes part of the community's address, `!name@host`, and cannot be changed later. It cannot match any person or community already on this server, in upper or lower case, and some names are reserved.
 - **Title**: shown above the community, up to 100 characters. Leave it empty to use the name.
 - **Description**: Markdown, up to 10,000 characters. It is shown in the sidebar.
 
 ### Rules
 
-Press **Add rule** to add one. Each rule has a title of up to 200 characters and a text of up to 5,000. A community can have up to 15 rules. They are shown numbered, and the arrows move a rule up or down.
+Press **Add rule** to add one. Each rule is a line of up to 200 characters. A community can have up to 15 rules. They are shown numbered, the arrows move a rule up or down, and the cross removes it.
+
+### Icon and banner
+
+A community's icon and banner cannot be set yet: their buttons are switched off.
 
 ### Content and posting
 

@@ -19,17 +19,16 @@ feddit-core is open-source, Reddit-style community software that federates over 
 - **Posts and comments.** Link, text and image posts, Markdown formatting, threaded comments, up and down votes, saved posts, mentions and notifications.
 - **Accounts.** Profiles, settings, two-factor sign-in and blocks.
 - **Moderation and administration.** Removing, restoring, locking and pinning, community and site bans, a moderation log, reports that reach the right moderators, site settings, registration and invites, peer instance controls, media scanning and the instance's legal pages.
-- **Federation.** feddit-core serves its people and communities as ActivityPub actors, with WebFinger and NodeInfo, signs what it delivers and checks the signatures of what it receives. Its inbox handles `Create`, `Update`, `Delete`, `Undo`, `Like`, `Dislike`, `Announce`, `Lock`, `Add`, `Remove`, `Block`, `Follow`, `Accept`, `Reject` and `Flag`. Its federation is tested against Lemmy, PieFed and Mbin in a local lab. The [Federation](/federation/overview/) section has the details.
+- **Federation.** feddit-core serves its people and communities as ActivityPub actors, with WebFinger and NodeInfo, signs what it delivers and checks the signatures of what it receives. Its inbox handles `Create`, `Update`, `Delete`, `Undo`, `Like`, `Dislike`, `Announce`, `Lock`, `Add`, `Remove`, `Block`, `Follow`, `Accept`, `Reject` and `Flag`. A public, top-level microblog post (a `Note` that replies to nothing) addressed to a community on the instance becomes a post in that community. Its federation is tested against Lemmy, PieFed and Mbin in a local lab. The [Federation](/federation/overview/) section has the details.
 - **Two languages.** The interface ships in English (en-US) and German (de-DE), chosen from the browser's language preferences.
 - **Pages that work without JavaScript.** Every page renders on the server and is readable without scripts; forms post as plain HTML forms, and scripts add interactivity on top.
-
-A token-authenticated HTTP API under `/api/v1` is in development. The [API](/api/getting-started/) section describes it as it lands.
+- **An API.** A token-authenticated JSON API under `/api/v1`, for scripts, bots and tools. It is off by default, until an admin turns it on. The [API](/api/getting-started/) section describes it.
 
 ## What it does not do
 
 - No private messages. Lemmy's private messages (`ChatMessage`) are not imported.
 - No polls. PieFed's polls (`Question`) are not imported.
-- Microblog posts addressed to a community (a Mastodon status, say) are not turned into posts.
+- Boosts are not read: an `Announce` by a person, or one that names a post only by its address, is skipped.
 
 ## How the pieces fit
 

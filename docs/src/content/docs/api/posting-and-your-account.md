@@ -63,7 +63,7 @@ Every comment, reply, edit and delete spends one of the account's comment budget
 
 ## Votes
 
-With `votes:write`, a token sets its vote on a post or a comment to `up` or `down`, or takes it back with `none`. The answer holds the vote as it now stands and the new counts.
+With `votes:write`, a token sets its vote on a post or a comment to `up` or `down`, or takes it back with `none`. The answer holds the vote as it now stands and the new counts. The counts are left out when the account may no longer see the post or comment because it is flagged sensitive or NSFL; such a vote can still be taken back.
 
 ## Reports
 

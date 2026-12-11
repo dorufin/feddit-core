@@ -17,7 +17,7 @@ You need this only if you turn on image uploads. Remote images from other server
 
 Scanning fails closed. With no scanning service configured, or on any error, time-out or unexpected answer, the image is marked failed, never clean. If the scan at upload time does not finish, the worker picks the image up once it has been pending for 30 seconds (it looks every 5 seconds) and tries up to 5 times.
 
-A quarantined image waits for an admin's decision. After `MEDIASCAN_UNDECIDED_PURGE_DAYS` days (7 by default) without one, it is blocked and its bytes are deleted, unless a hold is in force.
+A quarantined image waits for an admin's decision. After `MEDIASCAN_UNDECIDED_PURGE_DAYS` days (7 by default) without one, it is blocked and its bytes are deleted, unless a hold that keeps the image is in force.
 
 ## Configure the scanning service
 

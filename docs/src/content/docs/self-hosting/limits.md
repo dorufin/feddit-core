@@ -5,7 +5,7 @@ sidebar:
   order: 13
 ---
 
-feddit-core applies these limits itself. None of them is a setting today. Most count by the client's address, so they work only when [the trusted-proxy setting](/self-hosting/reverse-proxy/) is right.
+feddit-core applies these limits itself. None of them is a setting today, except the cap on signed-out page renders in releases that include it. Most count by the client's address, so they work only when [the trusted-proxy setting](/self-hosting/reverse-proxy/) is right.
 
 ## Account and form limits
 
@@ -35,8 +35,10 @@ Counted in memory, per web process, in one-minute windows:
 - **Looking up an unknown signer's key** (which makes your server fetch it): 10 a minute per client address, 20 per server named in the key, 120 in all. Refreshing a known signer's key has its own budget: 10 per address, 30 per server, 200 in all.
 - **Fetches while processing deliveries:** 120 a minute per remote server and 1,200 in all. A delivery that finds the budget spent waits and is tried again.
 - **Stored delivery bodies:** 128 MiB an hour from one server and 512 MiB an hour in all.
+- **Delivery bodies waiting to be processed:** 8 MiB from one signing actor and 32 MiB from one server.
+- **One delivery's body:** at most 512 KiB, or the inbox answers `413`.
 
-Over the request, key lookup or stored-bytes limits, the inbox answers `429` with `Retry-After`, and the sending server retries later. These counts are per process: a restart resets them.
+Over the request, key lookup, waiting or stored-bytes limits, the inbox answers `429` with `Retry-After: 300`, and the sending server retries later. These counts are per process: a restart resets them.
 
 ## API limits
 
@@ -71,6 +73,12 @@ Remote images reach visitors through web's media proxy:
 - Only JPEG, PNG, GIF, WebP and AVIF are passed on, judged by their first bytes.
 - At most 32 fetches run at once in a web process, and 64 more wait their turn. Past that, the proxy answers `503` with `Retry-After: 2`. At the worst, the running fetches hold about 320 MiB of memory.
 
+## Signed-out page renders
+
+From the release that includes it, web caps the pages it renders at once for visitors without a session cookie, so federation and signed-in readers keep their turn. By default 6 render at once and 24 more wait up to 4 seconds; past that the visitor gets a short `503` page with `Retry-After: 5`. Federation requests, `/healthz`, `/readyz` and images never count. Web logs refusals at most once a minute, with counts by first path segment.
+
+`FEDDIT_CORE_RENDER_CAP` changes it: `off` for no cap, a number for the renders at once (the queue is then four times it), or `<limit>,<queue>`. Any other value stops web at start. The count is per web process.
+
 ## Uploads
 
 An uploaded image may be at most 8192 pixels on a side and 40 million pixels in all. See [Object storage](/self-hosting/object-storage/).
@@ -82,7 +90,7 @@ The worker's clean-up job runs every hour and deletes, in batches, what federati
 | Data                                  | Kept for                                               |
 | ------------------------------------- | ------------------------------------------------------ |
 | Raw inbox deliveries, once processed  | 14 days                                                |
-| Outgoing deliveries, once settled     | 30 days                                                |
+| Outgoing deliveries, once settled     | 30 days; a boost's stay until it is taken back         |
 | Markers of activities already applied | 90 days                                                |
 | Outbox events                         | 14 days, and only once every consumer has handled them |
 | Ended rate-limit windows              | 1 day                                                  |

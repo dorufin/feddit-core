@@ -22,7 +22,7 @@ The first version of the API, under `/api/v1`, with 111 operations.
 - The account under `/api/v1/account`, with `account:read` and `account:write`: the account itself and its profile's text, follows, the communities it moderates, saved posts, followed threads, blocks, pins and notifications.
 - `POST /api/v1/resolve`, looking up a community, person, post or comment on another server, with `read`.
 - Errors as `application/problem+json` with reason codes, and field errors on `422`.
-- A request budget per account and per address, a write budget per account, the website's own budgets for link previews, comments, reports and lookups shared with the API, a limit of 2 requests at once per account, a 5-second deadline for request bodies, and the `RateLimit-Policy`, `RateLimit` and `Retry-After` headers.
+- A request budget per account and per address, a write budget per account, an allowance of 30 posts an hour per account, the website's own budgets for link previews, comments, reports and lookups shared with the API, a limit of 2 requests at once per account, a 5-second deadline for request bodies, and the `RateLimit-Policy`, `RateLimit` and `Retry-After` headers.
 - Paged lists with `cursor`, and `limit` where the operation takes it.
 
 The `media:write` scope, for uploads, is defined but not offered: no operation needs it yet, so no token can have it.

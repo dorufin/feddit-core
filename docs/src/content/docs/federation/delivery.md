@@ -27,19 +27,19 @@ A server whose NodeInfo cannot be read gets the FEP-1b12 shape until it can be. 
 
 feddit-core is built on the expectation that Mastodon applies an `Announce` only of a post it can resolve, and reads an actor's `Update` only from the actor itself. So a feddit-core community sends followers on the Mastodon-like software listed above only the following. No Mastodon-like server is run in feddit-core's tests; this path is checked against a scripted peer.
 
-| Event in a feddit-core community                            | Threadiverse and unknown servers   | Mastodon-like servers                                                 |
-| ------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------- |
-| New post                                                | `Announce(Create(Page))`           | `Announce(Page)`                                                      |
-| Post edited                                             | `Announce(Update(Page))`           | `Update(Page)` from the author, not announced                         |
-| Post deleted by its author                              | `Announce(Delete)`                 | `Undo(Announce)` from the community, then the author's `Delete`       |
-| Post removed by a moderator, local author               | `Announce(Delete)` with the reason | the same as an author's deletion; the `Delete` has no `summary`       |
-| Post removed by a moderator, remote author              | `Announce(Delete)` with the reason | `Undo(Announce)` only                                                 |
-| A remote author's `Delete` of a post, relayed           | the received activity, announced   | `Undo(Announce)`, plus the author's `Delete` when the author is local |
-| Ban with content removal                                | `Announce(Block)`                  | each of the member's removed posts withdrawn, as for a removal        |
-| Community edited                                        | `Announce(Update(Group))`          | `Update(Group)` from the community                                    |
-| Restore, lock, unlock, pin, other bans, comments, votes | announced as usual                 | nothing                                                               |
+| Event in a feddit-core community                                                                     | Threadiverse and unknown servers   | Mastodon-like servers                                                 |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------- | --------------------------------------------------------------------- |
+| New post                                                                                         | `Announce(Create(Page))`           | `Announce(Page)`                                                      |
+| Post edited                                                                                      | `Announce(Update(Page))`           | `Update(Page)` from the author, not announced                         |
+| Post deleted by its author                                                                       | `Announce(Delete)`                 | `Undo(Announce)` from the community, then the author's `Delete`       |
+| Post removed by a moderator, local author                                                        | `Announce(Delete)` with the reason | the same as an author's deletion; the `Delete` has no `summary`       |
+| Post removed by a moderator, remote author                                                       | `Announce(Delete)` with the reason | `Undo(Announce)` only                                                 |
+| A remote server's `Delete` of a post, relayed (its author's deletion or its moderator's removal) | the received activity, announced   | `Undo(Announce)`, plus the author's `Delete` when the author is local |
+| Ban with content removal                                                                         | `Announce(Block)`                  | the member's removed posts withdrawn, as for a removal                |
+| Community edited                                                                                 | `Announce(Update(Group))`          | `Update(Group)` from the community                                    |
+| Restore, lock, unlock, pin, other bans, comments, votes                                          | announced as usual                 | nothing                                                               |
 
-A restored post is not sent again to Mastodon-like servers, on the expectation that they keep a Tombstone of a deleted status and would refuse a new `Create` of it. Content removal for a large ban is withdrawn in batches of 200 posts.
+A restored post is not sent again to Mastodon-like servers, on the expectation that they keep a Tombstone of a deleted status and would refuse a new `Create` of it. The posts a ban with content removal takes down are withdrawn in batches of 200.
 
 ## Relaying remote activity
 

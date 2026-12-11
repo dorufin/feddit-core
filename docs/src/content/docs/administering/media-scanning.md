@@ -20,7 +20,7 @@ There are three outcomes:
 - **Match**: the image is quarantined for your review. The member sees "This image cannot be posted." They are not told why.
 - **No verdict** (the scanner is not configured, is unreachable or gives no answer in time): the upload fails and its file is deleted. The member sees "Images cannot be checked right now. Try again later." Nothing is ever posted unchecked.
 
-Uploads need the **Image uploads** switch to be on. It starts off. See [Kill switches](/administering/kill-switches/). The scanner itself is set up on the server; see [Configuration](/self-hosting/configuration/).
+Uploads need the **Image uploads** switch to be on. It starts off. See [Kill switches](/administering/kill-switches/). The scanner itself is set up on the server; see [Image scanning](/self-hosting/image-scanning/).
 
 ## The scanner warning and status
 
@@ -57,7 +57,7 @@ Only an AFP direction keeps the image file, and the automatic block waits for it
 
 ### When nobody decides
 
-An image left undecided is blocked automatically at the end of the review window, exactly as **Confirm block** would block it, unless an AFP hold is in force. The window is 7 days unless the server sets another; the **Status** section shows it.
+An image left undecided is blocked automatically at the end of the review window, as **Confirm block** would block it, unless an AFP hold is in force. Posts using it are not removed. The window is 7 days unless the server sets another; the **Status** section shows it.
 
 ## Blocked hashes
 

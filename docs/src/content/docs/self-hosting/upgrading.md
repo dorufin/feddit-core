@@ -44,7 +44,7 @@ feddit-core does not publish numbered releases or prebuilt images yet. You upgra
    docker compose up -d
    ```
 
-Run migrate before the new web and worker start, every time. The compose file in [Install with Docker](/self-hosting/install-with-docker/) makes web and worker wait for migrate, so `docker compose up -d` alone also works.
+Run migrate before the new web and worker start, every time. The compose file in [Install with Docker](/self-hosting/install-with-docker/) also makes web and worker wait until migrate has finished.
 
 ## Check after the upgrade
 

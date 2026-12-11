@@ -9,15 +9,15 @@ An inbox `POST` is handled in two steps. The inbox checks the signature, stores 
 
 ## Status codes
 
-| Status | Body (plain text), for example                  | Meaning                                                                                                                                                                   |
-| ------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `202`  | empty, or a short note                          | Stored for processing, or a repeat of something already received                                                                                                          |
-| `400`  | `not an activity`, `the body is not UTF-8 JSON` | Not a JSON object with a string `type` and an `actor`; not strict UTF-8; `type` over 64 characters or `id` over 2,048                                                     |
-| `401`  | `signature: <reason>`                           | The signature failed; see below                                                                                                                                           |
-| `403`  | `this instance is blocked here`                 | The admin has blocked the sender's server. Nothing is stored                                                                                                              |
-| `413`  | `the body is larger than 512 KiB`               | Too large, by `Content-Length` or as counted while a chunked body streams in                                                                                              |
-| `429`  | `slow down`, `too many bytes this hour`         | Over a limit below. Sent with `Retry-After: 300`                                                                                                                          |
-| `503`  | `the inbox is paused`, `try again later`        | The inbox is paused for everyone or for the sender's server, outbound federation is paused while the key must be fetched, or storage failed. Sent with `Retry-After: 300` |
+| Status | Body (plain text), for example                                                                                 | Meaning                                                                                                                                                                         |
+| ------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `202`  | empty, or a short note                                                                                         | Stored for processing, or a repeat of something already received                                                                                                                |
+| `400`  | `not an activity`, `the body is not UTF-8 JSON`, `the activity id is too long`                                 | Not a JSON object with a string `type` and an `actor`; not strict UTF-8; `type` over 64 characters or `id` over 2,048                                                           |
+| `401`  | `signature: <reason>`                                                                                          | The signature failed; see below                                                                                                                                                 |
+| `403`  | `this instance is blocked here`                                                                                | The admin has blocked the sender's server. Nothing is stored                                                                                                                    |
+| `413`  | `the body is larger than 512 KiB`                                                                              | Too large, by `Content-Length` or as counted while a chunked body streams in                                                                                                    |
+| `429`  | `slow down`, `too many bytes this hour`, `too much of yours is waiting to be processed`                        | Over a limit below. Sent with `Retry-After: 300`                                                                                                                                |
+| `503`  | `the inbox is paused`, `the inbox is paused for your instance`, `federation is paused here`, `try again later` | The inbox is paused for everyone or for the sender's server, federation is switched off while the signer's key must be fetched, or storage failed. Sent with `Retry-After: 300` |
 
 The inbox never answers `410` (which peers read as "this actor is gone"), `418` or `500`. Every answer that is worth retrying is a `429` or `503` with `Retry-After`.
 
@@ -25,15 +25,15 @@ The inbox never answers `410` (which peers read as "this actor is gone"), `418` 
 
 The text after `signature:` in a `401`:
 
-| Reason                                 | Cause                                                                                                                                                                             |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `missing`                              | No `Signature` header                                                                                                                                                             |
-| `malformed`                            | No `keyId` or `signature`; an algorithm other than `rsa-sha256` or `hs2019`; the signed headers lack `(request-target)`, `host`, `date` or `digest`; or a signed header is absent |
-| `expired`                              | `Date` is missing or more than an hour from the server's clock                                                                                                                    |
-| `digest`                               | `Digest` is missing, has no `SHA-256` value, or does not match the body                                                                                                           |
-| `key_unknown`                          | The key could not be found or fetched, or the actor document failed its checks                                                                                                    |
-| `invalid`                              | The signature does not verify, or the key is not RSA of at least 2048 bits                                                                                                        |
-| `the key does not belong to the actor` | The key's owner is not the activity's `actor`                                                                                                                                     |
+| Reason                                 | Cause                                                                                                                                                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `missing`                              | No `Signature` header                                                                                                                                                                                             |
+| `malformed`                            | No `keyId` or `signature`, or a `keyId` that is not a URL; an algorithm other than `rsa-sha256` or `hs2019`; the signed headers lack `(request-target)`, `host`, `date` or `digest`; or a signed header is absent |
+| `expired`                              | `Date` is missing or more than an hour from the server's clock                                                                                                                                                    |
+| `digest`                               | `Digest` is missing, has no `SHA-256` value, or does not match the body                                                                                                                                           |
+| `key_unknown`                          | The key could not be found or fetched, or the actor document failed its checks                                                                                                                                    |
+| `invalid`                              | The signature does not verify, or the key is not RSA of at least 2048 bits                                                                                                                                        |
+| `the key does not belong to the actor` | The key's owner is not the activity's `actor`                                                                                                                                                                     |
 
 How keys are found is described under [Key discovery](/federation/objects-and-signing/#key-discovery).
 
@@ -53,7 +53,7 @@ The same body from the same signer, or an activity `id` already received from th
 | Bytes stored per sending server                   | 128 MiB an hour |
 | Activities read from one batched `Announce`       | 200             |
 
-Request limits are counted after the signature verifies, so only a server's own keys spend its allowance. Looking up the key of a signer that is not yet known is limited separately, per client address and per host named in the `keyId`, and a request over that limit is answered `429`.
+Request limits are counted after the signature verifies, so only a server's own keys spend its allowance. Looking up a signer's key, for a signer not yet known or a known one whose key must be fetched again, is limited separately, per client address and per host named in the `keyId`, and a request over that limit is answered `429`.
 
 ## Processing
 
@@ -84,6 +84,7 @@ The reason is not sent back to the peer: it is recorded on the receiving feddit-
 | `actor.id_mismatch`        | An actor the activity names is served under another id                                                                        |
 | `actor.group_cannot_act`   | A community authored a post, comment, vote or report: its `Announce` must wrap a person's activity                            |
 | `echo.own_activity`        | One of feddit-core's own activities coming back through a relay                                                                   |
+| `peer.blocked`             | The activity's actor is on a server the admin has blocked: blocked after the request was stored, or carried in an `Announce`  |
 
 ### Communities and announces
 

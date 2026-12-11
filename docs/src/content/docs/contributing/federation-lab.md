@@ -19,7 +19,7 @@ The one exception is opt-in: `make ports` starts a small forwarder on a second n
 
 ## What you need
 
-- Docker with 8 GB of memory or more. The lab uses about 6 GB.
+- Docker with Compose, and `make`.
 - Time: a full run from nothing takes about 20 minutes.
 
 The lab is one per machine: `make up` refuses to start while it is running from another checkout.
@@ -68,7 +68,7 @@ CI does not run the lab. It does run the lab runner's unit tests as part of `pnp
 The two tools for interop work:
 
 - **`tools/interop`** is the lab's runner: the scenarios against Lemmy, PieFed and Mbin, and the rogue peer. The lab runs it in its own container on the lab network.
-- **`tools/fixture-import`** turns recorded traffic from real servers into test fixtures. `node tools/fixture-import/src/cli.ts build` rebuilds federation's wire fixtures and the fixture sets in `packages/core/src/fixtures/sets/`, which tests load with `loadFixtureSet(name)` from `@feddit-core/core/fixtures/load`. It refuses to write a fixture that would hold a secret.
+- **`tools/fixture-import`** turns recorded traffic from real servers into test fixtures. `node tools/fixture-import/src/cli.ts build` rebuilds federation's wire fixtures and the `lab-live` fixture set in `packages/core/src/fixtures/sets/`, which tests load with `loadFixtureSet(name)` from `@feddit-core/core/fixtures/load`. It refuses to write a fixture that would hold a secret.
 
 ## Fedify's part
 

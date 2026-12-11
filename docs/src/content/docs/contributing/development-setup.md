@@ -49,6 +49,7 @@ The script starts Postgres if it is not running, creates the database `feddit_co
 
 | Variable                                                                            | Value for `g0`                                              |
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `FEDDIT_CORE_LANE`                                                                      | `g0`, the lane's name                                       |
 | `PORT`                                                                              | `18300`, the port the app listens on                        |
 | `DATABASE_URL`                                                                      | the lane database, `feddit_core_g0`                             |
 | `TEST_DATABASE_URL`                                                                 | `feddit_core_g0_test`, which every test run drops and recreates |
@@ -61,7 +62,7 @@ Run the line again in every new terminal. The two-step form matters: a bare `eva
 Lane names are a fixed set in `scripts/lane.sh`, each mapped to its own port between 18300 and 18399; any other name is refused. Use one name per checkout, and a different one for a second checkout that runs at the same time, so the two never share a database or a port.
 
 :::caution
-Background work reads only events older than the oldest open write transaction on the whole Postgres server. A transaction you leave open in a `psql` session, in any lane's database, stalls the background work of every lane. The worker warns when it falls more than 30 seconds behind.
+Background work reads only events older than the oldest open write transaction on the whole Postgres server. A transaction you leave open in a `psql` session, in any lane's database, stalls the background work of every lane. The worker warns when such a transaction has been open for more than 30 seconds, and names its process and database.
 :::
 
 If the script fails with a `MigrationHistoryError`, your database was migrated from older migration files. It prints the command that drops the lane database so the next run recreates it. That deletes the lane's data.
@@ -94,19 +95,20 @@ FEDDIT_CORE_UI_KIT=1 pnpm dev
 
 All of these run from the repository root.
 
-| Command            | What it does                                                |
-| ------------------ | ----------------------------------------------------------- |
-| `pnpm gen`         | Writes the generated registries and the route tree          |
-| `pnpm dev`         | `pnpm gen`, then the development server                     |
-| `pnpm build`       | `pnpm gen`, then a production build of every package        |
-| `pnpm typecheck`   | TypeScript across the workspace                             |
-| `pnpm lint`        | The boundary rules, the UI guard, oxlint and Prettier       |
-| `pnpm test`        | Unit and database tests (Vitest)                            |
-| `pnpm e2e`         | The browser suite (Playwright) against the production build |
-| `pnpm check`       | Build, typecheck, lint and test, in that order              |
-| `pnpm format`      | Prettier, writing its fixes                                 |
-| `pnpm db:generate` | A migration from changed table definitions                  |
-| `pnpm db:migrate`  | Applies pending migrations to `DATABASE_URL`                |
-| `pnpm db:drift`    | Fails when the tables and the migrations disagree           |
+| Command               | What it does                                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm gen`            | Writes the generated registries and the route tree                                                                                                   |
+| `pnpm dev`            | `pnpm gen`, then the development server                                                                                                              |
+| `pnpm build`          | `pnpm gen`, then a production build of every package                                                                                                 |
+| `pnpm typecheck`      | `pnpm gen`, then TypeScript across the workspace                                                                                                     |
+| `pnpm lint`           | `pnpm gen`, then the boundary rules (`lint:boundaries`), the UI guard (`lint:mux`), `oxlint --deny-warnings` and `prettier --check .`, in that order |
+| `pnpm test`           | `pnpm gen`, then the unit and database tests (Vitest)                                                                                                |
+| `pnpm e2e`            | The browser suite (Playwright) against the production build                                                                                          |
+| `pnpm check`          | Build, typecheck, lint and test, in that order                                                                                                       |
+| `pnpm format`         | Prettier, writing its fixes                                                                                                                          |
+| `pnpm db:generate`    | A migration from changed table definitions                                                                                                           |
+| `pnpm db:migrate`     | Applies pending migrations to `DATABASE_URL`                                                                                                         |
+| `pnpm db:drift`       | Fails when the tables and the migrations disagree                                                                                                    |
+| `pnpm openapi <file>` | Writes the API's OpenAPI document to a file, with no server or database                                                                              |
 
 [Testing](/contributing/testing/) covers the two test suites, and [Sending a change](/contributing/sending-a-change/) the checks to run before a pull request.

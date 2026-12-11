@@ -44,7 +44,7 @@ An invite's code is in the answer that creates it and is never shown again, as o
 
 Actions that take something away need a reason, as on the website:
 
-- Removing a post or comment, and banning someone from a community or from the site, need a `reason`. An empty one is refused with `form.invalid`, and one of only spaces with `reason.required` or `form.invalid`.
+- Removing a post or comment, and banning someone from a community or from the site, need a `reason`. An empty one is refused with `form.invalid`. One of only spaces is refused with `reason.required` for a removal or a community ban, and with `form.invalid` for a site ban.
 - Removing reported content needs the community `rule` it broke and an `explanation`. Together they become the statement of reasons.
 - Releasing a quarantined image needs a `note` saying why.
 - Holding a quarantined image needs the authority, its reference and a date.
@@ -53,7 +53,7 @@ Most other actions take an optional `reason` or `note`, such as restoring, locki
 
 Text sent to these operations may not contain the character U+0000, and a request with one changes nothing. In a reason, an image's note, a hold's reference or an invite's label, it is refused with `422` and `form.invalid`, naming the field. In a note on reports or a removal's explanation, it is refused with `422` and `report.reason_required`. In a page's title or body it is `page.invalid`, and in a setting's value `settings.invalid`, both `422`. See [Validation errors](/api/errors/#validation-errors).
 
-Most moderation actions take an optional `public`. They are shown in the public modlog unless the request sends `"public": false`, which keeps them to staff and the person concerned. A site ban's reason is shown publicly only when the request sends `"public": true`.
+Most moderation actions take an optional `public`. They are shown in the public modlog unless the request sends `"public": false`, which keeps them to staff and the person concerned. A site ban's reason, and the reason for lifting one, is shown publicly only when the request sends `"public": true`.
 
 ## Answers
 

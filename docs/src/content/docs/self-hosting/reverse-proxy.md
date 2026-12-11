@@ -5,14 +5,14 @@ sidebar:
   order: 8
 ---
 
-Run feddit-core behind a reverse proxy that terminates TLS and forwards the whole domain to the web container's port 3000. The web process speaks plain HTTP and does not compress responses.
+Run feddit-core behind a reverse proxy that terminates TLS and forwards the whole domain to the web container's port 3000. The web process speaks plain HTTP.
 
 ## What the proxy must do
 
 - **Forward the original `Host` header.** Other servers sign their deliveries, and the signature covers the host. A proxy that rewrites `Host` makes every delivery fail verification.
 - **Pass the path, the query string and the request body unchanged.** The signature covers the path with its query, and the body's digest is checked byte for byte.
 - **Let `POST /inbox` through.** Do not put a login, a challenge page or a firewall rule in front of the inbox or any actor's inbox. Other servers are not browsers and cannot pass them.
-- **Compress text responses** (HTML, CSS, JavaScript, JSON) for browsers. Nothing in feddit-core does it.
+- **Compress the built script and style files** if your proxy can. Web compresses the answers it builds itself (pages, JSON and other text of 1 KiB or more) with Brotli or gzip, as the client accepts, but serves the files from the build as they are.
 - **Do not cache pages.** No cache rule on `/u`, `/c`, `/post` or any other page. The only path that may be cached is `/media/proxy/*`, and only as described in [Edge cache](/self-hosting/edge-cache/).
 - **Keep the host's clock in sync.** Signed requests carry a date, and feddit-core refuses one more than an hour away from its own clock.
 
@@ -26,7 +26,7 @@ feddit-core needs each client's address for its rate limits (sign-in, password a
 | `traefik`        | The **last** entry of `X-Forwarded-For`. | One reverse proxy sits in front, it appends the address it saw to `X-Forwarded-For`, and web accepts connections from that proxy alone. |
 | `cloudflare`     | The `CF-Connecting-IP` header.           | A CDN that sets `CF-Connecting-IP` sits in front, and web accepts traffic that came through that CDN alone.                             |
 
-When the named header is missing, feddit-core falls back to the connection's address. Any other value is a configuration error: every sign-in and every other rate-limited form fails, and the log says `FEDDIT_CORE_TRUSTED_PROXY: ...`, until you fix it.
+When the named header is missing, feddit-core falls back to the connection's address. Any other value is a configuration error: every sign-in and every other rate-limited form fails, and the log says `FEDDIT_CORE_TRUSTED_PROXY: ...`, until you fix it. Meanwhile the API counts every request without a valid token as coming from one shared address, and the inbox uses the connection's address, as with `none`.
 
 Despite its name, `traefik` works with any reverse proxy: it means only "the last `X-Forwarded-For` entry". Any proxy that appends the connecting address to that header as its last entry fits.
 

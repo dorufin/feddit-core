@@ -58,7 +58,7 @@ Someone mentions you by writing your full handle, `@name@host`, in a post or com
 
 - Filter the list with **All**, **Unread**, **Replies**, **Mentions**, **Your content** and **Account**.
 - **Open** takes you to the post or comment.
-- **Reply** lets you answer a reply or mention without leaving the inbox.
+- **Reply** lets you answer a reply, a mention or a comment in a thread you follow without leaving the inbox.
 - **Mark read** and **Mark unread** change one notice.
 - **Mark all read** clears the unread count. **Undo** marks them unread again.
 

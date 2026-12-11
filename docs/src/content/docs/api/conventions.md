@@ -93,7 +93,7 @@ This answers `405` with `Allow: GET`: `/api/v1/token` takes only `GET`.
 
 ## Flagged content
 
-Read operations that can return posts, comments, communities or people take an optional `nsfw` query parameter. It is the API's form of the website's **Hide NSFW** choice (see [NSFW communities and posts](/using/feeds-and-communities/#nsfw-communities-and-posts)):
+Most read operations that can return posts, comments, communities or people take an optional `nsfw` query parameter; the reference lists it on each one that does. It is the API's form of the website's **Hide NSFW** choice (see [NSFW communities and posts](/using/feeds-and-communities/#nsfw-communities-and-posts)):
 
 - Left out or `false`, content flagged sensitive or NSFL is hidden: lists leave it out, and asking for it by id answers `404` with `target.not_found`.
 - `true` asks for flagged content too, but only for an account that has declared it is 16 or older, as on the website. For an account without that declaration, `true` changes nothing.

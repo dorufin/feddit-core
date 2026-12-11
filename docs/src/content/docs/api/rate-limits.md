@@ -51,7 +51,7 @@ When the write budget is spent, writes are refused with `429`, `rate.limited` an
 
 ## Requests at once
 
-One account, all its tokens together, has at most 2 requests in flight at once; a client without a valid token has the same share per address. A request holds its place from when its body starts arriving (for a request without a body, once its token and scope are checked) until its answer is ready, so a body still uploading holds one of the two. A third request at once answers `503` with the code `api.busy` and `Retry-After: 2`.
+One account, all its tokens together, has at most 2 requests in flight at once; a client without a valid token has the same share per address. A request takes its place once its token and scope are checked, before its body is read, and holds it until its answer is ready, so a body still uploading holds one of the two. A third request at once answers `503` with the code `api.busy` and `Retry-After: 2`.
 
 The API also has limits across the whole site:
 
@@ -67,7 +67,7 @@ Requests that may fetch from other servers, for a link preview or a lookup, are 
 - Creating a link post (`POST /api/v1/posts` with a `url`) uses this pool. Creating a text post uses the 4 places above.
 - Editing a post (`PATCH /api/v1/posts/{id}`) with a `url` uses this pool, even when the address is unchanged. An edit that sends no `url` uses the 4 places above.
 - Looking up an address (`POST /api/v1/resolve`) always uses this pool.
-- A request whose input fails the operation's checks fetches nothing, so it uses the 4 places above.
+- A post create or edit whose input fails the operation's checks fetches nothing, so it uses the 4 places above. A lookup uses this pool even when its input fails.
 
 In this pool:
 

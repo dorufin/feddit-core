@@ -12,6 +12,8 @@ To post or comment you need to:
 - be signed in, with a verified email address (the sign-up mail has the link);
 - not be banned from the community or the site.
 
+The site can also have posting switched off. Then no one here can post or comment until it is on again.
+
 Some communities ask for more:
 
 - In an NSFW community, you need to have declared that you are 16 or older.
@@ -25,7 +27,7 @@ Some communities ask for more:
 4. Add a **Title**, up to 200 characters.
 5. Fill in the rest for the type you chose:
    - **Link**: the **URL**, starting with `http://` or `https://`. The page's title and thumbnail are fetched when you post.
-   - **Image**: an **Image file** (JPEG, PNG, WebP or GIF, up to 10 MB and 8192 pixels a side) and its **Alt text**, which describes the image for people who cannot see it.
+   - **Image**: an **Image file** (JPEG, PNG, WebP or GIF, up to 10 MB, 8192 pixels a side and 40 million pixels in all) and its **Alt text**, up to 1,000 characters, which describes the image for people who cannot see it.
    - **Body**: optional for every type. Markdown, up to 50,000 characters.
 6. Tick **NSFW** if the post has nudity or other adult content. It is then hidden behind a click. In an NSFW community every post is marked this way.
 7. Press **Post**.

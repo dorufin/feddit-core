@@ -46,7 +46,7 @@ feddit-core sends the same documents it serves: what a peer fetches by id matche
 
 - `icon` is the avatar and `image` the banner, each present only when set. `updated` is present when set.
 - `discoverable` and `indexable` are always sent. Inbound, their absence reads as `true`.
-- A bot is a `Service` with the same fields.
+- Inbound, a `Service` is read with the same fields and stored as a bot.
 - The instance actor is an `Application` at `https://example.social/` with `preferredUsername` set to the host, its key at `https://example.social/#main-key`, and `/inbox` and `/outbox` at the root.
 
 ## Community
@@ -122,7 +122,7 @@ A post is a `Page`, addressed to the community and Public.
 
 - **Attachment.** A link post carries `{ "href": <url>, "type": "Link" }`, with `mediaType` when known. When the link is an image, it is an `Image` with `url`, `mediaType` and the alt text in `name`. A text post has `"attachment": []`.
 - **Preview.** `image` (`{ "type": "Image", "url": ... }`) is the link's preview picture, when there is one.
-- **Lock and pin.** `commentsEnabled` and `stickied` are always sent. Lemmy 0.19 leaves them out and federates `Lock` and the featured collection instead, so on inbound an absent flag keeps the stored value.
+- **Lock and pin.** `commentsEnabled` and `stickied` are always sent. Inbound, feddit-core ignores both, present or absent: a post is locked or pinned only by a `Lock` or an `Add` to the featured collection, as Lemmy 0.19 federates them, so an author's own document cannot lock or pin a post.
 - **Edits** add `updated`.
 - **Mentions** add a `tag` array of `{ "type": "Mention", "href": <actor id>, "name": "@name@host" }` (or `!name@host` for a community), and mentioned remote people join `cc`.
 
@@ -173,14 +173,14 @@ A new post in a community hosted on feddit-core reaches a threadiverse follower 
     "audience": "https://example.social/ap/c.gardening",
     "object": {
       "type": "Page",
-      "id": "https://example.social/ap/post/0b7c6a52-3f1e-4d8a-9c55-2e6f1a9d4b10",
+      "id": "https://example.social/ap/post/9e1d2c3b-4a5f-4e6d-8c7b-0a1f2e3d4c5b",
       "attributedTo": "https://example.social/ap/u.rowan",
       "to": ["https://example.social/ap/c.gardening", "https://www.w3.org/ns/activitystreams#Public"],
-      "name": "First tomatoes of the year",
+      "name": "Seed swap on Saturday",
       "cc": [],
-      "content": "<p>Planted in March, picked today.</p>",
+      "content": "<p>Bring what you saved last autumn.</p>",
       "mediaType": "text/html",
-      "source": { "content": "Planted in March, picked today.", "mediaType": "text/markdown" },
+      "source": { "content": "Bring what you saved last autumn.", "mediaType": "text/markdown" },
       "attachment": [],
       "sensitive": false,
       "nsfl": false,

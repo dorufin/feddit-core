@@ -39,7 +39,7 @@ Signed-off-by: Ada Example <ada@example.org>
 
 ### How it is checked
 
-Every pull request runs a DCO job in CI (`scripts/check-dco.sh`). It reads each commit in the pull request and fails unless the message contains `Signed-off-by:` followed by exactly the author's name and email, as Git records them. Merge commits are skipped, and so are commits by bot accounts, since a bot cannot certify anything.
+Every pull request runs a DCO job in CI (`scripts/check-dco.sh`). It reads each commit in the pull request and fails unless the message contains `Signed-off-by:` followed by the author's name and email, as Git records them (letter case is not compared). Merge commits are skipped, and so are commits whose author is a GitHub bot account (an email ending in `[bot]@users.noreply.github.com`), since a bot cannot certify anything.
 
 ### Fixing a missing sign-off
 

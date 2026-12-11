@@ -33,7 +33,7 @@ An instance that migrated to feddit-core from other software may also serve its 
 
 ## Content negotiation
 
-- `/`, `/u/<name>` and `/c/<name>` are both pages and actors. The actor document is served when `Accept` names `application/activity+json` or `application/ld+json` with a quality at least as high as `text/html`'s. Otherwise the HTML page is served. These responses carry `Vary: Accept`.
+- `/`, `/u/<name>` and `/c/<name>` (and `/actor`, where it is the instance actor's id) are both pages and actors. The actor document is served when `Accept` names `application/activity+json` or `application/ld+json` with a quality at least as high as `text/html`'s. Otherwise the HTML page is served. These responses carry `Vary: Accept`.
 - Every other ActivityPub path above answers JSON whatever the `Accept` header says.
 - Documents are served as `application/activity+json; charset=utf-8` with `Cache-Control: public, max-age=60`.
 - Every top-level document carries Lemmy's context: `["https://join-lemmy.org/context.json", "https://www.w3.org/ns/activitystreams"]`. Tombstones use the ActivityStreams context only.
@@ -68,7 +68,7 @@ A post is servable while it is neither deleted nor removed and its community is 
 
 ### Collections
 
-The outbox is rebuilt from the posts as they are now, so it shows edits and drops what was deleted or removed. A person's and the instance actor's outboxes are empty, as is the outbox of a deleted or removed community. `totalItems` on a community's outbox counts all its live posts, while `orderedItems` holds at most 20.
+The outbox lists only posts written on this server, rebuilt from the posts as they are now, so it shows edits and drops what was deleted or removed. A person's and the instance actor's outboxes are empty, as is the outbox of a deleted or removed community. `totalItems` on a community's outbox counts all its live local posts, while `orderedItems` holds at most 20.
 
 ```json
 {
@@ -149,12 +149,12 @@ For the instance actor the subject is `acct:example.social@example.social` and o
     "localPosts": 8400,
     "localComments": 51200
   },
-  "metadata": { "nodeName": "Example Social" }
+  "metadata": { "nodeName": "Example Social", "nodeDescription": "A place to talk about gardens." }
 }
 ```
 
 - `software.name` is `feddit-core`; match on it to recognise a feddit-core server.
 - `openRegistrations` is currently always `false`.
-- `users.total` counts local people with an account; `activeMonth` and `activeHalfyear` count those who signed in, posted or commented in the last 30 and 182 days. `localPosts` and `localComments` count live local content.
-- `metadata.nodeName` is the instance actor's display name, or the host when it has none.
-- The numbers are cached for one minute. Responses carry `Access-Control-Allow-Origin: *`, and the versioned documents are served as `application/json` with the schema's `profile`.
+- `users.total` counts local people with an account; `activeMonth` and `activeHalfyear` count those who used a signed-in session, posted or commented in the last 30 and 182 days. `localPosts` and `localComments` count live local content.
+- `metadata.nodeName` is the instance actor's display name, or the host when it has none. `metadata.nodeDescription` is the site's description, an empty string when it has none.
+- The documents are cached for one minute. Responses carry `Access-Control-Allow-Origin: *`, and the versioned documents are served as `application/json` with the schema's `profile`. Any other version answers `404`.

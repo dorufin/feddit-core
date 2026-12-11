@@ -13,9 +13,11 @@ A community's **Moderators** are listed on its page, under About. Each one is an
 
 - On this server, the person who creates a community becomes its owner.
 - For a community on another server, the list comes from that server. Someone on this server who is listed there can moderate the community here. Beside each name, the list says whether it is up to date. A name marked stale or unknown grants nothing here until the list is confirmed again.
-- Site admins can moderate every community. They need two-factor sign-in turned on.
+- Site admins can moderate every community. They need two-factor sign-in turned on, and to have signed in with it.
 
-Owners and moderators have the same tools. A moderator who is banned from the site loses their tools until the ban ends.
+Owners and moderators have the same tools on the website. A moderator who is banned from the site, or from the community, loses their tools until the ban ends.
+
+The owner of a community on this server can add or remove its moderators through the API. The website has no page for this yet, and an owner's role cannot be changed.
 
 Moderators can also use these tools from a script or bot, through the API with a token that has the `mod:read` and `mod:write` scopes. See [Moderation and admin](/api/moderation-and-admin/).
 
@@ -42,7 +44,7 @@ What people see:
 - The author gets a notice with your reason.
 - Everyone else sees a notice in its place: a removed comment shows `[removed by a moderator]`.
 - You still see a removed post, with a note that only moderators see it.
-- Under a thread, **Removed by moderators** lists the removed comments, with each reason.
+- Moderators and site admins see **Removed by moderators** under a thread: the removed comments, with each reason.
 
 ## Restore a post or comment
 
@@ -79,4 +81,4 @@ You can only edit a community that lives on this server. A community on another 
 
 ## Locked and pinned posts
 
-When a community's home server locks or pins one of its posts, the post shows **Locked** or **Pinned** here too, and the modlog lists it under **Locks and pins**. A locked post takes no new comments, from anyone.
+On this server, moderators lock, unlock, pin and unpin posts through the API only; the website has no button for it. When a community's home server locks or pins one of its posts, the post shows **Locked** or **Pinned** here too. Either way, the modlog lists it under **Locks and pins**. A locked post takes no new comments, from anyone, moderators and site admins included.

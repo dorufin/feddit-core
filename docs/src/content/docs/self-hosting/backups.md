@@ -13,7 +13,7 @@ A feddit-core instance keeps almost everything in Postgres. Back up the database
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The Postgres database        | Accounts, communities, posts, comments, settings, the instance's signing keys, the federation queues. A custom-format dump (`pg_dump -Fc`) is enough.                        |
 | The deletion ledger          | A record, inside the database, of every deletion that must survive a restore, such as content deleted by remote servers. Export it more often than the full dump: see below. |
-| `BETTER_AUTH_SECRET`         | Without the same value, every session, two-factor setup and unused invite code from the backup stops working.                                                                |
+| `BETTER_AUTH_SECRET`         | Without the same value, every session, two-factor setup, API token and unused invite code from the backup stops working.                                                     |
 | `PUBLIC_ORIGIN`              | A restored database only works under the origin it was created with.                                                                                                         |
 | The media bucket             | Uploaded images, if uploads are on. The database backup does not include them. Use your object store's own versioning or replication.                                        |
 | The rest of your environment | The remaining variables in your env file, so you can start the same services again.                                                                                          |
