@@ -6,6 +6,7 @@ import { authSession, authUser } from '@feddit-core/core/db/tables/auth';
 import { writer } from '@feddit-core/core/db/write';
 import { truncateAll } from '@feddit-core/core/testing/db';
 import { seedActor, seedInstance } from '@feddit-core/core/testing/seed';
+import { seedSetting } from '@feddit-core/core/testing/seed-a';
 import { seedComment, seedPost } from '@feddit-core/core/testing/seed-az';
 import { seedLocalInstance } from '@feddit-core/core/testing/seed-fed-a';
 import { eq } from 'drizzle-orm';
@@ -68,14 +69,16 @@ describe('nodeinfo', () => {
     expect((await nodeInfo(db(), '2.1')).usage.users).toEqual({ total: 1, activeMonth: 1, activeHalfyear: 1 });
   });
 
-  test('2.0 has the same facts without the repository, and the node name is the instance actor name', async () => {
+  test('2.0 has the same facts without the repository; the node name is the instance actor name, the description the site description', async () => {
     const { instanceActor } = await seedLocalInstance('fed-a.test');
     const info = await nodeInfo(db(), '2.0');
     expect(info.version).toBe('2.0');
     expect(info.software).not.toHaveProperty('repository');
     expect(info.metadata.nodeName).toBe('fed-a.test');
+    expect(info.metadata.nodeDescription).toBe('');
     await writer().update(actors).set({ displayName: 'Feddit' }).where(eq(actors.id, instanceActor.id));
-    expect((await nodeInfo(db(), '2.1')).metadata.nodeName).toBe('Feddit');
+    await seedSetting('site.description', 'Communities for everyone');
+    expect((await nodeInfo(db(), '2.1')).metadata).toEqual({ nodeName: 'Feddit', nodeDescription: 'Communities for everyone' });
   });
 
   test('discovery links both documents', () => {
