@@ -1,4 +1,5 @@
 import type { PeerInput } from '@feddit-core/core/peers/update';
+import { storable } from '@feddit-core/core/storable';
 import { type } from 'arktype';
 
 // The Peers tab's form: one POST with an `intent` per button (a row's buttons share its reason box).
@@ -6,7 +7,8 @@ import { type } from 'arktype';
 export const Body = type({
   intent: "'approve' | 'quarantine' | 'purge' | 'pause' | 'resume' | 'block' | 'unblock'",
   domain: 'string',
-  'reason?': 'string',
+  /** No NUL, which the database cannot store (core's storable). */
+  'reason?': storable,
 });
 export type Body = typeof Body.infer;
 

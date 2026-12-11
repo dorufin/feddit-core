@@ -1,3 +1,4 @@
+import { storable } from '@feddit-core/core/storable';
 import type { RefusalReason } from '@feddit-core/schema/refusal';
 import { type } from 'arktype';
 
@@ -45,10 +46,10 @@ export function banEnd(body: Pick<Body, 'duration' | 'until'>, now = Date.now())
   return new Date(now + Number(duration) * DAY).toISOString();
 }
 
-/** The reason as the form gave it: trimmed, null when empty; undefined when over the limit. */
+/** The reason as the form gave it: trimmed, null when empty; undefined when over the limit or not storable (a NUL, core's storable). */
 export function readReason(raw: string | undefined): string | null | undefined {
   const reason = raw?.trim() ?? '';
-  if (reason.length > 10_000) return undefined;
+  if (reason.length > 10_000 || !storable.allows(reason)) return undefined;
   return reason === '' ? null : reason;
 }
 

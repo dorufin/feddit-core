@@ -1,6 +1,7 @@
 import { putFlash, takeFlash } from '@feddit-core/core/identity/flash';
 import { findLocalPerson, localHandles } from '@feddit-core/core/identity/handles';
 import { createInviteAs, listInvites, lookupInvite, revokeInviteAs } from '@feddit-core/core/registration/invites';
+import { storable } from '@feddit-core/core/storable';
 import { adminRegistrationOverview } from '@feddit-core/core/registration/settings';
 import { InviteCreateBody, type InviteRow, type InviteStatus } from '@feddit-core/schema/invite';
 import { Badge, type BadgeTone } from '@feddit-core/ui/components/badge';
@@ -100,7 +101,8 @@ export const Route = createFileRoute('/admin/registration/')({
           return reply({ redirect: '/admin/registration' });
         }
         const maxUses = Number(body.maxUses);
-        if (!Number.isInteger(maxUses) || maxUses < 1) return reply({ error: 'form.invalid', ...back });
+        // A label with a NUL, which the database cannot store (core's storable), is refused like a bad count.
+        if (!Number.isInteger(maxUses) || maxUses < 1 || !storable.allows(body.label)) return reply({ error: 'form.invalid', ...back });
         // The referrer defaults to the admin; the chain then starts at them.
         const referrer = await findLocalPerson(body.referrer.trim() || session.view.name);
         if (!referrer) return reply({ error: 'target.not_found', ...back });

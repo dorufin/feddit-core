@@ -540,6 +540,38 @@ test('an operation that fetches from other servers takes a slot of its own pool,
   expect((await send(operations, '/fetch', tokenOf(0))).status).toBe(200);
 });
 
+test('an operation that fetches for some requests alone takes the outbound pool for those, and the main slots for the rest', async () => {
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const started: string[] = [];
+  const maybe = defineOperation({
+    method: 'GET',
+    path: '/maybe',
+    scope: 'any',
+    summary: 'Fetches when asked.',
+    query: type({ '+': 'reject', 'fetch?': "'yes'" }),
+    outbound: ({ query }) => query.fetch === 'yes',
+    response: type({ done: 'boolean' }),
+    handle: async ({ caller }) => {
+      started.push(caller.tokenId);
+      await gate;
+      return { done: true };
+    },
+  });
+  for (const n of [0, 1]) await send([maybe], '/nothing', tokenOf(n));
+
+  // One account's two requests that fetch nothing both run, though the outbound pool holds one per account.
+  const plain = [send([maybe], '/maybe', tokenOf(0)), send([maybe], '/maybe', tokenOf(0))];
+  await vi.waitFor(() => expect(started).toHaveLength(cap.perCaller));
+  // A request that fetches runs in the outbound pool, where the same account's second one is busy at once.
+  const fetching = send([maybe], '/maybe?fetch=yes', tokenOf(1));
+  await vi.waitFor(() => expect(started).toHaveLength(cap.perCaller + 1));
+  expect(await code(await send([maybe], '/maybe?fetch=yes', tokenOf(1)))).toEqual([503, 'api.busy']);
+
+  open();
+  expect((await Promise.all([...plain, fetching])).map((response) => response.status)).toEqual([200, 200, 200]);
+});
+
 test("the outbound pool's line is short, and a slot that never came, or was handed on, gives its account's place back", async () => {
   vi.useFakeTimers();
   try {

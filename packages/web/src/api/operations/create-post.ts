@@ -10,18 +10,21 @@ import { precheck, previewOf, writtenPost } from './_write-posts.ts';
 
 const names = { bodyMd: 'body' };
 
+/** A link post's address, null for a text post: only a link post fetches (its preview). */
+const linkOf = (body: NewPost) => ('url' in body ? body.url : null);
+
 export const operation = defineOperation({
   method: 'POST',
   path: '/posts',
   scope: 'posts:write',
-  outbound: true,
+  outbound: ({ body }) => linkOf(body) !== null,
   summary:
     "Create a text post or a link post in a community, at most 30 an hour per account. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
   body: NewPost,
   status: 201,
   response: PostDetail,
   handle: async ({ caller, body }) => {
-    const link = 'url' in body ? body.url : null;
+    const link = linkOf(body);
     const title = normalizeTitle(body.title ?? '');
     // The fields as core takes them, checked before anything is asked or fetched; a link post's empty title waits for the preview.
     const fields = checkedBy(

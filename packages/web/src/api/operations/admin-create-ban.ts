@@ -5,7 +5,7 @@ import { SiteBan, SiteBanBody } from '@feddit-core/schema/api/admin-bans';
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
 import { siteBan } from './_admin-bans.ts';
-import { banEnd } from './_mod.ts';
+import { banEnd, modInput } from './_mod.ts';
 
 export const operation = defineOperation({
   method: 'POST',
@@ -19,8 +19,7 @@ export const operation = defineOperation({
   handle: async ({ caller, body }) => {
     unwrap(
       await siteBanAs(caller.principal, body.person, {
-        reason: body.reason.trim(),
-        public: body.public ?? false,
+        ...modInput({ reason: body.reason, public: body.public ?? false }),
         expiresAt: banEnd(body.expiresAt),
         removeContent: body.removeContent ?? false,
       }),

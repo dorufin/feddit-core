@@ -135,6 +135,11 @@ test('an image post stores the file first, then links it from this instance with
   expect(refused.calls).toEqual(['precheck']);
 });
 
+test('alt text the database cannot store is refused before the upload, so nothing is stored', () => {
+  expect(parseSubmission({ community, type: 'image', title: 'Pic', alt: 'A\u0000pixel' }, new Uint8Array([1]))).toBe('generic');
+  expect(parsed({ community, type: 'image', title: 'Pic', alt: 'A pixel' }, new Uint8Array([1])).alt).toBe('A pixel');
+});
+
 test("who may post is decided first: a refused person costs no preview fetch and no upload, and the reason is the policy's", async () => {
   const deny = (reason: string) => ({
     precheck: async (...asked: Parameters<Deps['precheck']>) => (asks.push(asked), reason),

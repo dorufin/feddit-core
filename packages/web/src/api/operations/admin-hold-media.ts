@@ -2,6 +2,7 @@ import { holdQuarantined } from '@feddit-core/core/mediascan/review';
 import { HoldBody, MediaParams } from '@feddit-core/schema/api/admin-media';
 import { defineOperation } from '../operation.ts';
 import { unwrap } from '../problem.ts';
+import { storableAt } from './_write-input.ts';
 
 export const operation = defineOperation({
   method: 'POST',
@@ -16,7 +17,7 @@ export const operation = defineOperation({
       await holdQuarantined(caller.principal, {
         mediaId: params.mediaId,
         authority: body.authority,
-        reference: body.reference,
+        reference: storableAt('body.reference', body.reference),
         until: new Date(body.until),
       }),
     );

@@ -2,6 +2,7 @@ import { putFlash, takeFlash } from '@feddit-core/core/identity/flash';
 import { mediaOverview, type MediaOverview } from '@feddit-core/core/mediascan/overview';
 import { addToBlocklist, blockCategories, removeFromBlocklist } from '@feddit-core/core/mediascan/list';
 import { confirmQuarantined, holdQuarantined, releaseQuarantined } from '@feddit-core/core/mediascan/review';
+import { storable } from '@feddit-core/core/storable';
 import { Notice as NoticeBox } from '@feddit-core/ui/components/notice';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -82,18 +83,19 @@ const loadMedia = createServerFn({ method: 'GET' }).handler(async () => {
   return { access, overview, notice } as const;
 });
 
+// The notes, the reference and the reason are free text: none may hold a NUL, which the database cannot store (core's storable).
 const Body = type({
   intent: "'confirm' | 'hold' | 'release' | 'add-hash' | 'remove-hash'",
   'item?': 'string.uuid',
   'entry?': 'string.uuid',
-  'note?': 'string <= 500',
+  'note?': storable.and('string <= 500'),
   'removePosts?': 'string',
   'authority?': "'afp' | 'ncmec' | 'nca'",
-  'reference?': 'string <= 200',
+  'reference?': storable.and('string <= 200'),
   'until?': 'string',
   'value?': 'string <= 200',
   'category?': 'string',
-  'reason?': 'string <= 500',
+  'reason?': storable.and('string <= 500'),
 });
 
 const page = (section: Section, extra: Record<string, string | undefined> = {}) => {

@@ -2,6 +2,7 @@ import { confirmQuarantined } from '@feddit-core/core/mediascan/review';
 import { ConfirmBody, ConfirmResult, MediaParams } from '@feddit-core/schema/api/admin-media';
 import { defineOperation } from '../operation.ts';
 import { unwrap } from '../problem.ts';
+import { storableAt } from './_write-input.ts';
 
 export const operation = defineOperation({
   method: 'POST',
@@ -16,7 +17,7 @@ export const operation = defineOperation({
       await confirmQuarantined(caller.principal, {
         mediaId: params.mediaId,
         removePosts: body.removePosts ?? false,
-        note: body.note?.trim() || null,
+        note: storableAt('body.note', body.note?.trim() || null),
       }),
     );
     return { removedPosts, refusedPosts };

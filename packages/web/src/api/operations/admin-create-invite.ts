@@ -4,6 +4,7 @@ import { CreatedInvite, InviteCreateBody } from '@feddit-core/schema/api/admin-r
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
 import { invite } from './_admin-invites.ts';
+import { storableAt } from './_write-input.ts';
 
 const DAY = 86_400_000;
 
@@ -22,7 +23,7 @@ export const operation = defineOperation({
     const created = unwrap(
       await createInviteAs(caller.principal, {
         referrerId: referrer.id,
-        label: body.label?.trim() || null,
+        label: storableAt('body.label', body.label?.trim() || null),
         maxUses: body.maxUses,
         expiresAt: body.expiresInDays === undefined ? null : new Date(Date.now() + body.expiresInDays * DAY),
       }),

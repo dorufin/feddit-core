@@ -40,8 +40,9 @@ import { problem, type ApiCode } from './problem.ts';
 //    before it is read to its end closes the connection (`leaveUnread`); so does one sent before it
 //    is opened, when the body is declared over the limit or comes without a length (`closeIfUnbounded`).
 // 7. Only then a handler slot, held while perform (operation.ts) runs the input checks and the
-//    operation as its scope's caller. An operation that fetches from other servers (`outbound`)
-//    takes it from a small pool of its own, so a slow remote host never holds the others' slots.
+//    operation as its scope's caller. A request that will fetch from other servers (the
+//    operation's `outbound`, decided from its input) takes it from a small pool of its own, so a
+//    slow remote host never holds the others' slots.
 // So a request that is refused, or whose body is still arriving, never holds a handler slot.
 // Cookies are never read, so no request is made on a browser's ambient credentials. Every answer
 // leaves through `finish`, which sets the headers each response carries. Tokens and the
@@ -292,7 +293,7 @@ async function serve(request: Request, address: string, operations: readonly Api
     for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
     const input: RawInput = { params, query, body: body.value };
 
-    const release = await acquireSlot(operation.outbound ? 'outbound' : 'main', who);
+    const release = await acquireSlot(operation.outbound(input) ? 'outbound' : 'main', who);
     if (!release) return finish(busy(), budget);
     try {
       return finish(await perform(operation, input, caller, { request, operations }), budget);

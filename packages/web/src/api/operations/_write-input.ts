@@ -1,3 +1,4 @@
+import { storable } from '@feddit-core/core/storable';
 import { type } from 'arktype';
 import { refuse } from '../problem.ts';
 
@@ -19,6 +20,16 @@ export function checkedBy<T>(validator: (value: unknown) => T | type.errors, val
       return { path: ['body', names[field] ?? field, ...rest].join('.'), message: `must be ${error.expected}` };
     }),
   });
+}
+
+/**
+ * `text` as sent, or a 422 on `path` when it holds a NUL, which the database cannot store (core's
+ * storable): for free text core writes without a validator that refuses one.
+ */
+export function storableAt<T extends string | null | undefined>(path: string, text: T): T {
+  if (typeof text === 'string' && !storable.allows(text))
+    refuse('form.invalid', { errors: [{ path, message: 'must be text without U+0000' }] });
+  return text;
 }
 
 /** Browsers and some clients send line breaks as CRLF; posts and comments keep LF, as the website's forms do. */

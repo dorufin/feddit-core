@@ -53,5 +53,6 @@ describe('removalStatement', () => {
     expect(removalStatement({ ...base, explanation: '   ' })).toEqual({ ok: false, reason: 'report.reason_required' });
     expect(removalStatement({ ...base, rule: 8 })).toEqual({ ok: false, reason: 'report.reason_required' });
     expect(removalStatement({ ...base, explanation: 'x'.repeat(2001) })).toEqual({ ok: false, reason: 'report.reason_required' });
+    expect(removalStatement({ ...base, explanation: 'Slur\u0000' })).toEqual({ ok: false, reason: 'report.reason_required' });
   });
 });

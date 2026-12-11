@@ -119,6 +119,8 @@ describe('savePage', () => {
       { title: '', bodyMd: 'x' },
       { title: 'x'.repeat(121), bodyMd: 'x' },
       { title: 'x', bodyMd: 'y'.repeat(50_001) },
+      { title: 'Rul\u0000es', bodyMd: 'x' },
+      { title: 'x', bodyMd: 'a\u0000b' },
     ])
       expect(await savePageAs(admin, rules, bad)).toEqual({ ok: false, reason: 'page.invalid' });
     expect(await db().select().from(modlog)).toEqual([]);

@@ -31,13 +31,13 @@ export type BudgetKind = keyof typeof budgets;
 export const cap = { running: 4, queued: 16, waitMs: 2000, perCaller: 2 } as const;
 
 /**
- * Handler slots for the operations that fetch from other servers (`outbound`: a link preview, a
+ * Handler slots for the requests that fetch from other servers (`outbound`: a link preview, a
  * resolve), apart from `cap`'s, so a slow remote host delays only them: `running` at once, `queued`
  * more waiting up to `waitMs`, and at most `perCaller` of them running or waiting for one caller.
  */
 export const outboundCap = { running: 2, queued: 4, waitMs: 2000, perCaller: 1 } as const;
 
-/** The slot pools: `outbound` for operations that fetch from other servers, `main` for the rest (whose `perCaller` is the caller's share already). */
+/** The slot pools: `outbound` for requests that fetch from other servers, `main` for the rest (whose `perCaller` is the caller's share already). */
 const pools = { main: cap, outbound: outboundCap } as const;
 export type SlotPool = keyof typeof pools;
 

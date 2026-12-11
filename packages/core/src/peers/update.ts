@@ -1,6 +1,7 @@
 import { type } from 'arktype';
 import { eq } from 'drizzle-orm';
 import { ensureInstance } from '../remote/instances.ts';
+import { storable } from '../storable.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { peerControls } from './tables.ts';
@@ -17,7 +18,8 @@ export const PeerInput = type({
   'blocked?': 'boolean',
   /** Deny the peer's media for good and record when. */
   'purge?': 'boolean',
-  'reason?': 'string <= 10000 | null',
+  /** No NUL (storable.ts): callers refuse one first. */
+  'reason?': storable.and('string <= 10000').or('null'),
 });
 export type PeerInput = typeof PeerInput.infer;
 

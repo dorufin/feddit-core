@@ -4,6 +4,7 @@ import { reports } from '../db/tables/moderation.ts';
 import { Uuid } from '@feddit-core/schema/ids';
 import { defineMutation } from '../tx/mutation.ts';
 import { Refused } from '../tx/refused.ts';
+import { storable } from '../storable.ts';
 import { detailsLimit } from './create.ts';
 
 export const ResolveInput = type({
@@ -30,7 +31,9 @@ export const resolveReports = defineMutation({
     const input = ResolveInput.assert(raw);
     const { target, audience } = grant.subject;
     const note = input.note?.trim() || null;
-    if (note !== null && note.length > detailsLimit) throw new Refused('report.resolve', 'report.reason_required');
+    // A note the database cannot store (a NUL, storable.ts) is refused like one too long.
+    if (note !== null && (note.length > detailsLimit || !storable.allows(note)))
+      throw new Refused('report.resolve', 'report.reason_required');
     if (input.resolution === 'removed' && target.kind === 'actor') throw new Refused('report.resolve', 'report.not_content');
     const rows = await t.db
       .update(reports)

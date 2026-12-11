@@ -36,9 +36,41 @@ test('a token is offered exactly the scopes some operation requires', () => {
   ).toEqual([]);
 });
 
-test('exactly the operations that fetch from other servers take the outbound slots', () => {
-  const outbound = apiOperations.filter((operation) => operation.outbound).map((operation) => `${operation.method} ${operation.path}`);
-  expect(outbound.sort()).toEqual(['PATCH /posts/{id}', 'POST /posts', 'POST /resolve']);
+test('only a request that will fetch from other servers takes an outbound slot', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const ask = (key: string, params: Record<string, string>, body: unknown) => {
+    const operation = apiOperations.find((each) => `${each.method} ${each.path}` === key);
+    if (!operation) throw new Error(`no operation ${key}`);
+    return operation.outbound({ params, query: {}, body });
+  };
+  expect(ask('POST /posts', {}, { communityId: id, title: 'Text' })).toBe(false);
+  expect(ask('POST /posts', {}, { communityId: id, url: 'https://example.test/a' })).toBe(true);
+  expect(ask('PATCH /posts/{id}', { id }, { title: 'Edited' })).toBe(false);
+  expect(ask('PATCH /posts/{id}', { id }, { url: 'https://example.test/b' })).toBe(true);
+  expect(ask('POST /resolve', {}, { q: '!books@example.test' })).toBe(true);
+  // Every other operation declares no decision, so it never fetches, whatever it is sent.
+  const declared = apiOperations.filter((operation) => operation.mayFetch).map((operation) => `${operation.method} ${operation.path}`);
+  expect(declared.sort()).toEqual(['PATCH /posts/{id}', 'POST /posts', 'POST /resolve']);
+});
+
+test('a decision that throws counts as a fetch; input the checks refuse never reaches the handler, so it fetches nothing', () => {
+  const operation = defineOperation({
+    method: 'POST',
+    path: '/decides',
+    scope: 'none',
+    summary: 'Decides.',
+    body: type({ '+': 'reject', n: 'number' }),
+    outbound: ({ body }) => {
+      if (body.n > 1) throw new Error('cannot tell');
+      return false;
+    },
+    response: type({}),
+    handle: async () => ({}),
+  });
+  const input = (body: unknown) => ({ params: {}, query: {}, body });
+  expect(operation.outbound(input({ n: 1 }))).toBe(false);
+  expect(operation.outbound(input({ n: 2 }))).toBe(true);
+  expect(operation.outbound(input({ n: 'two' }))).toBe(false);
 });
 
 test('no two operations share a method and path', () => {

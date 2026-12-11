@@ -9,6 +9,7 @@ import { db } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
 import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
+import { storable } from '../storable.ts';
 import { derivedKey } from './auth.ts';
 import { checkCurrentCode } from './current-code.ts';
 import type { Result } from './result.ts';
@@ -105,7 +106,7 @@ export async function createToken(
   now = new Date(),
 ): Promise<Result<{ id: Uuid; token: string; expiresAt: Date; elevated: boolean }>> {
   const name = input.name.trim();
-  if (name.length < 1 || name.length > tokenNameMax) return { ok: false, reason: 'token.name_invalid' };
+  if (name.length < 1 || name.length > tokenNameMax || !storable.allows(name)) return { ok: false, reason: 'token.name_invalid' };
   // Only offered scopes: one no operation requires yet would give the token power when its operations arrive.
   const scopes = input.scopes.filter(isOfferedScope);
   if (scopes.length === 0 || scopes.length !== input.scopes.length || new Set(scopes).size !== scopes.length) {

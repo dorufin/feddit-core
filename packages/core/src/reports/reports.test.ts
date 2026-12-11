@@ -197,6 +197,11 @@ describe('resolve, dismiss and route', () => {
       ok: false,
       reason: 'community.banned',
     });
+    // A note the database cannot store closes nothing.
+    expect(await resolveReportsAs(world.mod, world.key, { resolution: 'dismissed', note: 'Not\u0000a slur' })).toEqual({
+      ok: false,
+      reason: 'report.reason_required',
+    });
     const before = await writeCounts();
     expect(await resolveReportsAs(world.mod, world.key, { resolution: 'dismissed', note: 'Not a slur' })).toEqual({ ok: true, count: 2 });
     const rows = await db().select().from(reports);
@@ -398,6 +403,10 @@ describe('removal from a report', () => {
       reason: 'report.reason_required',
     });
     expect(await removeFromReportAs(world.mod, world.key, { rule: 9, explanation: 'x' })).toEqual({
+      ok: false,
+      reason: 'report.reason_required',
+    });
+    expect(await removeFromReportAs(world.mod, world.key, { rule: 5, explanation: 'Slur\u0000' })).toEqual({
       ok: false,
       reason: 'report.reason_required',
     });
