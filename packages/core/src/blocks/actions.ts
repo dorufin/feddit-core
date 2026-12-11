@@ -45,7 +45,7 @@ export type BlockPage = { after?: BlockPosition | null; limit: number };
 
 /** The people or communities a person blocks, newest first. Deleted ones stay listed, so they can be unblocked. */
 export async function listBlocks(blockerId: Uuid, kind: 'person' | 'community', q: Queryable = db()): Promise<BlockedActor[]> {
-  return (await blockRows(q, blockerId, kind, null)).map(({ position: _, ...row }) => row);
+  return (await blockRows(q, blockerId, kind, null)).map(({ actor, blockedAt }) => ({ actor, blockedAt }));
 }
 
 /** One page of listBlocks, for the API: each row carries its position. */
@@ -95,7 +95,13 @@ async function blockRows(q: Queryable, blockerId: Uuid, kind: 'person' | 'commun
 
 /** The instances a person blocks, newest first, each with the number of people and communities it hides. */
 export async function listInstanceBlocks(blockerId: Uuid, q: Queryable = db()): Promise<BlockedInstance[]> {
-  return (await instanceBlockRows(q, blockerId, null)).map(({ position: _, ...row }) => row);
+  return (await instanceBlockRows(q, blockerId, null)).map(({ id, domain, blockedAt, people, communities }) => ({
+    id,
+    domain,
+    blockedAt,
+    people,
+    communities,
+  }));
 }
 
 /** One page of listInstanceBlocks, for the API: each row carries its position. */

@@ -12,7 +12,7 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 ## Scope and caller
 
 - `scope` is required: the one scope the token must carry, `'any'` for any valid token, `'none'` for no token.
-- A token can be given only the scopes in `offeredScopes` (`@feddit-core/schema/api/scopes`): exactly those some operation requires. Core's `createToken` refuses any other, and the token form shows only these. An operation that requires a scope not yet offered fails `operations.test.ts`; ask root to add the scope to `offeredScopes` in the same change as its first operation, never before.
+- A token can be given only the scopes in `offeredScopes` (`@feddit-core/schema/api/scopes`): exactly those some operation requires. Core's `createToken` refuses any other, and the token form shows only these. An operation that requires a scope not yet offered fails `operations.test.ts`; add the scope to `offeredScopes` in the same change as its first operation, never before.
 - An `admin:*` operation runs only for a caller who is an admin at that moment (an admin with two-factor, on an elevated token); anyone else is refused 403 `auth.admin_required` before the operation's input checks and handler.
 - Call core with `caller.principal`. Its `siteRole` is `'admin'` on an `admin:*` operation; on every other scope the caller is a plain user, even with an elevated admin's token. `caller.grantedRole` is the token's own role, for reporting only.
 - Never re-check authority in the handler: core decides roles, bans and visibility.

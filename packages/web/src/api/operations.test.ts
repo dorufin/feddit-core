@@ -126,10 +126,10 @@ test('operation ids are unique; tags, success statuses and the shared error resp
   expect(create.tags).toEqual(['posts']);
   expect(Object.keys(create.responses).sort()).toEqual(['201', '401', '403', '404', '408', '422', '429', '503', 'default']);
   expect(create.responses['404']).toEqual({ $ref: '#/components/responses/404' });
-  expect((document.paths['/posts/{id}/samples/{sampleId}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
-    description: 'No Content',
-  });
-  const site = Object.keys((document.paths['/site']?.get as { responses: object }).responses);
+  const remove = document.paths['/posts/{id}/samples/{sampleId}']?.delete as { responses: Record<string, unknown> };
+  expect(remove.responses['204']).toEqual({ description: 'No Content' });
+  const siteRead = document.paths['/site']?.get as { responses: object };
+  const site = Object.keys(siteRead.responses);
   expect(site).not.toContain('401');
   expect(site).not.toContain('408');
   expect(Object.keys(document.components.responses).sort()).toEqual(['401', '403', '404', '408', '422', '429', '503']);
@@ -138,12 +138,12 @@ test('operation ids are unique; tags, success statuses and the shared error resp
 test('a body is required only when one of its fields is', () => {
   const body = (fields: Record<string, string>) =>
     defineOperation({ method: 'POST', path: '/x', scope: 'any', status: 204, summary: 'x', body: type(fields), handle: async () => {} });
-  const required = (operation: ReturnType<typeof body>) =>
-    (
-      openApiDocument([operation], { origin: 'https://feddit.test', version: '0.1.0' }).paths['/x']?.post as {
-        requestBody: { required: boolean };
-      }
-    ).requestBody.required;
+  const required = (operation: ReturnType<typeof body>) => {
+    const post = openApiDocument([operation], { origin: 'https://feddit.test', version: '0.1.0' }).paths['/x']?.post as {
+      requestBody: { required: boolean };
+    };
+    return post.requestBody.required;
+  };
   expect(required(body({ name: 'string' }))).toBe(true);
   expect(required(body({ 'reason?': 'string' }))).toBe(false);
 });

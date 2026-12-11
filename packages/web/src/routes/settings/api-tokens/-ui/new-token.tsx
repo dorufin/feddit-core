@@ -11,8 +11,9 @@ import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { Select } from '@feddit-core/ui/components/select';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
+import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { getRouteApi } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { Field } from '../../../auth/-ui/form.tsx';
 import { SettingsLayout, SettingsSection } from '../../account/-nav.tsx';
@@ -95,8 +96,7 @@ function TokenForm({ data, initialError, search }: { data: NewTokenData; initial
   const [expires, setExpires] = useState<string>(expiryDays.find((days) => days === String(search.expires)) ?? '90');
   // The code field shows while an admin scope is chosen. Without script the choice cannot show or hide it, so
   // it is also in a <noscript> whenever the admin preset is open, and required only once hydrated.
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
+  const hydrated = useHydrated();
   // Bumped by a refusal about the code, which empties the field.
   const [codeRound, setCodeRound] = useState(0);
   const groups = scopeGroups.filter((group) => !('who' in group) || (group.who === 'mod' ? canModerate : data.adminScopes !== null));

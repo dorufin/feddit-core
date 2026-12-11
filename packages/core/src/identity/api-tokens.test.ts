@@ -238,7 +238,7 @@ test("revoking is the owner's only", async () => {
 test('the list shows live tokens first, then those revoked or expired in the last 30 days; a create deletes older ones', async () => {
   const mira = await owner('mira');
   const ids = [];
-  for (const name of ['old revoked', 'old expired', 'revoked', 'expired', 'live']) ids.push((await issued(mira, ['read'])).id);
+  for (let i = 0; i < 5; i++) ids.push((await issued(mira, ['read'])).id);
   const [oldRevoked, oldExpired, revoked, expired, live] = ids as [string, string, string, string, string];
   const ago = (days: number) => new Date(Date.now() - days * day);
   const set = (id: string, values: Partial<typeof apiTokens.$inferInsert>) =>

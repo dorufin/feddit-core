@@ -1,5 +1,4 @@
 import { ModInput } from '@feddit-core/schema/modlog';
-import { type } from 'arktype';
 import { storable } from '../storable.ts';
 
 // A moderation action's input as core takes it: schema's ModInput with a reason the database can
