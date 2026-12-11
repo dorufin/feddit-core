@@ -7,11 +7,14 @@ import { type } from 'arktype';
 export const displayNameMax = 100;
 export const bioMax = 2_000;
 
+/** Text PostgreSQL can store: its text type holds no NUL (U+0000), so a field with one is refused here, before any write. */
+const storable = type('string').narrow((text, ctx) => !text.includes('\u0000') || ctx.mustBe('text without U+0000'));
+
 /** A key that is absent keeps the stored value; an empty name or bio, or null, clears it. */
 export const ProfileInput = type({
-  'displayName?': type('string.trim').to(`string <= ${displayNameMax}`).or('null'),
+  'displayName?': storable.to('string.trim').to(`string <= ${displayNameMax}`).or('null'),
   /** Markdown. */
-  'bio?': type('string.trim').to(`string <= ${bioMax}`).or('null'),
+  'bio?': storable.to('string.trim').to(`string <= ${bioMax}`).or('null'),
 });
 /** What a caller passes (before trimming). */
 export type ProfilePatch = typeof ProfileInput.inferIn;

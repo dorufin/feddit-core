@@ -40,10 +40,13 @@ export type ApiScope = typeof ApiScope.infer;
  */
 export const offeredScopes = [
   'read',
+  'account:read',
+  'account:write',
   'posts:write',
   'comments:write',
   'votes:write',
   'reports:write',
+  'communities:write',
   ...modScopes,
   ...adminScopes,
 ] as const satisfies readonly ApiScope[];
