@@ -19,8 +19,9 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 
 ## Before the handler
 
-- The dispatcher (`dispatch.ts`) authenticates, spends the request budget, routes, checks the scope and the admin rule, and reads the whole body (5 s at most, else 408 `api.body_timeout`) before the handler gets a slot. Refusals never hold one.
-- Handlers share 4 slots (16 more wait up to 2 s); one account (all its tokens together), or one address without a valid token, has at most 2 running or waiting. The request budget (300 per 5 minutes) is per account too. Past that the answer is 503 `api.busy` with Retry-After. Keep handlers short: a slot is held for exactly as long as the handler runs.
+- The dispatcher (`dispatch.ts`) authenticates, spends the request budget, routes, checks the scope and the admin rule, takes one of the caller's places, and reads the whole body (5 s at most, else 408 `api.body_timeout`) before the handler gets a slot. Refusals never hold one.
+- A bearer value not seen valid in the last 10 minutes is counted against its address (60 per 5 minutes) before it is looked up, and refused 429 without a lookup once that is spent; the count is given back when the token proves valid. Such lookups run 4 at once, at most 2 for one address, else 503 `api.busy`. A token seen valid skips both, and its authority is still read on every request.
+- One account (all its tokens together), or one address without a valid token, has at most 2 requests between the start of the body read and the end of the handler. At most 16 bodies are read at once, site-wide. Handlers share 4 slots (16 more wait up to 2 s). Past any of these the answer is 503 `api.busy` with Retry-After. The request budget (300 per 5 minutes, 429 once spent) is per account too. Keep handlers short: a slot is held for exactly as long as the handler runs.
 - The numbers are named at the top of `limits.ts` and `dispatch.ts`.
 
 ## Validators
@@ -52,6 +53,7 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 - Query: `type({ '+': 'reject', ...listQuery, ...ownFields })`, or `ListQuery` alone. Answer: `Page(Item)`.
 - Read the page size with `pageLimit(query)` (default 25), fetch `limit + 1` rows, and answer `pageOf(rows, limit, cursorOf)`.
 - Cursors are `encodeCursor(value)` of a small JSON value (the last row's sort key and id). Read one back with `decodeCursor(Shape, query.cursor)`; a bad one is a 422 on `query.cursor`.
+- Every string a cursor carries to a query has a checked form (a UUID, a time with `positionOf` in `operations/_mod.ts`, a domain), never any string.
 
 ## Tests
 

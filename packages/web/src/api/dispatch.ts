@@ -4,7 +4,20 @@ import { errorLine } from '@feddit-core/core/error-line';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { apiOperations } from '../registry/api-operations.gen.ts';
 import { clientIp } from '../server/auth.ts';
-import { acquireSlot, apiEnabled, budgets, lookupPermit, peek, recordLookup, spend, type BudgetState } from './limits.ts';
+import {
+  acquireSlot,
+  apiEnabled,
+  bodyRead,
+  budgets,
+  callerShare,
+  lookupPermit,
+  peek,
+  recordLookup,
+  refund,
+  seenValid,
+  spend,
+  type BudgetState,
+} from './limits.ts';
 import { BASE } from './openapi.ts';
 import { adminAllowed, perform, type ApiOperation, type RawInput } from './operation.ts';
 import { problem, type ApiCode } from './problem.ts';
@@ -13,13 +26,17 @@ import { problem, type ApiCode } from './problem.ts';
 // 1. A preflight is answered at once and counted against nothing.
 // 2. The api.enabled switch (limits.ts reads it at most once per few seconds).
 // 3. The bearer token, looked up on every request so authority is always current. A value not
-//    seen valid within the last minute first takes one of a few lookup permits, or is answered
-//    503; a valid token counts against its owner's account (every token of one account shares
-//    one budget and one share of the slots), anything else against its address.
+//    seen valid lately is first counted against its address (429 when that is spent, with no
+//    lookup), then takes one of a few lookup permits, at most a share of them per address, or
+//    is answered 503; the charge is given back when the token proves valid. A valid token counts
+//    against its owner's account (every token of one account shares one budget and one share of
+//    the slots), anything else against its address.
 // 4. The budget, the operation and method, the scope and the admin check.
-// 5. The body (JSON, 256 KiB at most), which must arrive in full within BODY_DEADLINE_MS.
-// 6. Only then a handler slot, within the caller's share, held while perform (operation.ts) runs
-//    the input checks and the operation as its scope's caller.
+// 5. One of the caller's places (limits.ts cap.perCaller), held until the handler ends, or 503.
+// 6. The body (JSON, 256 KiB at most), within a site-wide bound on reads at once (503 past it),
+//    which must arrive in full within BODY_DEADLINE_MS.
+// 7. Only then a handler slot, held while perform (operation.ts) runs the input checks and the
+//    operation as its scope's caller.
 // So a request that is refused, or whose body is still arriving, never holds a handler slot.
 // Cookies are never read, so no request is made on a browser's ambient credentials. Every answer
 // leaves through `finish`, which sets the headers each response carries. Tokens and the
@@ -117,6 +134,8 @@ function route(operations: readonly ApiOperation[], path: string, method: string
 
 type Body = { ok: true; value: unknown } | { ok: false; code: ApiCode };
 
+const hasBody = (request: Request) => withBody.has(request.method) && request.body !== null;
+
 /** The JSON body, read up to the limit whatever Content-Length claims, and only while the deadline lasts. */
 async function readBody(request: Request): Promise<Body> {
   if (!withBody.has(request.method) || !request.body) return { ok: true, value: undefined };
@@ -166,8 +185,12 @@ async function serve(request: Request, address: string, operations: readonly Api
   let budget: BudgetState;
   if (bearer === null) budget = spend('address', address);
   else {
-    const permit = lookupPermit(bearer);
-    if (!permit) return finish(busy(), spend('address', address));
+    // A value not seen valid lately is charged to its address before it costs a lookup.
+    const seen = seenValid(bearer);
+    const charged = seen ? null : spend('address', address);
+    if (charged && !charged.allowed) return finish(problem('rate.limited'), charged);
+    const permit = seen ? () => {} : lookupPermit(address);
+    if (!permit) return finish(busy(), charged ?? peek('address', address));
     let found: Awaited<ReturnType<typeof principalFromToken>>;
     try {
       found = await principalFromToken(bearer);
@@ -176,10 +199,11 @@ async function serve(request: Request, address: string, operations: readonly Api
     }
     recordLookup(bearer, found.ok);
     if (found.ok) {
+      if (charged) refund('address', address);
       caller = found;
       budget = spend('account', found.userId);
     } else {
-      budget = spend('address', address);
+      budget = charged ?? spend('address', address);
       if (budget.allowed) {
         const challenge = found.reason.startsWith('auth.token_') ? 'Bearer error="invalid_token"' : 'Bearer';
         return finish(problem(found.reason, { status: 401, headers: { 'www-authenticate': challenge } }), budget);
@@ -201,23 +225,36 @@ async function serve(request: Request, address: string, operations: readonly Api
   }
   if (!adminAllowed(operation, caller)) return finish(problem('auth.admin_required'), budget);
 
-  const body = await readBody(request);
-  if (!body.ok) return finish(problem(body.code), budget);
-  // A repeated query key keeps its first value.
-  const query: Record<string, string> = {};
-  for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
-  const input: RawInput = { params, query, body: body.value };
-
-  const release = await acquireSlot(caller ? `account:${caller.userId}` : `address:${address}`);
-  if (!release) return finish(busy(), budget);
+  const share = callerShare(caller ? `account:${caller.userId}` : `address:${address}`);
+  if (!share) return finish(busy(), budget);
   try {
-    return finish(await perform(operation, input, caller, { request, operations }), budget);
-  } catch (error) {
-    // The template, not the URL, and errorLine, which reads no message: neither can carry what the caller sent.
-    console.error(`api: ${operation.method} ${operation.path} failed: ${errorLine(error)}`);
-    return finish(problem('api.internal'), budget);
+    const reading = hasBody(request) ? bodyRead() : () => {};
+    if (!reading) return finish(busy(), budget);
+    let body: Body;
+    try {
+      body = await readBody(request);
+    } finally {
+      reading();
+    }
+    if (!body.ok) return finish(problem(body.code), budget);
+    // A repeated query key keeps its first value.
+    const query: Record<string, string> = {};
+    for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
+    const input: RawInput = { params, query, body: body.value };
+
+    const release = await acquireSlot();
+    if (!release) return finish(busy(), budget);
+    try {
+      return finish(await perform(operation, input, caller, { request, operations }), budget);
+    } catch (error) {
+      // The template, not the URL, and errorLine, which reads no message: neither can carry what the caller sent.
+      console.error(`api: ${operation.method} ${operation.path} failed: ${errorLine(error)}`);
+      return finish(problem('api.internal'), budget);
+    } finally {
+      release();
+    }
   } finally {
-    release();
+    share();
   }
 }
 

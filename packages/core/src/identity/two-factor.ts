@@ -91,7 +91,8 @@ const acceptable = (context: Awaited<Auth['$context']>, password: string) =>
  * better-auth's password change, ending every other session and revoking every API token of the
  * account. better-auth's writes and the revoke cannot share a transaction, so the revoke goes first,
  * once the current password and the new one are known good: a change that then fails leaves the
- * tokens revoked, and a mistyped password revokes nothing. The session it hands back keeps this
+ * tokens revoked, and a mistyped password revokes nothing. It runs again once the change is made
+ * and the old sessions are gone, so no token made in between survives. The session it hands back keeps this
  * one's two-factor mark (session-two-factor.ts; the old mark goes with the old session). Returns
  * better-auth's Set-Cookie values; throws its APIError for a wrong or unacceptable password.
  */
@@ -113,6 +114,7 @@ export async function changePasswordAs(sessionId: Uuid, headers: Headers, passwo
     headers,
     returnHeaders: true,
   });
+  if (session) await revokeAllTokens(session.userId);
   const replacement = response.token ? await sessionIdOf(response.token) : null;
   if (passed && replacement) await markSession(replacement);
   return answer.getSetCookie();
@@ -121,7 +123,8 @@ export async function changePasswordAs(sessionId: Uuid, headers: Headers, passwo
 /**
  * better-auth's password reset by the mailed link's token, which ends every session (auth.ts) and
  * revokes every API token of the account. As in changePasswordAs the revoke goes first, once the
- * token and the new password are known good, so a reset that then fails leaves the tokens revoked.
+ * token and the new password are known good, so a reset that then fails leaves the tokens revoked,
+ * and again once the reset is made and the sessions are gone.
  * Throws better-auth's APIError for an unknown or expired token or an unacceptable password.
  */
 export async function resetPasswordWithToken(token: string, password: string): Promise<void> {
@@ -131,4 +134,6 @@ export async function resetPasswordWithToken(token: string, password: string): P
   const pending = await context.internalAdapter.findVerificationValue(`reset-password:${token}`);
   if (pending && pending.expiresAt > new Date() && acceptable(context, password)) await revokeAllTokens(pending.value);
   await instance.api.resetPassword({ body: { token, newPassword: password } });
+  // The row is gone now; the reset succeeding shows it was this token's.
+  if (pending) await revokeAllTokens(pending.value);
 }

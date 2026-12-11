@@ -1,6 +1,6 @@
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { and, eq, isNull } from 'drizzle-orm';
-import { beforeEach, expect, test } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { db } from '../db/read.ts';
 import { authSession, authTwoFactor, authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
@@ -247,4 +247,43 @@ test('a password reset revokes every token of the account; an unknown token or u
   await resetPasswordWithToken('mailed-token', 'a brand new passphrase');
   expect(await liveTokens(mira.userId)).toEqual([]);
   expect(await principalFromToken(made.token)).toEqual({ ok: false, reason: 'auth.token_invalid' });
+});
+
+test('a token made while the password changes or resets, before the old sessions end, is revoked with the rest', async () => {
+  const mira = await signedInWithCode('mira');
+  const theo = await signedInWithCode('theo');
+  const api = (await auth()).api;
+  const made: string[] = [];
+  let who = mira;
+  const makeToken = async () => {
+    const created = await createToken({ userId: who.userId, sessionId: who.sessionId, name: 'script', scopes: ['read'] });
+    if (!created.ok) throw new Error(created.reason);
+    made.push(created.token);
+  };
+  // A token made by the still-live session after the first revoke, just before better-auth's write.
+  const change = api.changePassword;
+  const changing = vi.spyOn(api, 'changePassword').mockImplementation(async (...args) => {
+    await makeToken();
+    return change(...args);
+  });
+  const reset = api.resetPassword;
+  const resetting = vi.spyOn(api, 'resetPassword').mockImplementation(async (...args) => {
+    await makeToken();
+    return reset(...args);
+  });
+  try {
+    await changePasswordAs(mira.sessionId, mira.cookies, { current: mira.password, next: 'a new twelve char password' });
+    expect(await liveTokens(mira.userId)).toEqual([]);
+    who = theo;
+    await writer()
+      .insert(authVerification)
+      .values({ identifier: 'reset-password:mailed-token', value: theo.userId, expiresAt: new Date(Date.now() + 60_000) });
+    await resetPasswordWithToken('mailed-token', 'a brand new passphrase');
+    expect(await liveTokens(theo.userId)).toEqual([]);
+    expect(made).toHaveLength(2);
+    for (const token of made) expect(await principalFromToken(token)).toEqual({ ok: false, reason: 'auth.token_invalid' });
+  } finally {
+    changing.mockRestore();
+    resetting.mockRestore();
+  }
 });

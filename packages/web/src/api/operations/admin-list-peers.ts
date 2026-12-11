@@ -7,8 +7,12 @@ import { defineOperation } from '../operation.ts';
 import { unwrap } from '../problem.ts';
 import { peer } from './_admin-peers.ts';
 
-/** The last domain of the page before. */
-const Position = type({ after: '0 < string <= 300' });
+/**
+ * The last domain of the page before, as instances.domain holds it (a URL's host: lowercase
+ * letters, digits, dots, hyphens and underscores, a port, or a bracketed IPv6 address), so
+ * nothing else reaches the query.
+ */
+const Position = type({ after: /^[a-z0-9._:[\]-]{1,260}$/ });
 
 export const operation = defineOperation({
   method: 'GET',

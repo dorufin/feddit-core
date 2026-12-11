@@ -45,6 +45,20 @@ test('peers list a page at a time by domain, with their controls and whether the
   expect(core.list).toHaveBeenLastCalledWith(expect.anything(), { after: 'lemmy.test', limit: 25 });
 });
 
+test('the peers cursor is a domain as the instances table holds it; anything else is a 422 that reaches no query', async () => {
+  const at = (after: string) => Buffer.from(JSON.stringify({ after })).toString('base64url');
+  for (const after of ['lemmy.test', 'lab.test:8443', '[2001:db8::1]:8443', 'x_y.test']) {
+    expect((await callOperation(listPeers, { caller: adminCaller(), query: { cursor: at(after) } })).status).toBe(200);
+    expect(core.list).toHaveBeenLastCalledWith(expect.anything(), { after, limit: 25 });
+  }
+  core.list.mockClear();
+  for (const after of ['lemmy.test\u0000', 'lemmy\n.test', 'Lemmy.Test', 'lemmy.test/path', '', 'a'.repeat(261)]) {
+    const answer = await callOperation(listPeers, { caller: adminCaller(), query: { cursor: at(after) } });
+    expect(answer).toMatchObject({ status: 422, body: { code: 'form.invalid', errors: [{ path: 'query.cursor' }] } });
+  }
+  expect(core.list).not.toHaveBeenCalled();
+});
+
 test('a caller who is not an admin now is refused before the operation runs', async () => {
   expect(await callOperation(listPeers, { caller: memberCaller() })).toMatchObject(refusal('auth.admin_required', 403));
   const params = { domain: 'lemmy.test', action: 'block' };

@@ -8,8 +8,9 @@ import { createHash } from 'node:crypto';
 // A request with a valid token counts against its owner's account, so every token of one account
 // draws on one budget and one share of the handler slots, and never against its address, so
 // other callers behind the same address (or the same proxy, when FEDDIT_CORE_TRUSTED_PROXY is wrong)
-// cannot spend it. Requests without a valid token (the tokenless operations, failed
-// authentication) count against the client's address.
+// cannot spend it once the token has been seen valid. Requests without a valid token (the
+// tokenless operations, failed authentication) count against the client's address, and so does
+// the lookup of a bearer value not seen valid lately, given back when it proves valid.
 
 export const budgets = {
   account: { limit: 300, windowSeconds: 300 },
@@ -19,17 +20,22 @@ export type BudgetKind = keyof typeof budgets;
 
 /**
  * Handler slots: `running` handlers at once, `queued` more waiting up to `waitMs`. One caller (an
- * account, or an address for requests without a valid token) has at most `perCaller` running or waiting, so
- * it never holds more than that share of either.
+ * account, or an address for requests without a valid token) has at most `perCaller` requests
+ * past authentication at once, from the start of the body read to the end of the handler, so it
+ * never holds more than that share of the body reads, the line or the slots.
  */
 export const cap = { running: 4, queued: 16, waitMs: 2000, perCaller: 2 } as const;
 
 /**
- * Lookups of a bearer value not seen valid in the last `rememberMs`: `running` at once, apart
- * from the handler slots and with no queue. A value seen valid skips the bound but is still
- * looked up: the record only says which lookups may skip it, never who the caller is.
+ * Lookups of a bearer value not seen valid in the last `rememberMs`: `running` at once, at most
+ * `perAddress` of them for one address, apart from the handler slots and with no queue. A value
+ * seen valid skips the bound and the address charge but is still looked up: the record only
+ * says which lookups may skip them, never who the caller is.
  */
-export const lookups = { running: 4, rememberMs: 60_000 } as const;
+export const lookups = { running: 4, perAddress: 2, rememberMs: 10 * 60_000 } as const;
+
+/** Request bodies being read at once, site-wide; past that a request with a body is answered busy. */
+export const bodyReads = 16;
 
 /** How long the api.enabled switch is trusted before it is read again. */
 export const SWITCH_TTL_MS = 5000;
@@ -45,6 +51,9 @@ type State = {
   /** Handlers running or waiting, per caller; a caller at none is deleted. */
   callers: Map<string, number>;
   lookups: number;
+  /** Lookups running, per address; an address at none is deleted. */
+  lookupsBy: Map<string, number>;
+  bodyReads: number;
   /** Hashes of bearer values seen valid, with when the record ends; oldest first. */
   valid: Map<string, number>;
   enabled?: { value: Promise<boolean>; until: number };
@@ -53,7 +62,16 @@ type State = {
 // On globalThis because the web build can hold two copies of a module.
 const holder = globalThis as { __fedditCoreApiLimits?: State };
 const state = (): State =>
-  (holder.__fedditCoreApiLimits ??= { windows: new Map(), running: 0, queue: [], callers: new Map(), lookups: 0, valid: new Map() });
+  (holder.__fedditCoreApiLimits ??= {
+    windows: new Map(),
+    running: 0,
+    queue: [],
+    callers: new Map(),
+    lookups: 0,
+    lookupsBy: new Map(),
+    bodyReads: 0,
+    valid: new Map(),
+  });
 
 /** Forgets every window and waiter (tests). */
 export function resetLimits(): void {
@@ -91,6 +109,12 @@ export function spend(kind: BudgetKind, key: string, now = Date.now()): BudgetSt
   return stateOf(kind, window, now);
 }
 
+/** Gives back one request counted against `key` in its current window; nothing once the window has turned. */
+export function refund(kind: BudgetKind, key: string, now = Date.now()): void {
+  const window = state().windows.get(`${kind}:${key}`);
+  if (window && now - window.start < budgets[kind].windowSeconds * 1000 && window.used > 0) window.used -= 1;
+}
+
 /** Where `key` stands without counting (a preflight, a disabled API). */
 export function peek(kind: BudgetKind, key: string, now = Date.now()): BudgetState {
   const window = state().windows.get(`${kind}:${key}`);
@@ -98,30 +122,55 @@ export function peek(kind: BudgetKind, key: string, now = Date.now()): BudgetSta
   return { ...stateOf(kind, live, now), allowed: true };
 }
 
-/**
- * A handler slot for `caller`: at once while fewer than `cap.running` run, else after waiting in
- * line up to `cap.waitMs`. Null when the caller already has its share running or waiting, when
- * the line is full, or when the wait ran out. The caller releases the slot in a finally.
- */
-export async function acquireSlot(caller: string): Promise<(() => void) | null> {
-  const s = state();
-  const held = s.callers.get(caller) ?? 0;
-  if (held >= cap.perCaller || (s.running >= cap.running && s.queue.length >= cap.queued)) return null;
-  s.callers.set(caller, held + 1);
-  const leave = () => {
-    const left = (s.callers.get(caller) ?? 1) - 1;
-    if (left > 0) s.callers.set(caller, left);
-    else s.callers.delete(caller);
-  };
+/** Adds `by` to `key`'s count in `counts`, deleting it at none. */
+function count(counts: Map<string, number>, key: string, by: number): void {
+  const next = (counts.get(key) ?? 0) + by;
+  if (next > 0) counts.set(key, next);
+  else counts.delete(key);
+}
+
+/** Runs `release` once however often it is called. */
+function once(release: () => void): () => void {
   let released = false;
-  const release = () => {
+  return () => {
     if (released) return;
     released = true;
-    leave();
+    release();
+  };
+}
+
+/**
+ * One of `caller`'s `cap.perCaller` places, held from the start of the body read until its
+ * handler ends. Null when the caller holds them all. The caller releases it in a finally.
+ */
+export function callerShare(caller: string): (() => void) | null {
+  const { callers } = state();
+  if ((callers.get(caller) ?? 0) >= cap.perCaller) return null;
+  count(callers, caller, 1);
+  return once(() => count(callers, caller, -1));
+}
+
+/** One of the `bodyReads` places for reading a request body, null when none is free. Released in a finally. */
+export function bodyRead(): (() => void) | null {
+  const s = state();
+  if (s.bodyReads >= bodyReads) return null;
+  s.bodyReads += 1;
+  return once(() => (s.bodyReads -= 1));
+}
+
+/**
+ * A handler slot, for a request holding its caller's share: at once while fewer than
+ * `cap.running` run, else after waiting in line up to `cap.waitMs`. Null when the line is full or
+ * the wait ran out. The caller releases the slot in a finally.
+ */
+export async function acquireSlot(): Promise<(() => void) | null> {
+  const s = state();
+  if (s.running >= cap.running && s.queue.length >= cap.queued) return null;
+  const release = once(() => {
     const next = s.queue.shift();
     if (next) next();
     else s.running -= 1;
-  };
+  });
   if (s.running < cap.running) {
     s.running += 1;
     return release;
@@ -135,7 +184,6 @@ export async function acquireSlot(caller: string): Promise<(() => void) | null> 
     const timer = setTimeout(() => {
       const index = s.queue.indexOf(take);
       if (index >= 0) s.queue.splice(index, 1);
-      leave();
       resolve(null);
     }, cap.waitMs);
     s.queue.push(take);
@@ -145,24 +193,30 @@ export async function acquireSlot(caller: string): Promise<(() => void) | null> 
 // Keyed by a hash, so the record never holds a bearer value itself.
 const hashOf = (bearer: string) => createHash('sha256').update(bearer).digest('base64url');
 
-/**
- * A permit to look `bearer` up: at once when it was seen valid within `lookups.rememberMs`, else
- * one of `lookups.running`. Null when none is free. The caller releases it in a finally.
- */
-export function lookupPermit(bearer: string, now = Date.now()): (() => void) | null {
-  const s = state();
+/** Whether `bearer` was seen valid within `lookups.rememberMs`; an expired record is forgotten. */
+export function seenValid(bearer: string, now = Date.now()): boolean {
+  const { valid } = state();
   const hash = hashOf(bearer);
-  const until = s.valid.get(hash);
-  if (until !== undefined && until > now) return () => {};
-  if (until !== undefined) s.valid.delete(hash);
-  if (s.lookups >= lookups.running) return null;
+  const until = valid.get(hash);
+  if (until !== undefined && until > now) return true;
+  if (until !== undefined) valid.delete(hash);
+  return false;
+}
+
+/**
+ * A permit to look up a bearer value not seen valid, for a request from `address`: one of
+ * `lookups.running`, and of `lookups.perAddress` for that address. Null when none is free. The
+ * caller releases it in a finally.
+ */
+export function lookupPermit(address: string): (() => void) | null {
+  const s = state();
+  if (s.lookups >= lookups.running || (s.lookupsBy.get(address) ?? 0) >= lookups.perAddress) return null;
   s.lookups += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
+  count(s.lookupsBy, address, 1);
+  return once(() => {
     s.lookups -= 1;
-  };
+    count(s.lookupsBy, address, -1);
+  });
 }
 
 /** Records what the lookup of `bearer` found: valid for `lookups.rememberMs`, or forgotten at once. */

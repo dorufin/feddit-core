@@ -2,7 +2,7 @@ import type { TokenPrincipal } from '@feddit-core/core/identity/api-tokens';
 import type { ApiScope } from '@feddit-core/schema/api/scopes';
 import { type } from 'arktype';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { budgets, cap, lookupPermit, lookups, maxKeys, recordLookup, resetLimits } from './limits.ts';
+import { bodyReads, budgets, cap, lookups, maxKeys, recordLookup, resetLimits, seenValid } from './limits.ts';
 import { defineOperation, type ApiOperation } from './operation.ts';
 import { refuse } from './problem.ts';
 import { callOperation, tokenCaller } from './testing.ts';
@@ -32,7 +32,7 @@ const tokens = vi.hoisted(() => ({ lookup: vi.fn() }));
 vi.mock('@feddit-core/core/identity/api-tokens', () => ({ principalFromToken: tokens.lookup }));
 
 const { Route } = await import('../routes/api/$.ts');
-const { BODY_DEADLINE_MS, handleApi } = await import('./dispatch.ts');
+const { BODY_DEADLINE_MS, BODY_LIMIT, handleApi } = await import('./dispatch.ts');
 const { operation: siteOperation } = await import('./operations/site.ts');
 const { operation: tokenOperation } = await import('./operations/token.ts');
 
@@ -151,7 +151,8 @@ test('a preflight is answered without counting, for any origin, without credenti
   expect((await call('/api/v1/site')).status).toBe(200);
 });
 
-test("the address budget runs out with Retry-After; a valid token from that address keeps its account's", async () => {
+test("the address budget runs out with Retry-After; a token seen valid from that address keeps its account's", async () => {
+  expect((await call('/api/v1/token', bearer())).status).toBe(200);
   for (let i = 0; i < budgets.address.limit; i += 1) expect((await call('/api/v1/site')).status).toBe(200);
   const refused = await call('/api/v1/site');
   expect(await code(refused)).toEqual([429, 'rate.limited']);
@@ -161,6 +162,25 @@ test("the address budget runs out with Retry-After; a valid token from that addr
   expect(await code(await call('/api/v1/token', bearer('pblp_bad')))).toEqual([429, 'rate.limited']);
   expect((await call('/api/v1/token', bearer())).status).toBe(200);
   expect((await call('/api/v1/site', bearer())).status).toBe(200);
+});
+
+test('a bearer value not seen valid is counted against its address before its lookup, and given back when it proves valid', async () => {
+  expect((await call('/api/v1/token', bearer(tokenOf(1)))).status).toBe(200);
+  // That first request of a valid token cost its address nothing.
+  expect((await call('/api/v1/site')).headers.get('ratelimit')).toMatch(/^"address";r=59;t=\d+$/);
+  for (let i = 1; i < budgets.address.limit; i += 1)
+    expect(await code(await call('/api/v1/token', bearer(`pblp_bad${i}`)))).toEqual([401, 'auth.token_invalid']);
+  const looked = tokens.lookup.mock.calls.length;
+  // Each value counted once: the address is spent now, and further values are refused before any lookup.
+  for (const token of ['pblp_bad', tokenOf(2)]) {
+    const refused = await call('/api/v1/token', bearer(token));
+    expect(await code(refused)).toEqual([429, 'rate.limited']);
+    expectPromisedHeaders(refused);
+  }
+  expect(tokens.lookup).toHaveBeenCalledTimes(looked);
+  // A token seen valid is still served, and still looked up.
+  expect((await call('/api/v1/token', bearer(tokenOf(1)))).status).toBe(200);
+  expect(tokens.lookup).toHaveBeenCalledTimes(looked + 1);
 });
 
 test("an account's budget runs out on its own, from any address", async () => {
@@ -418,36 +438,81 @@ test('every token of one account shares one share of the handler slots; another 
   expect((await Promise.all([...mine, other])).map((response) => response.status)).toEqual([200, 200, 200]);
 });
 
-test('a body still arriving holds no handler slot; one not in full by the deadline is refused 408 and its read abandoned', async () => {
+/** Every numbered token (pblp_t<n>, its own account) and the good one may write. */
+function writers() {
+  const lookup = tokens.lookup.getMockImplementation()!;
+  tokens.lookup.mockImplementation(async (token: string) => {
+    const found = await lookup(token);
+    return found.ok ? { ...found, token: { ...found.token, scopes: ['posts:write'] } } : found;
+  });
+}
+
+const ping = defineOperation({
+  method: 'GET',
+  path: '/ping',
+  scope: 'any',
+  summary: 'Ping.',
+  response: type({}),
+  handle: async () => ({}),
+});
+
+/** A POST to the echo operation whose body is `stream`. */
+const streamed = (token: string, stream: ReadableStream<Uint8Array>) =>
+  handleApi(
+    new Request(`https://feddit.test/api/v1/echo/${id}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: stream,
+      // @ts-expect-error Node requires duplex for a streamed request body
+      duplex: 'half',
+    }),
+    [echo, ping],
+  );
+
+test("a body still arriving holds its account's share and a body read but no handler slot; one not in full by the deadline is refused 408 and abandoned", async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const logged = vi.spyOn(console, 'error');
   try {
-    tokens.lookup.mockResolvedValue(caller(['posts:write']));
-    expect((await post(`/echo/${id}`, '{"name":"x"}')).status).toBe(200);
+    writers();
+    const readers = bodyReads / cap.perCaller;
+    // Seen valid first, so the requests below take no lookup permits.
+    for (let n = 0; n <= readers + 1; n += 1) expect((await send([ping], '/ping', tokenOf(n))).status).toBe(200);
     const cancelled = vi.fn();
-    const unfinished = () =>
-      handleApi(
-        new Request(`https://feddit.test/api/v1/echo/${id}`, {
-          method: 'POST',
-          headers: { authorization: `Bearer ${good}`, 'content-type': 'application/json' },
-          body: new ReadableStream<Uint8Array>({
-            start: (stream) => stream.enqueue(new TextEncoder().encode('{"name":')),
-            cancel: cancelled,
-          }),
-          // @ts-expect-error Node requires duplex for a streamed request body
-          duplex: 'half',
-        }),
-        [echo],
+    const unfinished = (token: string) =>
+      streamed(
+        token,
+        new ReadableStream<Uint8Array>({ start: (stream) => stream.enqueue(new TextEncoder().encode('{"name":')), cancel: cancelled }),
       );
-    const pending = Array.from({ length: cap.running + cap.queued + 1 }, unfinished);
-    // Every slot is still free, for this account too.
-    expect((await post(`/echo/${id}`, '{"name":"x"}')).status).toBe(200);
+    // Real ticks (setImmediate is not faked) let every request started reach its body read.
+    const settle = async () => {
+      for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    };
+    const busy = async (token: string) => {
+      const answer = await post(`/echo/${id}`, '{"name":"x"}', { authorization: `Bearer ${token}` });
+      expect(await code(answer)).toEqual([503, 'api.busy']);
+      expect(answer.headers.get('retry-after')).toBe('2');
+      expectPromisedHeaders(answer);
+    };
+    // An account with two bodies arriving has no third request past authentication.
+    const pending = [unfinished(tokenOf(0)), unfinished(tokenOf(0))];
+    await settle();
+    await busy(tokenOf(0));
+    // Once the site's body reads are all taken, no account has another.
+    for (let n = 1; n < readers; n += 1) pending.push(unfinished(tokenOf(n)), unfinished(tokenOf(n)));
+    await settle();
+    await busy(tokenOf(readers));
+    // No handler slot is held by a body still arriving.
+    expect((await send([ping], '/ping', tokenOf(readers + 1))).status).toBe(200);
+
     await vi.advanceTimersByTimeAsync(BODY_DEADLINE_MS);
     for (const response of await Promise.all(pending)) {
       expect(await code(response)).toEqual([408, 'api.body_timeout']);
       expectPromisedHeaders(response);
     }
     expect(cancelled).toHaveBeenCalledTimes(pending.length);
+    // Every share and body read came back.
+    for (const token of [tokenOf(0), tokenOf(0), tokenOf(readers)])
+      expect((await post(`/echo/${id}`, '{"name":"x"}', { authorization: `Bearer ${token}` })).status).toBe(200);
     expect(logged).not.toHaveBeenCalled();
   } finally {
     logged.mockRestore();
@@ -455,7 +520,35 @@ test('a body still arriving holds no handler slot; one not in full by the deadli
   }
 });
 
-test('lookups of bearer values not recently seen valid are bounded apart from the slots; a token seen valid is still looked up each time', async () => {
+test("a body refused, or whose stream fails part-way, gives back its account's share and its body read", async () => {
+  writers();
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const huge = JSON.stringify({ name: 'x'.repeat(BODY_LIMIT) });
+  const failing = () =>
+    streamed(
+      good,
+      new ReadableStream<Uint8Array>({
+        start: (stream) => {
+          stream.enqueue(new TextEncoder().encode('{"name":'));
+          stream.error(new Error('gone'));
+        },
+      }),
+    );
+  const kinds: [() => Promise<Response>, number][] = [
+    [() => post(`/echo/${id}`, huge), 413],
+    [() => post(`/echo/${id}`, huge, { 'content-length': '12' }), 413],
+    [() => post(`/echo/${id}`, '{"name":'), 400],
+    [() => post(`/echo/${id}`, 'name=x', { 'content-type': 'text/plain' }), 415],
+    [failing, 500],
+  ];
+  for (const [attempt, status] of kinds)
+    for (let i = 0; i <= Math.max(bodyReads, cap.perCaller); i += 1) expect((await attempt()).status).toBe(status);
+  expect((await post(`/echo/${id}`, '{"name":"x"}')).status).toBe(200);
+  expect(logged.mock.calls.flat().join(' ')).not.toContain(good);
+  logged.mockRestore();
+});
+
+test('lookups of bearer values not recently seen valid are bounded, a share per address; a token seen valid skips the bound and is still looked up each time', async () => {
   const logged = vi.spyOn(console, 'error');
   let resume = () => {};
   const stalled = new Promise<void>((resolve) => (resume = resolve));
@@ -465,17 +558,33 @@ test('lookups of bearer values not recently seen valid are bounded apart from th
     return lookup(token);
   });
   expect((await call('/api/v1/token', bearer())).status).toBe(200);
-  const stalling = Array.from({ length: lookups.running }, (_, n) => call('/api/v1/token', bearer(`pblp_stall${n}`)));
-  await vi.waitFor(() => expect(tokens.lookup).toHaveBeenCalledTimes(1 + lookups.running));
+  const stallFrom = (n: number) => {
+    peer.ip = `198.51.100.${Math.floor(n / lookups.perAddress)}`;
+    return call('/api/v1/token', bearer(`pblp_stall${n}`));
+  };
 
+  // One address holds at most its share of the lookups.
+  const stalling = Array.from({ length: lookups.perAddress }, (_, n) => stallFrom(n));
+  await vi.waitFor(() => expect(tokens.lookup).toHaveBeenCalledTimes(1 + lookups.perAddress));
+  peer.ip = '198.51.100.0';
+  expect(await code(await call('/api/v1/token', bearer('pblp_other')))).toEqual([503, 'api.busy']);
+
+  // Other addresses take the rest; then none is free for anyone.
+  for (let n = lookups.perAddress; n < lookups.running; n += 1) stalling.push(stallFrom(n));
+  await vi.waitFor(() => expect(tokens.lookup).toHaveBeenCalledTimes(1 + lookups.running));
+  peer.ip = '192.0.2.1';
   const refused = await call('/api/v1/token', bearer('pblp_other'));
   expect(await code(refused)).toEqual([503, 'api.busy']);
   expect(refused.headers.get('retry-after')).toBe('2');
   expect(refused.headers.get('ratelimit')).toMatch(/^"address";/);
   expectPromisedHeaders(refused);
   expect(tokens.lookup).not.toHaveBeenCalledWith('pblp_other');
+  // An address whose budget is spent is refused 429 before it would wait for a lookup.
+  for (let i = 0; i < budgets.address.limit; i += 1) await call('/api/v1/site');
+  expect(await code(await call('/api/v1/token', bearer('pblp_other')))).toEqual([429, 'rate.limited']);
 
   // The token seen valid skips the bound, and its authority is read again.
+  peer.ip = '203.0.113.7';
   expect((await call('/api/v1/token', bearer())).status).toBe(200);
   expect(tokens.lookup).toHaveBeenCalledTimes(1 + lookups.running + 1);
   tokens.lookup.mockImplementationOnce(async () => ({ ok: false, reason: 'auth.token_invalid' }));
@@ -493,12 +602,10 @@ test('lookups of bearer values not recently seen valid are bounded apart from th
 test('the record of tokens seen valid expires and is capped, the oldest forgotten first', () => {
   const now = Date.now();
   for (let n = 0; n <= maxKeys; n += 1) recordLookup(`pblp_seen${n}`, true, now);
-  const permits = Array.from({ length: lookups.running }, (_, n) => lookupPermit(`pblp_unseen${n}`, now));
-  expect(permits.every(Boolean)).toBe(true);
-  expect(lookupPermit('pblp_unseen', now)).toBeNull();
-  expect(lookupPermit('pblp_seen0', now)).toBeNull();
-  expect(lookupPermit(`pblp_seen${maxKeys}`, now)).not.toBeNull();
-  expect(lookupPermit(`pblp_seen${maxKeys}`, now + lookups.rememberMs)).toBeNull();
+  expect(seenValid('pblp_unseen', now)).toBe(false);
+  expect(seenValid('pblp_seen0', now)).toBe(false);
+  expect(seenValid('pblp_seen1', now + lookups.rememberMs - 1)).toBe(true);
+  expect(seenValid(`pblp_seen${maxKeys}`, now + lookups.rememberMs)).toBe(false);
 });
 
 test('an operation that throws is a 500 that says nothing of it, and gives its slot back', async () => {
