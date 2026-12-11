@@ -214,8 +214,13 @@ function TokenForm({ data, initialError, search }: { data: NewTokenData; initial
                   label={t('tokens', `group.${group.id}`)}
                   name="scopes"
                   value={ticked.filter((scope) => own.includes(scope))}
+                  // From the previous state, so each group keeps the others' choices when several report in the
+                  // same render (choices kept from before the script loaded).
                   onChange={(values) =>
-                    setTicked([...ticked.filter((scope) => !own.includes(scope)), ...own.filter((scope) => values.includes(scope))])
+                    setTicked((previous) => [
+                      ...previous.filter((scope) => !own.includes(scope)),
+                      ...own.filter((scope) => values.includes(scope)),
+                    ])
                   }
                   disabled={group.id === 'admin' && !adminOpen}
                 >
