@@ -99,6 +99,15 @@
   .auth-dob__parts .muxui-select-native__label::after {
     content: none;
   }
+  /* Kept for password managers, out of sight (password.tsx): what was typed, posted as the username. */
+  .auth-visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   /* A code field is as wide as the code. Mux has no letter-spacing token for spaced digits, so
      the code keeps the face's own spacing. */
   .auth-code {

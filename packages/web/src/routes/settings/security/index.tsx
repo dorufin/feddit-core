@@ -28,7 +28,7 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { clientIp, forbidden, formSession, forwardedHeaders, pageSession, readForm, sameOrigin } from '../../../server/auth.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { asFormError, type FormError } from '../../auth/-ui/errors.ts';
-import { AuthForm, Field, Hidden } from '../../auth/-ui/form.tsx';
+import { AuthForm, CodeField, Field, Hidden } from '../../auth/-ui/form.tsx';
 import { GoogleButton } from '../../auth/-ui/google-button.tsx';
 import { SearchText } from '../../auth/-route.ts';
 import { QrCode } from '../../auth/-ui/qr.tsx';
@@ -490,15 +490,7 @@ function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: Fo
                     {t('settings', 'security.enterCode')}
                   </Text>
                   <AuthForm action={page} label={t('settings', 'security.enterCode')} error={error('totp-verify')}>
-                    <Field
-                      label={t('settings', 'security.code')}
-                      name="code"
-                      required
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      placeholder="123456"
-                    />
+                    <CodeField label={t('settings', 'security.code')} required />
                     <Button type="submit" variant="primary" name="intent" value="totp-verify">
                       {t('settings', 'security.verify')}
                     </Button>

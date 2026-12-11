@@ -15,7 +15,7 @@ import { takesOnce } from '../../shell/kept-pages.ts';
 import { ownHeader } from '../../shell/view-header.tsx';
 import { afterProof } from './-proven.ts';
 import { authHead, SearchText, withQuery } from './-route.ts';
-import { asFormError } from './-ui/errors.ts';
+import { asFormError, type FormError } from './-ui/errors.ts';
 import { AuthForm, CodeField, Hidden, rich } from './-ui/form.tsx';
 import { AuthPage, FormActions } from './-ui/page.tsx';
 
@@ -66,23 +66,31 @@ export const Route = createFileRoute('/auth/check')({
   },
 });
 
+/**
+ * Why there is no challenge to show, from the refusal that led here: a rate limit, or a right code whose account
+ * could not be signed in (-proven.ts: it was deleted meanwhile); anything else (a fifth wrong code too) ended it.
+ */
+function endedBy(error: FormError | undefined): 'rate.limited' | 'target.not_found' | 'target.deleted' | 'code.expired' {
+  return error === 'rate.limited' || error === 'target.not_found' || error === 'target.deleted' ? error : 'code.expired';
+}
+
 function Check() {
   const { t } = useTranslate();
   const search = Route.useSearch();
   const { challenge } = Route.useLoaderData();
   const resend = useId();
   useRouteHydrated();
-  const start = withQuery(challenge?.purpose === 'sign-up' ? '/auth/sign-up' : '/auth/sign-in', {
-    redirect: search.redirect,
-    invite: search.invite,
-  });
+  // Back to sign-up with the invite when one is known, else to sign in.
+  const start = search.invite
+    ? withQuery('/auth/sign-up', { invite: search.invite })
+    : withQuery('/auth/sign-in', { redirect: search.redirect });
   // Expired, used up by five wrong codes, or never asked for in this browser: the way back to the start.
   if (!challenge)
     return (
       <AuthPage title={t('auth', 'check.title')} state="expired">
         <div className="auth-form">
           <Notice tone="warning" role="alert">
-            {t('auth', `error.${asFormError(search.error) === 'rate.limited' ? 'rate.limited' : 'code.expired'}`)}
+            {t('auth', `error.${endedBy(asFormError(search.error))}`)}
           </Notice>
           <Text as="p" size="sm">
             <Link href={start}>{t('auth', 'check.startAgain')}</Link>
@@ -120,7 +128,9 @@ function Check() {
               </Button>
               {challenge.purpose === 'sign-in' && (
                 <Text as="p" size="sm">
-                  <Link href={withQuery('/auth/password', { redirect: search.redirect })}>{t('auth', 'check.usePassword')}</Link>
+                  <Link href={withQuery('/auth/password', { redirect: search.redirect, via: 'check' })}>
+                    {t('auth', 'check.usePassword')}
+                  </Link>
                 </Text>
               )}
             </>

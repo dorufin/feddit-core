@@ -20,7 +20,8 @@ const Body = type({ identifier: 'string', 'redirect?': 'string' });
 
 // Sign in, B (email first): Continue with Google, or one field (an address or a handle) and Continue. Continue
 // always goes on to Check your email (check.tsx), whether or not an account matches, so the page tells no one
-// which addresses or handles have one; the password is a link there (password.tsx).
+// which addresses or handles have one. The password (password.tsx) is a link here, so it never waits on the email
+// budgets, and on Check your email.
 export const Route = createFileRoute('/auth/sign-in')({
   validateSearch: Search,
   loader: () => loadGoogle(),
@@ -67,9 +68,14 @@ function SignIn() {
           />
           <FormActions
             aside={
-              <Text as="p" size="sm" color="muted">
-                {t('auth', 'signIn.noAccount')} <Link href="/auth/sign-up">{t('auth', 'signIn.signUp')}</Link>
-              </Text>
+              <>
+                <Text as="p" size="sm">
+                  <Link href={withQuery('/auth/password', { redirect: search.redirect })}>{t('auth', 'signIn.usePassword')}</Link>
+                </Text>
+                <Text as="p" size="sm" color="muted">
+                  {t('auth', 'signIn.noAccount')} <Link href="/auth/sign-up">{t('auth', 'signIn.signUp')}</Link>
+                </Text>
+              </>
             }
           >
             <Button type="submit" variant="primary">

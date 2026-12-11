@@ -18,8 +18,9 @@ import {
 // Lane A end to end, on the built server and the lane database: the admin invites, a person
 // signs up with the code (the address proven by an emailed code, then Finish your account),
 // adds a password through the reset mail, turns on TOTP and signs in with a code and with a
-// recovery code, revokes a session, resets the password and deletes the account. The steps
-// share one person, so they run in order. Its own client address (the web server trusts
+// recovery code, revokes a session, resets the password and deletes the account; then a member
+// whose address was never verified verifies it by the emailed link. The steps share one person,
+// so they run in order. Its own client address (the web server trusts
 // X-Forwarded-For in e2e), so its sign-ins and emailed proofs spend no other spec's budget.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -335,5 +336,46 @@ test.describe('the sign-in limit', () => {
     for (let i = 0; i < 5; i++) expect(await tryOnce()).toBe(400);
     expect(await tryOnce()).toBe(429);
     await expect(page.getByRole('alert')).toHaveText('Too many attempts. Wait a few minutes and try again.');
+  });
+});
+
+test.describe('an unverified member', () => {
+  // Members who signed up with a password before email sign-in still verify by the emailed link (/auth/verify).
+  type Unverified = { name: string; email: string; password: string };
+
+  test('signs in with the password from the sign-in page, asks for a new link, and the link works once', async ({ page, baseURL }) => {
+    const member = seed('e2e-unverified', unique('unver')) as Unverified;
+    await gotoHydrated(page, '/auth/sign-in');
+    // The password is a link on the sign-in page, so it never waits on an emailed code.
+    await page.getByRole('link', { name: 'Use your password' }).click();
+    await landed(page, '/auth/password');
+    await signIn(page, member.email, member.password);
+    await landed(page, '/');
+    await gotoHydrated(page, '/auth/verify');
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await expect(page.getByText('Pending')).toBeVisible();
+    await page.getByRole('button', { name: 'Send the link again' }).click();
+    await landed(page, '/auth/verify?sent=yes');
+    await expect(page.getByRole('status')).toHaveText('We sent a new link.');
+    await page.goto(await mailedLink(member.email, baseURL!));
+    await expect(page.getByRole('heading', { name: 'Email verified' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Link already used' })).toBeVisible();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('asks for a new link by a plain form post', async ({ page }) => {
+      const member = seed('e2e-unverified', unique('unver')) as Unverified;
+      await page.goto('/auth/sign-in');
+      await signIn(page, member.email, member.password);
+      await page.waitForURL('/');
+      await page.goto('/auth/verify');
+      await page.getByRole('button', { name: 'Send the link again' }).click();
+      await page.waitForURL('/auth/verify?sent=yes');
+      await expect(page.getByRole('status')).toHaveText('We sent a new link.');
+      await expect.poll(() => mailCount(member.email)).toBe(1);
+    });
   });
 });

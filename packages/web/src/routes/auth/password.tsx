@@ -3,6 +3,7 @@ import { localHandles, loginEmail } from '@feddit-core/core/identity/handles';
 import { readEmailChallenge } from '@feddit-core/core/identity/proof';
 import { attempt } from '@feddit-core/core/identity/throttle';
 import { Button } from '@feddit-core/ui/components/button';
+import { Input } from '@feddit-core/ui/components/input';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -19,7 +20,8 @@ import { asFormError } from './-ui/errors.ts';
 import { AuthForm, Field, Hidden } from './-ui/form.tsx';
 import { AuthPage, FormActions } from './-ui/page.tsx';
 
-const Search = type({ 'error?': SearchText, 'redirect?': SearchText, 'reset?': SearchText });
+// via=check: opened from Check your email, which shows what was typed there instead of the field.
+const Search = type({ 'error?': SearchText, 'redirect?': SearchText, 'reset?': SearchText, 'via?': SearchText });
 const Body = type({ identifier: 'string', password: 'string', 'redirect?': 'string' });
 
 /** What was typed on the sign-in page, when this browser came from Check your email; null otherwise. */
@@ -29,9 +31,10 @@ const loadTyped = createServerFn({ method: 'GET' }).handler(async () => {
   return { typed: challenge?.purpose === 'sign-in' ? challenge.input : null };
 });
 
-// Signing in with a password, behind "Use your password instead" on Check your email: what was typed there with a
-// Change link, and the password. Opened directly (a password manager, a bookmark, after a reset), it asks for the
-// address or handle too.
+// Signing in with a password, behind "Use your password" on the sign-in page and "Use your password instead" on
+// Check your email. From Check your email (via=check) it shows what was typed there with a Change link, and the
+// password; otherwise (the sign-in page, a password manager, a bookmark, after a reset) it asks for the address or
+// handle too.
 export const Route = createFileRoute('/auth/password')({
   validateSearch: Search,
   loader: () => loadTyped(),
@@ -45,6 +48,8 @@ export const Route = createFileRoute('/auth/password')({
         const body = Body(await readForm(request));
         if (body instanceof type.errors) return respond(request, { error: 'form.invalid', back: '/auth/password' });
         const failed = { error: 'credentials.invalid', back: '/auth/password', keep: { redirect: body.redirect } } as const;
+        // No address is longer; a longer identifier would make a throttle key too large for its index.
+        if (body.identifier.length > 320) return respond(request, failed);
         const email = await loginEmail(body.identifier);
         // Counted by address and by account (or what was typed, when no account matches); a
         // success is refunded, so only wrong passwords use the budget.
@@ -78,7 +83,8 @@ export const Route = createFileRoute('/auth/password')({
 function Password() {
   const { t } = useTranslate();
   const search = Route.useSearch();
-  const { typed } = Route.useLoaderData();
+  const loaded = Route.useLoaderData();
+  const typed = search.via === 'check' ? loaded.typed : null;
   useRouteHydrated();
   const signIn = withQuery('/auth/sign-in', { redirect: search.redirect });
   return (
@@ -97,7 +103,17 @@ function Password() {
           />
         ) : (
           <div className="auth-who">
-            <Hidden name="identifier" value={typed} />
+            {/* Posted, and visually hidden rather than a hidden input, so a password manager pairs it with the password. */}
+            <Input.Input
+              type="text"
+              name="identifier"
+              value={typed}
+              readOnly
+              tabIndex={-1}
+              aria-hidden
+              autoComplete="username"
+              className="auth-visually-hidden"
+            />
             <Text variant="label" size="md">
               {typed}
             </Text>

@@ -43,7 +43,7 @@ test('a password member signs in with an emailed code and lands where they start
   await expect(page.getByText(`We sent an email to ${email}. Enter the code from it, or open its link.`)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Use your password instead' })).toHaveAttribute(
     'href',
-    '/auth/password?redirect=%2Fsettings%2Faccount',
+    '/auth/password?redirect=%2Fsettings%2Faccount&via=check',
   );
   await expectAccessible(page);
   await enterCode(page, await mailedCode(email, mails));
@@ -128,8 +128,10 @@ test('the password step shows what was typed, with a way to change it', async ({
   const { email, password } = await person('pw');
   await askForCode(page, email);
   await page.getByRole('link', { name: 'Use your password instead' }).click();
-  await landed(page, '/auth/password');
+  await landed(page, '/auth/password?via=check');
   await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible();
+  // Posted as a text field a password manager pairs with the password, out of sight.
+  await expect(page.locator('input[autocomplete="username"]')).toHaveValue(email);
   await expect(page.getByRole('link', { name: 'Change' })).toHaveAttribute('href', '/auth/sign-in');
   await expect(page.getByLabel('Email or handle')).toHaveCount(0);
   await expectAccessible(page);
