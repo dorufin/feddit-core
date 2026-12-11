@@ -38,7 +38,15 @@ export type ApiScope = typeof ApiScope.infer;
  * holds the two lists together). A scope joins when its first operation does, so no token gains
  * power it was not granted for.
  */
-export const offeredScopes = ['read', ...modScopes, ...adminScopes] as const satisfies readonly ApiScope[];
+export const offeredScopes = [
+  'read',
+  'posts:write',
+  'comments:write',
+  'votes:write',
+  'reports:write',
+  ...modScopes,
+  ...adminScopes,
+] as const satisfies readonly ApiScope[];
 export type OfferedScope = (typeof offeredScopes)[number];
 export const isOfferedScope = (scope: string): scope is OfferedScope => (offeredScopes as readonly string[]).includes(scope);
 

@@ -31,8 +31,12 @@ export async function createCommentAs(
   return created;
 }
 
-/** `changed` is false when the edit changed nothing. */
-export async function updateCommentAs(principal: Principal, commentId: Uuid, edit: CommentEdit): Promise<Result<{ changed: boolean }>> {
+/** `changed` is false when the edit changed nothing; `postId` is the post the comment is under. */
+export async function updateCommentAs(
+  principal: Principal,
+  commentId: Uuid,
+  edit: CommentEdit,
+): Promise<Result<{ changed: boolean; postId: Uuid }>> {
   const decision = await authorize('comment.update', principal, { commentId });
   if (!decision.ok) return decision;
   return refusedAsResult(() => updateComment(decision.grant, edit));
