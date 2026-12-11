@@ -167,7 +167,7 @@ test('where the aside gives way (1000), Mod tools in the comment’s action row 
 test('without scripts a thread row keeps its forms in place, and the menu is not drawn', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  await page.goto('/auth/sign-in');
+  await page.goto('/auth/password');
   await page.getByLabel('Email or handle').fill(`@${world.moderator.name}`);
   await page.getByLabel('Password', { exact: true }).fill(world.password);
   await page.getByRole('button', { name: 'Sign in' }).click();

@@ -148,6 +148,62 @@
     inline-size: auto;
     block-size: 32px;
   }
+  /* Hover and disabled, as Google's own button draws them: an 8% state layer and a lift on hover; the fill,
+     the stroke and the contents faded when disabled. No transition, so nothing repaints while it rests. */
+  .gsi-button:hover:not(:disabled) {
+    background-image: linear-gradient(rgb(48 48 48 / 8%), rgb(48 48 48 / 8%));
+    box-shadow:
+      0 1px 2px 0 rgb(60 64 67 / 30%),
+      0 1px 3px 1px rgb(60 64 67 / 15%);
+  }
+  [data-muxui-color-scheme='dark'] .gsi-button:hover:not(:disabled) {
+    background-image: linear-gradient(rgb(255 255 255 / 8%), rgb(255 255 255 / 8%));
+  }
+  .gsi-button:disabled {
+    border-color: rgb(31 31 31 / 12%);
+    background-color: rgb(255 255 255 / 38%);
+    cursor: default;
+  }
+  [data-muxui-color-scheme='dark'] .gsi-button:disabled {
+    border-color: rgb(142 145 143 / 12%);
+    background-color: rgb(19 19 20 / 38%);
+  }
+  .gsi-button:disabled > * {
+    opacity: 0.38;
+  }
+  /* On a phone the large button is the app's 44px control, scaled whole (Google allows it, proportions kept):
+     the G half the height, the label 0.35 of it, the padding and gap as at 40px. */
+  @media (max-width: 859.98px) {
+    .gsi-button:not(.gsi-button--medium) {
+      block-size: var(--pb-touch);
+      gap: calc(var(--pb-touch) / 4);
+      padding-inline: calc(var(--pb-touch) * 0.3);
+      font-size: calc(var(--pb-touch) * 0.35);
+      line-height: calc(var(--pb-touch) / 2);
+    }
+    .gsi-button:not(.gsi-button--medium) .gsi-button__g {
+      inline-size: calc(var(--pb-touch) / 2);
+    }
+  }
+  /* Continue with Google's form (GoogleDoor) holds only the button. */
+  .auth-google {
+    display: grid;
+    margin: 0;
+  }
+  /* The or rule between Google and the page's own form: a line each side of the word. */
+  .auth-or {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+  /* The password step: what was typed on the sign-in page, and the link to change it. */
+  .auth-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-group-gap);
+  }
   .auth-tone--ok {
     color: var(--pb-ok);
   }

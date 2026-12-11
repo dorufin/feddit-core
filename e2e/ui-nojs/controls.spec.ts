@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { communityRadio, radioLabel, seed, signedIn, type Seed } from '../composer/support.ts';
+import { toFinish } from '../auth/sign-up-support.ts';
+import { unique } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { drawing, pixelDiff, removeInputStateRules, ringColours, shot } from './support.ts';
 
@@ -148,6 +150,10 @@ test.describe('without JavaScript', () => {
 
   test('ticking the sign-up terms draws the tick', async ({ browser, baseURL }) => {
     const page = await open(browser, baseURL!, '/auth/sign-up', { scripts: false });
+    // The terms are on Finish your account, once an emailed code has proven an address; the proof counts against
+    // a client address of this test's own (the web server trusts X-Forwarded-For in e2e).
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': '198.51.100.50' });
+    await toFinish(page, `${unique('nojs_terms')}@example.test`, { scripts: false });
     const terms = page.getByRole('checkbox', { name: /I agree to the Terms/ });
     test.skip(
       (await boxIndicator(terms).count()) === 0,

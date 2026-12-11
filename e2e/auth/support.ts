@@ -109,10 +109,39 @@ export async function landed(page: Page, path: string | RegExp): Promise<void> {
   await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
 }
 
+/**
+ * Signs in with a password, on the password page (/auth/password). Callers open the sign-in page first, as they
+ * did when the password was on it: this goes on to the password page with that page's ?redirect=, hydrated when
+ * the sign-in page was (so a script-free context never waits for it). On the password page already (after a
+ * refusal) it signs in again there.
+ */
 export async function signIn(page: Page, identifier: string, password: string): Promise<void> {
+  const here = new URL(page.url());
+  if (here.pathname !== '/auth/password') {
+    const hydrated = (await page.locator('html[data-hydrated="1"]').count()) > 0;
+    const redirect = here.pathname === '/auth/sign-in' ? here.searchParams.get('redirect') : null;
+    await page.goto(redirect ? `/auth/password?${new URLSearchParams({ redirect })}` : '/auth/password');
+    if (hydrated) await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+  }
   await page.getByLabel('Email or handle').fill(identifier);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+/**
+ * Signs in with an emailed code: the sign-in page, the address, Continue, then the code from the mail on Check
+ * your email. Mailpit is shared, so `email` is one only this run uses. Ends signed in (or at the two-factor step).
+ */
+export async function signInByCode(page: Page, email: string): Promise<void> {
+  const mails = await mailCount(email);
+  await page.goto('/auth/sign-in');
+  await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+  await page.getByLabel('Email or handle').fill(email);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await landed(page, /\/auth\/check/);
+  await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await mailedCode(email, mails));
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.waitForURL((url) => url.pathname !== '/auth/check');
 }
 
 export async function signOut(page: Page): Promise<void> {

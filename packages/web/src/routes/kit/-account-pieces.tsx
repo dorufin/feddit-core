@@ -6,6 +6,7 @@ import type { Scheme } from '@feddit-core/ui/theme/root';
 import { useId, useState, type ReactNode } from 'react';
 import authCss from '../auth/-ui/auth.css?url';
 import { AuthForm, Field } from '../auth/-ui/form.tsx';
+import { GoogleButton } from '../auth/-ui/google-button.tsx';
 import { FormActions } from '../auth/-ui/page.tsx';
 import settingsCss from '../settings/-ui/settings.css?url';
 import { AppearanceChoice } from '../settings/account/-appearance.tsx';
@@ -60,9 +61,18 @@ function Actions({ disabled, pending }: { disabled?: boolean; pending?: boolean 
         }
       >
         <Button variant="primary" disabled={disabled} pending={pending}>
-          Sign in
+          Continue
         </Button>
       </FormActions>
+    </Styled>
+  );
+}
+
+/** Continue with Google at the top of sign in and sign up, in Google's own colours (auth.css). */
+function Google({ disabled }: { disabled?: boolean }) {
+  return (
+    <Styled page="auth-page">
+      <GoogleButton label="Continue with Google" disabled={disabled} />
     </Styled>
   );
 }
@@ -122,6 +132,10 @@ export const accountPieces: Readonly<Record<string, Composition>> = {
   'form-actions': {
     name: 'Account form actions',
     states: { rest: () => <Actions />, disabled: () => <Actions disabled />, pending: () => <Actions pending /> },
+  },
+  'google-button': {
+    name: 'Continue with Google',
+    states: { rest: () => <Google />, disabled: () => <Google disabled /> },
   },
   'settings-tabs': {
     name: 'Settings tabs',

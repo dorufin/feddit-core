@@ -52,7 +52,7 @@ export const Route = createFileRoute('/auth/reset')({
           if (authErrorCode(error) === undefined) throw error;
           return respond(request, { error: 'reset.invalid', ...back });
         }
-        return respond(request, { redirect: '/auth/sign-in?reset=done' });
+        return respond(request, { redirect: '/auth/password?reset=done' });
       },
     },
   },

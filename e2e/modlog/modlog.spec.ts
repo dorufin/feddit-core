@@ -127,7 +127,7 @@ test('the modlog shows the public log to a visitor and the private rows to the c
 test('with JavaScript off an open panel is a plain form: the post answers 303 and a refusal opens the panel again', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto('/auth/sign-in');
+  await page.goto('/auth/password');
   await page.getByLabel('Email or handle').fill(`@${world.moderator.name}`);
   await page.getByLabel('Password', { exact: true }).fill(world.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -163,7 +163,7 @@ test('with JavaScript off an open panel is a plain form: the post answers 303 an
 test('with JavaScript off a moderator opens the Remove panel through its link and removes the post', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto('/auth/sign-in');
+  await page.goto('/auth/password');
   await page.getByLabel('Email or handle').fill(`@${world.moderator.name}`);
   await page.getByLabel('Password', { exact: true }).fill(world.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
