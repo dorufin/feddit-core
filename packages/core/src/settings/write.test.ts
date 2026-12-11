@@ -125,6 +125,7 @@ describe('updateSettings', () => {
       ['a contact that is not an email', { 'contact.email': 'not an email' }],
       ['a trusted domain with a path', { 'modlog.trusted_instances': ['lemmy.test/x'] }],
       ['a key the contract does not have', { 'no.such_key': true } as never],
+      ['a name with a NUL, which the database cannot store', { 'site.name': 'Fed\u0000dit' }],
     ];
     for (const [why, patch] of bad)
       expect(await updateSettingsAs(admin, { 'site.description': 'fine', ...patch }), why).toEqual({
@@ -292,6 +293,7 @@ describe('the banner', () => {
       { ...banner, primary: { label: 'Status', href: '//example.test' } },
       { ...banner, message: 'x'.repeat(141) },
       { ...banner, tone: 'purple' },
+      { ...banner, message: 'Down\u0000time' },
     ])
       expect(await updateSettingsAs(admin, { 'site.banner': bad as typeof banner })).toEqual({ ok: false, reason: 'settings.invalid' });
     expect(await writeCounts()).toEqual({ modlog: 0, outbox: 0 });

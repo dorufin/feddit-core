@@ -6,6 +6,8 @@ export const refusals = {
   'token.name_invalid': 'A token name must be 1 to 80 characters after trimming.',
   'token.scopes_invalid': 'A token needs at least one scope, each a known one, none repeated.',
   'token.scope_ineligible': 'An admin:* scope needs a site admin with two-factor on, in a session that passed it.',
+  'token.code_invalid': 'An admin:* scope needs a current code from the authenticator app, not used before; this one was missing or wrong.',
+  'token.code_locked': "The account's second factor is locked for a while after too many wrong codes at sign-in (the sign-in lockout).",
   'token.expiry_invalid': 'A token expires in 1 to 365 days, at most 90 with any mod:* or admin:* scope.',
   'token.limit': 'The account already has the most live tokens it may hold (20).',
   'api.disabled': 'The site setting api.enabled is off.',

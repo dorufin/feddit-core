@@ -72,3 +72,31 @@ export const CommunityModerator = type({
   /** When the community's home last confirmed a remote row. */
   'verifiedAt?': Timestamp,
 });
+
+/** A community rule as an edit sends it: the title, and its longer text in Markdown (empty or null for none). */
+const RuleInput = type({ '+': 'reject', title: '0 < string <= 200', 'body?': type('string <= 5000').or('null') });
+
+/**
+ * An edit of a community (PATCH /communities/{id}), the fields its form offers but uploads: a key
+ * that is sent replaces the stored value, one left out stays. Text is trimmed before it is held
+ * to its length; an empty title is no title. `languages` and `rules` replace the whole list.
+ * `nsfl` implies `sensitive`. The name never changes.
+ */
+export const CommunityEdit = type({
+  '+': 'reject',
+  'displayName?': type('string <= 100').or('null'),
+  /** The sidebar, in Markdown. */
+  'description?': type('string <= 10000').or('null'),
+  'sensitive?': 'boolean',
+  'nsfl?': 'boolean',
+  /** Only the community's moderators may post. */
+  'postingRestricted?': 'boolean',
+  /** Search consent: false opts out of directories (discoverable) and of search engines (indexable). */
+  'discoverable?': 'boolean',
+  'indexable?': 'boolean',
+  /** ISO 639 codes in lower case; 'und' for undetermined. */
+  'languages?': type(/^[a-z]{2,3}$/)
+    .array()
+    .atMostLength(50),
+  'rules?': RuleInput.array().atMostLength(15),
+});

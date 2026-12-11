@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seedAdm, signInAdmin } from '../admin/support.ts';
-import { unique, type Admin } from '../auth/support.ts';
+import { freshTotp, totp, unique, type Admin } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
-// The API tokens tab through the real page: an admin turns the site's API on, makes a token from a preset,
-// sees it once, finds it among the cards and revokes it. Turning the API on is a site setting other specs
+// The API tokens tab through the real page: an admin turns the site's API on, makes a token from the admin
+// preset with a code from the authenticator, sees it once, finds it among the cards and revokes it. Turning the API on is a site setting other specs
 // see, so this runs in the serial project, and puts the setting back as it found it.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
@@ -35,9 +35,25 @@ test('a token made from a preset shows once, is listed, and can be revoked', asy
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
     const name = unique('Ban sync');
     await page.getByRole('textbox', { name: 'Name' }).fill(name);
+    // The code field shows only while an admin scope is chosen.
+    const code = page.getByRole('textbox', { name: 'Two-factor code' });
+    await expect(code).toHaveCount(0);
     // Signed in with a two-factor code, so the admin preset is open.
     await page.getByText('Admin tool', { exact: true }).click();
     await expect(page.getByRole('radio', { name: 'Admin tool' })).toBeChecked();
+    await expect(code).toBeVisible();
+
+    // A wrong code keeps the form and its choices, and empties the field for the next one.
+    const accepted = [-1, 0, 1].map((offset) => totp(admin.totpSecret, Date.now() + offset * 30_000));
+    await code.fill(['000000', '111111', '222222', '333333'].find((each) => !accepted.includes(each)) ?? '444444');
+    await page.getByRole('button', { name: 'Create token' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Admin powers need the newest code' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Admin tool' })).toBeChecked();
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(name);
+    await expect(code).toHaveValue('');
+
+    // Sign-in spent this step's code; freshTotp gives the next one.
+    await code.fill(await freshTotp(admin.totpSecret));
     await page.getByRole('button', { name: 'Create token' }).click();
     await page.waitForURL(/\/settings\/api-tokens$/);
 

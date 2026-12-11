@@ -6,6 +6,7 @@ import { maxUploadBytes } from '@feddit-core/core/media/save';
 import { uploadImage } from '@feddit-core/core/media/upload';
 import { createPostAs, updatePostAs } from '@feddit-core/core/posts/actions';
 import { NewPost, normalizeTitle, PostEdit } from '@feddit-core/core/posts/input';
+import { storable } from '@feddit-core/core/storable';
 import { showNsfw } from '@feddit-core/core/communities/gate';
 import { readPost, type Viewer } from '@feddit-core/core/posts/read';
 import { readSetting } from '@feddit-core/core/settings/read';
@@ -74,6 +75,9 @@ export function parseSubmission(raw: Record<string, string>, image: Uint8Array |
     nsfw: fields.nsfw !== undefined,
     image,
   };
+  // The image is uploaded with its alt text before core's NewPost judges the post, so alt text the
+  // database cannot store (a NUL, core's storable) is refused here, before anything is stored.
+  if (!storable.allows(submission.alt)) return 'generic';
   return firstProblem({ ...submission, creating: editing === null, hasImage: image !== null && image.byteLength > 0 }) ?? submission;
 }
 

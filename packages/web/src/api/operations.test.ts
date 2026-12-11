@@ -36,6 +36,43 @@ test('a token is offered exactly the scopes some operation requires', () => {
   ).toEqual([]);
 });
 
+test('only a request that will fetch from other servers takes an outbound slot', () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const ask = (key: string, params: Record<string, string>, body: unknown) => {
+    const operation = apiOperations.find((each) => `${each.method} ${each.path}` === key);
+    if (!operation) throw new Error(`no operation ${key}`);
+    return operation.outbound({ params, query: {}, body });
+  };
+  expect(ask('POST /posts', {}, { communityId: id, title: 'Text' })).toBe(false);
+  expect(ask('POST /posts', {}, { communityId: id, url: 'https://example.test/a' })).toBe(true);
+  expect(ask('PATCH /posts/{id}', { id }, { title: 'Edited' })).toBe(false);
+  expect(ask('PATCH /posts/{id}', { id }, { url: 'https://example.test/b' })).toBe(true);
+  expect(ask('POST /resolve', {}, { q: '!books@example.test' })).toBe(true);
+  // Every other operation declares no decision, so it never fetches, whatever it is sent.
+  const declared = apiOperations.filter((operation) => operation.mayFetch).map((operation) => `${operation.method} ${operation.path}`);
+  expect(declared.sort()).toEqual(['PATCH /posts/{id}', 'POST /posts', 'POST /resolve']);
+});
+
+test('a decision that throws counts as a fetch; input the checks refuse never reaches the handler, so it fetches nothing', () => {
+  const operation = defineOperation({
+    method: 'POST',
+    path: '/decides',
+    scope: 'none',
+    summary: 'Decides.',
+    body: type({ '+': 'reject', n: 'number' }),
+    outbound: ({ body }) => {
+      if (body.n > 1) throw new Error('cannot tell');
+      return false;
+    },
+    response: type({}),
+    handle: async () => ({}),
+  });
+  const input = (body: unknown) => ({ params: {}, query: {}, body });
+  expect(operation.outbound(input({ n: 1 }))).toBe(false);
+  expect(operation.outbound(input({ n: 2 }))).toBe(true);
+  expect(operation.outbound(input({ n: 'two' }))).toBe(false);
+});
+
 test('no two operations share a method and path', () => {
   const keys = apiOperations.map((operation) => `${operation.method} ${operation.path}`);
   expect(new Set(keys).size).toBe(keys.length);
@@ -56,9 +93,10 @@ test('the OpenAPI document lists every operation with its scope and the bearer s
 });
 
 test('operation ids are unique; tags, success statuses and the shared error responses', () => {
+  // Samples on paths no real operation uses, so they add to the document rather than replace an entry.
   const made = defineOperation({
     method: 'POST',
-    path: '/posts/{id}/comments',
+    path: '/posts/{id}/samples',
     scope: 'comments:write',
     status: 201,
     summary: 'x',
@@ -68,11 +106,11 @@ test('operation ids are unique; tags, success statuses and the shared error resp
   });
   const gone = defineOperation({
     method: 'DELETE',
-    path: '/posts/{id}',
+    path: '/posts/{id}/samples/{sampleId}',
     scope: 'posts:write',
     status: 204,
     summary: 'x',
-    params: type({ '+': 'reject', id: 'string' }),
+    params: type({ '+': 'reject', id: 'string', sampleId: 'string' }),
     handle: async () => {},
   });
   const operations = [...apiOperations, made, gone];
@@ -84,11 +122,11 @@ test('operation ids are unique; tags, success statuses and the shared error resp
   expect(new Set(ids).size).toBe(ids.length);
 
   expect(document.paths['/openapi.json']?.get).toMatchObject({ tags: ['openapi'] });
-  const create = document.paths['/posts/{id}/comments']?.post as { tags: string[]; responses: Record<string, unknown> };
+  const create = document.paths['/posts/{id}/samples']?.post as { tags: string[]; responses: Record<string, unknown> };
   expect(create.tags).toEqual(['posts']);
   expect(Object.keys(create.responses).sort()).toEqual(['201', '401', '403', '404', '408', '422', '429', '503', 'default']);
   expect(create.responses['404']).toEqual({ $ref: '#/components/responses/404' });
-  expect((document.paths['/posts/{id}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
+  expect((document.paths['/posts/{id}/samples/{sampleId}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
     description: 'No Content',
   });
   const site = Object.keys((document.paths['/site']?.get as { responses: object }).responses);

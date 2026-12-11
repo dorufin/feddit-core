@@ -10,6 +10,7 @@ import { refusedAsResult, type Result } from '../identity/result.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { Refused } from '../tx/refused.ts';
+import { storable } from '../storable.ts';
 
 /** Some keys of the site settings contract, each with a value of that key's type. */
 export type SettingsPatch = { [K in SiteSettingKey]?: SiteSettingValue<K> };
@@ -36,13 +37,21 @@ const lastRevision = (stored: unknown) => {
   return Number.isSafeInteger(revision) && Number(revision) >= 0 ? Number(revision) : 0;
 };
 
+/** Whether every string in `value` is one the database can store (storable.ts): a jsonb value holds no NUL either. */
+const storableDeep = (value: unknown): boolean =>
+  typeof value === 'string'
+    ? storable.allows(value)
+    : typeof value === 'object' && value !== null
+      ? Object.values(value).every(storableDeep)
+      : true;
+
 /** The first patched key (in sorted order) that is unknown or whose value fails its contract, else each key with its stored value. */
 function check(patch: SettingsPatch): { invalid: string } | { entries: [SiteSettingKey, unknown][] } {
   const entries: [SiteSettingKey, unknown][] = [];
   for (const key of Object.keys(patch).sort()) {
     if (!isKey(key)) return { invalid: key };
     const value = normalised(key, patch[key]);
-    if (contract[key].schema(value) instanceof type.errors) return { invalid: key };
+    if (contract[key].schema(value) instanceof type.errors || !storableDeep(value)) return { invalid: key };
     if (key === 'modlog.trusted_instances' && !(value as string[]).every((domain) => DOMAIN.test(domain))) return { invalid: key };
     entries.push([key, value]);
   }

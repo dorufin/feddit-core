@@ -1,5 +1,6 @@
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { isInstantText } from '@feddit-core/core/modlog/instant';
+import { ModerationInput } from '@feddit-core/core/moderation/input';
 import type { ActorLabel } from '@feddit-core/core/modlog/describe';
 import type { CommunityRef, PersonRef } from '@feddit-core/schema/api/refs';
 import { IsoDate, Uuid } from '@feddit-core/schema/ids';
@@ -7,14 +8,17 @@ import type { ActorRef } from '@feddit-core/schema/views';
 import { type } from 'arktype';
 import { decodeCursor } from '../list.ts';
 import { refuse } from '../problem.ts';
+import { checkedBy } from './_write-input.ts';
 
 // Helpers of the moderation operations (mod-*.ts).
 
-/** Core's ModInput from an action's body. A blank reason goes as null: core refuses it where one is needed (reason.required). */
-export const modInput = (body: { reason?: string; public?: boolean }) => ({
-  reason: body.reason?.trim() || null,
-  ...(body.public !== undefined && { public: body.public }),
-});
+/**
+ * Core's ModInput from an action's body, held to core's ModerationInput, so a reason the database
+ * cannot store is a 422 on body.reason. A blank reason goes as null: core refuses it where one is
+ * needed (reason.required).
+ */
+export const modInput = (body: { reason?: string; public?: boolean }) =>
+  checkedBy(ModerationInput, { reason: body.reason?.trim() || null, ...(body.public !== undefined && { public: body.public }) });
 
 /** The least time a ban may run, so it cannot have ended by the time core writes it. */
 const shortestBan = 60_000;

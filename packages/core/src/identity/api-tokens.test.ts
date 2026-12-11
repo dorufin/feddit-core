@@ -1,15 +1,17 @@
+import { createOTP } from '@better-auth/utils/otp';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, test } from 'vitest';
 import { siteBans } from '../bans/tables.ts';
 import { db } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
-import { authSession, authUser } from '../db/tables/auth.ts';
+import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedAccount, seedLocalInstance, seedTwoFactor } from '../testing/seed-a.ts';
 import { createToken, hasTokens, listTokens, newApiToken, principalFromToken, revokeToken, wellFormedApiToken } from './api-tokens.ts';
 import { markSession } from './session-two-factor.ts';
 import { apiTokens } from './tables.ts';
+import { claimTotpStep } from './totp-replay.ts';
 
 beforeEach(async () => {
   await truncateAll();
@@ -17,12 +19,21 @@ beforeEach(async () => {
 });
 
 const day = 24 * 60 * 60 * 1000;
+/** The secret seedTwoFactor gives an admin here, and its authenticator code for a 30-second step. */
+const seedSecret = 'feddit-core-seed-totp-secret-0123456';
+const stepNow = () => Math.floor(Date.now() / 30_000);
+const codeAt = (step: number) => createOTP(seedSecret).hotp(step);
+/** Six digits that are no code of the steps the check accepts now. */
+async function wrongCode(): Promise<string> {
+  const good = await Promise.all([-1, 0, 1].map((offset) => codeAt(stepNow() + offset)));
+  return ['000000', '111111', '222222', '333333'].find((code) => !good.includes(code)) ?? '444444';
+}
 
 /** An account with a live session; `admin` also turns two-factor on, `passed` marks the session. */
 async function owner(name: string, options: { admin?: boolean; passed?: boolean; emailVerified?: boolean } = {}) {
   const account = await seedAccount(name, { role: options.admin ? 'admin' : 'user', emailVerified: options.emailVerified ?? true });
   if (options.admin) {
-    await seedTwoFactor(account.userId);
+    await seedTwoFactor(account.userId, seedSecret);
     // A token counts as made under this two-factor from the millisecond after its row's (madeUnderTwoFactor).
     await new Promise((resolve) => setTimeout(resolve, 2));
   }
@@ -35,11 +46,17 @@ async function owner(name: string, options: { admin?: boolean; passed?: boolean;
   return { ...account, sessionId: session.id };
 }
 
-const make = (who: { userId: string; sessionId: string }, scopes: string[] = ['read'], extra: { name?: string; days?: number } = {}) =>
-  createToken({ userId: who.userId, sessionId: who.sessionId, name: extra.name ?? 'script', scopes, days: extra.days });
+const make = (
+  who: { userId: string; sessionId: string },
+  scopes: string[] = ['read'],
+  extra: { name?: string; days?: number; code?: string } = {},
+) =>
+  createToken({ userId: who.userId, sessionId: who.sessionId, name: extra.name ?? 'script', scopes, days: extra.days, code: extra.code });
 
-async function issued(who: { userId: string; sessionId: string }, scopes: string[] = ['read']) {
-  const created = await make(who, scopes);
+const tokenCount = async (userId: string) => (await db().select().from(apiTokens).where(eq(apiTokens.userId, userId))).length;
+
+async function issued(who: { userId: string; sessionId: string }, scopes: string[] = ['read'], code?: string) {
+  const created = await make(who, scopes, { code });
   if (!created.ok) throw new Error(created.reason);
   return created;
 }
@@ -75,8 +92,9 @@ test('creation refuses a bad name, bad scopes, a bad expiry and a 21st live toke
   const mira = await owner('mira');
   expect(await make(mira, ['read'], { name: '  ' })).toEqual({ ok: false, reason: 'token.name_invalid' });
   expect(await make(mira, ['read'], { name: 'x'.repeat(81) })).toEqual({ ok: false, reason: 'token.name_invalid' });
-  // posts:write: a real scope, not offered until an operation requires it.
-  for (const scopes of [[], ['made:up'], ['read', 'read'], ['read', 'posts:write']])
+  expect(await make(mira, ['read'], { name: 'ci\u0000bot' })).toEqual({ ok: false, reason: 'token.name_invalid' });
+  // media:write: a real scope, not offered until an operation requires it.
+  for (const scopes of [[], ['made:up'], ['read', 'read'], ['read', 'media:write']])
     expect(await make(mira, scopes)).toEqual({ ok: false, reason: 'token.scopes_invalid' });
   expect(await make(mira, ['read'], { days: 0 })).toEqual({ ok: false, reason: 'token.expiry_invalid' });
   expect(await make(mira, ['read'], { days: 366 })).toEqual({ ok: false, reason: 'token.expiry_invalid' });
@@ -113,14 +131,64 @@ test('admin scopes need an admin with two-factor in a session that passed it; th
   expect(await principalFromToken(plain.token)).toMatchObject({ ok: true, principal: { siteRole: 'user' } });
 
   const admin = await owner('root', { admin: true, passed: true });
-  const created = await issued(admin, ['admin:read']);
+  const created = await issued(admin, ['admin:read'], await codeAt(stepNow()));
   expect(created.elevated).toBe(true);
   expect(await principalFromToken(created.token)).toMatchObject({ ok: true, principal: { siteRole: 'admin' } });
 });
 
+test('an admin scope also needs a current authenticator code, good once; a token without one needs none', async () => {
+  const admin = await owner('root', { admin: true, passed: true });
+  expect(await make(admin, ['read', 'admin:read'])).toEqual({ ok: false, reason: 'token.code_invalid' });
+  expect(await make(admin, ['admin:read'], { code: await wrongCode() })).toEqual({ ok: false, reason: 'token.code_invalid' });
+  // A recovery code is not an authenticator code.
+  expect(await make(admin, ['admin:read'], { code: 'seed0-backup' })).toEqual({ ok: false, reason: 'token.code_invalid' });
+
+  const code = await codeAt(stepNow());
+  const created = await make(admin, ['read', 'admin:read'], { code: `${code.slice(0, 3)} ${code.slice(3)}` });
+  expect(created).toMatchObject({ ok: true, elevated: true });
+  expect(await make(admin, ['admin:read'], { code })).toEqual({ ok: false, reason: 'token.code_invalid' });
+
+  // A session alone still makes a token without admin scopes, elevated under the rules already there.
+  expect(await make(admin, ['read', 'mod:read'])).toMatchObject({ ok: true, elevated: true });
+  expect(await tokenCount(admin.userId)).toBe(2);
+});
+
+test('a code spent at sign-in is not good for a token; codes here never change the sign-in lockout, and a lock it holds refuses', async () => {
+  const admin = await owner('root', { admin: true, passed: true });
+  const step = stepNow();
+  expect(await claimTotpStep(admin.userId, step)).toBe(true);
+  expect(await make(admin, ['admin:read'], { code: await codeAt(step) })).toEqual({ ok: false, reason: 'token.code_invalid' });
+  const lockout = async () => {
+    const [row] = await db()
+      .select({ failed: authTwoFactor.failedVerificationCount, lockedUntil: authTwoFactor.lockedUntil })
+      .from(authTwoFactor)
+      .where(eq(authTwoFactor.userId, admin.userId));
+    return row;
+  };
+  const before = await lockout();
+
+  const wrong = await wrongCode();
+  for (let i = 0; i < 12; i += 1)
+    expect(await make(admin, ['admin:read'], { code: wrong })).toEqual({ ok: false, reason: 'token.code_invalid' });
+  expect(await lockout()).toEqual(before);
+
+  // A lock the sign-in challenge set refuses even a good code while it lasts.
+  const setLockout = (failed: number, lockedUntil: Date) =>
+    writer().update(authTwoFactor).set({ failedVerificationCount: failed, lockedUntil }).where(eq(authTwoFactor.userId, admin.userId));
+  await setLockout(10, new Date(Date.now() + 60_000));
+  expect(await make(admin, ['admin:read'], { code: await codeAt(step + 1) })).toEqual({ ok: false, reason: 'token.code_locked' });
+  expect(await tokenCount(admin.userId)).toBe(0);
+
+  // Once it has run out a good code makes the token, and the sign-in's count and lock stay as it left them.
+  const ended = new Date(Date.now() - 1);
+  await setLockout(3, ended);
+  expect(await make(admin, ['admin:read'], { code: await codeAt(step + 1) })).toMatchObject({ ok: true, elevated: true });
+  expect(await lockout()).toEqual({ failed: 3, lockedUntil: ended });
+});
+
 test('admin power ends when two-factor is turned off or the role is removed', async () => {
   const admin = await owner('root', { admin: true, passed: true });
-  const created = await issued(admin, ['admin:read']);
+  const created = await issued(admin, ['admin:read'], await codeAt(stepNow()));
   await writer().update(authUser).set({ twoFactorEnabled: false }).where(eq(authUser.id, admin.userId));
   expect(await principalFromToken(created.token)).toMatchObject({ ok: true, principal: { siteRole: 'user' } });
   await writer().update(authUser).set({ twoFactorEnabled: true, role: 'user' }).where(eq(authUser.id, admin.userId));

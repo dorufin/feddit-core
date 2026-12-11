@@ -219,7 +219,7 @@ describe('updateComment', () => {
     const { w, reader, postId } = await world();
     const { id } = ok(await createCommentAs(reader, { postId, parentId: null }, { bodyMd: 'before' }));
     const result = ok(await updateCommentAs(reader, id, { bodyMd: 'after **edit**' }));
-    expect(result.changed).toBe(true);
+    expect(result).toMatchObject({ changed: true, postId });
     const row = await commentRow(id);
     expect(row).toMatchObject({ bodyMd: 'after **edit**', path: id });
     expect(row.contentHtml).toContain('<strong>edit</strong>');

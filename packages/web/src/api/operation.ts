@@ -63,6 +63,12 @@ type Spec<S extends OperationScope, C, P, Q, B, R> = {
   params?: Type<P>;
   query?: Type<Q>;
   body?: Type<B>;
+  /**
+   * Whether this request will fetch from other servers, and so runs in the outbound slots
+   * (limits.ts outboundCap): true for every request, or decided from the checked input alone,
+   * erring toward true when it cannot tell. Left out, no request fetches.
+   */
+  outbound?: true | ((input: { params: P; query: Q; body: B }) => boolean);
 } & Answer<C, P, Q, B, R>;
 
 export type OperationSchemas = { [K in InputPart]?: JsonSchema } & { response?: JsonSchema };
@@ -76,6 +82,14 @@ export type ApiOperation = {
   scope: OperationScope;
   summary: string;
   status: SuccessStatus;
+  /**
+   * Whether this request may fetch from other servers, and so takes its handler slot from the
+   * outbound pool. Input that fails the checks never reaches the handler, so it fetches nothing;
+   * a decision that throws counts as a fetch.
+   */
+  outbound: (input: RawInput) => boolean;
+  /** Whether it declares `outbound` at all: the operations that can ever fetch (operations.test.ts pins them). */
+  mayFetch: boolean;
   /** The response validator, for the tests' output check (api/testing.ts); none on a 204. */
   response?: Type<unknown>;
   /** Each validator as JSON Schema; throws for one that cannot export (api/operations.test.ts checks them all). */
@@ -134,20 +148,39 @@ export function defineOperation(spec: Spec<OperationScope, ApiCaller | null, unk
     if (spec.body) out.body = spec.body.toJsonSchema();
     return (exported = out);
   };
+  const checked = (
+    input: RawInput,
+  ): { ok: true; value: { params: unknown; query: unknown; body: unknown } } | { ok: false; errors: FieldError[] } => {
+    const coerced = coerceQuery(spec.query && schemas().query, input.query);
+    const parts = [check('params', spec.params, input.params), check('query', spec.query, coerced), check('body', spec.body, input.body)];
+    const errors = parts.flatMap((part) => (part.ok ? [] : part.errors));
+    if (errors.length > 0) return { ok: false, errors };
+    const [params, query, body] = parts.map((part) => (part.ok ? part.value : undefined));
+    return { ok: true, value: { params, query, body } };
+  };
+  const decide = spec.outbound;
   return {
     method: spec.method,
     path: spec.path,
     scope: spec.scope,
     summary: spec.summary,
     status: spec.status ?? 200,
+    outbound: (input) => {
+      if (typeof decide !== 'function') return decide ?? false;
+      try {
+        const valid = checked(input);
+        return valid.ok && decide(valid.value);
+      } catch {
+        return true;
+      }
+    },
+    mayFetch: decide !== undefined,
     response: spec.response,
     schemas,
     run: async (input, caller, { request, operations }) => {
-      const coerced = coerceQuery(spec.query && schemas().query, input.query);
-      const parts = [check('params', spec.params, input.params), check('query', spec.query, coerced), check('body', spec.body, input.body)];
-      const errors = parts.flatMap((part) => (part.ok ? [] : part.errors));
-      if (errors.length > 0) return { ok: false, errors };
-      const [params, query, body] = parts.map((part) => (part.ok ? part.value : undefined));
+      const valid = checked(input);
+      if (!valid.ok) return valid;
+      const { params, query, body } = valid.value;
       return { ok: true, value: await spec.handle({ params, query, body, caller, request, operations }) };
     },
   };

@@ -4,6 +4,7 @@ import { BlocklistAdded, BlocklistAddBody } from '@feddit-core/schema/api/admin-
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
 import { blockedHash } from './_admin-media.ts';
+import { storableAt } from './_write-input.ts';
 
 export const operation = defineOperation({
   method: 'POST',
@@ -15,7 +16,11 @@ export const operation = defineOperation({
   response: BlocklistAdded,
   handle: async ({ caller, body }) => {
     const added = unwrap(
-      await addToBlocklist(caller.principal, { value: body.sha256, category: body.category, reason: body.reason?.trim() || null }),
+      await addToBlocklist(caller.principal, {
+        value: body.sha256,
+        category: body.category,
+        reason: storableAt('body.reason', body.reason?.trim() || null),
+      }),
     );
     const { hash } = unwrap(await readBlockedHash(caller.principal, added.entryId));
     if (!hash) return refuse('target.not_found');

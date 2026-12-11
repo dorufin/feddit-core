@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { DEFAULT_LOCALE } from '../../i18n/negotiate.ts';
 import { translate } from '../../i18n/translate.ts';
-import { clientIp, forbidden, formSession, privateResponses, sameOrigin } from '../../server/auth.ts';
+import { clientIp, forbidden, formSession, principalOf, privateResponses, sameOrigin } from '../../server/auth.ts';
 import directoryCss from '../communities/-ui/directory.css?url';
 import { answer } from './-answer.ts';
 import { loadResolve } from './-load.ts';
@@ -42,14 +42,7 @@ export const Route = createFileRoute('/resolve/')({
         const cookies = session?.setCookies ?? [];
         // Nobody signed out gets their body read.
         const q = session ? await readLookupText(request) : '';
-        const who = session
-          ? {
-              actorId: session.view.actorId,
-              emailVerified: session.view.emailVerified,
-              declared: session.view.ageDeclaredAt !== null,
-              ip: clientIp(request),
-            }
-          : null;
+        const who = session ? { principal: principalOf(session.view), ip: clientIp(request) } : null;
         return answer(request, cookies, await resolveForm(who, q), q.trim().slice(0, maxLookupLength));
       },
     },

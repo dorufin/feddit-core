@@ -11,7 +11,9 @@ import { asTokenError, expiryDays, newTokenPath, presetIds, presets, tokensPath 
 // the address, as the security page's session revoke). 303 back to the page; the enhanced forms ask for JSON
 // and get the same address in `redirect`, or the refusal's code in `error`. Core's createToken enforces every
 // rule; a new token travels to the list in a flash (identity/flash.ts), never in an address or an answer.
-// Each create with the API on spends the account's 'api-token' budget (identity/throttle.ts), refused or not.
+// Each create with the API on spends the account's 'api-token' budget (identity/throttle.ts) before core is
+// asked, refused or not: it is what bounds tries at an admin scope's authenticator code, since a wrong code
+// here never counts towards the sign-in lockout (current-code.ts).
 
 const Body = type({
   intent: "'create'",
@@ -19,6 +21,8 @@ const Body = type({
   preset: type.enumerated(...presetIds),
   expires: type.enumerated(...expiryDays),
   'exact?': "'1'",
+  // The authenticator code an admin scope needs (core checks it); a closed field sends none.
+  'code?': 'string <= 64',
 }).or({
   intent: "'revoke'",
   token: 'string.uuid',
@@ -45,8 +49,10 @@ export async function handleTokensPost(request: Request): Promise<Response> {
     return new Response(null, { status: 303, headers: { location: `${back}?${new URLSearchParams({ error: shownCode, ...keep })}` } });
   };
   const { first, scopes } = await fields(request);
-  // A revoke form names its token in the address; the body wins.
-  const body = Body({ ...Object.fromEntries(new URL(request.url).searchParams), ...first });
+  // A revoke form names its token in the address, the one field read from there (the body still wins); the
+  // code and every other field come from the body only, so none is ever taken from an address.
+  const named = new URL(request.url).searchParams.get('token');
+  const body = Body({ ...(named !== null && { token: named }), ...first });
   if (body instanceof type.errors) return refuse('form.invalid', first.intent === 'create' ? newTokenPath : tokensPath);
 
   if (body.intent === 'revoke') {
@@ -55,7 +61,8 @@ export async function handleTokensPost(request: Request): Promise<Response> {
     return reply({ redirect: `${tokensPath}?revoked=1` });
   }
 
-  const keep: Record<string, string> = body.exact ? { exact: '1' } : {};
+  // Without script a refusal reloads the form: it comes back with these choices, never with the code.
+  const keep: Record<string, string> = { preset: body.preset, expires: body.expires, ...(body.exact && { exact: '1' }) };
   if (!(await readSetting('api.enabled'))) return refuse('api.disabled', newTokenPath, keep);
   if (!(await attempt('api-token', { id: session.view.userId })).allowed) return refuse('rate.limited', newTokenPath, keep);
   const created = await createToken({
@@ -65,6 +72,7 @@ export async function handleTokensPost(request: Request): Promise<Response> {
     // "Choose exactly" sends its boxes and exact=1; otherwise the preset decides, whatever boxes a closed panel held.
     scopes: body.exact ? scopes : presets[body.preset],
     days: Number(body.expires),
+    code: body.code,
   });
   if (!created.ok) return refuse(created.reason, newTokenPath, keep);
   await putFlash(session.sessionId, createdFlash, JSON.stringify({ id: created.id, token: created.token }));

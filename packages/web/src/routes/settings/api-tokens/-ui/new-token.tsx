@@ -1,4 +1,4 @@
-import { isStaffScope, tokenLimit, tokenNameMax, type ApiScope } from '@feddit-core/schema/api/scopes';
+import { isAdminScope, isStaffScope, tokenLimit, tokenNameMax, type ApiScope } from '@feddit-core/schema/api/scopes';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { CheckboxGroup } from '@feddit-core/ui/components/checkbox-group';
@@ -12,8 +12,9 @@ import { Select } from '@feddit-core/ui/components/select';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import { getRouteApi } from '@tanstack/react-router';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
+import { Field } from '../../../auth/-ui/form.tsx';
 import { SettingsLayout, SettingsSection } from '../../account/-nav.tsx';
 import type { NewTokenData } from '../-load.ts';
 import {
@@ -31,11 +32,14 @@ import { sendTokenForm } from './send.ts';
 
 const root = getRouteApi('__root__');
 
+// expires stays a number when the address holds one: the router would write a string back as "90".
+type NewTokenSearch = { error?: string; exact?: number | string; preset?: string; expires?: number | string };
+
 /**
  * New token: a name, a preset (Read only, and Moderation bot and Admin tool for those who can use them), "Choose
  * exactly" behind a disclosure for the full grouped list, and the expiry. The form only mirrors core's rules.
  */
-export function NewTokenPage({ data, search }: { data: NewTokenData; search: { error?: string; exact?: number | string } }) {
+export function NewTokenPage({ data, search }: { data: NewTokenData; search: NewTokenSearch }) {
   const { t } = useTranslate();
   return (
     <SettingsLayout admin={data.admin} title={t('tokens', 'new.title')}>
@@ -48,7 +52,7 @@ export function NewTokenPage({ data, search }: { data: NewTokenData; search: { e
         ) : data.full ? (
           <Notice tone="warning">{t('tokens', 'full', { limit: tokenLimit })}</Notice>
         ) : (
-          <TokenForm data={data} initialError={asTokenError(search.error)} exactAtFirst={search.exact !== undefined} />
+          <TokenForm data={data} initialError={asTokenError(search.error)} search={search} />
         )}
       </SettingsSection>
     </SettingsLayout>
@@ -68,34 +72,54 @@ function AdminLock({ data }: { data: NewTokenData }) {
   return null;
 }
 
-function TokenForm({
-  data,
-  initialError,
-  exactAtFirst,
-}: {
-  data: NewTokenData;
-  initialError: TokenError | undefined;
-  exactAtFirst: boolean;
-}) {
+/** A refused form's error is about the code: the field starts empty again, for the next one. */
+const codeErrors: readonly (TokenError | undefined)[] = ['token.code_invalid', 'token.code_locked'];
+
+function TokenForm({ data, initialError, search }: { data: NewTokenData; initialError: TokenError | undefined; search: NewTokenSearch }) {
   const { t } = useTranslate();
   const { shell } = root.useLoaderData();
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
   // Set from the press until the answer is in, so a second press, or Enter in the name, posts nothing meanwhile.
   const sending = useRef(false);
-  const [preset, setPreset] = useState<Preset>('read');
-  // Open, the boxes decide and the form says so (exact=1); closed, the preset does, whatever the boxes hold.
-  const [exact, setExact] = useState(exactAtFirst);
-  const [ticked, setTicked] = useState<readonly ApiScope[]>(presets.read);
-  const [expires, setExpires] = useState<string>('90');
-
   const canModerate = data.admin || shell.moderating > 0;
   const adminOpen = data.adminScopes === 'yes';
   const offered = presetIds.filter((id) => id === 'read' || (id === 'mod' && canModerate) || (id === 'admin' && data.adminScopes !== null));
+  // A refused form without script comes back with its preset and expiry in the address.
+  const startPreset = offered.find((id) => id === search.preset && (id !== 'admin' || adminOpen)) ?? 'read';
+  const [preset, setPreset] = useState<Preset>(startPreset);
+  // Open, the boxes decide and the form says so (exact=1); closed, the preset does, whatever the boxes hold.
+  const exactAtFirst = search.exact !== undefined;
+  const [exact, setExact] = useState(exactAtFirst);
+  const [ticked, setTicked] = useState<readonly ApiScope[]>(presets[startPreset]);
+  const [expires, setExpires] = useState<string>(expiryDays.find((days) => days === String(search.expires)) ?? '90');
+  // The code field shows while an admin scope is chosen. Without script the choice cannot show or hide it, so
+  // it is also in a <noscript> whenever the admin preset is open, and required only once hydrated.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  // Bumped by a refusal about the code, which empties the field.
+  const [codeRound, setCodeRound] = useState(0);
   const groups = scopeGroups.filter((group) => !('who' in group) || (group.who === 'mod' ? canModerate : data.adminScopes !== null));
   // A moderation or admin scope caps the expiry at 90 days (tokenDays.staffMax).
-  const staff = (exact ? ticked : presets[preset]).some(isStaffScope);
+  const chosen: readonly ApiScope[] = exact ? ticked : presets[preset];
+  const staff = chosen.some(isStaffScope);
+  const askCode = chosen.some(isAdminScope);
   const expiry = staff && expires === '365' ? '90' : expires;
+
+  const codeField = (
+    <Field
+      key={codeRound}
+      label={t('tokens', 'form.code')}
+      hint={t('tokens', 'form.codeHint')}
+      name="code"
+      required={hydrated}
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      maxLength={6}
+      placeholder="123456"
+      className="auth-code"
+    />
+  );
 
   const choose = (id: Preset) => {
     setPreset(id);
@@ -117,6 +141,7 @@ function TokenForm({
       return;
     }
     setError(answer.error);
+    if (codeErrors.includes(answer.error)) setCodeRound((round) => round + 1);
     setBusy(false);
     sending.current = false;
   }
@@ -216,6 +241,8 @@ function TokenForm({
         description={t('tokens', 'expires.hint')}
         items={expiryDays.map((days) => ({ id: days, label: t('tokens', `expires.${days}`), disabled: days === '365' && staff }))}
       />
+      {/* Last, just before the press: a code lasts 30 seconds. */}
+      {adminOpen && (askCode ? codeField : <noscript>{codeField}</noscript>)}
       <div className="settings__actions">
         <Button type="submit" variant="primary" name="intent" value="create" pending={busy}>
           {t('tokens', 'create')}

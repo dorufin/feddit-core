@@ -20,6 +20,8 @@ test('a reason is trimmed, empty is null, and over 10,000 characters is refused'
   expect(readReason('   ')).toBeNull();
   expect(readReason(undefined)).toBeNull();
   expect(readReason('x'.repeat(10_001))).toBeUndefined();
+  // A NUL, which the database cannot store, is refused like an overlong reason (form.invalid).
+  expect(readReason('Spam\u0000wave')).toBeUndefined();
 });
 
 test('a refusal goes back to the page with its code and panel, replacing an earlier one and keeping the rest', () => {

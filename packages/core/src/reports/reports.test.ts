@@ -73,13 +73,14 @@ describe('report.create', () => {
     expect(await reason(localUser(people.user.id), post(world))).toBe('auth.site_banned');
   });
 
-  test('categories fit the target and other needs details', async () => {
+  test('categories fit the target, other needs details, and details are text the database can store', async () => {
     const world = await seedModerationWorld();
     const user = localUser(world.people.user.id);
     expect(await reason(user, post(world), 'under_16')).toBe('report.category_invalid');
     expect(await reason(user, { kind: 'actor', id: world.people.author.id }, 'sexual_content')).toBe('report.category_invalid');
     expect(await reason(user, post(world), 'other')).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'x'.repeat(2001))).toBe('report.reason_required');
+    expect(await reason(user, post(world), 'other', false, 'Wrong\u0000community')).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'Wrong community')).toBe('ok');
   });
 
@@ -195,6 +196,11 @@ describe('resolve, dismiss and route', () => {
     expect(await resolveReportsAs(localUser(people.expired.id), world.key, { resolution: 'dismissed' })).toEqual({
       ok: false,
       reason: 'community.banned',
+    });
+    // A note the database cannot store closes nothing.
+    expect(await resolveReportsAs(world.mod, world.key, { resolution: 'dismissed', note: 'Not\u0000a slur' })).toEqual({
+      ok: false,
+      reason: 'report.reason_required',
     });
     const before = await writeCounts();
     expect(await resolveReportsAs(world.mod, world.key, { resolution: 'dismissed', note: 'Not a slur' })).toEqual({ ok: true, count: 2 });
@@ -397,6 +403,10 @@ describe('removal from a report', () => {
       reason: 'report.reason_required',
     });
     expect(await removeFromReportAs(world.mod, world.key, { rule: 9, explanation: 'x' })).toEqual({
+      ok: false,
+      reason: 'report.reason_required',
+    });
+    expect(await removeFromReportAs(world.mod, world.key, { rule: 5, explanation: 'Slur\u0000' })).toEqual({
       ok: false,
       reason: 'report.reason_required',
     });

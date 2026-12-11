@@ -11,9 +11,10 @@ import { NewTokenPage } from './-ui/new-token.tsx';
 import tokensCss from './-ui/api-tokens.css?url';
 
 // /settings/api-tokens/new: New token's form, which posts to /settings/api-tokens. ?exact=1 renders "Choose
-// exactly" open, for a browser without script (LinkedDisclosure).
+// exactly" open, for a browser without script (LinkedDisclosure); ?preset= and ?expires= bring a refused
+// form's choices back.
 
-const Search = type({ 'error?': SearchText, 'exact?': 'number | string' });
+const Search = type({ 'error?': SearchText, 'exact?': 'number | string', 'preset?': SearchText, 'expires?': 'number | string' });
 
 export const Route = createFileRoute('/settings/api-tokens/new')({
   validateSearch: Search,

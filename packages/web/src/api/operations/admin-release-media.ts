@@ -2,6 +2,7 @@ import { releaseQuarantined } from '@feddit-core/core/mediascan/review';
 import { MediaParams, ReleaseBody } from '@feddit-core/schema/api/admin-media';
 import { defineOperation } from '../operation.ts';
 import { unwrap } from '../problem.ts';
+import { storableAt } from './_write-input.ts';
 
 export const operation = defineOperation({
   method: 'POST',
@@ -12,6 +13,6 @@ export const operation = defineOperation({
   body: ReleaseBody,
   status: 204,
   handle: async ({ caller, params, body }) => {
-    unwrap(await releaseQuarantined(caller.principal, { mediaId: params.mediaId, note: body.note.trim() }));
+    unwrap(await releaseQuarantined(caller.principal, { mediaId: params.mediaId, note: storableAt('body.note', body.note.trim()) }));
   },
 });

@@ -117,6 +117,9 @@ async function signedInWithCode(name: string) {
   return { ...person, secret, cookies, sessionId };
 }
 
+/** The next step's code, which an admin-scoped token needs: this step's was spent signing in (signedInWithCode). */
+const nextCode = (secret: string) => totpCode(secret, Date.now() + 30_000);
+
 const liveTokens = async (userId: string) =>
   (
     await db()
@@ -128,8 +131,8 @@ const liveTokens = async (userId: string) =>
 test('turning two-factor off revokes the tokens made in a session that passed it, and only those', async () => {
   const mira = await signedInWithCode('mira');
   const theo = await signedInWithCode('theo');
-  const make = async (who: { userId: string }, sessionId: string, scopes: string[]) => {
-    const made = await createToken({ userId: who.userId, sessionId, name: 'script', scopes });
+  const make = async (who: { userId: string; secret: string }, sessionId: string, scopes: string[]) => {
+    const made = await createToken({ userId: who.userId, sessionId, name: 'script', scopes, code: nextCode(who.secret) });
     if (!made.ok) throw new Error(made.reason);
     return made;
   };
@@ -187,7 +190,8 @@ const cookiesOf = (headers: Headers) =>
 
 test("an elevated token from an earlier two-factor is a plain user's once two-factor is on again, whatever path turned it on", async () => {
   const mira = await signedInWithCode('mira');
-  const old = await createToken({ userId: mira.userId, sessionId: mira.sessionId, name: 'script', scopes: ['read', 'admin:read'] });
+  // Elevated by the session alone, without an admin scope: confirming the new setup below takes the next step's code.
+  const old = await createToken({ userId: mira.userId, sessionId: mira.sessionId, name: 'script', scopes: ['read'] });
   if (!old.ok) throw new Error(old.reason);
   expect(await principalFromToken(old.token)).toMatchObject({ ok: true, principal: { siteRole: 'admin' } });
 
@@ -205,7 +209,18 @@ test("an elevated token from an earlier two-factor is a plain user's once two-fa
 
   // A token made under the new two-factor, in the session that confirmed it, is an admin's.
   const confirmed = (await currentSession(cookiesOf(on.headers)))!.sessionId;
-  const made = await createToken({ userId: mira.userId, sessionId: confirmed, name: 'script', scopes: ['read', 'admin:read'] });
+  // Made a minute later, with that moment's code: the next step's confirmed the setup.
+  const later = Date.now() + 60_000;
+  const made = await createToken(
+    {
+      userId: mira.userId,
+      sessionId: confirmed,
+      name: 'script',
+      scopes: ['read', 'admin:read'],
+      code: totpCode((await storedTwoFactor(mira.userId)).secret, later),
+    },
+    new Date(later),
+  );
   if (!made.ok) throw new Error(made.reason);
   expect(await principalFromToken(made.token)).toMatchObject({ ok: true, principal: { siteRole: 'admin' } });
 });
@@ -213,8 +228,8 @@ test("an elevated token from an earlier two-factor is a plain user's once two-fa
 test('changing the password revokes every token of the account; a wrong or unacceptable password revokes none', async () => {
   const mira = await signedInWithCode('mira');
   const theo = await signedInWithCode('theo');
-  const make = async (who: { userId: string; sessionId: string }, scopes: string[]) => {
-    const made = await createToken({ userId: who.userId, sessionId: who.sessionId, name: 'script', scopes });
+  const make = async (who: { userId: string; sessionId: string; secret: string }, scopes: string[]) => {
+    const made = await createToken({ userId: who.userId, sessionId: who.sessionId, name: 'script', scopes, code: nextCode(who.secret) });
     if (!made.ok) throw new Error(made.reason);
     return made.id;
   };
@@ -233,7 +248,13 @@ test('changing the password revokes every token of the account; a wrong or unacc
 
 test('a password reset revokes every token of the account; an unknown token or unacceptable password revokes none', async () => {
   const mira = await signedInWithCode('mira');
-  const made = await createToken({ userId: mira.userId, sessionId: mira.sessionId, name: 'script', scopes: ['read', 'admin:read'] });
+  const made = await createToken({
+    userId: mira.userId,
+    sessionId: mira.sessionId,
+    name: 'script',
+    scopes: ['read', 'admin:read'],
+    code: nextCode(mira.secret),
+  });
   if (!made.ok) throw new Error(made.reason);
   // The row better-auth's requestPasswordReset writes for the mailed link.
   await writer()

@@ -12,7 +12,7 @@ import { localUser, seedActor, seedInstance } from '../testing/seed.ts';
 import { Refused } from '../tx/refused.ts';
 import { tx } from '../tx/tx.ts';
 import { peerControls } from './tables.ts';
-import { updatePeer } from './update.ts';
+import { PeerInput, updatePeer } from './update.ts';
 
 beforeEach(truncateAll);
 
@@ -141,4 +141,9 @@ test('two first updates of a peer at once: the second waits for the first and ke
   await quarantine;
   expect((await controls('lemmy.test'))?.peer_controls).toMatchObject({ blocked: true, media: 'quarantined' });
   expect((await outboxEvents()).map((event) => (event as { blocked?: boolean }).blocked)).toEqual([true, true]);
+});
+
+test('a reason with a NUL, which the database cannot store, fails the input every update asserts before writing', () => {
+  expect(PeerInput.allows({ blocked: true, reason: 'Spam wave' })).toBe(true);
+  expect(PeerInput.allows({ blocked: true, reason: 'Spam\u0000wave' })).toBe(false);
 });

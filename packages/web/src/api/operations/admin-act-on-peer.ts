@@ -5,6 +5,7 @@ import { changes, hostFrom } from '../../routes/admin/peers/-act.ts';
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
 import { peer } from './_admin-peers.ts';
+import { storableAt } from './_write-input.ts';
 
 export const operation = defineOperation({
   method: 'POST',
@@ -15,7 +16,7 @@ export const operation = defineOperation({
   body: PeerActionBody,
   response: Peer,
   handle: async ({ caller, params, body }) => {
-    const reason = body.reason?.trim();
+    const reason = storableAt('body.reason', body.reason?.trim());
     const { instanceId } = unwrap(
       await updatePeerAs(caller.principal, hostFrom(params.domain), { ...changes[params.action], ...(reason ? { reason } : {}) }),
     );
