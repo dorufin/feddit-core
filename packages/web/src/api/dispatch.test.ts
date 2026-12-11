@@ -527,26 +527,34 @@ test("a body still arriving holds its account's share and a body read but no han
     const settle = async () => {
       for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setImmediate(resolve));
     };
-    const busy = async (token: string) => {
+    // `connection`: the header the answer carries, set only when it leaves an opened body unread.
+    const busy = async (token: string, connection: string | null) => {
       const answer = await post(`/echo/${id}`, '{"name":"x"}', { authorization: `Bearer ${token}` });
       expect(await code(answer)).toEqual([503, 'api.busy']);
       expect(answer.headers.get('retry-after')).toBe('2');
+      expect(answer.headers.get('connection')).toBe(connection);
       expectPromisedHeaders(answer);
     };
     // An account with two bodies arriving has no third request past authentication.
     const pending = [unfinished(tokenOf(0)), unfinished(tokenOf(0))];
     await settle();
-    await busy(tokenOf(0));
+    await busy(tokenOf(0), null);
     // Once the site's body reads are all taken, no account has another.
     for (let n = 1; n < readers; n += 1) pending.push(unfinished(tokenOf(n)), unfinished(tokenOf(n)));
     await settle();
-    await busy(tokenOf(readers));
+    await busy(tokenOf(readers), 'close');
+    // That refusal lets go of its body too.
+    const refusedBody = vi.fn();
+    const refused = await streamed(tokenOf(readers), new ReadableStream<Uint8Array>({ cancel: refusedBody }));
+    expect(await code(refused)).toEqual([503, 'api.busy']);
+    expect(refusedBody).toHaveBeenCalledTimes(1);
     // No handler slot is held by a body still arriving.
     expect((await send([ping], '/ping', tokenOf(readers + 1))).status).toBe(200);
 
     await vi.advanceTimersByTimeAsync(BODY_DEADLINE_MS);
     for (const response of await Promise.all(pending)) {
       expect(await code(response)).toEqual([408, 'api.body_timeout']);
+      expect(response.headers.get('connection')).toBe('close');
       expectPromisedHeaders(response);
     }
     expect(cancelled).toHaveBeenCalledTimes(pending.length);
@@ -585,6 +593,55 @@ test("a body refused, or whose stream fails part-way, gives back its account's s
     for (let i = 0; i <= Math.max(bodyReads, cap.perCaller); i += 1) expect((await attempt()).status).toBe(status);
   expect((await post(`/echo/${id}`, '{"name":"x"}')).status).toBe(200);
   expect(logged.mock.calls.flat().join(' ')).not.toContain(good);
+  logged.mockRestore();
+});
+
+test('an answer sent before an opened body is read to its end cancels the body and closes the connection; one sent before the body is opened leaves both alone', async () => {
+  writers();
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const encode = (text: string) => new TextEncoder().encode(text);
+  const sent = (chunks: Uint8Array[], options: { fail?: boolean; headers?: Record<string, string>; token?: string } = {}) => {
+    const cancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      start: (stream) => {
+        for (const chunk of chunks) stream.enqueue(chunk);
+        if (options.fail) stream.error(new Error('gone'));
+      },
+      cancel,
+    });
+    const request = new Request(`https://feddit.test/api/v1/echo/${id}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${options.token ?? good}`, 'content-type': 'application/json', ...options.headers },
+      body,
+      // @ts-expect-error Node requires duplex for a streamed request body
+      duplex: 'half',
+    });
+    return { answer: handleApi(request, [echo]), cancel };
+  };
+  const half = encode('x'.repeat(BODY_LIMIT / 2 + 1));
+  const kinds = [
+    // Declared over the limit: refused before a byte is read.
+    { attempt: () => sent([encode('{')], { headers: { 'content-length': String(BODY_LIMIT + 1) } }), status: 413 },
+    // Sent without a length and found over the limit part-way.
+    { attempt: () => sent([half, half, encode('more')]), status: 413 },
+    // The stream fails part-way.
+    { attempt: () => sent([encode('{"name":')], { fail: true }), status: 500 },
+  ];
+  for (const { attempt, status } of kinds) {
+    const { answer, cancel } = attempt();
+    const response = await answer;
+    expect(response.status).toBe(status);
+    expect(response.headers.get('connection')).toBe('close');
+    // A stream that failed is already done with; there is nothing left to cancel.
+    if (status !== 500) expect(cancel).toHaveBeenCalledTimes(1);
+  }
+  // A refusal before the read never opens the body.
+  tokens.lookup.mockResolvedValue(caller(['read']));
+  const { answer, cancel } = sent([encode('x'.repeat(BODY_LIMIT + 1))]);
+  const refused = await answer;
+  expect(await code(refused)).toEqual([403, 'api.scope_missing']);
+  expect(refused.headers.get('connection')).toBeNull();
+  expect(cancel).not.toHaveBeenCalled();
   logged.mockRestore();
 });
 

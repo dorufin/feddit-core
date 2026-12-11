@@ -36,7 +36,8 @@ import { problem, type ApiCode } from './problem.ts';
 //    operation and method, the scope and the admin check.
 // 5. One of the caller's places (limits.ts cap.perCaller), held until the handler ends, or 503.
 // 6. The body (JSON, 256 KiB at most), within a site-wide bound on reads at once (503 past it),
-//    which must arrive in full within BODY_DEADLINE_MS.
+//    which must arrive in full within BODY_DEADLINE_MS. An answer sent once the body is opened but
+//    before it is read to its end closes the connection (`leaveUnread`).
 // 7. Only then a handler slot, held while perform (operation.ts) runs the input checks and the
 //    operation as its scope's caller.
 // So a request that is refused, or whose body is still arriving, never holds a handler slot.
@@ -139,14 +140,27 @@ function route(operations: readonly ApiOperation[], path: string, method: string
   return allow.length > 0 ? { allow } : null;
 }
 
-type Body = { ok: true; value: unknown } | { ok: false; code: ApiCode };
+/** `unread`: refused before the body arrived in full, so the answer must go out through `leaveUnread`. */
+type Body = { ok: true; value: unknown } | { ok: false; code: ApiCode; unread?: true };
+
+/**
+ * An answer sent while an opened request body is still partly unread: the stream is let go and the connection
+ * closed after the answer, so no connection is reused with part of a request body still on it. A body never
+ * opened (any refusal before the read) Node discards itself.
+ */
+function leaveUnread(request: Request, response: Response): Response {
+  // A stream already locked by the read was cancelled through its reader; this then rejects, and that is fine.
+  request.body?.cancel().catch(() => {});
+  response.headers.set('connection', 'close');
+  return response;
+}
 
 const hasBody = (request: Request) => withBody.has(request.method) && request.body !== null;
 
 /** The JSON body, read up to the limit whatever Content-Length claims, and only while the deadline lasts. */
 async function readBody(request: Request): Promise<Body> {
   if (!withBody.has(request.method) || !request.body) return { ok: true, value: undefined };
-  if (Number(request.headers.get('content-length') ?? 0) > BODY_LIMIT) return { ok: false, code: 'api.body_too_large' };
+  if (Number(request.headers.get('content-length') ?? 0) > BODY_LIMIT) return { ok: false, code: 'api.body_too_large', unread: true };
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -159,13 +173,13 @@ async function readBody(request: Request): Promise<Body> {
       // Cancels are not awaited: the stream may never settle.
       if (read === 'late') {
         reader.cancel().catch(() => {});
-        return { ok: false, code: 'api.body_timeout' };
+        return { ok: false, code: 'api.body_timeout', unread: true };
       }
       if (read.done) break;
       size += read.value.byteLength;
       if (size > BODY_LIMIT) {
         reader.cancel().catch(() => {});
-        return { ok: false, code: 'api.body_too_large' };
+        return { ok: false, code: 'api.body_too_large', unread: true };
       }
       chunks.push(read.value);
     }
@@ -241,14 +255,17 @@ async function serve(request: Request, address: string, operations: readonly Api
   if (!share) return finish(busy(), budget);
   try {
     const reading = hasBody(request) ? bodyRead() : () => {};
-    if (!reading) return finish(busy(), budget);
+    if (!reading) return leaveUnread(request, finish(busy(), budget));
     let body: Body;
     try {
       body = await readBody(request);
     } finally {
       reading();
     }
-    if (!body.ok) return finish(problem(body.code), budget);
+    if (!body.ok) {
+      const refused = finish(problem(body.code), budget);
+      return body.unread ? leaveUnread(request, refused) : refused;
+    }
     // A repeated query key keeps its first value.
     const query: Record<string, string> = {};
     for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
@@ -288,6 +305,8 @@ export async function handleApi(request: Request, operations: readonly ApiOperat
     return await serve(request, address, operations);
   } catch (error) {
     console.error(`api: ${request.method} request failed: ${errorLine(error)}`);
-    return finish(problem('api.internal'), peek('address', address));
+    const failed = finish(problem('api.internal'), peek('address', address));
+    // A read that failed part-way may leave its body unread.
+    return withBody.has(request.method) ? leaveUnread(request, failed) : failed;
   }
 }
