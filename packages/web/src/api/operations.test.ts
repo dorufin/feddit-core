@@ -73,13 +73,15 @@ test('operation ids are unique; tags, success statuses and the shared error resp
   expect(document.paths['/openapi.json']?.get).toMatchObject({ tags: ['openapi'] });
   const create = document.paths['/posts/{id}/comments']?.post as { tags: string[]; responses: Record<string, unknown> };
   expect(create.tags).toEqual(['posts']);
-  expect(Object.keys(create.responses).sort()).toEqual(['201', '401', '403', '404', '422', '429', '503', 'default']);
+  expect(Object.keys(create.responses).sort()).toEqual(['201', '401', '403', '404', '408', '422', '429', '503', 'default']);
   expect(create.responses['404']).toEqual({ $ref: '#/components/responses/404' });
   expect((document.paths['/posts/{id}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
     description: 'No Content',
   });
-  expect(Object.keys((document.paths['/site']?.get as { responses: object }).responses)).not.toContain('401');
-  expect(Object.keys(document.components.responses).sort()).toEqual(['401', '403', '404', '422', '429', '503']);
+  const site = Object.keys((document.paths['/site']?.get as { responses: object }).responses);
+  expect(site).not.toContain('401');
+  expect(site).not.toContain('408');
+  expect(Object.keys(document.components.responses).sort()).toEqual(['401', '403', '404', '408', '422', '429', '503']);
 });
 
 test('a body is required only when one of its fields is', () => {

@@ -16,6 +16,12 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 - Call core with `caller.principal`. Its `siteRole` is `'admin'` on an `admin:*` operation; on every other scope the caller is a plain user, even with an elevated admin's token. `caller.grantedRole` is the token's own role, for reporting only.
 - Never re-check authority in the handler: core decides roles, bans and visibility.
 
+## Before the handler
+
+- The dispatcher (`dispatch.ts`) authenticates, spends the request budget, routes, checks the scope and the admin rule, and reads the whole body (5 s at most, else 408 `api.body_timeout`) before the handler gets a slot. Refusals never hold one.
+- Handlers share 4 slots (16 more wait up to 2 s); one account (all its tokens together), or one address without a valid token, has at most 2 running or waiting. The request budget (300 per 5 minutes) is per account too. Past that the answer is 503 `api.busy` with Retry-After. Keep handlers short: a slot is held for exactly as long as the handler runs.
+- The numbers are named at the top of `limits.ts` and `dispatch.ts`.
+
 ## Validators
 
 - Plain data only: no morphs, pipes or narrowing predicates (`string.url` included). Every validator must export with `toJsonSchema`.

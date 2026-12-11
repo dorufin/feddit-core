@@ -43,6 +43,7 @@ const shared = {
   '401': 'No valid bearer token (auth.required, auth.token_invalid, ...).',
   '403': 'The token lacks the scope, or the account may not do this.',
   '404': 'No such thing, or one the caller may not see.',
+  '408': 'The request body did not arrive in full in time (api.body_timeout).',
   '422': 'The input does not match what the operation takes (form.invalid, with `errors`), or the operation refused it.',
   '429': 'A request or action budget is spent; try again after Retry-After.',
   '503': 'The API is busy; try again after Retry-After.',
@@ -82,6 +83,8 @@ export function openApiDocument(operations: readonly ApiOperation[], { origin, v
         ...Object.fromEntries(
           Object.keys(shared)
             .filter((status) => operation.scope !== 'none' || (status !== '401' && status !== '403'))
+            // Only a method that sends a body waits for one.
+            .filter((status) => status !== '408' || operation.method !== 'GET')
             .map((status) => [status, { $ref: `#/components/responses/${status}` }]),
         ),
         default: { description: 'A problem (RFC 9457)', content: problemContent },

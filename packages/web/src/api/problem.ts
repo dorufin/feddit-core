@@ -8,7 +8,7 @@ import { describeRefusal, type RefusalReason } from '@feddit-core/schema/refusal
 /** The API's codes: core's refusals and the two form errors web already uses. */
 export type ApiCode = RefusalReason | 'form.invalid' | 'rate.limited';
 
-export type ProblemStatus = 400 | 401 | 403 | 404 | 405 | 409 | 413 | 415 | 422 | 429 | 500 | 503;
+export type ProblemStatus = 400 | 401 | 403 | 404 | 405 | 408 | 409 | 413 | 415 | 422 | 429 | 500 | 503;
 
 const titles: Record<ProblemStatus, string> = {
   400: 'Bad Request',
@@ -16,6 +16,7 @@ const titles: Record<ProblemStatus, string> = {
   403: 'Forbidden',
   404: 'Not Found',
   405: 'Method Not Allowed',
+  408: 'Request Timeout',
   409: 'Conflict',
   413: 'Content Too Large',
   415: 'Unsupported Media Type',
@@ -111,6 +112,7 @@ const statusTable: [ProblemStatus, readonly ApiCode[]][] = [
       'registration.capped',
     ],
   ],
+  [408, ['api.body_timeout']],
   [413, ['api.body_too_large', 'media.too_large']],
   [415, ['api.unsupported_media_type']],
   [429, ['rate.limited', 'community.rate_limited', 'community.attempts_limited']],

@@ -154,15 +154,21 @@ export function defineOperation(spec: Spec<OperationScope, ApiCaller | null, unk
 }
 
 /**
+ * Whether the caller may run the operation as far as site role goes: an admin:* operation runs
+ * only for a caller who is an admin now, an admin with two-factor on an elevated token
+ * (principalFromToken). The dispatcher asks before it takes a handler slot; perform asks again.
+ */
+export const adminAllowed = (operation: ApiOperation, caller: TokenPrincipal | null): boolean =>
+  !operation.scope.startsWith('admin:') || caller?.principal.siteRole === 'admin';
+
+/**
  * Runs an operation for a caller the dispatcher authenticated and allowed (or none, for scope
  * 'none'): the admin check, the input checks, the handler, then the answer: 422 for bad input, the problem for
  * a refusal, else the operation's success status. Anything else the handler throws propagates
  * (the dispatcher answers 500). The tests' helper (testing.ts) runs operations through here too.
  */
 export async function perform(operation: ApiOperation, input: RawInput, caller: TokenPrincipal | null, extra: RunExtra): Promise<Response> {
-  // An admin:* operation runs only for a caller who is an admin now: an admin with two-factor, on
-  // an elevated token (principalFromToken).
-  if (operation.scope.startsWith('admin:') && caller?.principal.siteRole !== 'admin') return problem('auth.admin_required');
+  if (!adminAllowed(operation, caller)) return problem('auth.admin_required');
   const acting = operation.scope === 'none' || !caller ? null : callerFor(operation.scope, caller);
   try {
     const result = await operation.run(input, acting, extra);

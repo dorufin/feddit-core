@@ -2,14 +2,14 @@ import type { TokenPrincipal } from '@feddit-core/core/identity/api-tokens';
 import type { ApiScope } from '@feddit-core/schema/api/scopes';
 import { type } from 'arktype';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { budgets, cap, resetLimits } from './limits.ts';
+import { budgets, cap, lookupPermit, lookups, maxKeys, recordLookup, resetLimits } from './limits.ts';
 import { defineOperation, type ApiOperation } from './operation.ts';
 import { refuse } from './problem.ts';
 import { callOperation, tokenCaller } from './testing.ts';
 
 // The dispatcher through the splat route's handler, with core stubbed: the api.enabled switch,
 // the token lookup and the instance's host. Operations of the tests' own exercise input checks,
-// scopes and the concurrency cap through handleApi.
+// scopes, the handler slots and the lookup bound through handleApi.
 
 const peer = vi.hoisted(() => ({ ip: '203.0.113.7' }));
 vi.mock('@tanstack/react-start/server', async (original) => ({
@@ -32,16 +32,17 @@ const tokens = vi.hoisted(() => ({ lookup: vi.fn() }));
 vi.mock('@feddit-core/core/identity/api-tokens', () => ({ principalFromToken: tokens.lookup }));
 
 const { Route } = await import('../routes/api/$.ts');
-const { handleApi } = await import('./dispatch.ts');
+const { BODY_DEADLINE_MS, handleApi } = await import('./dispatch.ts');
 const { operation: siteOperation } = await import('./operations/site.ts');
 const { operation: tokenOperation } = await import('./operations/token.ts');
 
 const good = 'pblp_good';
-const caller = (scopes: ApiScope[]): TokenPrincipal & { ok: true } => ({
+const mira = '019a0000-0000-7000-8000-0000000000a1';
+const caller = (scopes: ApiScope[], tokenId = '019a0000-0000-7000-8000-0000000000c1', userId = mira): TokenPrincipal & { ok: true } => ({
   ok: true,
   principal: { kind: 'local', actorId: '019a0000-0000-7000-8000-0000000000a2', siteRole: 'user' },
-  tokenId: '019a0000-0000-7000-8000-0000000000c1',
-  userId: '019a0000-0000-7000-8000-0000000000a1',
+  tokenId,
+  userId,
   name: 'mira',
   token: { name: 'script', scopes, expiresAt: new Date('2027-03-01T00:00:00.000Z') },
 });
@@ -50,10 +51,22 @@ beforeEach(() => {
   resetLimits();
   settings.api = true;
   peer.ip = '203.0.113.7';
-  tokens.lookup
-    .mockReset()
-    .mockImplementation(async (token: string) => (token === good ? caller(['read']) : { ok: false, reason: 'auth.token_invalid' }));
+  tokens.lookup.mockReset().mockImplementation(async (token: string) => {
+    if (token === good) return caller(['read']);
+    // pblp_t<n>: a token of the n-th of several accounts; pblp_m<n>: another token of mira's account
+    // (the good token's); pblp_admin: admin:read, held by a plain user.
+    const numbered = /^pblp_t(\d+)$/.exec(token);
+    if (numbered) return caller(['read'], idOf(Number(numbered[1])), accountOf(Number(numbered[1])));
+    const mine = /^pblp_m(\d+)$/.exec(token);
+    if (mine) return caller(['read'], idOf(1000 + Number(mine[1])));
+    if (token === 'pblp_admin') return caller(['admin:read']);
+    return { ok: false, reason: 'auth.token_invalid' };
+  });
 });
+
+const idOf = (n: number) => `019a0000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+const accountOf = (n: number) => `019a0000-0000-7000-9000-${String(n).padStart(12, '0')}`;
+const tokenOf = (n: number) => `pblp_t${n}`;
 
 type Handler = (context: { request: Request }) => Promise<Response>;
 function call(path: string, init: RequestInit = {}): Promise<Response> {
@@ -102,7 +115,7 @@ test('the token operation: a valid token, a missing one, a bad one, and a cookie
     expiresAt: '2027-03-01T00:00:00.000Z',
     owner: { id: '019a0000-0000-7000-8000-0000000000a2', handle: 'mira@feddit.test', siteRole: 'user' },
   });
-  expect(ok.headers.get('ratelimit-policy')).toBe('"token";q=300;w=300');
+  expect(ok.headers.get('ratelimit-policy')).toBe('"account";q=300;w=300');
 
   const missing = await call('/api/v1/token', { headers: { cookie: 'better-auth.session_token=abc' } });
   expect(await code(missing)).toEqual([401, 'auth.required']);
@@ -138,7 +151,7 @@ test('a preflight is answered without counting, for any origin, without credenti
   expect((await call('/api/v1/site')).status).toBe(200);
 });
 
-test('the address budget runs out with Retry-After; a valid token from that address keeps its own', async () => {
+test("the address budget runs out with Retry-After; a valid token from that address keeps its account's", async () => {
   for (let i = 0; i < budgets.address.limit; i += 1) expect((await call('/api/v1/site')).status).toBe(200);
   const refused = await call('/api/v1/site');
   expect(await code(refused)).toEqual([429, 'rate.limited']);
@@ -150,12 +163,21 @@ test('the address budget runs out with Retry-After; a valid token from that addr
   expect((await call('/api/v1/site', bearer())).status).toBe(200);
 });
 
-test('a token budget runs out on its own', async () => {
-  for (let i = 0; i < budgets.token.limit; i += 1) await call('/api/v1/token', bearer());
+test("an account's budget runs out on its own, from any address", async () => {
+  for (let i = 0; i < budgets.account.limit; i += 1) await call('/api/v1/token', bearer());
   expect(await code(await call('/api/v1/token', bearer()))).toEqual([429, 'rate.limited']);
   peer.ip = '198.51.100.9';
   expect(await code(await call('/api/v1/token', bearer()))).toEqual([429, 'rate.limited']);
   expect((await call('/api/v1/site')).status).toBe(200);
+});
+
+test('every token of one account draws on one request budget; another account keeps its own', async () => {
+  for (let i = 0; i < budgets.account.limit; i += 1) expect((await call('/api/v1/token', bearer(`pblp_m${i % 2}`))).status).toBe(200);
+  for (const token of ['pblp_m0', 'pblp_m2', good])
+    expect(await code(await call('/api/v1/token', bearer(token)))).toEqual([429, 'rate.limited']);
+  const other = await call('/api/v1/token', bearer(tokenOf(1)));
+  expect(other.status).toBe(200);
+  expect(other.headers.get('ratelimit')).toMatch(/^"account";r=299;t=\d+$/);
 });
 
 const echo = defineOperation({
@@ -276,32 +298,210 @@ test('the body is JSON of at most 256 KiB, whatever Content-Length says', async 
   expect(await code(await post(`/echo/${id}`, huge, { 'content-length': '12' }))).toEqual([413, 'api.body_too_large']);
 });
 
-test('the concurrency cap: past the running and the queued, a 503 with Retry-After; slots come back', async () => {
+/** The headers the contract promises on every answer, and Retry-After on a 429 or 503. */
+function expectPromisedHeaders(response: Response) {
+  const { headers } = response;
+  expect(headers.get('cache-control')).toBe('private, no-store');
+  expect(headers.get('x-content-type-options')).toBe('nosniff');
+  expect(headers.get('ratelimit-policy')).toMatch(/^"(account|address)";q=\d+;w=\d+$/);
+  expect(headers.get('ratelimit')).toMatch(/^"(account|address)";r=\d+;t=\d+$/);
+  if (response.status === 429 || response.status === 503) expect(Number(headers.get('retry-after'))).toBeGreaterThan(0);
+}
+
+/** An operation whose handler waits until `open()`, recording each caller's token as it starts. */
+function held() {
   let open = () => {};
   const gate = new Promise<void>((resolve) => (open = resolve));
-  const slow = defineOperation({
+  const started: string[] = [];
+  const operation = defineOperation({
     method: 'GET',
     path: '/slow',
     scope: 'any',
     summary: 'Slow.',
     response: type({ done: 'boolean' }),
-    handle: async () => {
+    handle: async ({ caller }) => {
+      started.push(caller.tokenId);
       await gate;
       return { done: true };
     },
   });
-  const get = () => handleApi(new Request('https://feddit.test/api/v1/slow', bearer()), [slow]);
-  const held = Array.from({ length: cap.running + cap.queued }, get);
-  const busy = await get();
+  return { operation, open, started };
+}
+
+const send = (operations: ApiOperation[], path: string, token?: string, init: RequestInit = {}) =>
+  handleApi(
+    new Request(`https://feddit.test/api/v1${path}`, { ...init, headers: token === undefined ? {} : { authorization: `Bearer ${token}` } }),
+    operations,
+  );
+
+test('a request that will be refused answers at once without a handler slot, while every slot and place in line is taken', async () => {
+  const slow = held();
+  const scoped = defineOperation({
+    method: 'GET',
+    path: '/scoped',
+    scope: 'posts:write',
+    summary: 'x',
+    response: type({}),
+    handle: async () => ({}),
+  });
+  const admin = defineOperation({
+    method: 'GET',
+    path: '/admin',
+    scope: 'admin:read',
+    summary: 'x',
+    response: type({}),
+    handle: async () => ({}),
+  });
+  const operations = [slow.operation, scoped, admin];
+  const holders = Array.from({ length: (cap.running + cap.queued) / cap.perCaller }, (_, n) => tokenOf(n));
+  const other = tokenOf(holders.length);
+  for (const token of [...holders, other, 'pblp_admin']) await send(operations, '/nothing', token);
+
+  const running = holders.flatMap((token) => [send(operations, '/slow', token), send(operations, '/slow', token)]);
+  await vi.waitFor(() => expect(slow.started).toHaveLength(cap.running));
+  const busy = await send(operations, '/slow', other);
   expect(await code(busy)).toEqual([503, 'api.busy']);
   expect(busy.headers.get('retry-after')).toBe('2');
-  expect(busy.headers.get('cache-control')).toBe('private, no-store');
-  open();
-  expect((await Promise.all(held)).map((response) => response.status)).toEqual(held.map(() => 200));
-  expect((await get()).status).toBe(200);
+  expectPromisedHeaders(busy);
+
+  const refusals: [Promise<Response>, number, string][] = [
+    [send(operations, '/slow', 'pblp_bad'), 401, 'auth.token_invalid'],
+    [send(operations, '/slow'), 401, 'auth.required'],
+    [send(operations, '/scoped', other), 403, 'api.scope_missing'],
+    [send(operations, '/admin', 'pblp_admin'), 403, 'auth.admin_required'],
+    [send(operations, '/nothing', other), 404, 'api.not_found'],
+    [send(operations, '/slow', other, { method: 'POST' }), 405, 'api.method_not_allowed'],
+  ];
+  for (const [response, status, reason] of refusals) {
+    const answer = await response;
+    expect(await code(answer)).toEqual([status, reason]);
+    expectPromisedHeaders(answer);
+  }
+  let last = busy;
+  for (let i = 0; i <= budgets.address.limit; i += 1) last = await send(operations, '/slow');
+  expect(await code(last)).toEqual([429, 'rate.limited']);
+  expectPromisedHeaders(last);
+
+  // A slot is held only while its handler runs: every one comes back.
+  slow.open();
+  expect((await Promise.all(running)).map((response) => response.status)).toEqual(running.map(() => 200));
+  expect((await send(operations, '/slow', other)).status).toBe(200);
 });
 
-test('an operation that throws is a 500 that says nothing of it', async () => {
+test('one account runs at most its share of the handler slots, and the other accounts keep the rest', async () => {
+  const slow = held();
+  for (const n of [0, 1, 2]) await send([slow.operation], '/nothing', tokenOf(n));
+  const mine = [send([slow.operation], '/slow', tokenOf(0)), send([slow.operation], '/slow', tokenOf(0))];
+  await vi.waitFor(() => expect(slow.started).toHaveLength(cap.perCaller));
+  const over = await send([slow.operation], '/slow', tokenOf(0));
+  expect(await code(over)).toEqual([503, 'api.busy']);
+  expectPromisedHeaders(over);
+
+  const others = [send([slow.operation], '/slow', tokenOf(1)), send([slow.operation], '/slow', tokenOf(2))];
+  await vi.waitFor(() => expect(slow.started).toHaveLength(cap.running));
+  expect(slow.started.filter((id) => id === idOf(0))).toHaveLength(cap.perCaller);
+  slow.open();
+  expect((await Promise.all([...mine, ...others])).map((response) => response.status)).toEqual([200, 200, 200, 200]);
+  expect((await send([slow.operation], '/slow', tokenOf(0))).status).toBe(200);
+});
+
+test('every token of one account shares one share of the handler slots; another account keeps its own', async () => {
+  const slow = held();
+  for (const token of ['pblp_m0', 'pblp_m1', 'pblp_m2', tokenOf(1)]) await send([slow.operation], '/nothing', token);
+  const mine = [send([slow.operation], '/slow', 'pblp_m0'), send([slow.operation], '/slow', 'pblp_m1')];
+  await vi.waitFor(() => expect(slow.started).toHaveLength(cap.perCaller));
+  expect(await code(await send([slow.operation], '/slow', 'pblp_m2'))).toEqual([503, 'api.busy']);
+
+  const other = send([slow.operation], '/slow', tokenOf(1));
+  await vi.waitFor(() => expect(slow.started).toHaveLength(cap.perCaller + 1));
+  slow.open();
+  expect((await Promise.all([...mine, other])).map((response) => response.status)).toEqual([200, 200, 200]);
+});
+
+test('a body still arriving holds no handler slot; one not in full by the deadline is refused 408 and its read abandoned', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const logged = vi.spyOn(console, 'error');
+  try {
+    tokens.lookup.mockResolvedValue(caller(['posts:write']));
+    expect((await post(`/echo/${id}`, '{"name":"x"}')).status).toBe(200);
+    const cancelled = vi.fn();
+    const unfinished = () =>
+      handleApi(
+        new Request(`https://feddit.test/api/v1/echo/${id}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${good}`, 'content-type': 'application/json' },
+          body: new ReadableStream<Uint8Array>({
+            start: (stream) => stream.enqueue(new TextEncoder().encode('{"name":')),
+            cancel: cancelled,
+          }),
+          // @ts-expect-error Node requires duplex for a streamed request body
+          duplex: 'half',
+        }),
+        [echo],
+      );
+    const pending = Array.from({ length: cap.running + cap.queued + 1 }, unfinished);
+    // Every slot is still free, for this account too.
+    expect((await post(`/echo/${id}`, '{"name":"x"}')).status).toBe(200);
+    await vi.advanceTimersByTimeAsync(BODY_DEADLINE_MS);
+    for (const response of await Promise.all(pending)) {
+      expect(await code(response)).toEqual([408, 'api.body_timeout']);
+      expectPromisedHeaders(response);
+    }
+    expect(cancelled).toHaveBeenCalledTimes(pending.length);
+    expect(logged).not.toHaveBeenCalled();
+  } finally {
+    logged.mockRestore();
+    vi.useRealTimers();
+  }
+});
+
+test('lookups of bearer values not recently seen valid are bounded apart from the slots; a token seen valid is still looked up each time', async () => {
+  const logged = vi.spyOn(console, 'error');
+  let resume = () => {};
+  const stalled = new Promise<void>((resolve) => (resume = resolve));
+  const lookup = tokens.lookup.getMockImplementation()!;
+  tokens.lookup.mockImplementation(async (token: string) => {
+    if (token.startsWith('pblp_stall')) await stalled;
+    return lookup(token);
+  });
+  expect((await call('/api/v1/token', bearer())).status).toBe(200);
+  const stalling = Array.from({ length: lookups.running }, (_, n) => call('/api/v1/token', bearer(`pblp_stall${n}`)));
+  await vi.waitFor(() => expect(tokens.lookup).toHaveBeenCalledTimes(1 + lookups.running));
+
+  const refused = await call('/api/v1/token', bearer('pblp_other'));
+  expect(await code(refused)).toEqual([503, 'api.busy']);
+  expect(refused.headers.get('retry-after')).toBe('2');
+  expect(refused.headers.get('ratelimit')).toMatch(/^"address";/);
+  expectPromisedHeaders(refused);
+  expect(tokens.lookup).not.toHaveBeenCalledWith('pblp_other');
+
+  // The token seen valid skips the bound, and its authority is read again.
+  expect((await call('/api/v1/token', bearer())).status).toBe(200);
+  expect(tokens.lookup).toHaveBeenCalledTimes(1 + lookups.running + 1);
+  tokens.lookup.mockImplementationOnce(async () => ({ ok: false, reason: 'auth.token_invalid' }));
+  expect(await code(await call('/api/v1/token', bearer()))).toEqual([401, 'auth.token_invalid']);
+  // Once refused it is no longer on the record, so it waits for a free lookup like any other.
+  expect(await code(await call('/api/v1/token', bearer()))).toEqual([503, 'api.busy']);
+
+  resume();
+  for (const response of await Promise.all(stalling)) expect(await code(response)).toEqual([401, 'auth.token_invalid']);
+  expect((await call('/api/v1/token', bearer())).status).toBe(200);
+  expect(logged).not.toHaveBeenCalled();
+  logged.mockRestore();
+});
+
+test('the record of tokens seen valid expires and is capped, the oldest forgotten first', () => {
+  const now = Date.now();
+  for (let n = 0; n <= maxKeys; n += 1) recordLookup(`pblp_seen${n}`, true, now);
+  const permits = Array.from({ length: lookups.running }, (_, n) => lookupPermit(`pblp_unseen${n}`, now));
+  expect(permits.every(Boolean)).toBe(true);
+  expect(lookupPermit('pblp_unseen', now)).toBeNull();
+  expect(lookupPermit('pblp_seen0', now)).toBeNull();
+  expect(lookupPermit(`pblp_seen${maxKeys}`, now)).not.toBeNull();
+  expect(lookupPermit(`pblp_seen${maxKeys}`, now + lookups.rememberMs)).toBeNull();
+});
+
+test('an operation that throws is a 500 that says nothing of it, and gives its slot back', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   const broken = defineOperation({
     method: 'GET',
@@ -313,8 +513,10 @@ test('an operation that throws is a 500 that says nothing of it', async () => {
       throw new Error(`token ${good} leaked`);
     },
   });
-  const response = await handleApi(new Request('https://feddit.test/api/v1/broken', bearer()), [broken]);
-  expect(await code(response)).toEqual([500, 'api.internal']);
+  for (let i = 0; i <= cap.perCaller; i += 1) {
+    const response = await handleApi(new Request('https://feddit.test/api/v1/broken', bearer()), [broken]);
+    expect(await code(response)).toEqual([500, 'api.internal']);
+  }
   expect(error.mock.calls.flat().join(' ')).not.toContain(good);
   error.mockRestore();
 });
@@ -388,5 +590,5 @@ test("a handler's refusal leaves through the dispatcher with its status and its 
   const response = await handleApi(new Request('https://feddit.test/api/v1/limited', bearer()), [limited]);
   expect(await code(response)).toEqual([429, 'rate.limited']);
   expect(response.headers.get('retry-after')).toBe('600');
-  expect(response.headers.get('ratelimit-policy')).toBe('"token";q=300;w=300');
+  expect(response.headers.get('ratelimit-policy')).toBe('"account";q=300;w=300');
 });

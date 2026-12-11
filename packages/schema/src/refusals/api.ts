@@ -13,8 +13,9 @@ export const refusals = {
   'api.method_not_allowed': 'The API operation at this path does not take this method.',
   'api.scope_missing': "The token's scopes do not include the one the operation needs.",
   'api.body_too_large': 'A JSON request body may be at most 256 KiB.',
+  'api.body_timeout': 'The request body did not arrive in full within the time the API allows.',
   'api.unsupported_media_type': 'A request body must be application/json.',
   'api.malformed_json': 'The request body is not valid JSON.',
-  'api.busy': 'The API is serving as many requests as it may at once; try again after Retry-After.',
+  'api.busy': 'The API, or this account, is serving as many requests as it may at once; try again after Retry-After.',
   'api.internal': 'The operation failed on the server.',
 };

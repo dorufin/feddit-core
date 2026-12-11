@@ -4,22 +4,32 @@ import { errorLine } from '@feddit-core/core/error-line';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { apiOperations } from '../registry/api-operations.gen.ts';
 import { clientIp } from '../server/auth.ts';
-import { acquireSlot, budgets, peek, spend, type BudgetState } from './limits.ts';
+import { acquireSlot, apiEnabled, budgets, lookupPermit, peek, recordLookup, spend, type BudgetState } from './limits.ts';
 import { BASE } from './openapi.ts';
-import { perform, type ApiOperation, type RawInput } from './operation.ts';
+import { adminAllowed, perform, type ApiOperation, type RawInput } from './operation.ts';
 import { problem, type ApiCode } from './problem.ts';
 
-// Every /api/v1 request (routes/api/$.ts). In order: a preflight is answered at once and
-// counted against nothing; then a slot under the API's concurrency cap, held to the end; the
-// api.enabled switch; the bearer token, which is looked up whenever its checksum holds, so a
-// valid one is counted only against its own budget; the budget; the operation and its scope;
-// the body (JSON, 256 KiB at most); then perform (operation.ts): the admin check, the input
-// checks, the operation as its scope's caller, and its answer or refusal. Cookies are never read, so
-// no request is made on a browser's ambient credentials. Every answer leaves through `finish`,
-// which sets the headers each response carries. Tokens and the Authorization header never reach
-// a log line or an answer.
+// Every /api/v1 request (routes/api/$.ts). In order:
+// 1. A preflight is answered at once and counted against nothing.
+// 2. The api.enabled switch (limits.ts reads it at most once per few seconds).
+// 3. The bearer token, looked up on every request so authority is always current. A value not
+//    seen valid within the last minute first takes one of a few lookup permits, or is answered
+//    503; a valid token counts against its owner's account (every token of one account shares
+//    one budget and one share of the slots), anything else against its address.
+// 4. The budget, the operation and method, the scope and the admin check.
+// 5. The body (JSON, 256 KiB at most), which must arrive in full within BODY_DEADLINE_MS.
+// 6. Only then a handler slot, within the caller's share, held while perform (operation.ts) runs
+//    the input checks and the operation as its scope's caller.
+// So a request that is refused, or whose body is still arriving, never holds a handler slot.
+// Cookies are never read, so no request is made on a browser's ambient credentials. Every answer
+// leaves through `finish`, which sets the headers each response carries. Tokens and the
+// Authorization header never reach a log line or an answer.
 
 export const BODY_LIMIT = 256 * 1024;
+/** How long a request body may take to arrive in full; then it is refused 408 and abandoned. */
+export const BODY_DEADLINE_MS = 5000;
+/** The Retry-After of a 503 api.busy, in seconds. */
+const BUSY_RETRY_SECONDS = 2;
 const withBody = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 const cors = {
@@ -107,22 +117,34 @@ function route(operations: readonly ApiOperation[], path: string, method: string
 
 type Body = { ok: true; value: unknown } | { ok: false; code: ApiCode };
 
-/** The JSON body, read up to the limit whatever Content-Length claims. */
+/** The JSON body, read up to the limit whatever Content-Length claims, and only while the deadline lasts. */
 async function readBody(request: Request): Promise<Body> {
   if (!withBody.has(request.method) || !request.body) return { ok: true, value: undefined };
   if (Number(request.headers.get('content-length') ?? 0) > BODY_LIMIT) return { ok: false, code: 'api.body_too_large' };
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > BODY_LIMIT) {
-      await reader.cancel();
-      return { ok: false, code: 'api.body_too_large' };
+  // One deadline for the whole body, not per chunk.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((resolve) => (timer = setTimeout(() => resolve('late'), BODY_DEADLINE_MS)));
+  try {
+    for (;;) {
+      const read = await Promise.race([reader.read(), late]);
+      // Cancels are not awaited: the stream may never settle.
+      if (read === 'late') {
+        reader.cancel().catch(() => {});
+        return { ok: false, code: 'api.body_timeout' };
+      }
+      if (read.done) break;
+      size += read.value.byteLength;
+      if (size > BODY_LIMIT) {
+        reader.cancel().catch(() => {});
+        return { ok: false, code: 'api.body_too_large' };
+      }
+      chunks.push(read.value);
     }
-    chunks.push(value);
+  } finally {
+    clearTimeout(timer);
   }
   if (size === 0) return { ok: true, value: undefined };
   const kind = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
@@ -134,18 +156,28 @@ async function readBody(request: Request): Promise<Body> {
   }
 }
 
+const busy = () => problem('api.busy', { headers: { 'retry-after': String(BUSY_RETRY_SECONDS) } });
+
 async function serve(request: Request, address: string, operations: readonly ApiOperation[]): Promise<Response> {
-  if (!(await readSetting('api.enabled'))) return finish(problem('api.disabled'), peek('address', address));
+  if (!(await apiEnabled(() => readSetting('api.enabled')))) return finish(problem('api.disabled'), peek('address', address));
 
   const bearer = bearerOf(request);
   let caller: TokenPrincipal | null = null;
   let budget: BudgetState;
   if (bearer === null) budget = spend('address', address);
   else {
-    const found = await principalFromToken(bearer);
+    const permit = lookupPermit(bearer);
+    if (!permit) return finish(busy(), spend('address', address));
+    let found: Awaited<ReturnType<typeof principalFromToken>>;
+    try {
+      found = await principalFromToken(bearer);
+    } finally {
+      permit();
+    }
+    recordLookup(bearer, found.ok);
     if (found.ok) {
       caller = found;
-      budget = spend('token', found.tokenId);
+      budget = spend('account', found.userId);
     } else {
       budget = spend('address', address);
       if (budget.allowed) {
@@ -167,6 +199,7 @@ async function serve(request: Request, address: string, operations: readonly Api
     if (!caller) return finish(problem('auth.required'), budget);
     if (operation.scope !== 'any' && !caller.token.scopes.includes(operation.scope)) return finish(problem('api.scope_missing'), budget);
   }
+  if (!adminAllowed(operation, caller)) return finish(problem('auth.admin_required'), budget);
 
   const body = await readBody(request);
   if (!body.ok) return finish(problem(body.code), budget);
@@ -175,12 +208,16 @@ async function serve(request: Request, address: string, operations: readonly Api
   for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
   const input: RawInput = { params, query, body: body.value };
 
+  const release = await acquireSlot(caller ? `account:${caller.userId}` : `address:${address}`);
+  if (!release) return finish(busy(), budget);
   try {
     return finish(await perform(operation, input, caller, { request, operations }), budget);
   } catch (error) {
     // The template, not the URL, and errorLine, which reads no message: neither can carry what the caller sent.
     console.error(`api: ${operation.method} ${operation.path} failed: ${errorLine(error)}`);
     return finish(problem('api.internal'), budget);
+  } finally {
+    release();
   }
 }
 
@@ -198,17 +235,10 @@ export async function handleApi(request: Request, operations: readonly ApiOperat
     });
     return finish(preflight, peek('address', address));
   }
-  const release = await acquireSlot();
-  if (!release) {
-    const busy = problem('api.busy', { headers: { 'retry-after': '2' } });
-    return finish(busy, peek('address', address));
-  }
   try {
     return await serve(request, address, operations);
   } catch (error) {
     console.error(`api: ${request.method} request failed: ${errorLine(error)}`);
     return finish(problem('api.internal'), peek('address', address));
-  } finally {
-    release();
   }
 }
