@@ -1,5 +1,5 @@
 import { CommentContext, ThreadQuery } from '@feddit-core/schema/api/comments';
-import { Uuid } from '@feddit-core/schema/ids';
+import { Id } from '@feddit-core/schema/api/wire';
 import { type } from 'arktype';
 import { postForViewer } from '../../routes/post/-withheld.ts';
 import { defineOperation } from '../operation.ts';
@@ -12,7 +12,7 @@ export const operation = defineOperation({
   scope: 'read',
   summary:
     "One comment as its own page shows it to a member who moderates nothing: the post it is under, the comment, and a page of its replies. Under a flagged post only with nsfw=true and the account's 16+ declaration.",
-  params: type({ '+': 'reject', id: Uuid, commentId: Uuid }),
+  params: type({ '+': 'reject', id: Id, commentId: Id }),
   query: ThreadQuery,
   response: CommentContext,
   handle: async ({ params, query, caller }) => {

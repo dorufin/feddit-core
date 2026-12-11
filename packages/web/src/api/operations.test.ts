@@ -1,3 +1,4 @@
+import { isOfferedScope, offeredScopes } from '@feddit-core/schema/api/scopes';
 import { type } from 'arktype';
 import { expect, test } from 'vitest';
 import { apiOperations } from '../registry/api-operations.gen.ts';
@@ -21,6 +22,18 @@ test('a validator that cannot export (a morph) makes schemas() throw, so the che
     handle: async () => 1,
   });
   expect(() => morph.schemas()).toThrow();
+});
+
+test('a token is offered exactly the scopes some operation requires', () => {
+  const required = new Set(apiOperations.map((operation) => operation.scope).filter((scope) => scope !== 'any' && scope !== 'none'));
+  expect(
+    [...required].filter((scope) => !isOfferedScope(scope)),
+    'required by an operation but not offered',
+  ).toEqual([]);
+  expect(
+    offeredScopes.filter((scope) => !required.has(scope)),
+    'offered without an operation',
+  ).toEqual([]);
 });
 
 test('no two operations share a method and path', () => {

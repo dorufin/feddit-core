@@ -1,15 +1,14 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
-import { Handle, listQuery, Page, Timestamp } from './wire.ts';
+import { Handle, Id, listQuery, Page, Timestamp } from './wire.ts';
 
 // The modlog as a moderator sees it (/api/v1/mod/modlog): the communities they moderate,
 // private entries included.
 
 /** Someone the log names; `id` is null once the account is gone, and the handle stays. */
-const Named = type({ id: Uuid.or('null'), handle: Handle, local: 'boolean' });
+const Named = type({ id: Id.or('null'), handle: Handle, local: 'boolean' });
 
-const Target = type({ kind: "'post'", postId: Uuid.or('null'), label: 'string | null', author: Named.or('null') })
-  .or({ kind: "'comment'", commentId: Uuid.or('null'), postId: Uuid.or('null'), label: 'string | null', author: Named.or('null') })
+const Target = type({ kind: "'post'", postId: Id.or('null'), label: 'string | null', author: Named.or('null') })
+  .or({ kind: "'comment'", commentId: Id.or('null'), postId: Id.or('null'), label: 'string | null', author: Named.or('null') })
   .or({ kind: "'person'", person: Named })
   .or({ kind: "'community'", community: Named })
   .or({ kind: "'instance'", host: 'string' });
@@ -20,13 +19,13 @@ export const ModModlogQuery = type({
   '+': 'reject',
   ...listQuery,
   /** One community the caller moderates; all of them when absent. */
-  'communityId?': Uuid,
+  'communityId?': Id,
   /** One group of actions. */
   'group?': ModlogGroup,
 });
 
 export const ModModlogEntry = type({
-  id: Uuid,
+  id: Id,
   /** Such as `mod.remove`, `mod.ban`, `community.set_moderator`. */
   action: 'string',
   createdAt: Timestamp,

@@ -1,4 +1,4 @@
-import { ApiScope, isAdminScope, isStaffScope, tokenDays, tokenLimit, tokenNameMax } from '@feddit-core/schema/api/scopes';
+import { ApiScope, isAdminScope, isOfferedScope, isStaffScope, tokenDays, tokenLimit, tokenNameMax } from '@feddit-core/schema/api/scopes';
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { and, count, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
@@ -102,7 +102,8 @@ export async function createToken(
 ): Promise<Result<{ id: Uuid; token: string; expiresAt: Date; elevated: boolean }>> {
   const name = input.name.trim();
   if (name.length < 1 || name.length > tokenNameMax) return { ok: false, reason: 'token.name_invalid' };
-  const scopes = input.scopes.filter((scope) => ApiScope.allows(scope));
+  // Only offered scopes: one no operation requires yet would give the token power when its operations arrive.
+  const scopes = input.scopes.filter(isOfferedScope);
   if (scopes.length === 0 || scopes.length !== input.scopes.length || new Set(scopes).size !== scopes.length) {
     return { ok: false, reason: 'token.scopes_invalid' };
   }

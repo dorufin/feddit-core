@@ -1,7 +1,6 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
 import { CommunityRef, PersonRef } from './refs.ts';
-import { Timestamp } from './wire.ts';
+import { Id, Timestamp } from './wire.ts';
 
 // Posts as the read operations answer them: what the website shows the token's account, no more.
 // Who else voted, saves, follows and blocks are not here (votes are counts and the caller's own).
@@ -23,7 +22,7 @@ export type Body = typeof Body.infer;
 
 /** A feed's, a community's or a person's post. */
 export const Post = type({
-  id: Uuid,
+  id: Id,
   /** The object's address on its home server; left out where the post is withheld. */
   'apId?': 'string',
   community: CommunityRef,

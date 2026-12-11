@@ -10,10 +10,13 @@ import { createHash } from 'node:crypto';
 // other callers behind the same address (or the same proxy, when FEDDIT_CORE_TRUSTED_PROXY is wrong)
 // cannot spend it once the token has been seen valid. Requests without a valid token (the
 // tokenless operations, failed authentication) count against the client's address, and so does
-// the lookup of a bearer value not seen valid lately, given back when it proves valid.
+// the lookup of a bearer value not seen valid lately, given back when it proves valid. A write (any
+// method but GET) also counts against its account's write budget: member writes federate, and
+// the website bounds only some of them with action budgets of its own.
 
 export const budgets = {
   account: { limit: 300, windowSeconds: 300 },
+  write: { limit: 120, windowSeconds: 300 },
   address: { limit: 60, windowSeconds: 300 },
 } as const;
 export type BudgetKind = keyof typeof budgets;

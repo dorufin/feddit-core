@@ -11,9 +11,20 @@ import type { ApiOperation } from './operation.ts';
 
 export const BASE = '/api/v1';
 
+const constType = (value: unknown) =>
+  value === null ? 'null' : typeof value === 'number' ? (Number.isInteger(value) ? 'integer' : 'number') : typeof value;
+
+/** Gives each `const` its JSON type, which ArkType leaves out: without one, documentation tools show a literal's type as unknown. */
+function typed(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(typed);
+  if (!node || typeof node !== 'object') return node;
+  const out = Object.fromEntries(Object.entries(node).map(([key, value]) => [key, typed(value)]));
+  return 'const' in out && !('type' in out) ? { type: constType(out.const), ...out } : out;
+}
+
 const bare = (schema: JsonSchema): JsonSchema => {
   const { $schema: _, ...rest } = schema;
-  return rest;
+  return typed(rest) as JsonSchema;
 };
 
 /** The properties and required keys of an object schema (path parameters, query). */
@@ -22,7 +33,7 @@ function fields(schema: JsonSchema | undefined): { name: string; schema: JsonSch
   const required = new Set('required' in schema ? schema.required : []);
   return Object.entries(schema.properties).map(([name, field]) => ({
     name,
-    schema: typeof field === 'object' ? field : {},
+    schema: typeof field === 'object' ? bare(field) : {},
     required: required.has(name),
   }));
 }

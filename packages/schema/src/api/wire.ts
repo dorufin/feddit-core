@@ -8,6 +8,12 @@ import { ApiScope } from './scopes.ts';
 /** An instant as Date.toISOString writes it. A plain pattern, which client generators compile. */
 export const Timestamp = type(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/).describe('an ISO 8601 UTC timestamp');
 
+/**
+ * An id: a UUID, as every primary key is. string.uuid's own pattern without the nil and max
+ * UUIDs, so it exports as one string schema where core's Uuid exports as an anyOf of the three.
+ */
+export const Id = type(/^[\dA-Fa-f]{8}-[\dA-Fa-f]{4}-[1-8][\dA-Fa-f]{3}-[89ABab][\dA-Fa-f]{3}-[\dA-Fa-f]{12}$/).describe('a UUID');
+
 /** A person or community by `name@host`. */
 export const Handle = type(/^[^@\s]+@[^@\s]+$/).describe('a handle, name@host');
 

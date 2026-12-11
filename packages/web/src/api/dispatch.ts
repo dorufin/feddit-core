@@ -16,6 +16,7 @@ import {
   refund,
   seenValid,
   spend,
+  type BudgetKind,
   type BudgetState,
 } from './limits.ts';
 import { BASE } from './openapi.ts';
@@ -31,7 +32,8 @@ import { problem, type ApiCode } from './problem.ts';
 //    is answered 503; the charge is given back when the token proves valid. A valid token counts
 //    against its owner's account (every token of one account shares one budget and one share of
 //    the slots), anything else against its address.
-// 4. The budget, the operation and method, the scope and the admin check.
+// 4. The budget (and, for a write, any method but GET, the account's write budget too), the
+//    operation and method, the scope and the admin check.
 // 5. One of the caller's places (limits.ts cap.perCaller), held until the handler ends, or 503.
 // 6. The body (JSON, 256 KiB at most), within a site-wide bound on reads at once (503 past it),
 //    which must arrive in full within BODY_DEADLINE_MS.
@@ -54,14 +56,19 @@ const cors = {
   'access-control-expose-headers': 'RateLimit, RateLimit-Policy, Retry-After, WWW-Authenticate',
 };
 
-/** The headers every API response carries; a 429 also says when to come back (an action budget's refusal names its own). */
+const policy = (kind: BudgetKind) => `"${kind}";q=${budgets[kind].limit};w=${budgets[kind].windowSeconds}`;
+
+/**
+ * The headers every API response carries; a 429 also says when to come back (an action budget's refusal names
+ * its own). An account's answer lists its request and write budgets; RateLimit reports `budget`, the one nearer
+ * its limit.
+ */
 function finish(response: Response, budget: BudgetState): Response {
   const { headers } = response;
   headers.set('cache-control', 'private, no-store');
   headers.set('x-content-type-options', 'nosniff');
   for (const [name, value] of Object.entries(cors)) headers.set(name, value);
-  const { limit, windowSeconds } = budgets[budget.kind];
-  headers.set('ratelimit-policy', `"${budget.kind}";q=${limit};w=${windowSeconds}`);
+  headers.set('ratelimit-policy', budget.kind === 'address' ? policy('address') : `${policy('account')}, ${policy('write')}`);
   headers.set('ratelimit', `"${budget.kind}";r=${budget.remaining};t=${budget.resetSeconds}`);
   if (response.status === 429 && !headers.has('retry-after')) headers.set('retry-after', String(budget.resetSeconds));
   return response;
@@ -211,6 +218,11 @@ async function serve(request: Request, address: string, operations: readonly Api
     }
   }
   if (!budget.allowed) return finish(problem('rate.limited'), budget);
+  if (caller && request.method !== 'GET') {
+    const writes = spend('write', caller.userId);
+    if (!writes.allowed || writes.remaining < budget.remaining) budget = writes;
+    if (!writes.allowed) return finish(problem('rate.limited'), budget);
+  }
 
   const url = new URL(request.url);
   const path = url.pathname.slice(BASE.length) || '/';

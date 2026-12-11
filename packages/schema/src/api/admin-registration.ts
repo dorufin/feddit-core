@@ -1,6 +1,5 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
-import { Handle, Page, Timestamp } from './wire.ts';
+import { Handle, Id, Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/registration and /api/v1/admin/invites. Only a code's hash is stored, so an
 // invite's code is in the answer that creates it and never again.
@@ -15,7 +14,7 @@ export const RegistrationOverview = type({
 });
 
 export const Invite = type({
-  id: Uuid,
+  id: Id,
   label: 'string | null',
   /** Where the invite chain starts: the local person it names as the inviter. */
   referrer: Handle.or('null'),
@@ -42,4 +41,4 @@ export const InviteCreateBody = type({
 
 export const CreatedInvite = type({ invite: Invite, code: 'string' });
 
-export const InviteParams = type({ '+': 'reject', id: Uuid });
+export const InviteParams = type({ '+': 'reject', id: Id });

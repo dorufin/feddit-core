@@ -96,11 +96,11 @@ test('a preset becomes its scopes, made in this session; the token goes to the f
 test('Choose exactly sends every ticked scope; closed, its boxes are ignored for the preset', async () => {
   const boxes: [string, string][] = [
     ['scopes', 'read'],
-    ['scopes', 'account:read'],
-    ['scopes', 'votes:write'],
+    ['scopes', 'mod:read'],
+    ['scopes', 'admin:read'],
   ];
   await post(create([...boxes, ['exact', '1']]));
-  expect(core.createToken).toHaveBeenLastCalledWith(expect.objectContaining({ scopes: ['read', 'account:read', 'votes:write'] }));
+  expect(core.createToken).toHaveBeenLastCalledWith(expect.objectContaining({ scopes: ['read', 'mod:read', 'admin:read'] }));
   await post(create(boxes));
   expect(core.createToken).toHaveBeenLastCalledWith(expect.objectContaining({ scopes: ['read', 'mod:read', 'mod:write'] }));
 });

@@ -1,7 +1,6 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
 import { CommunityRef, PersonRef } from './refs.ts';
-import { Page, Timestamp } from './wire.ts';
+import { Id, Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/reports: the site-wide report queue and the actions on one group of reports
 // (every report of one target for one audience), as the admin Reports tab offers them.
@@ -22,13 +21,13 @@ export const ReportQueueQuery = type({
 });
 
 /** One group of reports: its audience, and the kind and id of what was reported. */
-export const ReportGroupParams = type({ '+': 'reject', audience: ReportAudience, kind: ReportTargetKind, id: Uuid });
+export const ReportGroupParams = type({ '+': 'reject', audience: ReportAudience, kind: ReportTargetKind, id: Id });
 
 /** The tab one group is read under: open when absent. */
 export const ReportGroupQuery = type({ '+': 'reject', 'tab?': ReportTab });
 
 export const ReportEntry = type({
-  id: Uuid,
+  id: Id,
   number: 'number.integer',
   category: 'string',
   details: 'string | null',
@@ -40,8 +39,8 @@ export const ReportEntry = type({
 
 const ContentSubject = type({
   kind: "'post' | 'comment'",
-  id: Uuid,
-  postId: Uuid,
+  id: Id,
+  postId: Id,
   /** Plain text, cut short; null when withheld. */
   quote: 'string | null',
   withheld: "'admins' | 'sensitive' | 'removed' | 'deleted' | null",
@@ -51,15 +50,15 @@ const ContentSubject = type({
   community: CommunityRef,
 });
 
-export const ReportSubject = ContentSubject.or({ kind: "'actor'", id: Uuid, person: PersonRef }).or({
+export const ReportSubject = ContentSubject.or({ kind: "'actor'", id: Id, person: PersonRef }).or({
   /** The reported row is gone. */
   kind: "'gone'",
-  id: Uuid,
+  id: Id,
 });
 
 export const ReportGroup = type({
   audience: ReportAudience,
-  target: { kind: ReportTargetKind, id: Uuid },
+  target: { kind: ReportTargetKind, id: Id },
   /** The community the group is filed under; null for the admins' own reports. */
   community: CommunityRef.or('null'),
   subject: ReportSubject,

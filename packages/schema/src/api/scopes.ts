@@ -33,6 +33,15 @@ export const apiScopes = [
 export const ApiScope = type.enumerated(...apiScopes);
 export type ApiScope = typeof ApiScope.infer;
 
+/**
+ * The scopes a token may be given: exactly those some operation requires (a test in web's api/
+ * holds the two lists together). A scope joins when its first operation does, so no token gains
+ * power it was not granted for.
+ */
+export const offeredScopes = ['read', ...modScopes, ...adminScopes] as const satisfies readonly ApiScope[];
+export type OfferedScope = (typeof offeredScopes)[number];
+export const isOfferedScope = (scope: string): scope is OfferedScope => (offeredScopes as readonly string[]).includes(scope);
+
 export const isAdminScope = (scope: ApiScope) => (adminScopes as readonly string[]).includes(scope);
 /** A scope that shortens the longest expiry to 90 days. */
 export const isStaffScope = (scope: ApiScope) => isAdminScope(scope) || (modScopes as readonly string[]).includes(scope);

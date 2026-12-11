@@ -1,7 +1,6 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
 import { PersonRef } from './refs.ts';
-import { Page, Timestamp } from './wire.ts';
+import { Id, Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/media: the scanner's state, the quarantine review and the blocklist of image
 // hashes. Facts about images only, never an image or a link to one.
@@ -22,11 +21,11 @@ export const MediaOverview = type({
     evidence: 'number.integer >= 0',
   },
   /** The latest failed scans. */
-  failed: type({ mediaId: Uuid, uploader: PersonRef.or('null'), at: Timestamp, reason: 'string' }).array(),
+  failed: type({ mediaId: Id, uploader: PersonRef.or('null'), at: Timestamp, reason: 'string' }).array(),
   /** Decided incidents and held ones. */
   evidence: type({
-    id: Uuid,
-    mediaId: Uuid,
+    id: Id,
+    mediaId: Id,
     manifestSha256: 'string',
     status: "'open' | 'confirmed' | 'released'",
     decidedAt: Timestamp.or('null'),
@@ -43,8 +42,8 @@ export const MediaOverview = type({
 });
 
 export const QuarantinedImage = type({
-  mediaId: Uuid,
-  evidenceId: Uuid,
+  mediaId: Id,
+  evidenceId: Id,
   sha256: 'string | null',
   mimeType: 'string | null',
   byteSize: 'number.integer >= 0 | null',
@@ -56,7 +55,7 @@ export const QuarantinedImage = type({
   uploadedAt: Timestamp,
   quarantinedAt: Timestamp,
   /** Posts that still show the image. */
-  livePosts: type({ id: Uuid, title: 'string' }).array(),
+  livePosts: type({ id: Id, title: 'string' }).array(),
   holdAuthority: HoldAuthority.or('null'),
   holdReference: 'string | null',
   holdUntil: Timestamp.or('null'),
@@ -69,7 +68,7 @@ export const QuarantinedImage = type({
 /** A page of the quarantined images waiting for a decision, newest first. */
 export const QuarantineList = Page(QuarantinedImage);
 
-export const MediaParams = type({ '+': 'reject', mediaId: Uuid });
+export const MediaParams = type({ '+': 'reject', mediaId: Id });
 
 export const ConfirmBody = type({ '+': 'reject', 'removePosts?': 'boolean', 'note?': 'string <= 500' });
 export const ConfirmResult = type({ removedPosts: 'number.integer >= 0', refusedPosts: 'number.integer >= 0' });
@@ -82,7 +81,7 @@ export const HoldBody = type({ '+': 'reject', authority: HoldAuthority, referenc
 export const blockCategories = ['csam', 'intimate_image', 'violent', 'spam', 'other'] as const;
 
 export const BlockedHash = type({
-  id: Uuid,
+  id: Id,
   sha256: 'string',
   category: type.enumerated(...blockCategories),
   reason: 'string | null',
@@ -101,4 +100,4 @@ export const BlocklistAddBody = type({
 
 export const BlocklistAdded = type({ entry: BlockedHash, quarantined: 'number.integer >= 0' });
 
-export const BlocklistParams = type({ '+': 'reject', id: Uuid });
+export const BlocklistParams = type({ '+': 'reject', id: Id });

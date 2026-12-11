@@ -1,7 +1,6 @@
 import { readCommunityPage } from '@feddit-core/core/communities/page';
 import { CommunityModerator } from '@feddit-core/schema/api/communities';
-import { listQuery, nsfwQuery, Page } from '@feddit-core/schema/api/wire';
-import { Uuid } from '@feddit-core/schema/ids';
+import { Id, listQuery, nsfwQuery, Page } from '@feddit-core/schema/api/wire';
 import { type } from 'arktype';
 import { decodeCursor, pageLimit, pageOf } from '../list.ts';
 import { defineOperation } from '../operation.ts';
@@ -18,7 +17,7 @@ export const operation = defineOperation({
   scope: 'read',
   summary:
     "A community's moderators as its page lists them, owners first. A flagged community only with nsfw=true and the account's 16+ declaration.",
-  params: type({ '+': 'reject', id: Uuid }),
+  params: type({ '+': 'reject', id: Id }),
   query: type({ '+': 'reject', ...listQuery, ...nsfwQuery }),
   response: Page(CommunityModerator),
   handle: async ({ params, query, caller }) => {

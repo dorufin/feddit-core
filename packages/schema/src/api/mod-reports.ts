@@ -1,8 +1,7 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
 import { noteMax } from './mod.ts';
 import { CommunityRef, PersonRef } from './refs.ts';
-import { listQuery, Page, Timestamp } from './wire.ts';
+import { Id, listQuery, Page, Timestamp } from './wire.ts';
 
 // The report queue as a moderator sees it (/api/v1/mod/reports). A group is every open report
 // on one post, comment or person for one audience; a moderator acts on the moderators' groups.
@@ -20,10 +19,10 @@ export const ReportsQuery = type({
   /** Oldest first when absent (newest on Resolved and Dismissed). */
   'sort?': ReportSort,
   /** Only this community's groups; one the caller does not moderate holds none. */
-  'communityId?': Uuid,
+  'communityId?': Id,
 });
 
-export const ReportParams = type({ '+': 'reject', kind: ReportTargetKind, id: Uuid });
+export const ReportParams = type({ '+': 'reject', kind: ReportTargetKind, id: Id });
 export const ReportQuery = type({
   '+': 'reject',
   'tab?': ReportTab,
@@ -32,7 +31,7 @@ export const ReportQuery = type({
 });
 
 const Report = type({
-  id: Uuid,
+  id: Id,
   /** The case number. */
   number: 'number.integer',
   /** A report category key, such as `spam` or `hate`. */
@@ -46,9 +45,9 @@ const Report = type({
 
 const Subject = type({
   kind: "'post' | 'comment'",
-  id: Uuid,
+  id: Id,
   /** The post it is on (the post itself for a post). */
-  postId: Uuid,
+  postId: Id,
   /** Plain text, at most 120 characters; null when withheld. */
   quote: 'string | null',
   withheld: "'admins' | 'sensitive' | 'removed' | 'deleted' | null",
@@ -57,11 +56,11 @@ const Subject = type({
   author: PersonRef,
   community: CommunityRef,
 })
-  .or({ kind: "'actor'", id: Uuid, person: PersonRef })
-  .or({ kind: "'gone'", id: Uuid });
+  .or({ kind: "'actor'", id: Id, person: PersonRef })
+  .or({ kind: "'gone'", id: Id });
 
 export const ReportGroup = type({
-  target: { kind: ReportTargetKind, id: Uuid },
+  target: { kind: ReportTargetKind, id: Id },
   audience: "'moderators' | 'admins'",
   subject: Subject,
   categories: 'string[]',
@@ -77,7 +76,7 @@ export const ReportGroup = type({
     at: Timestamp.or('null'),
     resolution: 'string | null',
     note: 'string | null',
-    modlogId: Uuid.or('null'),
+    modlogId: Id.or('null'),
   }).or('null'),
 });
 export const ReportPage = Page(ReportGroup);

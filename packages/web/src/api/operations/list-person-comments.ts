@@ -1,8 +1,7 @@
 import { readActivity } from '@feddit-core/core/profiles/read';
 import { PersonComment } from '@feddit-core/schema/api/comments';
 import { ActivityQuery } from '@feddit-core/schema/api/people';
-import { Page } from '@feddit-core/schema/api/wire';
-import { Uuid } from '@feddit-core/schema/ids';
+import { Id, Page } from '@feddit-core/schema/api/wire';
 import { type } from 'arktype';
 import { pageLimit } from '../list.ts';
 import { defineOperation } from '../operation.ts';
@@ -15,7 +14,7 @@ export const operation = defineOperation({
   scope: 'read',
   summary:
     "A person's comments as their profile lists them, each with its post and community. Comments under a flagged post only with nsfw=true and the account's 16+ declaration.",
-  params: type({ '+': 'reject', id: Uuid }),
+  params: type({ '+': 'reject', id: Id }),
   query: ActivityQuery,
   response: Page(PersonComment),
   handle: async ({ params, query, caller }) => {

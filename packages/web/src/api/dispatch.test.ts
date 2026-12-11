@@ -75,6 +75,8 @@ function call(path: string, init: RequestInit = {}): Promise<Response> {
   if (typeof handler !== 'function') throw new Error('the API route has no ANY handler');
   return (handler as Handler)({ request: new Request(`https://feddit.test${path}`, init) });
 }
+/** An account's answer lists its request and write budgets. */
+const accountPolicy = '"account";q=300;w=300, "write";q=120;w=300';
 const bearer = (token = good) => ({ headers: { authorization: `Bearer ${token}` } });
 const code = async (response: Response) => [response.status, ((await response.json()) as { code?: string }).code];
 
@@ -115,7 +117,7 @@ test('the token operation: a valid token, a missing one, a bad one, and a cookie
     expiresAt: '2027-03-01T00:00:00.000Z',
     owner: { id: '019a0000-0000-7000-8000-0000000000a2', handle: 'mira@feddit.test', siteRole: 'user' },
   });
-  expect(ok.headers.get('ratelimit-policy')).toBe('"account";q=300;w=300');
+  expect(ok.headers.get('ratelimit-policy')).toBe(accountPolicy);
 
   const missing = await call('/api/v1/token', { headers: { cookie: 'better-auth.session_token=abc' } });
   expect(await code(missing)).toEqual([401, 'auth.required']);
@@ -222,6 +224,44 @@ const post = (path: string, body: string, headers: Record<string, string> = {}) 
     [echo],
   );
 
+test("a write spends its account's write budget too: refused 429 once spent, while its reads and other accounts go on", async () => {
+  tokens.lookup.mockImplementation(async (token: string) => caller(['posts:write'], idOf(1), token === good ? mira : accountOf(1)));
+  const ping = defineOperation({
+    method: 'GET',
+    path: '/ping',
+    scope: 'any',
+    summary: 'Ping.',
+    response: type({}),
+    handle: async () => ({}),
+  });
+  const send = (method: 'GET' | 'POST', token = good) =>
+    handleApi(
+      new Request(`https://feddit.test/api/v1${method === 'GET' ? '/ping' : `/echo/${id}`}`, {
+        method,
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        ...(method === 'POST' && { body: '{"name":"x"}' }),
+      }),
+      [echo, ping],
+    );
+
+  const first = await send('POST');
+  expect(first.status).toBe(200);
+  expect(first.headers.get('ratelimit-policy')).toBe(accountPolicy);
+  // The nearer of the two: 119 writes left against 299 requests.
+  expect(first.headers.get('ratelimit')).toMatch(/^"write";r=119;t=\d+$/);
+  for (let i = 1; i < budgets.write.limit; i += 1) expect((await send('POST')).status).toBe(200);
+  const refused = await send('POST');
+  expect(await code(refused)).toEqual([429, 'rate.limited']);
+  expect(refused.headers.get('ratelimit')).toMatch(/^"write";r=0;t=\d+$/);
+  expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
+
+  // A read spends only the request budget, which the refused write counted against too.
+  const read = await send('GET');
+  expect(read.status).toBe(200);
+  expect(read.headers.get('ratelimit')).toMatch(/^"account";r=178;t=\d+$/);
+  expect((await send('POST', 'pblp_other')).status).toBe(200);
+});
+
 test('a literal path segment wins over a parameter, whatever the registry order', async () => {
   const search = defineOperation({
     method: 'GET',
@@ -323,8 +363,8 @@ function expectPromisedHeaders(response: Response) {
   const { headers } = response;
   expect(headers.get('cache-control')).toBe('private, no-store');
   expect(headers.get('x-content-type-options')).toBe('nosniff');
-  expect(headers.get('ratelimit-policy')).toMatch(/^"(account|address)";q=\d+;w=\d+$/);
-  expect(headers.get('ratelimit')).toMatch(/^"(account|address)";r=\d+;t=\d+$/);
+  expect(headers.get('ratelimit-policy')).toMatch(/^("address";q=60;w=300|"account";q=300;w=300, "write";q=120;w=300)$/);
+  expect(headers.get('ratelimit')).toMatch(/^"(account|write|address)";r=\d+;t=\d+$/);
   if (response.status === 429 || response.status === 503) expect(Number(headers.get('retry-after'))).toBeGreaterThan(0);
 }
 
@@ -697,5 +737,5 @@ test("a handler's refusal leaves through the dispatcher with its status and its 
   const response = await handleApi(new Request('https://feddit.test/api/v1/limited', bearer()), [limited]);
   expect(await code(response)).toEqual([429, 'rate.limited']);
   expect(response.headers.get('retry-after')).toBe('600');
-  expect(response.headers.get('ratelimit-policy')).toBe('"account";q=300;w=300');
+  expect(response.headers.get('ratelimit-policy')).toBe(accountPolicy);
 });

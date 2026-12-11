@@ -1,11 +1,10 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
-import { Page, Timestamp } from './wire.ts';
+import { Id, Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/peers: every server this one knows of, and what it does about each.
 
 export const Peer = type({
-  id: Uuid,
+  id: Id,
   domain: 'string',
   software: 'string | null',
   /** People we hold from the peer. */

@@ -1,7 +1,6 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
 import { PersonRef } from './refs.ts';
-import { listQuery, Page, Timestamp } from './wire.ts';
+import { Id, listQuery, Page, Timestamp } from './wire.ts';
 
 // The moderation API (/api/v1/mod/...): what a moderator sends and gets back. Core decides who
 // may act; these shapes only bound the input, so nothing core would throw on gets that far.
@@ -32,10 +31,10 @@ export const BanBody = type({
 });
 
 /** What an action wrote: its modlog entry. */
-export const ModAction = type({ modlogId: Uuid });
+export const ModAction = type({ modlogId: Id });
 
-export const IdParams = type({ '+': 'reject', id: Uuid });
-export const CommunityPersonParams = type({ '+': 'reject', id: Uuid, personId: Uuid });
+export const IdParams = type({ '+': 'reject', id: Id });
+export const CommunityPersonParams = type({ '+': 'reject', id: Id, personId: Id });
 
 /** One ban in force. */
 export const CommunityBan = type({

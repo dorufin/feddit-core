@@ -7,11 +7,12 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 - One operation per file directly in `operations/` (no subfolders), exporting `operation = defineOperation({...})`. `pnpm gen` registers it; there is no list to edit.
 - A path with a literal segment wins over a parameter (`/posts/search` before `/posts/{id}`).
 - Name the file after the method and resource: `get-post.ts`, `create-comment.ts`, `list-community-posts.ts`. Files starting with `_` and `*.test.ts` are not registered, so helpers and tests may sit beside it.
-- Shapes go in `@feddit-core/schema/api/<area>.ts`, built from `wire.ts` and `refs.ts` (`Timestamp`, `Handle`, `PersonRef`, `CommunityRef`).
+- Shapes go in `@feddit-core/schema/api/<area>.ts`, built from `wire.ts` and `refs.ts` (`Id`, `Timestamp`, `Handle`, `PersonRef`, `CommunityRef`).
 
 ## Scope and caller
 
 - `scope` is required: the one scope the token must carry, `'any'` for any valid token, `'none'` for no token.
+- A token can be given only the scopes in `offeredScopes` (`@feddit-core/schema/api/scopes`): exactly those some operation requires. Core's `createToken` refuses any other, and the token form shows only these. An operation that requires a scope not yet offered fails `operations.test.ts`; ask root to add the scope to `offeredScopes` in the same change as its first operation, never before.
 - An `admin:*` operation runs only for a caller who is an admin at that moment (an admin with two-factor, on an elevated token); anyone else is refused 403 `auth.admin_required` before the operation's input checks and handler.
 - Call core with `caller.principal`. Its `siteRole` is `'admin'` on an `admin:*` operation; on every other scope the caller is a plain user, even with an elevated admin's token. `caller.grantedRole` is the token's own role, for reporting only.
 - Never re-check authority in the handler: core decides roles, bans and visibility.
@@ -21,7 +22,7 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 
 - The dispatcher (`dispatch.ts`) authenticates, spends the request budget, routes, checks the scope and the admin rule, takes one of the caller's places, and reads the whole body (5 s at most, else 408 `api.body_timeout`) before the handler gets a slot. Refusals never hold one.
 - A bearer value not seen valid in the last 10 minutes is counted against its address (60 per 5 minutes) before it is looked up, and refused 429 without a lookup once that is spent; the count is given back when the token proves valid. Such lookups run 4 at once, at most 2 for one address, else 503 `api.busy`. A token seen valid skips both, and its authority is still read on every request.
-- One account (all its tokens together), or one address without a valid token, has at most 2 requests between the start of the body read and the end of the handler. At most 16 bodies are read at once, site-wide. Handlers share 4 slots (16 more wait up to 2 s). Past any of these the answer is 503 `api.busy` with Retry-After. The request budget (300 per 5 minutes, 429 once spent) is per account too. Keep handlers short: a slot is held for exactly as long as the handler runs.
+- One account (all its tokens together), or one address without a valid token, has at most 2 requests between the start of the body read and the end of the handler. At most 16 bodies are read at once, site-wide. Handlers share 4 slots (16 more wait up to 2 s). Past any of these the answer is 503 `api.busy` with Retry-After. The request budget (300 per 5 minutes, 429 once spent) is per account too, and so is the write budget: every request with any method but `GET` also spends 120 per 5 minutes, refused 429 `rate.limited` with Retry-After. `RateLimit-Policy` lists both; `RateLimit` reports the one nearer its limit. Keep handlers short: a slot is held for exactly as long as the handler runs.
 - The numbers are named at the top of `limits.ts` and `dispatch.ts`.
 
 ## Validators
@@ -30,7 +31,7 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 - Inputs reject unknown keys: `type({ '+': 'reject', ... })`.
 - A request without a body is checked as `{}`, so an operation whose body fields are all optional needs nothing sent; one that declares no body refuses any body but `{}`.
 - Path parameters are strings; query values arrive as strings and are converted only where the schema declares a number, integer or boolean.
-- Timestamps out are `Timestamp` (`toISOString()`); ids are the existing UUIDs; people and communities are refs.
+- Timestamps out are `Timestamp` (`toISOString()`); ids, in and out (path parameters included), are `Id`, never core's `Uuid`, which exports as an `anyOf`; people and communities are refs.
 
 ## Refusals
 
@@ -46,7 +47,33 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 ## Action budgets
 
 - Before a write the website counts, call `await spendActionBudget(caller, scope)` (`budget.ts`) with the scope the form spends: `comment`, `report`, `link-preview` or `resolve`. It shares the form's per-account budget and refuses 429 with Retry-After.
-- Never spend `community-create`: core spends it. Where a web module already counts a budget through a callback it takes (`-resolve.ts` `count`, `-submit.ts` `throttle`), do not also spend it. Never add a throttle scope.
+- Never spend `community-create`: core spends it. Never add a throttle scope.
+- What the website spends before each member write (`attempt()` under `routes/`), and what the operation does:
+
+| Action                                                                 | The website spends                                                             | The operation                                                                                  |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Post: create a text post; edit one; delete, restore                    | none                                                                           | nothing                                                                                        |
+| Post: create a link post; edit its link to a new address               | `link-preview`, before the preview is fetched (`submit/-submit.ts` `throttle`) | `spendActionBudget(caller, 'link-preview')` right before `fetchLinkPreview` (Write operations) |
+| Comment: reply, edit, delete                                           | `comment`, on every intent (`post/$id/comments/-form.ts`)                      | `spendActionBudget(caller, 'comment')` before core's create, update or delete                  |
+| Vote                                                                   | none                                                                           | nothing                                                                                        |
+| Report                                                                 | `report` (`report/index.tsx`)                                                  | `spendActionBudget(caller, 'report')`                                                          |
+| Follow, unfollow a community                                           | none                                                                           | nothing                                                                                        |
+| Save, unsave                                                           | none                                                                           | nothing                                                                                        |
+| Block, unblock (`resolveBlockTarget` reads only what the server holds) | none                                                                           | nothing                                                                                        |
+| Resolve a remote address                                               | `resolve`, only when a lookup goes out (`resolve/-resolve.ts` `count`)         | `spendActionBudget(caller, 'resolve')` right before `resolveLookup` (Write operations)         |
+| Profile edit                                                           | none                                                                           | nothing                                                                                        |
+| Community edit                                                         | none                                                                           | nothing                                                                                        |
+| Notifications: mark read, undo                                         | none                                                                           | nothing                                                                                        |
+
+- The write budget (Before the handler) bounds every row, `none` included.
+
+## Write operations
+
+- A post created through the API is text or link only: no image posts until uploads have a path of their own.
+- The request body never carries the preview fields core stores as given (`thumbnailUrl`, `urlContentType`, or a `url` that is an uploaded image's): the server derives them from its own preview fetch, or leaves them empty.
+- An outbound fetch happens only after the same prechecks and budget the website applies before it, in the website's order. The web modules answer a form (a composer error, a page to go to), so an operation follows their steps rather than calling them:
+  - A link preview (`-submit.ts` `create` and `edit`): `authorize('post.create', ...)` or `'post.update'`, then for an edit the saved post (a link stays a link, and only a new address is fetched), then `spendActionBudget(caller, 'link-preview')`, then `fetchLinkPreview`. A `site.disabled` preview means the post goes ahead without one; any other refusal is passed on.
+  - Resolving an address (`-resolve.ts` `resolveForm`): a verified email, `parseLookup`, the host blocks, what the server already holds (answered without a count), an address of this server's own, the `inbox.enabled` switch, then `spendActionBudget(caller, 'resolve')`, then `resolveLookup`, then the age gate and the found host's blocks.
 
 ## Lists
 

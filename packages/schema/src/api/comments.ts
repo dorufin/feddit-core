@@ -1,18 +1,17 @@
 import { type } from 'arktype';
-import { Uuid } from '../ids.ts';
 import { AuthorRole, Body } from './posts.ts';
 import { CommunityRef, PersonRef } from './refs.ts';
-import { nsfwQuery, Page, Timestamp } from './wire.ts';
+import { Id, nsfwQuery, Page, Timestamp } from './wire.ts';
 
 // Comments as the read operations answer them (posts.ts states the rules for absent values).
 
 export const Comment = type({
-  id: Uuid,
+  id: Id,
   /** Left out where the comment is withheld (deleted or removed, and the caller is not staff of its community). */
   'apId?': 'string',
-  postId: Uuid,
+  postId: Id,
   /** Left out for a top-level comment. */
-  'parentId?': Uuid,
+  'parentId?': Id,
   /** 0 for a top-level comment (or the comment a comment's own page starts from). */
   depth: 'number.integer >= 0',
   'author?': PersonRef,
@@ -45,8 +44,8 @@ export const ThreadSort = type("'hot' | 'top' | 'new' | 'old'");
 export const ThreadQuery = type({ '+': 'reject', 'cursor?': '0 < string <= 512', 'sort?': ThreadSort, ...nsfwQuery });
 
 /** One comment's own page: the post it is under, the comment (first item), and its replies. */
-export const CommentContext = Page(Comment).merge({ post: { id: Uuid, title: 'string', community: CommunityRef } });
+export const CommentContext = Page(Comment).merge({ post: { id: Id, title: 'string', community: CommunityRef } });
 
 /** A person's comment: the comment and where it was said. */
-export const PersonComment = Comment.merge({ post: { id: Uuid, title: 'string' }, community: CommunityRef });
+export const PersonComment = Comment.merge({ post: { id: Id, title: 'string' }, community: CommunityRef });
 export type PersonComment = typeof PersonComment.infer;
