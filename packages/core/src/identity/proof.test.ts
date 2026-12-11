@@ -213,11 +213,13 @@ test('past 30 wrong codes in a day for an address, its codes read as wrong; the 
   // Mailed before the cap: it has a code, which is now refused like a wrong one.
   const capped = await ask(mira.email);
   await writer().update(throttles).set({ count: 30 }).where(eq(throttles.scope, 'proof-wrong'));
-  expect(await proveByCode({ headers: capped.jar.headers(), code: capped.code!, ip })).toEqual({
-    kind: 'refused',
-    reason: 'code.invalid',
-    cookies: [],
-  });
+  // Five tries would end a challenge; past the cap they count for nothing, so the same mail's link still works.
+  for (let i = 0; i < 5; i++)
+    expect(await proveByCode({ headers: capped.jar.headers(), code: capped.code!, ip })).toEqual({
+      kind: 'refused',
+      reason: 'code.invalid',
+      cookies: [],
+    });
   expect(await proveByLink({ token: decodeURIComponent(capped.token!), ip })).toMatchObject({ kind: 'member', userId: mira.userId });
   const linkOnly = await ask(mira.email);
   expect(linkOnly.code).toBeNull();

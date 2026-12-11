@@ -37,6 +37,8 @@ export const Route = createFileRoute('/auth/reset')({
           // goes out in the background, and a failure to send is only logged. The budget is per
           // address typed, account or not, so being refused says nothing about an account either.
           const email = body.email.trim().toLowerCase();
+          // Longer than any address: refused before it becomes a throttle key too long for the index.
+          if (email.length > 320) return respond(request, { error: 'email.invalid', back: '/auth/reset' });
           if (!(await attempt('reset-mail', { ip: clientIp(request), id: email })).allowed)
             return respond(request, { error: 'rate.limited', back: '/auth/reset' });
           await api.requestPasswordReset({ body: { email } });
