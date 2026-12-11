@@ -1,7 +1,7 @@
 import { type } from 'arktype';
 import { Uuid } from '../ids.ts';
 import { PersonRef } from './refs.ts';
-import { Timestamp } from './wire.ts';
+import { Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/media: the scanner's state, the quarantine review and the blocklist of image
 // hashes. Facts about images only, never an image or a link to one.
@@ -66,7 +66,8 @@ export const QuarantinedImage = type({
   blocksAt: Timestamp,
 });
 
-export const QuarantineList = type({ items: QuarantinedImage.array() });
+/** A page of the quarantined images waiting for a decision, newest first. */
+export const QuarantineList = Page(QuarantinedImage);
 
 export const MediaParams = type({ '+': 'reject', mediaId: Uuid });
 

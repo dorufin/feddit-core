@@ -32,4 +32,7 @@ test('one group by its target, and a smaller page, as the queue shows them to th
   expect(first.ok && [first.groups.length, first.next]).toEqual([1, '1']);
   const next = await readQueue(mod, { tab: 'open', sort: 'oldest', limit: 1, cursor: '1' });
   expect(next.ok && [next.groups.length, next.next]).toEqual([1, null]);
+  // A position past what the database takes starts again rather than reaching the query.
+  const beyond = await readQueue(mod, { tab: 'open', sort: 'oldest', limit: 1, cursor: '1'.repeat(30) });
+  expect(beyond.ok && [beyond.groups.length, beyond.next]).toEqual([1, '1']);
 });

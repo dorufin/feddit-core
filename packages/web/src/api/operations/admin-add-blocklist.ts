@@ -1,5 +1,5 @@
 import { addToBlocklist } from '@feddit-core/core/mediascan/list';
-import { mediaOverview } from '@feddit-core/core/mediascan/overview';
+import { readBlockedHash } from '@feddit-core/core/mediascan/overview';
 import { BlocklistAdded, BlocklistAddBody } from '@feddit-core/schema/api/admin-media';
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
@@ -17,8 +17,8 @@ export const operation = defineOperation({
     const added = unwrap(
       await addToBlocklist(caller.principal, { value: body.sha256, category: body.category, reason: body.reason?.trim() || null }),
     );
-    const row = unwrap(await mediaOverview(caller.principal)).hashes.find((hash) => hash.id === added.entryId);
-    if (!row) refuse('target.not_found');
-    return { entry: blockedHash(row), quarantined: added.quarantined };
+    const { hash } = unwrap(await readBlockedHash(caller.principal, added.entryId));
+    if (!hash) return refuse('target.not_found');
+    return { entry: blockedHash(hash), quarantined: added.quarantined };
   },
 });

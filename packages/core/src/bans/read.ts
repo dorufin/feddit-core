@@ -1,7 +1,7 @@
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
-import { and, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { adminReader } from '../authz/admin-read.ts';
 import { siteBanned } from '../authz/principal.ts';
 import { freshModerator } from '../authz/roles.ts';
@@ -98,24 +98,28 @@ export type SiteBanRow = {
   expiresAt: string | null;
 };
 
-/** The site bans in force, newest first; for an admin only (adminReader). */
-export async function listSiteBans(viewer: ActingPrincipal | null, q: Queryable = readDb()): Promise<Result<{ bans: SiteBanRow[] }>> {
-  const allowed = await adminReader(viewer, q);
-  if (!allowed.ok) return allowed;
-  const rows = await q
-    .select({ ...columns, ban: siteBans })
+/** Where a page of site bans left off: the last ban's created_at as Postgres prints it (microseconds kept), and its person. */
+export type SiteBanPosition = { at: string; actorId: Uuid };
+
+const inForce = or(isNull(siteBans.expiresAt), gt(siteBans.expiresAt, sql`now()`));
+
+/** Site ban rows in force with their people, newest first, under `where`. */
+async function siteBanRows(q: Queryable, where: SQL | undefined, limit?: number): Promise<(SiteBanRow & { position: SiteBanPosition })[]> {
+  const query = q
+    .select({ ...columns, ban: siteBans, at: sql<string>`${siteBans.createdAt}::text` })
     .from(siteBans)
     .innerJoin(actors, eq(actors.id, siteBans.actorId))
     .innerJoin(instances, eq(instances.id, actors.instanceId))
-    .where(or(isNull(siteBans.expiresAt), gt(siteBans.expiresAt, sql`now()`)))
+    .where(and(inForce, where))
     .orderBy(desc(siteBans.createdAt), desc(siteBans.actorId));
+  const rows = await (limit === undefined ? query : query.limit(limit));
   const bannerIds = [...new Set(rows.flatMap((row) => (row.ban.bannedBy ? [row.ban.bannedBy] : [])))];
   const banners =
     bannerIds.length === 0
       ? []
       : await q.select(columns).from(actors).innerJoin(instances, eq(instances.id, actors.instanceId)).where(inArray(actors.id, bannerIds));
   const byId = new Map(banners.map((row) => [row.id, refOf(row)]));
-  const bans = rows.map((row) => ({
+  return rows.map((row) => ({
     person: refOf(row),
     home: row.domain,
     reason: row.ban.reason,
@@ -124,8 +128,47 @@ export async function listSiteBans(viewer: ActingPrincipal | null, q: Queryable 
     removeContent: row.ban.removeContent,
     createdAt: row.ban.createdAt.toISOString(),
     expiresAt: row.ban.expiresAt?.toISOString() ?? null,
+    position: { at: row.at, actorId: row.ban.actorId },
   }));
-  return { ok: true, bans };
+}
+
+/** The site bans in force, newest first; for an admin only (adminReader). */
+export async function listSiteBans(viewer: ActingPrincipal | null, q: Queryable = readDb()): Promise<Result<{ bans: SiteBanRow[] }>> {
+  const allowed = await adminReader(viewer, q);
+  if (!allowed.ok) return allowed;
+  const bans = await siteBanRows(q, undefined);
+  return { ok: true, bans: bans.map(({ position: _position, ...ban }) => ban) };
+}
+
+/**
+ * A page of the site bans in force, newest first, after `after` (a position from an earlier
+ * page, checked by the caller as a real instant); `limit + 1` rows are read so the caller knows
+ * whether more follow. For an admin only (adminReader).
+ */
+export async function pageSiteBans(
+  viewer: ActingPrincipal | null,
+  page: { after?: SiteBanPosition | null; limit: number },
+  q: Queryable = readDb(),
+): Promise<Result<{ bans: (SiteBanRow & { position: SiteBanPosition })[] }>> {
+  const allowed = await adminReader(viewer, q);
+  if (!allowed.ok) return allowed;
+  const { after } = page;
+  const where = after ? sql`(${siteBans.createdAt}, ${siteBans.actorId}) < (${after.at}::timestamptz, ${after.actorId}::uuid)` : undefined;
+  return { ok: true, bans: await siteBanRows(q, where, page.limit + 1) };
+}
+
+/** The site ban in force on one person, null when there is none; for an admin only (adminReader). */
+export async function readSiteBan(
+  viewer: ActingPrincipal | null,
+  actorId: Uuid,
+  q: Queryable = readDb(),
+): Promise<Result<{ ban: SiteBanRow | null }>> {
+  const allowed = await adminReader(viewer, q);
+  if (!allowed.ok) return allowed;
+  const [found] = await siteBanRows(q, eq(siteBans.actorId, actorId), 1);
+  if (!found) return { ok: true, ban: null };
+  const { position: _position, ...ban } = found;
+  return { ok: true, ban };
 }
 
 export type SiteBanCandidate = { person: ActorRef; counts: { posts: number; comments: number }; banned: boolean };

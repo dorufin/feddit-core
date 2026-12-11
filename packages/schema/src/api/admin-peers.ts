@@ -1,6 +1,6 @@
 import { type } from 'arktype';
 import { Uuid } from '../ids.ts';
-import { Timestamp } from './wire.ts';
+import { Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/peers: every server this one knows of, and what it does about each.
 
@@ -22,7 +22,8 @@ export const Peer = type({
   trusted: 'boolean',
 });
 
-export const PeerList = type({ items: Peer.array() });
+/** A page of the peers, by domain. */
+export const PeerList = Page(Peer);
 
 export const peerActions = ['approve', 'quarantine', 'purge', 'pause', 'resume', 'block', 'unblock'] as const;
 

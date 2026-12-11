@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
 import { truncateAll } from '../testing/db.ts';
 import { admin, seedAdmin } from '../testing/seed-az.ts';
-import { seedActor, seedInstance } from '../testing/seed.ts';
-import { listPeers } from './read.ts';
+import { localUser, seedActor, seedInstance } from '../testing/seed.ts';
+import { listPeers, pagePeers, readPeer } from './read.ts';
 import { updatePeerAs } from './service.ts';
 
 beforeEach(truncateAll);
@@ -29,4 +29,25 @@ test('every known peer is listed with its people and controls; a new peer has it
     ['lemmy.test', 2, 'quarantined', true, false, 'Spam wave', false],
     ['piefed.test', 0, 'approved', false, false, null, false],
   ]);
+});
+
+test('the peers page by domain, and one peer reads by its id', async () => {
+  const local = await seedInstance('feddit.test');
+  const avery = await seedAdmin(local, 'Avery');
+  const mbin = await seedInstance('mbin.test', false);
+  for (const domain of ['lemmy.test', 'piefed.test']) await seedInstance(domain, false);
+  const domains = async (after: string | null) => {
+    const page = await pagePeers(admin(avery.id), { after, limit: 2 });
+    if (!page.ok) throw new Error(page.reason);
+    return page.peers.map((row) => row.domain);
+  };
+  expect(await domains(null)).toEqual(['lemmy.test', 'mbin.test', 'piefed.test']);
+  expect(await domains('mbin.test')).toEqual(['piefed.test']);
+  expect(await readPeer(admin(avery.id), mbin.id)).toMatchObject({
+    ok: true,
+    peer: { domain: 'mbin.test', media: 'approved' },
+    trusted: [],
+  });
+  expect(await readPeer(admin(avery.id), local.id)).toMatchObject({ ok: true, peer: null });
+  expect(await readPeer(localUser(avery.id), mbin.id)).toEqual({ ok: false, reason: 'auth.admin_required' });
 });

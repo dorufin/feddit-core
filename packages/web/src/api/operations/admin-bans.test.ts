@@ -8,8 +8,8 @@ import { operation as deleteBan } from './admin-delete-ban.ts';
 import { operation as getCandidate } from './admin-get-ban-candidate.ts';
 import { operation as listBans } from './admin-list-bans.ts';
 
-const core = vi.hoisted(() => ({ list: vi.fn(), candidate: vi.fn(), ban: vi.fn(), unban: vi.fn() }));
-vi.mock('@feddit-core/core/bans/read', () => ({ listSiteBans: core.list, siteBanCandidate: core.candidate }));
+const core = vi.hoisted(() => ({ page: vi.fn(), read: vi.fn(), candidate: vi.fn(), ban: vi.fn(), unban: vi.fn() }));
+vi.mock('@feddit-core/core/bans/read', () => ({ pageSiteBans: core.page, readSiteBan: core.read, siteBanCandidate: core.candidate }));
 vi.mock('@feddit-core/core/bans/service', () => ({ siteBanAs: core.ban, siteUnbanAs: core.unban }));
 vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: localHandlesStub }));
 
@@ -43,7 +43,16 @@ const ban: SiteBanRow = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  core.list.mockImplementation(refusedUnlessAdmin({ bans: [ban] }));
+  const position = { at: '2026-12-01 10:00:00.123456+00', actorId: wasp.id };
+  core.page.mockImplementation(
+    refusedUnlessAdmin({
+      bans: [
+        { ...ban, position },
+        { ...ban, person: avery, position },
+      ],
+    }),
+  );
+  core.read.mockImplementation(refusedUnlessAdmin({ ban }));
   core.candidate.mockImplementation(refusedUnlessAdmin({ candidate: { person: wasp, counts: { posts: 2, comments: 5 }, banned: true } }));
   core.ban.mockImplementation(refusedUnlessAdmin({ modlogId: '019a0000-0000-7000-8000-0000000000f1' }));
   core.unban.mockImplementation(refusedUnlessAdmin({ modlogId: '019a0000-0000-7000-8000-0000000000f2' }));
@@ -53,8 +62,9 @@ test('the list and the candidate need admin:read, ban and unban admin:bans', asy
   await expectScopes([listBans, getCandidate], [createBan, deleteBan], 'admin:bans');
 });
 
-test('bans list with people as refs', async () => {
-  expect(await callOperation(listBans, { caller: adminCaller() })).toMatchObject({
+test('bans list a page at a time with people as refs; a cursor whose time is no real instant is a 422', async () => {
+  const first = await callOperation(listBans, { caller: adminCaller(), query: { limit: '1' } });
+  expect(first).toMatchObject({
     status: 200,
     body: {
       items: [
@@ -67,6 +77,14 @@ test('bans list with people as refs', async () => {
       ],
     },
   });
+  expect(core.page).toHaveBeenLastCalledWith(expect.anything(), { after: null, limit: 1 });
+  await callOperation(listBans, { caller: adminCaller(), query: { cursor: (first.body as { nextCursor: string }).nextCursor } });
+  expect(core.page).toHaveBeenLastCalledWith(expect.anything(), {
+    after: { at: '2026-12-01 10:00:00.123456+00', actorId: wasp.id },
+    limit: 25,
+  });
+  const unreal = Buffer.from(JSON.stringify({ at: '2026-12-01 24:00:00+00', id: wasp.id })).toString('base64url');
+  expect(await callOperation(listBans, { caller: adminCaller(), query: { cursor: unreal } })).toMatchObject(refusal('form.invalid', 422));
 });
 
 test('a caller who is not an admin now is refused before the operation runs', async () => {
@@ -95,25 +113,37 @@ test('a ban needs a reason and a future expiry, and answers 201 with the ban', a
     removeContent: false,
   });
   core.ban.mockClear();
-  const past = '2020-01-01T00:00:00.000Z';
-  const noDate = '2030-13-41T00:00:00.000Z';
-  for (const body of [
-    { person: wasp.id },
-    { person: wasp.id, reason: '  ' },
-    { person: wasp.id, reason: 'Spam', expiresAt: past },
-    { person: wasp.id, reason: 'Spam', expiresAt: noDate },
+  expect(core.read).toHaveBeenCalledWith(expect.anything(), wasp.id);
+  core.ban.mockClear();
+  // The moderator ban's guard: a real instant at least a minute ahead, so core is never handed one it cannot store as sent.
+  for (const expiresAt of [
+    '2020-01-01T00:00:00.000Z',
+    '2030-13-41T00:00:00.000Z',
+    '2030-01-01T24:00:00.000Z',
+    '2030-02-30T10:00:00.000Z',
   ]) {
+    const body = { person: wasp.id, reason: 'Spam', expiresAt };
+    expect(await callOperation(createBan, { caller: adminCaller(), body })).toMatchObject({
+      status: 422,
+      body: { errors: [{ path: 'body.expiresAt' }] },
+    });
+  }
+  for (const body of [{ person: wasp.id }, { person: wasp.id, reason: '  ' }]) {
     expect(await callOperation(createBan, { caller: adminCaller(), body })).toMatchObject(refusal('form.invalid', 422));
   }
   expect(core.ban).not.toHaveBeenCalled();
 });
 
-test('an unban answers 204 and passes the optional reason', async () => {
+test('an unban answers 204 and takes its optional reason from the body, never the address', async () => {
   const lifted = await callOperation(deleteBan, {
     caller: adminCaller(),
     params: { person: wasp.id },
-    query: { reason: 'Appeal', public: 'true' },
+    body: { reason: 'Appeal', public: true },
   });
   expect(lifted.status).toBe(204);
-  expect(core.unban).toHaveBeenCalledWith(expect.anything(), wasp.id, { reason: 'Appeal', public: true });
+  expect(core.unban).toHaveBeenLastCalledWith(expect.anything(), wasp.id, { reason: 'Appeal', public: true });
+  expect((await callOperation(deleteBan, { caller: adminCaller(), params: { person: wasp.id } })).status).toBe(204);
+  expect(core.unban).toHaveBeenLastCalledWith(expect.anything(), wasp.id, { reason: null, public: false });
+  const queried = await callOperation(deleteBan, { caller: adminCaller(), params: { person: wasp.id }, query: { reason: 'Appeal' } });
+  expect(queried.status).toBe(422);
 });

@@ -8,7 +8,7 @@ export const operation = defineOperation({
   method: 'DELETE',
   path: '/mod/communities/{id}/moderators/{personId}',
   scope: 'mod:write',
-  summary: "Remove a moderator or another owner from a community this server hosts (the community's owners; not yourself).",
+  summary: "Remove a moderator from a community this server hosts (the community's owners). An owner is never removed here.",
   params: CommunityPersonParams,
   body: ModNote,
   response: ModAction,

@@ -12,6 +12,8 @@ vi.mock('../../server/markdown.ts', async () => (await import('./_read-testing.t
 const { operation } = await import('./get-post.ts');
 const { operation: threadOperation } = await import('./list-post-comments.ts');
 const { operation: commentOperation } = await import('./get-post-comment.ts');
+const { operation: modOperation } = await import('./mod-get-post.ts');
+const { operation: modThreadOperation } = await import('./mod-list-post-comments.ts');
 const { commentId, commentView, mira, postId, postView } = await import('./_read-testing.ts');
 
 const page = (over: Record<string, unknown> = {}) => ({
@@ -22,8 +24,9 @@ const page = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-test('each needs the read scope', () => {
+test('the member reads need the read scope, the moderator reads mod:read', () => {
   expect([operation, threadOperation, commentOperation].map(({ scope }) => scope)).toEqual(['read', 'read', 'read']);
+  expect([modOperation, modThreadOperation].map(({ scope }) => scope)).toEqual(['mod:read', 'mod:read']);
 });
 
 test('a post with its body, handles in full and the picture through the proxy, as the account sees it', async () => {
@@ -38,7 +41,10 @@ test('a post with its body, handles in full and the picture through the proxy, a
     body: { markdown: 'Steep it **short**.', html: '<p>Steep it **short**.</p>' },
     myVote: 1,
   });
-  expect(core.readPost).toHaveBeenCalledWith(postId, { actorId: mira.id, siteRole: 'user' }, undefined, { always: false, once: [] });
+  expect(core.readPost).toHaveBeenCalledWith(postId, { actorId: mira.id, siteRole: 'user', asMember: true }, undefined, {
+    always: false,
+    once: [],
+  });
 });
 
 test("a deleted post names no author to someone who is neither its author nor the community's staff", async () => {
@@ -99,7 +105,11 @@ test("a thread page: comments with their text, a removed one without its author 
   });
   expect(items[1]).toMatchObject({ removed: true });
   expect(items[1]).not.toHaveProperty('author');
-  expect(core.readThread).toHaveBeenCalledWith(postId, { actorId: mira.id, siteRole: 'user' }, { sort: 'new', after: null });
+  expect(core.readThread).toHaveBeenCalledWith(
+    postId,
+    { actorId: mira.id, siteRole: 'user', asMember: true },
+    { sort: 'new', after: null },
+  );
 
   await callOperation(threadOperation, { caller: tokenCaller(['read']), params: { id: postId }, query: { cursor: nextCursor } });
   expect(core.readThread).toHaveBeenLastCalledWith(postId, expect.anything(), { sort: 'hot', after: 'core-next' });
@@ -123,4 +133,25 @@ test("a comment's page names its post and starts from the comment", async () => 
     items: [{ id: commentId }],
   });
   expect(core.readThread).toHaveBeenLastCalledWith(postId, expect.anything(), { sort: 'hot', after: null, rootId: commentId });
+});
+
+test("read always asks core for a member's view; mod:read asks for the moderator's and answers what core decides", async () => {
+  const moderator = { actorId: mira.id, siteRole: 'user', asMember: false };
+  const removed = postView({ removed: true });
+  core.readPost.mockResolvedValue(page({ view: removed, moderator: true }));
+  const shown = await callOperation(modOperation, { caller: tokenCaller(['mod:read']), params: { id: postId } });
+  expect(shown.status).toBe(200);
+  expect(shown.body).toMatchObject({ removed: true, title: 'Green tea', author: { handle: 'oak@lemmy.example' } });
+  expect(core.readPost).toHaveBeenLastCalledWith(postId, moderator, undefined, expect.anything());
+
+  core.readThread.mockResolvedValue(
+    thread([{ view: commentView({ removed: true, permalink: undefined }), body: null, removal: { reason: null } }]),
+  );
+  const listed = await callOperation(modThreadOperation, { caller: tokenCaller(['mod:read']), params: { id: postId } });
+  expect((listed.body as { items: unknown[] }).items).toEqual([expect.objectContaining({ removed: true, author: expect.anything() })]);
+  expect(core.readThread).toHaveBeenLastCalledWith(postId, moderator, expect.anything());
+
+  // Where core answers the member view (the caller moderates elsewhere), so does mod:read: no thread under a removed post.
+  core.readPost.mockResolvedValue(page({ view: removed, moderator: false }));
+  expect((await callOperation(modThreadOperation, { caller: tokenCaller(['mod:read']), params: { id: postId } })).status).toBe(404);
 });

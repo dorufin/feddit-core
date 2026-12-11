@@ -1,6 +1,6 @@
 import { type } from 'arktype';
 import { Uuid } from '../ids.ts';
-import { Handle, Timestamp } from './wire.ts';
+import { Handle, Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/registration and /api/v1/admin/invites. Only a code's hash is stored, so an
 // invite's code is in the answer that creates it and never again.
@@ -27,7 +27,8 @@ export const Invite = type({
   usedBy: type({ handle: Handle, usedAt: Timestamp, emailVerified: 'boolean', deleted: 'boolean' }).array(),
 });
 
-export const InviteList = type({ items: Invite.array() });
+/** A page of the invites, newest first. */
+export const InviteList = Page(Invite);
 
 export const InviteCreateBody = type({
   '+': 'reject',

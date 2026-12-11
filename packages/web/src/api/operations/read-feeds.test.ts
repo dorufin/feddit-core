@@ -33,7 +33,7 @@ test("home is the account's followed communities, read with the sort, window and
   expect((body as { items: object[] }).items[0]).not.toHaveProperty('editedAt');
   expect(core.readFeedSnapshot).toHaveBeenCalledWith(
     { feed: 'subscribed', sort: 'top', period: 'week', cursor: undefined, limit: 10, nsfw: { always: false, once: [] } },
-    { actorId: mira.id, siteRole: 'user' },
+    { actorId: mira.id, siteRole: 'user', asMember: true },
   );
 });
 

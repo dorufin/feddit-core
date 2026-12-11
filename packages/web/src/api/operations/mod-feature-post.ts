@@ -8,7 +8,7 @@ export const operation = defineOperation({
   method: 'POST',
   path: '/mod/posts/{id}/feature',
   scope: 'mod:write',
-  summary: 'Feature (pin) a post at the top of its community (moderators of the community).',
+  summary: 'Feature (pin) a post at the top of its community (moderators of a community this server hosts).',
   params: IdParams,
   body: ModNote,
   response: ModAction,

@@ -58,6 +58,12 @@ test('the list: bans in force with full handles, and a cursor from the last one 
   core.readCommunityBans.mockResolvedValue({ ok: false, reason: 'mod.moderator_required' });
   expect((await callOperation(list, { caller: moderator, params: { id } })).status).toBe(403);
   expect((await callOperation(list, { caller: moderator, params: { id }, query: { cursor: 'bad' } })).status).toBe(422);
+  // A cursor whose time is no real instant is refused before core is asked.
+  const calls = core.readCommunityBans.mock.calls.length;
+  const unreal = Buffer.from(JSON.stringify({ at: '2026-02-30 00:00:00+00', id: personId })).toString('base64url');
+  const refused = await callOperation(list, { caller: moderator, params: { id }, query: { cursor: unreal } });
+  expect([refused.status, refused.body]).toMatchObject([422, { errors: [{ path: 'query.cursor' }] }]);
+  expect(core.readCommunityBans.mock.calls.length).toBe(calls);
 });
 
 test('a ban passes core an input it accepts; a lifted ban may say why', async () => {

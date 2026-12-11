@@ -56,5 +56,7 @@ test("someone who moderates nothing is refused with core's reason; a bad cursor 
   core.readModeratorModlog.mockResolvedValue({ ok: false, reason: 'mod.moderator_required' });
   expect((await callOperation(operation, { caller })).status).toBe(403);
   expect((await callOperation(operation, { caller, query: { cursor: 'eyJ4IjoxfQ' } })).status).toBe(422);
+  const unreal = Buffer.from(JSON.stringify({ at: '2026-12-01 99:00:00+00', id })).toString('base64url');
+  expect((await callOperation(operation, { caller, query: { cursor: unreal } })).status).toBe(422);
   expect((await callOperation(operation, { caller, query: { group: 'site' } })).status).toBe(422);
 });

@@ -1,4 +1,4 @@
-import { listPeers } from '@feddit-core/core/peers/read';
+import { readPeer } from '@feddit-core/core/peers/read';
 import { updatePeerAs } from '@feddit-core/core/peers/service';
 import { Peer, PeerActionBody, PeerActionParams } from '@feddit-core/schema/api/admin-peers';
 import { changes, hostFrom } from '../../routes/admin/peers/-act.ts';
@@ -19,9 +19,8 @@ export const operation = defineOperation({
     const { instanceId } = unwrap(
       await updatePeerAs(caller.principal, hostFrom(params.domain), { ...changes[params.action], ...(reason ? { reason } : {}) }),
     );
-    const { peers, trusted } = unwrap(await listPeers(caller.principal));
-    const row = peers.find((candidate) => candidate.instanceId === instanceId);
-    if (!row) refuse('target.not_found');
+    const { peer: row, trusted } = unwrap(await readPeer(caller.principal, instanceId));
+    if (!row) return refuse('target.not_found');
     return peer(row, trusted);
   },
 });

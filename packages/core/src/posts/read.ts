@@ -29,8 +29,12 @@ import { postPermalink } from './permalink.ts';
 // A post in a deleted or removed community is not shown at all: postViews leaves it out and
 // readPost answers null, for every viewer.
 
-/** Who is looking: a signed-in person (their id and site role), or null when signed out. */
-export type Viewer = { actorId: Uuid; siteRole: 'user' | 'admin' } | null;
+/**
+ * Who is looking: a signed-in person (their id and site role), or null when signed out.
+ * `asMember` reads as a member who moderates nothing: no moderator view of removed content
+ * (title, body, author, removal reasons), wherever the account moderates or whatever its role.
+ */
+export type Viewer = { actorId: Uuid; siteRole: 'user' | 'admin'; asMember?: boolean } | null;
 
 export type PostRow = typeof posts.$inferSelect;
 
@@ -130,7 +134,7 @@ async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Pro
           .where(and(eq(votes.voterId, viewer.actorId), inArray(votes.postId, postIds)))
       : [],
     viewer ? q.select({ actorId: ageDeclarations.actorId }).from(ageDeclarations).where(eq(ageDeclarations.actorId, viewer.actorId)) : [],
-    viewer && !empty && viewer.siteRole !== 'admin'
+    viewer && !empty && viewer.siteRole !== 'admin' && !viewer.asMember
       ? q
           .select({ communityId: communityModerators.communityId })
           .from(communityModerators)
@@ -162,7 +166,11 @@ async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Pro
     ),
     admins: new Set(admins.map(({ id }) => id)),
     moderators: new Set(moderators.map(({ communityId, moderatorId }) => pair(communityId, moderatorId))),
-    moderated: viewer?.siteRole === 'admin' ? new Set(communityIds) : new Set(viewerRoles.map(({ communityId }) => communityId)),
+    moderated: viewer?.asMember
+      ? new Set()
+      : viewer?.siteRole === 'admin'
+        ? new Set(communityIds)
+        : new Set(viewerRoles.map(({ communityId }) => communityId)),
     mine: new Map(mine.flatMap(({ postId, value }) => (postId ? [[postId, value === 1 ? 1 : -1] as const] : []))),
     saved,
     watching,

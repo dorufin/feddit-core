@@ -2,15 +2,10 @@ import { decodeCursor as decodeModlogCursor, encodeCursor as encodeModlogCursor 
 import { actionGroups } from '@feddit-core/core/modlog/groups';
 import { readModeratorModlog } from '@feddit-core/core/modlog/moderator';
 import { ModModlogPage, ModModlogQuery } from '@feddit-core/schema/api/mod-log';
-import { Uuid } from '@feddit-core/schema/ids';
-import { type } from 'arktype';
-import { decodeCursor, encodeCursor, pageLimit } from '../list.ts';
+import { encodeCursor, pageLimit } from '../list.ts';
 import { defineOperation } from '../operation.ts';
 import { unwrap } from '../problem.ts';
-import { refMaker } from './_mod.ts';
-
-/** core's modlog position: the last entry's created_at as Postgres prints it, and its id. */
-const Position = type({ at: /^[0-9T:. +-]{10,40}$/, id: Uuid });
+import { positionOf, refMaker } from './_mod.ts';
 
 export const operation = defineOperation({
   method: 'GET',
@@ -20,7 +15,7 @@ export const operation = defineOperation({
   query: ModModlogQuery,
   response: ModModlogPage,
   handle: async ({ caller, query }) => {
-    const after = decodeCursor(Position, query.cursor);
+    const after = positionOf(query.cursor);
     const page = unwrap(
       await readModeratorModlog(caller.principal, {
         limit: pageLimit(query),

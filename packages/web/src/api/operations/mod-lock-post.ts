@@ -8,7 +8,7 @@ export const operation = defineOperation({
   method: 'POST',
   path: '/mod/posts/{id}/lock',
   scope: 'mod:write',
-  summary: 'Lock a post: it takes no new comments (moderators of the community).',
+  summary: 'Lock a post: it takes no new comments (moderators of a community this server hosts).',
   params: IdParams,
   body: ModNote,
   response: ModAction,

@@ -114,7 +114,9 @@ export async function readQueue(viewer: ReportViewer, request: Request, q: Query
   const { group } = request;
   const rows = group ? and(visible, eq(targetColumn[group.target.kind], group.target.id), eq(reports.audience, group.audience)) : visible;
   const limit = request.limit ?? queuePageSize;
-  const offset = Math.max(0, Number.parseInt(request.cursor ?? '0', 10) || 0);
+  // A position the database cannot take (beyond a safe integer) starts again, as any other bad one does.
+  const parsed = Number.parseInt(request.cursor ?? '0', 10);
+  const offset = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
   const heads = await q
     .select({
       audience: reports.audience,

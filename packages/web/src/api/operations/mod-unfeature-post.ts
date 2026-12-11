@@ -8,7 +8,7 @@ export const operation = defineOperation({
   method: 'POST',
   path: '/mod/posts/{id}/unfeature',
   scope: 'mod:write',
-  summary: 'Stop featuring a post in its community (moderators of the community).',
+  summary: 'Stop featuring a post in its community (moderators of a community this server hosts).',
   params: IdParams,
   body: ModNote,
   response: ModAction,

@@ -8,7 +8,7 @@ export const operation = defineOperation({
   method: 'POST',
   path: '/mod/posts/{id}/unlock',
   scope: 'mod:write',
-  summary: 'Unlock a locked post (moderators of the community).',
+  summary: 'Unlock a locked post (moderators of a community this server hosts).',
   params: IdParams,
   body: ModNote,
   response: ModAction,

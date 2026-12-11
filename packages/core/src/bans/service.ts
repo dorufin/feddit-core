@@ -2,6 +2,8 @@ import type { Principal } from '@feddit-core/schema/authz';
 import type { ContentRef, Uuid } from '@feddit-core/schema/ids';
 import type { BanInput, ModInput } from '@feddit-core/schema/modlog';
 import { authorize } from '../authz/authorize.ts';
+import { postState } from '../authz/state.ts';
+import { db } from '../db/read.ts';
 import { refusedAsResult, type Result } from '../identity/result.ts';
 import { banFromCommunity, unbanFromCommunity } from '../moderation/ban.ts';
 import { lockPost, unlockPost } from '../moderation/lock.ts';
@@ -62,28 +64,41 @@ export async function siteUnbanAs(principal: Principal, targetActorId: Uuid, inp
   return refusedAsResult(() => unbanFromSite(decision.grant, input));
 }
 
+/**
+ * A lock and a feature change the community's own state, which its hosting server holds and
+ * sends out; done here to a community hosted elsewhere, the change would stay on this server
+ * alone. So these entry points act only where this server hosts the community, refused after the
+ * authority as a moderator change is (community.not_local). Inbound federation's Lock and featured
+ * collection updates, from the community's own server, take the mutations directly and are not
+ * affected.
+ */
+async function notHostedHere(postId: Uuid): Promise<Done | null> {
+  const post = await postState({ db: db(), lock: false }, postId);
+  return post && !post.community.local ? { ok: false, reason: 'community.not_local' } : null;
+}
+
 /** Locks a post (it takes no new comments); the modlog row and the federated Lock come from the mutation. */
 export async function lockAs(principal: Principal, postId: Uuid, input: ModInput = {}): Promise<Done> {
   const decision = await authorize('mod.lock', principal, { postId });
   if (!decision.ok) return decision;
-  return refusedAsResult(() => lockPost(decision.grant, input));
+  return (await notHostedHere(postId)) ?? refusedAsResult(() => lockPost(decision.grant, input));
 }
 
 export async function unlockAs(principal: Principal, postId: Uuid, input: ModInput = {}): Promise<Done> {
   const decision = await authorize('mod.unlock', principal, { postId });
   if (!decision.ok) return decision;
-  return refusedAsResult(() => unlockPost(decision.grant, input));
+  return (await notHostedHere(postId)) ?? refusedAsResult(() => unlockPost(decision.grant, input));
 }
 
 /** Pins (features) a post in its community; the site's front-page feature is an admin action of its own. */
 export async function pinAs(principal: Principal, postId: Uuid, input: ModInput = {}): Promise<Done> {
   const decision = await authorize('mod.pin', principal, { postId });
   if (!decision.ok) return decision;
-  return refusedAsResult(() => pinPost(decision.grant, input));
+  return (await notHostedHere(postId)) ?? refusedAsResult(() => pinPost(decision.grant, input));
 }
 
 export async function unpinAs(principal: Principal, postId: Uuid, input: ModInput = {}): Promise<Done> {
   const decision = await authorize('mod.unpin', principal, { postId });
   if (!decision.ok) return decision;
-  return refusedAsResult(() => unpinPost(decision.grant, input));
+  return (await notHostedHere(postId)) ?? refusedAsResult(() => unpinPost(decision.grant, input));
 }

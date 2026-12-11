@@ -22,7 +22,7 @@ async function world() {
   await seedModerator(community, moderator);
   await seedModerator(community, owner, { role: 'owner' });
   const post = await seedPost(local, community, author);
-  return { moderator, owner, author, stranger, boss, community, post, mod: localUser(moderator.id) };
+  return { local, moderator, owner, author, stranger, boss, community, post, mod: localUser(moderator.id) };
 }
 
 /** The outbox payloads, read as plain records. */
@@ -75,6 +75,25 @@ test('lock, unlock, pin and unpin for a local moderator: refused to others, logg
   expect(shown.entries.map((entry) => entry.action)).toEqual(['mod.unlock', 'mod.pin', 'mod.lock']);
 });
 
+test('lock and feature act only where this server hosts the community', async () => {
+  const w = await world();
+  const peer = await seedInstance('peer.test', false);
+  const hosted = await seedActor(peer, 'Group', 'elsewhere');
+  const author = await seedActor(peer, 'Person', 'writer');
+  await seedModerator(hosted, w.moderator);
+  const post = await seedPost(peer, hosted, author);
+  const before = await writeCounts();
+  for (const act of [lockAs, pinAs]) {
+    expect(await act(localUser(w.stranger.id), post.id)).toEqual({ ok: false, reason: 'mod.moderator_required' });
+    expect(await act(w.mod, post.id)).toEqual({ ok: false, reason: 'community.not_local' });
+    expect(await act(admin(w.boss.id), post.id)).toEqual({ ok: false, reason: 'community.not_local' });
+  }
+  const marked = await seedPost(peer, hosted, author, { locked: true, featuredCommunity: true });
+  for (const act of [unlockAs, unpinAs]) expect(await act(w.mod, marked.id)).toEqual({ ok: false, reason: 'community.not_local' });
+  expect(await writeCounts()).toEqual(before);
+  expect(await postRow(marked.id)).toMatchObject({ locked: true, featuredCommunity: true });
+});
+
 test("the owner's moderator changes reach the public modlog and federation", async () => {
   const w = await world();
   const subject = { communityId: w.community.id, actorId: w.stranger.id };
@@ -87,4 +106,21 @@ test("the owner's moderator changes reach the public modlog and federation", asy
     ['mod.role', true, 'moderator'],
     ['mod.role', true, null],
   ]);
+});
+
+test('an owner or an admin here adds and removes moderators but never makes, changes or removes an owner', async () => {
+  const w = await world();
+  const coOwner = await seedActor(w.local, 'Person', 'coowner');
+  await seedModerator(w.community, coOwner, { role: 'owner' });
+  const subject = (actorId: string, role: 'owner' | 'moderator' | null) => ({ communityId: w.community.id, actorId, role });
+  const before = await writeCounts();
+  for (const by of [localUser(w.owner.id), admin(w.boss.id)]) {
+    expect(await setModeratorAs(by, subject(w.stranger.id, 'owner'))).toEqual({ ok: false, reason: 'community.owner_change_unavailable' });
+    expect(await setModeratorAs(by, subject(w.moderator.id, 'owner'))).toEqual({ ok: false, reason: 'community.owner_change_unavailable' });
+    expect(await setModeratorAs(by, subject(coOwner.id, 'moderator'))).toEqual({ ok: false, reason: 'community.owner_change_unavailable' });
+    expect(await setModeratorAs(by, subject(coOwner.id, null))).toEqual({ ok: false, reason: 'community.owner_change_unavailable' });
+  }
+  expect(await writeCounts()).toEqual(before);
+  expect(await setModeratorAs(admin(w.boss.id), subject(w.stranger.id, 'moderator'))).toMatchObject({ ok: true });
+  expect(await setModeratorAs(localUser(w.owner.id), subject(w.moderator.id, null))).toMatchObject({ ok: true });
 });

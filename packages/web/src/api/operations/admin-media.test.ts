@@ -11,8 +11,21 @@ import { operation as listQuarantine } from './admin-list-quarantine.ts';
 import { operation as releaseMedia } from './admin-release-media.ts';
 import { operation as removeBlocklist } from './admin-remove-blocklist.ts';
 
-const core = vi.hoisted(() => ({ overview: vi.fn(), confirm: vi.fn(), release: vi.fn(), hold: vi.fn(), add: vi.fn(), remove: vi.fn() }));
-vi.mock('@feddit-core/core/mediascan/overview', () => ({ mediaOverview: core.overview }));
+const core = vi.hoisted(() => ({
+  overview: vi.fn(),
+  quarantine: vi.fn(),
+  hash: vi.fn(),
+  confirm: vi.fn(),
+  release: vi.fn(),
+  hold: vi.fn(),
+  add: vi.fn(),
+  remove: vi.fn(),
+}));
+vi.mock('@feddit-core/core/mediascan/overview', () => ({
+  mediaOverview: core.overview,
+  pageQuarantine: core.quarantine,
+  readBlockedHash: core.hash,
+}));
 vi.mock('@feddit-core/core/mediascan/review', () => ({
   confirmQuarantined: core.confirm,
   releaseQuarantined: core.release,
@@ -63,6 +76,9 @@ const overview: MediaOverview = {
 beforeEach(() => {
   vi.resetAllMocks();
   core.overview.mockImplementation(refusedUnlessAdmin(overview));
+  const position = { at: '2026-12-01 10:00:01.000123+00', id: '019a0000-0000-7000-8000-0000000000ca' };
+  core.quarantine.mockImplementation(refusedUnlessAdmin({ quarantine: overview.quarantine.map((row) => ({ ...row, position })) }));
+  core.hash.mockImplementation(refusedUnlessAdmin({ hash: overview.hashes[0] }));
   core.confirm.mockImplementation(refusedUnlessAdmin({ removedPosts: 1, refusedPosts: 0 }));
   core.release.mockImplementation(refusedUnlessAdmin({}));
   core.hold.mockImplementation(refusedUnlessAdmin({}));
@@ -80,10 +96,11 @@ test('reading needs admin:read and every review and blocklist change admin:media
 
 test('the overview, the quarantine with people as refs, and the blocklist', async () => {
   expect(await callOperation(getMedia, { caller: adminCaller() })).toMatchObject({ status: 200, body: { counts: { quarantined: 1 } } });
-  expect(await callOperation(listQuarantine, { caller: adminCaller() })).toMatchObject({
+  expect(await callOperation(listQuarantine, { caller: adminCaller(), query: { limit: '10' } })).toMatchObject({
     status: 200,
-    body: { items: [{ mediaId, uploader: { handle: 'kim@feddit.test', local: true } }] },
+    body: { items: [{ mediaId, uploader: { handle: 'kim@feddit.test', local: true } }], nextCursor: null },
   });
+  expect(core.quarantine).toHaveBeenLastCalledWith(expect.anything(), { after: null, limit: 10 });
   expect(await callOperation(listBlocklist, { caller: adminCaller() })).toMatchObject({
     status: 200,
     body: { items: [{ id: entryId, sha256 }] },
@@ -127,6 +144,8 @@ test('a release needs a note and a hold a known authority, as the review form re
 test('a hash is added with 201 and its entry, refused when it is not a SHA-256, and removed with 204', async () => {
   const added = await callOperation(addBlocklist, { caller: adminCaller(), body: { sha256, category: 'csam' } });
   expect(added).toMatchObject({ status: 201, body: { entry: { id: entryId }, quarantined: 1 } });
+  expect(core.hash).toHaveBeenCalledWith(expect.anything(), entryId);
+  expect(core.overview).not.toHaveBeenCalled();
   for (const body of [
     { sha256: 'abc', category: 'csam' },
     { sha256, category: 'gore' },

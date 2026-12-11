@@ -1,7 +1,7 @@
 import { type } from 'arktype';
 import { Uuid } from '../ids.ts';
 import { PersonRef } from './refs.ts';
-import { Timestamp } from './wire.ts';
+import { Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/bans: the site bans in force, the person a ban would take, and ban and unban.
 
@@ -17,7 +17,8 @@ export const SiteBan = type({
   expiresAt: Timestamp.or('null'),
 });
 
-export const SiteBanList = type({ items: SiteBan.array() });
+/** A page of the site bans in force, newest first. */
+export const SiteBanList = Page(SiteBan);
 
 export const BanCandidateQuery = type({ '+': 'reject', handle: '0 < string <= 300' });
 
@@ -43,4 +44,5 @@ export const SiteBanBody = type({
 
 export const SiteBanParams = type({ '+': 'reject', person: Uuid });
 
-export const SiteUnbanQuery = type({ '+': 'reject', 'reason?': 'string <= 2000', 'public?': 'boolean' });
+/** Lifting a site ban: an optional reason, kept out of the address as the moderator unban keeps it; a request without a body is valid. */
+export const SiteUnbanBody = type({ '+': 'reject', 'reason?': 'string <= 2000', 'public?': 'boolean' });

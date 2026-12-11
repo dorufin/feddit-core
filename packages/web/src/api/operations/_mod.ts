@@ -1,8 +1,11 @@
 import { localHandles } from '@feddit-core/core/identity/handles';
+import { isInstantText } from '@feddit-core/core/modlog/instant';
 import type { ActorLabel } from '@feddit-core/core/modlog/describe';
 import type { CommunityRef, PersonRef } from '@feddit-core/schema/api/refs';
-import { IsoDate } from '@feddit-core/schema/ids';
+import { IsoDate, Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
+import { type } from 'arktype';
+import { decodeCursor } from '../list.ts';
 import { refuse } from '../problem.ts';
 
 // Helpers of the moderation operations (mod-*.ts).
@@ -27,6 +30,20 @@ export function banEnd(expiresAt: string | null | undefined): string | null {
   if (!real || at < Date.now() + shortestBan)
     refuse('form.invalid', { errors: [{ path: 'body.expiresAt', message: 'must be a time at least a minute from now' }] });
   return expiresAt;
+}
+
+/** A list position: the last row's time as Postgres prints it (core keeps the microseconds) and its id. */
+const Position = type({ at: '0 < string <= 40', id: Uuid });
+
+/**
+ * The position a list cursor carries, null without one. A cursor that is not one, or whose time
+ * names no real instant (core/modlog/instant.ts), is a 422 on query.cursor before it reaches a query.
+ */
+export function positionOf(cursor: string | undefined): { at: string; id: Uuid } | null {
+  const position = decodeCursor(Position, cursor);
+  if (position && !isInstantText(position.at))
+    refuse('form.invalid', { errors: [{ path: 'query.cursor', message: 'must be a cursor from an earlier page' }] });
+  return position;
 }
 
 /** Turns core's actor refs and modlog labels into the API's, whose handles always carry the host. */

@@ -1,5 +1,5 @@
 import { findLocalPerson } from '@feddit-core/core/identity/handles';
-import { createInviteAs, listInvites } from '@feddit-core/core/registration/invites';
+import { createInviteAs, readInvite } from '@feddit-core/core/registration/invites';
 import { CreatedInvite, InviteCreateBody } from '@feddit-core/schema/api/admin-registration';
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
@@ -27,8 +27,8 @@ export const operation = defineOperation({
         expiresAt: body.expiresInDays === undefined ? null : new Date(Date.now() + body.expiresInDays * DAY),
       }),
     );
-    const row = unwrap(await listInvites(caller.principal)).invites.find((candidate) => candidate.id === created.id);
-    if (!row) refuse('target.not_found');
+    const { invite: row } = unwrap(await readInvite(caller.principal, created.id));
+    if (!row) return refuse('target.not_found');
     return { invite: invite(row), code: created.code };
   },
 });

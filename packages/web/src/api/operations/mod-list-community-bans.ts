@@ -1,14 +1,9 @@
 import { readCommunityBans } from '@feddit-core/core/moderation/community-bans';
 import { CommunityBanPage, CommunityBansQuery, IdParams } from '@feddit-core/schema/api/mod';
-import { Uuid } from '@feddit-core/schema/ids';
-import { type } from 'arktype';
-import { decodeCursor, pageLimit, pageOf } from '../list.ts';
+import { pageLimit, pageOf } from '../list.ts';
 import { defineOperation } from '../operation.ts';
 import { unwrap } from '../problem.ts';
-import { refMaker } from './_mod.ts';
-
-/** core's BanPosition: the last ban's created_at as Postgres prints it, and its person. */
-const Position = type({ at: /^[0-9T:. +-]{10,40}$/, actorId: Uuid });
+import { positionOf, refMaker } from './_mod.ts';
 
 export const operation = defineOperation({
   method: 'GET',
@@ -20,10 +15,11 @@ export const operation = defineOperation({
   response: CommunityBanPage,
   handle: async ({ caller, params, query }) => {
     const limit = pageLimit(query);
-    const after = decodeCursor(Position, query.cursor);
+    const position = positionOf(query.cursor);
+    const after = position && { at: position.at, actorId: position.id };
     const { bans } = unwrap(await readCommunityBans(caller.principal, params.id, { after, limit }));
     const refs = await refMaker();
-    const page = pageOf(bans, limit, (ban) => ban.position);
+    const page = pageOf(bans, limit, (ban) => ({ at: ban.position.at, id: ban.position.actorId }));
     return {
       items: page.items.map((ban) => ({
         person: refs.person(ban.person),

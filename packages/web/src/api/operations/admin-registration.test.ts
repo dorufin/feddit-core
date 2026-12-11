@@ -7,9 +7,14 @@ import { operation as getRegistration } from './admin-get-registration.ts';
 import { operation as listInvites } from './admin-list-invites.ts';
 import { operation as revokeInvite } from './admin-revoke-invite.ts';
 
-const core = vi.hoisted(() => ({ overview: vi.fn(), list: vi.fn(), create: vi.fn(), revoke: vi.fn(), person: vi.fn() }));
+const core = vi.hoisted(() => ({ overview: vi.fn(), list: vi.fn(), read: vi.fn(), create: vi.fn(), revoke: vi.fn(), person: vi.fn() }));
 vi.mock('@feddit-core/core/registration/settings', () => ({ adminRegistrationOverview: core.overview }));
-vi.mock('@feddit-core/core/registration/invites', () => ({ listInvites: core.list, createInviteAs: core.create, revokeInviteAs: core.revoke }));
+vi.mock('@feddit-core/core/registration/invites', () => ({
+  pageInvites: core.list,
+  readInvite: core.read,
+  createInviteAs: core.create,
+  revokeInviteAs: core.revoke,
+}));
 vi.mock('@feddit-core/core/identity/handles', () => ({ findLocalPerson: core.person }));
 
 const inviteId = '019a0000-0000-7000-8000-0000000000c6';
@@ -28,7 +33,16 @@ const row: InviteRow = {
 beforeEach(() => {
   vi.resetAllMocks();
   core.overview.mockImplementation(refusedUnlessAdmin({ enabled: true, cap: 25, accounts: 3 }));
-  core.list.mockImplementation(refusedUnlessAdmin({ invites: [row] }));
+  const position = { at: '2026-12-01 10:00:00.5+00', id: inviteId };
+  core.list.mockImplementation(
+    refusedUnlessAdmin({
+      invites: [
+        { ...row, position },
+        { ...row, position },
+      ],
+    }),
+  );
+  core.read.mockImplementation(refusedUnlessAdmin({ invite: row }));
   core.create.mockImplementation(refusedUnlessAdmin({ id: inviteId, code: 'fresh-code' }));
   core.revoke.mockImplementation(refusedUnlessAdmin({}));
   core.person.mockResolvedValue({ id: '019a0000-0000-7000-8000-0000000000a2', name: 'mira' });
@@ -43,12 +57,14 @@ test('the overview, and invites without their codes', async () => {
     status: 200,
     body: { enabled: true, cap: 25, accounts: 3 },
   });
-  const listed = await callOperation(listInvites, { caller: adminCaller() });
+  const listed = await callOperation(listInvites, { caller: adminCaller(), query: { limit: '1' } });
   expect(listed).toMatchObject({
     status: 200,
     body: { items: [{ id: inviteId, referrer: 'mira@feddit.test', usedBy: [{ handle: 'kim@feddit.test' }] }] },
   });
   expect(JSON.stringify(listed.body)).not.toContain('code');
+  await callOperation(listInvites, { caller: adminCaller(), query: { cursor: (listed.body as { nextCursor: string }).nextCursor } });
+  expect(core.list).toHaveBeenLastCalledWith(expect.anything(), { after: { at: '2026-12-01 10:00:00.5+00', id: inviteId }, limit: 25 });
 });
 
 test('a caller who is not an admin now is refused before the operation runs', async () => {
@@ -64,6 +80,7 @@ test('a new invite answers 201 with its code once, from the caller unless anothe
     body: { maxUses: 5, label: ' Founding group ', expiresInDays: 30 },
   });
   expect(made).toMatchObject({ status: 201, body: { invite: { id: inviteId }, code: 'fresh-code' } });
+  expect(core.read).toHaveBeenCalledWith(expect.anything(), inviteId);
   expect(core.person).toHaveBeenCalledWith(adminCaller().name);
   expect(core.create).toHaveBeenCalledWith(expect.objectContaining({ siteRole: 'admin' }), {
     referrerId: '019a0000-0000-7000-8000-0000000000a2',

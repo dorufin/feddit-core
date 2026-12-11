@@ -18,11 +18,19 @@ import type { ApiCaller } from '../operation.ts';
 // request's view of the site (its host for handles, its origin for media, the pages' own Markdown
 // renderer) with the mapping of core's views to the API's shapes.
 
-/** The caller as core's read functions take a viewer: the account, as a plain user (callerFor). */
+/**
+ * The caller as core's read functions take a viewer: the account, as a plain user (callerFor),
+ * and as a member who moderates nothing (asMember), so `read` never carries the moderator view of
+ * removed content, whatever the account moderates.
+ */
 export const viewerOf = (caller: ApiCaller): NonNullable<Viewer> => ({
   actorId: caller.principal.actorId,
   siteRole: caller.principal.siteRole,
+  asMember: true,
 });
+
+/** The caller with the moderator view where they moderate the content's community: the mod:read operations' viewer. */
+export const moderatorViewerOf = (caller: ApiCaller): NonNullable<Viewer> => ({ ...viewerOf(caller), asMember: false });
 
 /**
  * The `nsfw` query field (wire.ts nsfwQuery) as the Hide NSFW choice a browser's cookies give

@@ -132,7 +132,7 @@ test("the directory reads the offset pages a page spans, with the account's own 
   expect(JSON.parse(Buffer.from(nextCursor, 'base64url').toString())).toEqual({ offset: 70 });
   expect(core.listCommunities).toHaveBeenCalledWith(
     { scope: 'all', sort: 'subscribers', nsfw: 'hide', q: '', page: 1 },
-    { actorId: mira.id, siteRole: 'user', declared: true },
+    { actorId: mira.id, siteRole: 'user', asMember: true, declared: true },
   );
   expect(core.hasDeclaredAge).toHaveBeenCalledWith(mira.id);
   // Show NSFW is passed on; core applies it only for a declared account (effectiveNsfw).

@@ -3,9 +3,10 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
 import { and, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { frozenCopy } from '../authz/frozen.ts';
-import { moderationAuthority } from '../authz/roles.ts';
+import { freshModerator, moderationAuthority } from '../authz/roles.ts';
 import { communityDenial, communityState } from '../authz/state.ts';
 import { db as readDb, type Queryable } from '../db/read.ts';
+import { communityModerators } from '../db/tables/moderation.ts';
 import type { Result } from '../identity/result.ts';
 import { readActors } from '../reports/read.ts';
 import { communityBans } from './tables.ts';
@@ -23,6 +24,15 @@ export type CommunityBan = {
 export type BanPosition = { at: string; actorId: Uuid };
 
 const createdAtText = sql<string>`${communityBans.createdAt}::text`;
+
+/** Whether the actor holds a moderator or owner row in the community that grants now (roles.ts freshModerator). */
+async function moderatesNow(q: Queryable, communityId: Uuid, actorId: Uuid): Promise<boolean> {
+  const [row] = await q
+    .select({ id: communityModerators.moderatorId })
+    .from(communityModerators)
+    .where(and(eq(communityModerators.communityId, communityId), eq(communityModerators.moderatorId, actorId), freshModerator));
+  return row !== undefined;
+}
 
 /**
  * The bans in force in a community, newest first, for whoever may moderate it (roles.ts
@@ -43,6 +53,10 @@ export async function readCommunityBans(
   if (closed) return closed;
   const authority = await moderationAuthority({ principal: frozenCopy(principal, 'principal'), db: q, lock: false }, community);
   if (!authority.ok) return authority;
+  // The moderator cache may still hold a role taken away in the last minute; a list of bans is
+  // read from current rows, as the modlog viewer and the report scope read standing.
+  if (authority.authority.kind === 'local-role' && !(await moderatesNow(q, communityId, authority.authority.actorId)))
+    return { ok: false, reason: 'mod.moderator_required' };
   const { after } = page;
   const rows = await q
     .select({

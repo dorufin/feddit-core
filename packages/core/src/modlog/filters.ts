@@ -1,9 +1,10 @@
-import type { Uuid } from '@feddit-core/schema/ids';
+import { Uuid } from '@feddit-core/schema/ids';
 import type { ModlogFilter } from '@feddit-core/schema/modlog';
 import { and, desc, eq, gte, inArray, like, lt, or, sql, type SQL } from 'drizzle-orm';
 import { localInstance } from '../db/local-instance.ts';
 import type { Queryable } from '../db/read.ts';
 import { modlog } from '../db/tables/moderation.ts';
+import { isInstantText } from './instant.ts';
 
 // The modlog's WHERE clauses, shared by the plain read (read.ts) and the page (page.ts).
 
@@ -42,9 +43,10 @@ const actionMatch = (name: string): SQL => (name.endsWith('.*') ? like(modlog.ac
 /** The position after a row, as the page returns it in `next`: Postgres's own timestamp text (microseconds), then the id. */
 export const encodeCursor = (createdAt: string, id: Uuid): string => Buffer.from(`${createdAt}|${id}`).toString('base64url');
 
+/** A position from encodeCursor, or null (the page starts again) for anything else, a time that names no real instant included. */
 export function decodeCursor(cursor: string): { createdAt: string; id: Uuid } | null {
   const [createdAt, id, ...rest] = Buffer.from(cursor, 'base64url').toString().split('|');
-  if (!createdAt || !id || rest.length > 0 || !/^[0-9T:. +-]+$/.test(createdAt) || !/^[0-9a-f-]{36}$/.test(id)) return null;
+  if (!createdAt || !id || rest.length > 0 || !isInstantText(createdAt) || !Uuid.allows(id)) return null;
   return { createdAt, id };
 }
 

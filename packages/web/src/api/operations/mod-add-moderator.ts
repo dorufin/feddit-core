@@ -8,7 +8,7 @@ export const operation = defineOperation({
   method: 'PUT',
   path: '/mod/communities/{id}/moderators/{personId}',
   scope: 'mod:write',
-  summary: "Make a person a moderator of a community this server hosts (the community's owners); an owner is made one on the website.",
+  summary: "Make a person a moderator of a community this server hosts (the community's owners). An owner's role is never changed here.",
   params: CommunityPersonParams,
   body: ModNote,
   response: ModAction,
