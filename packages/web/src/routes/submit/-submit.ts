@@ -75,9 +75,12 @@ export function parseSubmission(raw: Record<string, string>, image: Uint8Array |
     nsfw: fields.nsfw !== undefined,
     image,
   };
-  // The image is uploaded with its alt text before core's NewPost judges the post, so alt text the
-  // database cannot store (a NUL, core's storable) is refused here, before anything is stored.
-  if (!storable.allows(submission.alt)) return 'generic';
+  // The image is uploaded and the link's preview fetched before core's NewPost or PostEdit judges
+  // the post, so text the database cannot store (a NUL, core's storable) is refused here, before
+  // anything is stored, fetched or counted. Every field, whatever the form's type: an edit takes
+  // its kind from the saved post.
+  const texts = [submission.title, submission.url, submission.body, submission.alt];
+  if (!texts.every((text) => storable.allows(text))) return 'generic';
   return firstProblem({ ...submission, creating: editing === null, hasImage: image !== null && image.byteLength > 0 }) ?? submission;
 }
 

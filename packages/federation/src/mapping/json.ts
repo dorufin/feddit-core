@@ -1,3 +1,4 @@
+import { withoutNul } from '@feddit-core/core/storable';
 import { type, type Type } from 'arktype';
 
 /** A JSON value as it goes on the wire. */
@@ -21,4 +22,12 @@ export function compact(fields: Record<string, Json | undefined>): JsonObject {
   const out: JsonObject = {};
   for (const [key, value] of Object.entries(fields)) if (value !== undefined) out[key] = value;
   return out;
+}
+
+/** `value` with every NUL left out of its strings and keys, for a peer's document stored as JSON (jsonb refuses one). */
+export function jsonWithoutNul(value: Json): Json {
+  if (typeof value === 'string') return withoutNul(value);
+  if (Array.isArray(value)) return value.map(jsonWithoutNul);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([key, member]) => [withoutNul(key), jsonWithoutNul(member)]));
 }

@@ -23,7 +23,7 @@ import { useDate } from '../../auth/-ui/page.tsx';
 import { errorKey } from '../../modlog/-ui/panels.tsx';
 import { Denial } from '../-denial.tsx';
 import { NoEnterSubmit } from '../-no-enter-submit.tsx';
-import { changes, hostFrom, Body } from './-act.ts';
+import { changes, hostFrom, readBody } from './-act.ts';
 import { loadPeers } from './-load.ts';
 import peersCss from './-ui/peers.css?url';
 import { headTitle } from '../../../shell/title.ts';
@@ -66,8 +66,8 @@ export const Route = createFileRoute('/admin/peers/')({
         const cookies = session?.setCookies ?? [];
         const back = adminPaths.peers;
         if (!session) return answer(request, cookies, { ok: false, reason: 'auth.required' }, back);
-        const body = Body(await readForm(request));
-        if (body instanceof type.errors) return answer(request, cookies, { ok: false, reason: 'target.not_found' }, back);
+        const body = readBody(await readForm(request));
+        if (typeof body === 'string') return answer(request, cookies, { ok: false, reason: body }, back);
         const reason = body.reason?.trim();
         const result = await updatePeerAs(principalOf(session.view), hostFrom(body.domain), {
           ...changes[body.intent],

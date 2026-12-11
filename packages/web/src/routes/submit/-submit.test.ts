@@ -140,6 +140,22 @@ test('alt text the database cannot store is refused before the upload, so nothin
   expect(parsed({ community, type: 'image', title: 'Pic', alt: 'A pixel' }, new Uint8Array([1])).alt).toBe('A pixel');
 });
 
+test('a title, body or link the database cannot store is refused before any upload or preview, for a new post and an edit', () => {
+  const image = new Uint8Array([1]);
+  for (const [fields, file] of [
+    [{ community, type: 'image', title: 'P\u0000ic' }, image],
+    [{ community, type: 'link', title: 'T', url: 'https://example.org/a\u0000' }, null],
+    [{ community, type: 'link', title: 'T\u0000', url: 'https://example.org/a' }, null],
+    [{ community, title: 'T', body: 'b\u0000' }, null],
+    [{ edit: community, type: 'link', title: 'T', url: 'https://example.org/b\u0000' }, null],
+    // The saved post decides an edit's kind: a form that says text may still move a link.
+    [{ edit: community, type: 'text', title: 'T', url: 'https://example.org/b\u0000' }, null],
+    [{ edit: community, title: 'T', body: '\u0000' }, null],
+  ] as const) {
+    expect(parseSubmission(fields, file)).toBe('generic');
+  }
+});
+
 test("who may post is decided first: a refused person costs no preview fetch and no upload, and the reason is the policy's", async () => {
   const deny = (reason: string) => ({
     precheck: async (...asked: Parameters<Deps['precheck']>) => (asks.push(asked), reason),

@@ -26,6 +26,10 @@ Besides a wrong shape, it refuses:
 - **Activities nested more than three levels** below the top-level one; Announce(Undo(Like))
   uses two (`activityFromWire()`).
 
+A moderation or report reason (the `summary` of a Delete, Block or Flag) is mapped without its
+NUL characters, which the database cannot store and core's validators refuse, so the action is
+still applied (`activityFromWire()`); the Flag kept with a report leaves them out too (`jsonWithoutNul()`).
+
 feddit-core speaks the Lemmy 0.19 dialect to every peer, because every threadiverse server reads
 it. The round-trip tests (`../test/roundtrip.test.ts`) map each captured document in
 `../test/fixtures/manifest.json` to its record and back; the only differences allowed are the

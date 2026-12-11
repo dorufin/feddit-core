@@ -7,10 +7,19 @@ import { type } from 'arktype';
 export const Body = type({
   intent: "'approve' | 'quarantine' | 'purge' | 'pause' | 'resume' | 'block' | 'unblock'",
   domain: 'string',
-  /** No NUL, which the database cannot store (core's storable). */
-  'reason?': storable,
+  'reason?': 'string',
 });
 export type Body = typeof Body.infer;
+
+/**
+ * The form's body, or why it is refused: `target.not_found` for one that names no peer and
+ * button, `form.invalid` for a reason with a NUL, which the database cannot store (core's storable).
+ */
+export function readBody(raw: unknown): Body | 'target.not_found' | 'form.invalid' {
+  const body = Body(raw);
+  if (body instanceof type.errors) return 'target.not_found';
+  return body.reason === undefined || storable.allows(body.reason) ? body : 'form.invalid';
+}
 
 /** What each button asks of updatePeer. */
 export const changes = {
