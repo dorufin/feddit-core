@@ -224,6 +224,26 @@ export function Field({
   );
 }
 
+/**
+ * The 6-digit code field every code form uses (two-factor's app code, an emailed sign-in or action code):
+ * posts as `code`, a number pad on phones, and the browser offers a code it has read from a message.
+ */
+export function CodeField({ label, hint, required }: { label: string; hint?: ReactNode; required?: boolean }) {
+  return (
+    <Field
+      label={label}
+      hint={hint}
+      name="code"
+      required={required}
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      maxLength={6}
+      placeholder="123456"
+      className="auth-code"
+    />
+  );
+}
+
 /** A value the form posts that nobody sees or edits (an intent, a token, where to go next). */
 export function Hidden({ name, value }: { name: string; value: string }) {
   return <Input.Input type="hidden" name={name} value={value} />;

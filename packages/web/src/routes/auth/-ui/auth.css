@@ -107,6 +107,47 @@
   .auth-code--mono {
     font-family: var(--muxui-semantic-typography-mono-font-family);
   }
+  /* Google's sign-in button (GoogleButton): a third-party mark in Google's own colours, pill and spacing
+     (12px before the G, 10px after it, 12px after the label), as its branding guidelines require, not a
+     Mux variant. Only the focus ring is the app's. */
+  .gsi-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    inline-size: 100%;
+    block-size: 40px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    border: 1px solid #747775;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #1f1f1f;
+    font:
+      500 14px / 20px 'Google Sans',
+      var(--muxui-semantic-typography-text-font-family, system-ui),
+      sans-serif;
+    letter-spacing: 0.25px;
+    cursor: pointer;
+  }
+  [data-muxui-color-scheme='dark'] .gsi-button {
+    border-color: #8e918f;
+    background: #131314;
+    color: #e3e3e3;
+  }
+  .gsi-button:focus-visible {
+    outline: 2px solid var(--muxui-semantic-focus-ring);
+    outline-offset: 2px;
+  }
+  .gsi-button__g {
+    inline-size: 20px;
+    block-size: auto;
+    flex: none;
+  }
+  .gsi-button--medium {
+    inline-size: auto;
+    block-size: 32px;
+  }
   .auth-tone--ok {
     color: var(--pb-ok);
   }
