@@ -22,7 +22,7 @@ The rest of the website's rules apply too:
 
 Every write also spends the account's [write budget](/api/rate-limits/#write-budget), and some spend one of the website's own budgets as well. See [Rate limits](/api/rate-limits/#budgets-shared-with-the-website).
 
-Text containing the character U+0000 in a post, comment, report, profile or community field is refused with `422`. For posts, comments and reports this happens before the post allowance or any budget shared with the website is spent. See [Validation errors](/api/errors/#validation-errors).
+Text containing the character U+0000 in a post, comment, report, profile or community field is refused with `422`, as it is in every other text the API takes. For posts, comments and reports this happens before the post allowance or any budget shared with the website is spent. See [Validation errors](/api/errors/#validation-errors).
 
 ## Posts
 
@@ -35,7 +35,7 @@ Image posts cannot be made through the API, since it has no way to upload a file
 
 An account can create at most 30 posts per hour through the API, text and link posts together. Past that, the answer is `429` with `rate.limited`. Posts made on the website do not count. See [Creating posts](/api/rate-limits/#creating-posts).
 
-Creating or editing a post, and looking up an address, may fetch from other servers, so they run in a small pool of their own: at most 2 across the site at once, and 1 per account. Past it, the answer is `503` with `api.busy` and `Retry-After: 2`. See [Operations that fetch from other servers](/api/rate-limits/#operations-that-fetch-from-other-servers).
+Creating a link post, an edit that sends a `url`, and looking up an address may fetch from other servers, so they run in a small pool of their own: at most 2 across the site at once, and 1 per account. A text post, or an edit that sends no `url`, runs with the account's other requests. Past it, the answer is `503` with `api.busy` and `Retry-After: 2`. See [Operations that fetch from other servers](/api/rate-limits/#operations-that-fetch-from-other-servers).
 
 ### Link previews
 

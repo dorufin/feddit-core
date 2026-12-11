@@ -63,26 +63,26 @@ Each operation needs exactly one scope, named on its page in the [API reference]
 
 What each scope allows, in the groups the form lists them in:
 
-| Group        | Scope                | Allows                                                                                                      |
-| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Reading      | `read`               | Read posts, comments, communities and profiles as you see them, and look them up on other servers.          |
-| Your account | `account:read`       | See your inbox, saved posts, follows and blocks.                                                            |
-| Your account | `account:write`      | Change your profile, follows, saved posts and blocks.                                                       |
-| Posting      | `posts:write`        | Write and edit posts.                                                                                       |
-| Posting      | `comments:write`     | Write and edit comments.                                                                                    |
-| Posting      | `votes:write`        | Vote.                                                                                                       |
-| Posting      | `reports:write`      | Report posts, comments, people and communities.                                                             |
-| Posting      | `communities:write`  | Edit communities you own or moderate.                                                                       |
-| Moderation   | `mod:read`           | See reports and removed content in communities you moderate.                                                |
-| Moderation   | `mod:write`          | Remove, restore and lock content, pin posts, ban, and add or remove moderators in communities you moderate. |
-| Site admin   | `admin:read`         | See the admin pages.                                                                                        |
-| Site admin   | `admin:reports`      | Act on reports across the site.                                                                             |
-| Site admin   | `admin:bans`         | Ban and unban people from the site.                                                                         |
-| Site admin   | `admin:peers`        | Choose which instances this site connects with.                                                             |
-| Site admin   | `admin:registration` | Manage sign-ups and invites.                                                                                |
-| Site admin   | `admin:settings`     | Change the site settings.                                                                                   |
-| Site admin   | `admin:pages`        | Edit the site pages.                                                                                        |
-| Site admin   | `admin:media`        | Manage uploaded images.                                                                                     |
+| Group        | Scope                | Allows                                                                                                                      |
+| ------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Reading      | `read`               | Read posts, comments, communities and profiles as you see them, and look them up on other servers.                          |
+| Your account | `account:read`       | See your inbox, saved posts, follows and blocks.                                                                            |
+| Your account | `account:write`      | Change your profile, follows, saved posts and blocks.                                                                       |
+| Posting      | `posts:write`        | Write and edit posts.                                                                                                       |
+| Posting      | `comments:write`     | Write and edit comments.                                                                                                    |
+| Posting      | `votes:write`        | Vote.                                                                                                                       |
+| Posting      | `reports:write`      | Report posts, comments, people and communities.                                                                             |
+| Posting      | `communities:write`  | Edit communities you own or moderate.                                                                                       |
+| Moderation   | `mod:read`           | See reports and removed content in communities you moderate.                                                                |
+| Moderation   | `mod:write`          | Act on reports, remove, restore and lock content, pin posts, ban, and add or remove moderators in communities you moderate. |
+| Site admin   | `admin:read`         | See the admin pages.                                                                                                        |
+| Site admin   | `admin:reports`      | Act on reports across the site.                                                                                             |
+| Site admin   | `admin:bans`         | Ban and unban people from the site.                                                                                         |
+| Site admin   | `admin:peers`        | Choose which instances this site connects with.                                                                             |
+| Site admin   | `admin:registration` | Manage sign-ups and invites.                                                                                                |
+| Site admin   | `admin:settings`     | Change the site settings.                                                                                                   |
+| Site admin   | `admin:pages`        | Edit the site pages.                                                                                                        |
+| Site admin   | `admin:media`        | Manage uploaded images.                                                                                                     |
 
 The **Moderation** group shows to moderators and site admins, and **Site admin** to site admins.
 

@@ -91,7 +91,13 @@ curl 'https://example.social/api/v1/site?lang=en'
 - `path` names the part of the request and the field in it, joined by dots: `params.id`, `query.limit`, `body.reason`. It is the part alone (`query`, `body`) when the operation takes nothing there.
 - `message` says what was expected, such as `must be at most 50` or `must be an integer`. A field the operation does not take reads `must be removed`. Messages are for people and may be reworded.
 
-Text containing the character U+0000 is refused, since the database cannot store it. In a post's title, body or link, a comment or a report's details, the answer is `form.invalid` with the field in `errors`, before the post allowance or any budget shared with the website is spent. In a profile or community field, it is `profile.invalid` or `community.invalid`.
+Text containing the character U+0000 is refused with `422`, since the database cannot store it, and nothing is changed:
+
+- In a post's title, body or link, a comment or a report's details, the answer is `form.invalid` with the field in `errors`, before the post allowance or any budget shared with the website is spent.
+- In a moderation action's `reason`, a site ban's or its lifting's `reason`, the `reason` for acting on a server or blocking an image hash, an image's `note` or a hold's `reference`, or an invite's `label`, the answer is `form.invalid` with the field in `errors` and the message `must be text without U+0000`.
+- In the `note` for resolving or dismissing reports, or the `explanation` for removing reported content, it is `report.reason_required`.
+- In a page's title or body, it is `page.invalid`. In any text of a setting's value, it is `settings.invalid`.
+- In a profile or community field, it is `profile.invalid` or `community.invalid`.
 
 ## Reason codes
 
@@ -155,11 +161,13 @@ Each of these answers `422`: the request has the right shape, but the operation 
 | `comment.depth_exceeded`     | The comment replied to is at the deepest level a thread has, 50 levels, so it takes no reply.                     |
 | `report.self`                | An account cannot report its own post, comment or account.                                                        |
 | `report.category_invalid`    | The category does not fit what is reported.                                                                       |
-| `report.reason_required`     | The category `other` needs `details`.                                                                             |
+| `report.reason_required`     | The category `other` needs `details`, or a note on reports or a removal's explanation contains U+0000.            |
 | `report.forward_unavailable` | The report cannot be sent to another server: its category stays here, or there is no one there to send it to.     |
 | `block.own_instance`         | This server's own host cannot be blocked.                                                                         |
 | `profile.invalid`            | A profile field is too long once trimmed, or contains U+0000.                                                     |
 | `community.invalid`          | A community field is outside its limits, or contains U+0000.                                                      |
+| `page.invalid`               | A page's title or body contains U+0000.                                                                           |
+| `settings.invalid`           | A setting's value contains U+0000, or `modlog.trusted_instances` names something that is not a host.              |
 
 ### The state of the thing
 

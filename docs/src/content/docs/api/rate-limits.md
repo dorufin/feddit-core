@@ -62,9 +62,16 @@ Past any of these, the API answers `503` with `api.busy` and `Retry-After: 2`. T
 
 ### Operations that fetch from other servers
 
-Creating a post, editing a post and `POST /api/v1/resolve` may fetch from other servers, for a link preview or a lookup. They are handled in a small pool of their own instead of the 4 places above, so a slow remote server holds up only them:
+Requests that may fetch from other servers, for a link preview or a lookup, are handled in a small pool of their own instead of the 4 places above, so a slow remote server holds up only them. Which pool a request uses is decided from what it sends:
 
-- At most 2 of them are handled at once across the site, and 4 more wait up to 2 seconds for a turn.
+- Creating a link post (`POST /api/v1/posts` with a `url`) uses this pool. Creating a text post uses the 4 places above.
+- Editing a post (`PATCH /api/v1/posts/{id}`) with a `url` uses this pool, even when the address is unchanged. An edit that sends no `url` uses the 4 places above.
+- Looking up an address (`POST /api/v1/resolve`) always uses this pool.
+- A request whose input fails the operation's checks fetches nothing, so it uses the 4 places above.
+
+In this pool:
+
+- At most 2 requests are handled at once across the site, and 4 more wait up to 2 seconds for a turn.
 - One account has at most 1 of them handled or waiting at once. It still counts as one of the account's 2 requests in flight.
 
 Past either, the answer is `503` with `api.busy` and `Retry-After: 2`, while the account's other requests go on.

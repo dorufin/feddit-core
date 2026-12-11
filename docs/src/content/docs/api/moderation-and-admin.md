@@ -51,6 +51,8 @@ Actions that take something away need a reason, as on the website:
 
 Most other actions take an optional `reason` or `note`, such as restoring, locking, lifting a ban or resolving reports.
 
+Text sent to these operations may not contain the character U+0000, and a request with one changes nothing. In a reason, an image's note, a hold's reference or an invite's label, it is refused with `422` and `form.invalid`, naming the field. In a note on reports or a removal's explanation, it is refused with `422` and `report.reason_required`. In a page's title or body it is `page.invalid`, and in a setting's value `settings.invalid`, both `422`. See [Validation errors](/api/errors/#validation-errors).
+
 Most moderation actions take an optional `public`. They are shown in the public modlog unless the request sends `"public": false`, which keeps them to staff and the person concerned. A site ban's reason is shown publicly only when the request sends `"public": true`.
 
 ## Answers

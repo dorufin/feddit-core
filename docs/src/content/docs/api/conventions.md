@@ -74,7 +74,7 @@ Most operations that return lists answer a page with `items` and `nextCursor`, a
 - A body must arrive in full within 5 seconds of when the server starts reading it. A slower one answers `408` with `api.body_timeout`. While it arrives, the request holds one of its account's two places for [requests at once](/api/rate-limits/#requests-at-once).
 - A missing or empty body counts as an empty object, `{}`. An operation whose body fields are all optional needs nothing sent, and an operation that takes no body accepts none or `{}` and refuses anything else.
 - A field the operation does not take is refused with `422`, its path in `errors` and the message `must be removed`. Nothing unknown is silently ignored, so a misspelt field is caught.
-- The text of a post, comment, report, profile or community may not contain the character U+0000. A field with one is refused with `422`. See [Validation errors](/api/errors/#validation-errors).
+- Text sent to the API may not contain the character U+0000: a post, comment, report, profile or community field, a moderation or ban reason, a note on reports or images, a page's title or body, a setting's value, a reason for acting on a server or blocking an image, a hold's reference and an invite's label. A field with one is refused with `422`. See [Validation errors](/api/errors/#validation-errors).
 - An answer sent before the whole body has been read closes the connection. See [Errors](/api/errors/#answers-before-the-body-has-arrived).
 
 ## Edits and toggles
