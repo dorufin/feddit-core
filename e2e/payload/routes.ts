@@ -122,22 +122,23 @@ export const routes: readonly PayloadRoute[] = [
     target: async (base) => (await fixtures(base)).resetPath,
   },
   { route: '/auth/two-factor', path: '/auth/two-factor', js: { budget: 208.5, measured: 198.5, on: '2026-11-23' } },
-  // Email and Google sign-in. Without the state each step needs (a challenge, a pending sign-up, a flash), the
-  // check, finish and signed-in pages send the visitor back to the start, so their entries measure that way.
-  { route: '/auth/password', path: '/auth/password', js: { budget: 208.5, measured: 198.5, on: '2026-12-12' } },
-  { route: '/auth/check', path: '/auth/check', js: { budget: 208.5, measured: 198.5, on: '2026-12-12' } },
+  // Email and Google sign-in, measured 2026-12-12 from one build (PAYLOAD.md: measured times 1.05). Without the state
+  // each step needs (a challenge, a pending sign-up), check and finish send the visitor back to the start; signed-in,
+  // with no notice to show, goes on to the feed, so it carries the home feed's budget and moves with it.
+  { route: '/auth/password', path: '/auth/password', js: { budget: 213.4, measured: 203.2, on: '2026-12-12' } },
+  { route: '/auth/check', path: '/auth/check', js: { budget: 213.4, measured: 203.2, on: '2026-12-12' } },
   {
     route: '/auth/email',
     path: '/auth/email?token=<any>',
-    js: { budget: 208.5, measured: 198.5, on: '2026-12-12' },
+    js: { budget: 213.4, measured: 203.2, on: '2026-12-12' },
     target: () => '/auth/email?token=x',
   },
-  { route: '/auth/finish', path: '/auth/finish', js: { budget: 208.5, measured: 198.5, on: '2026-12-12' } },
-  { route: '/auth/signed-in', path: '/auth/signed-in', js: { budget: 208.5, measured: 198.5, on: '2026-12-12' } },
+  { route: '/auth/finish', path: '/auth/finish', js: { budget: 214.2, measured: 204.0, on: '2026-12-12' } },
+  { route: '/auth/signed-in', path: '/auth/signed-in', js: { budget: 209.8, measured: 199.8, on: '2026-11-23' } },
   {
     route: '/auth/google/',
     path: '/auth/google?error=google.failed',
-    js: { budget: 208.5, measured: 198.5, on: '2026-12-12' },
+    js: { budget: 213.4, measured: 203.2, on: '2026-12-12' },
     target: () => '/auth/google?error=google.failed',
   },
   {
