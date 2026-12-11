@@ -94,7 +94,9 @@ const declaredRow = (name: string) =>
     }
   ).declared;
 
+/** Fills and sends the form once its page has hydrated: a refused date comes back as a new page, by a plain post. */
 async function declare(page: Page, day: string, month: string, year: string) {
+  await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
   await page.getByLabel('Day').fill(day);
   await page.getByLabel('Month').selectOption(month);
   await page.getByLabel('Year').fill(year);

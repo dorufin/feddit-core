@@ -62,7 +62,7 @@ test.describe('the report form', () => {
 
   test('the sent page is the reporter’s alone', async ({ page, browser }) => {
     await signedIn(page, seed.reporter.name);
-    await page.goto(formUrl(seed.posts.form[1]!));
+    await gotoHydrated(page, formUrl(seed.posts.form[1]!));
     await tick(page.getByRole('radio', { name: /^Spam/ }));
     await page.getByRole('button', { name: 'Send report' }).click();
     await expect(page).toHaveURL(/\/report\/sent\?n=\d+/);
