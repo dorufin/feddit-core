@@ -242,6 +242,7 @@ export const notPages: Readonly<Record<string, string>> = {
   '/media/proxy/$signature/$target': 'an image endpoint, not a page',
   '/modlog/act': 'the POST endpoint of the moderator forms; it answers with a redirect or JSON',
   '/media/$id': 'an uploaded image endpoint, not a page',
+  '/api/$': 'the JSON API under /api/v1; every answer is JSON, never a page',
 };
 
 /** File routes that are neither budgeted nor listed as having no payload. */
