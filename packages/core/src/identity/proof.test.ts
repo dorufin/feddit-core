@@ -184,10 +184,13 @@ test('a handle and its address share no visible budget: spending the handle tell
 
 test("codes are throttled visibly per challenge: wrong codes on a handle's challenge leave its address's challenge alone", async () => {
   const mira = await seedAccount('mira');
-  const handle = await ask('@mira');
+  const handles = [await ask('@mira'), await ask('@mira')];
   const address = await ask(mira.email);
-  const wrong = handle.code === '000000' ? '000001' : '000000';
-  for (let i = 0; i < 5; i++) await proveByCode({ headers: handle.jar.headers(), code: wrong, ip });
+  // Ten checks on the handle's challenges, past what one shared budget for the address would allow.
+  for (const handle of handles) {
+    const wrong = handle.code === '000000' ? '000001' : '000000';
+    for (let i = 0; i < 5; i++) await proveByCode({ headers: handle.jar.headers(), code: wrong, ip });
+  }
   expect(await proveByCode({ headers: address.jar.headers(), code: address.code!, ip })).toMatchObject({
     kind: 'member',
     userId: mira.userId,

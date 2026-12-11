@@ -22,7 +22,7 @@ import { AuthPage, FormActions } from './-ui/page.tsx';
 
 // via=check: opened from Check your email, which shows what was typed there instead of the field.
 const Search = type({ 'error?': SearchText, 'redirect?': SearchText, 'reset?': SearchText, 'via?': SearchText });
-const Body = type({ identifier: 'string', password: 'string', 'redirect?': 'string' });
+const Body = type({ identifier: 'string', password: 'string', 'redirect?': 'string', 'via?': 'string' });
 
 /** What was typed on the sign-in page, when this browser came from Check your email; null otherwise. */
 const loadTyped = createServerFn({ method: 'GET' }).handler(async () => {
@@ -47,7 +47,7 @@ export const Route = createFileRoute('/auth/password')({
         if (!sameOrigin(request)) return forbidden();
         const body = Body(await readForm(request));
         if (body instanceof type.errors) return respond(request, { error: 'form.invalid', back: '/auth/password' });
-        const failed = { error: 'credentials.invalid', back: '/auth/password', keep: { redirect: body.redirect } } as const;
+        const failed = { error: 'credentials.invalid', back: '/auth/password', keep: { redirect: body.redirect, via: body.via } } as const;
         // No address is longer; a longer identifier would make a throttle key too large for its index.
         if (body.identifier.length > 320) return respond(request, failed);
         const email = await loginEmail(body.identifier);
@@ -92,6 +92,8 @@ function Password() {
       <AuthForm action="/auth/password" label={t('auth', 'signIn.title')} error={asFormError(search.error)} className="auth-form">
         {search.reset && <Notice tone="success">{t('auth', 'signIn.resetDone')}</Notice>}
         {search.redirect && <Hidden name="redirect" value={search.redirect} />}
+        {/* A refusal comes back here still showing what was typed. */}
+        {typed !== null && <Hidden name="via" value="check" />}
         {typed === null ? (
           <Field
             label={t('auth', 'signIn.identifier')}
