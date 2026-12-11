@@ -3,13 +3,24 @@ title: Install with Docker
 description: How to build the feddit-core image and run a small instance with Docker Compose.
 sidebar:
   order: 2
+  badge:
+    text: Draft
+    variant: caution
 ---
 
 This page sets up a small instance on one host with Docker Compose: web, worker, a one-off migrate, and Postgres. Mail and object storage are outside services you point it at.
 
+:::caution[Draft]
+The steps on this page were written from the source and have not been run yet. The image build, the compose file, the start and check commands, and the log lines and answers they are said to give are all unverified. Expect to adapt them, and check each step's result yourself.
+:::
+
 Read [Requirements and architecture](/self-hosting/requirements/) first. You need your final domain before the first start.
 
 ## 1. Build the image
+
+:::caution[Draft]
+This build command has not been run yet.
+:::
 
 The project does not publish a prebuilt image. Build it from the repository:
 
@@ -42,6 +53,10 @@ MAIL_FROM=example.social <no-reply@example.social>
 Every variable is in the [Configuration reference](/self-hosting/configuration/).
 
 ## 3. Write the compose file
+
+:::caution[Draft]
+This compose file has not been run yet. Its services, conditions and health check are written from the source, not tested.
+:::
 
 Put this `compose.yaml` beside `feddit-core.env`. It is an example to adapt, not a tested production file: change the password, the port binding and the restart policies to suit your host.
 
@@ -113,6 +128,10 @@ Some things to keep when you adapt it:
 - **Run migrate before web and worker** whenever the image changes. The `depends_on` conditions above do this on `docker compose up`.
 
 ## 4. Start it
+
+:::caution[Draft]
+These commands have not been run yet. The log lines and answers below are what the source says to expect, not output seen from this setup.
+:::
 
 ```sh
 docker compose up -d

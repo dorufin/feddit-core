@@ -40,12 +40,17 @@ Over the request, key lookup or stored-bytes limits, the inbox answers `429` wit
 
 ## API limits
 
-The [API](/api/getting-started/) is off until an admin turns it on. Its limits apply per account, so every token of one account shares them. They are counted in memory, per web process: a restart resets them.
+The [API](/api/getting-started/) is off until an admin turns it on. Its limits apply per account, so every token of one account shares them.
 
 - **Request budget:** 300 requests per 5 minutes per account, and 60 per 5 minutes per client address for requests without a valid token. Over budget, the API answers `429` with `Retry-After`.
-- **Requests at once:** 4 API requests run at a time in a web process, and 16 more wait up to 2 seconds for a turn. One account, or one address without a valid token, has at most 2 running or waiting. Past that, the API answers `503` with `Retry-After: 2`. Web pages do not count toward this limit.
+- **Tokens not seen lately:** the web process remembers each token it has found valid until 10 minutes after its most recent valid request. A request with any other token is counted against the client's address before the token is checked, and once that address's budget is spent it is refused `429` without a check. At most 4 such checks run at once, and at most 2 for one address; past that, the API answers `503` with `Retry-After: 2`. The count is given back when the token proves valid. So repeated requests with bad tokens from one address are refused early, and can briefly hold up a valid token's first request from the same address.
+- **Requests at once:** one account, or one address without a valid token, has at most 2 requests in flight, counted from when a request's body starts arriving until its answer is ready. At most 16 request bodies are read at once, and 4 API requests are handled at a time, with 16 more waiting up to 2 seconds for a turn. Past any of these, the API answers `503` with `Retry-After: 2`. Web pages do not count toward these limits.
 - **Request bodies:** at most 256 KiB, arriving in full within 5 seconds, or the API answers `413` or `408`.
 - **The API switch** is read again at most every 5 seconds, so turning it on or off takes a few seconds to reach every request.
+
+These counts, and the record of tokens seen valid, are held in the web process's memory. A restart resets them, and each web process counts on its own, so a second web process would allow up to twice as much. Run one web process, as [Requirements and architecture](/self-hosting/requirements/) describes.
+
+The per-address limits are only as good as the client address feddit-core sees. With [the trusted-proxy setting](/self-hosting/reverse-proxy/) wrong, every client can look like one address (the proxy's own address when the setting is `none` behind a proxy, or one shared address when the value is invalid), so one client's requests use up the budget of everyone without a valid token, and bad tokens from anywhere hold up the first request of valid ones.
 
 Tokens have limits of their own, kept in Postgres:
 

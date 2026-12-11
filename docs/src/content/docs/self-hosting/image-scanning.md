@@ -21,6 +21,10 @@ A quarantined image waits for an admin's decision. After `MEDIASCAN_UNDECIDED_PU
 
 ## Configure the scanning service
 
+:::caution[Draft]
+How feddit-core signs in to the scanning service has not been confirmed with a registered account yet. feddit-core sends the user name and password below as HTTP Basic authentication, and has been tested only against a stand-in for the service. If the service expects another sign-in, every scan fails closed and no upload is shown. Make a test upload and check its result on [Media scanning](/administering/media-scanning/) before you announce uploads.
+:::
+
 feddit-core's scanning integration talks to Project Arachnid's Shield API. Register an account with that service, then set these on web **and** worker:
 
 ```sh

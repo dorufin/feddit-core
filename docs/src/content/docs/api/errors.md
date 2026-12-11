@@ -49,7 +49,7 @@ Every error is a problem document ([RFC 9457](https://www.rfc-editor.org/rfc/rfc
 | `422`  | The input does not match what the operation takes (`form.invalid`), or the operation understood it but cannot act on it.                       |
 | `429`  | The request budget is spent. Wait for `Retry-After`. See [Rate limits](/api/rate-limits/).                                                     |
 | `500`  | The operation failed on the server.                                                                                                            |
-| `503`  | The API or the account is serving as many requests as it may at once. Wait for `Retry-After`.                                                  |
+| `503`  | The API is serving as many requests as it may at once, for this account, this address or the whole site. Wait for `Retry-After`.               |
 
 Each operation's page in the [API reference](/api/reference/) lists the shared error answers it can give: `401`, `403`, `404`, `422`, `429` and `503`, and `408` for a method that takes a body. The pages of the operations that need no token list no `401` or `403`, although a token sent to them is still checked.
 
@@ -93,26 +93,26 @@ The codes a client is most likely to meet. Operations pass on the same codes the
 
 ### The request and the token
 
-| Code                         | Status | Meaning                                                                  |
-| ---------------------------- | ------ | ------------------------------------------------------------------------ |
-| `api.malformed_json`         | 400    | The body is not valid JSON.                                              |
-| `auth.required`              | 401    | The operation needs a token and none was sent.                           |
-| `auth.token_invalid`         | 401    | The token is malformed, fails its checksum, is unknown or was revoked.   |
-| `auth.token_expired`         | 401    | The token has passed its expiry.                                         |
-| `auth.actor_deleted`         | 401    | The token's owner has been deleted.                                      |
-| `auth.site_banned`           | 401    | The token's owner is banned from this site.                              |
-| `api.scope_missing`          | 403    | The token lacks the scope the operation needs.                           |
-| `auth.admin_required`        | 403    | The operation needs a site admin, and the token cannot act as one now.   |
-| `api.disabled`               | 404    | An admin has turned the API off.                                         |
-| `api.not_found`              | 404    | No operation has this path.                                              |
-| `api.method_not_allowed`     | 405    | The path does not take this method. See the `Allow` header.              |
-| `api.body_timeout`           | 408    | The body did not arrive in full in time.                                 |
-| `api.body_too_large`         | 413    | The body is larger than 256 KiB.                                         |
-| `api.unsupported_media_type` | 415    | The body is not `application/json`.                                      |
-| `form.invalid`               | 422    | The input does not match what the operation takes. See `errors`.         |
-| `rate.limited`               | 429    | The request budget is spent.                                             |
-| `api.internal`               | 500    | The operation failed on the server.                                      |
-| `api.busy`                   | 503    | The API, or this account, is serving as many requests as it may at once. |
+| Code                         | Status | Meaning                                                                                                  |
+| ---------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| `api.malformed_json`         | 400    | The body is not valid JSON.                                                                              |
+| `auth.required`              | 401    | The operation needs a token and none was sent.                                                           |
+| `auth.token_invalid`         | 401    | The token is malformed, fails its checksum, is unknown or was revoked.                                   |
+| `auth.token_expired`         | 401    | The token has passed its expiry.                                                                         |
+| `auth.actor_deleted`         | 401    | The token's owner has been deleted.                                                                      |
+| `auth.site_banned`           | 401    | The token's owner is banned from this site.                                                              |
+| `api.scope_missing`          | 403    | The token lacks the scope the operation needs.                                                           |
+| `auth.admin_required`        | 403    | The operation needs a site admin, and the token cannot act as one now.                                   |
+| `api.disabled`               | 404    | An admin has turned the API off.                                                                         |
+| `api.not_found`              | 404    | No operation has this path.                                                                              |
+| `api.method_not_allowed`     | 405    | The path does not take this method. See the `Allow` header.                                              |
+| `api.body_timeout`           | 408    | The body did not arrive in full in time.                                                                 |
+| `api.body_too_large`         | 413    | The body is larger than 256 KiB.                                                                         |
+| `api.unsupported_media_type` | 415    | The body is not `application/json`.                                                                      |
+| `form.invalid`               | 422    | The input does not match what the operation takes. See `errors`.                                         |
+| `rate.limited`               | 429    | The request budget is spent.                                                                             |
+| `api.internal`               | 500    | The operation failed on the server.                                                                      |
+| `api.busy`                   | 503    | The API is serving as many requests as it may at once, for this account, this address or the whole site. |
 
 ### What the account may do
 

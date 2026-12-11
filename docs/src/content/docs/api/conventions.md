@@ -71,7 +71,7 @@ Most operations that return lists answer a page with `items` and `nextCursor`, a
 - Only `POST`, `PUT`, `PATCH` and `DELETE` requests carry a body. A body sent with `GET` is not read.
 - A body must be JSON, sent with `Content-Type: application/json`. Another type answers `415`, and JSON that does not parse answers `400`.
 - A body may be at most 256 KiB, whatever `Content-Length` says. A larger one answers `413`.
-- A body must arrive in full within 5 seconds. A slower one answers `408` with `api.body_timeout`.
+- A body must arrive in full within 5 seconds of when the server starts reading it. A slower one answers `408` with `api.body_timeout`. While it arrives, the request holds one of its account's two places for [requests at once](/api/rate-limits/#requests-at-once).
 - A missing or empty body counts as an empty object, `{}`. An operation whose body fields are all optional needs nothing sent, and an operation that takes no body accepts none or `{}` and refuses anything else.
 - A field the operation does not take is refused with `422`, its path in `errors` and the message `must be removed`. Nothing unknown is silently ignored, so a misspelt field is caught.
 

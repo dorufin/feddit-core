@@ -98,6 +98,10 @@ It prints the last good dump and ledger export, checked against the bucket, and 
 
 ## Restore
 
+:::caution[Draft]
+Step 5, stopping web and worker and pointing the services at the restored database, has not been verified yet. It is written from general practice, not from a restore run with this setup. Check that the site serves the restored data before you rely on it.
+:::
+
 Restore into a **new** database. The restore command refuses an existing one.
 
 1. If the old database still answers, export the ledger one last time, so the newest deletions are included:
