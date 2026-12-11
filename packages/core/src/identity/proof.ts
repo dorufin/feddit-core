@@ -11,7 +11,7 @@ import { clearOwnCookie, readOwnCookie, setOwnCookie } from './cookies.ts';
 import { localHandles, loginEmail } from './handles.ts';
 import { sendMail } from './mail.ts';
 import { settleProof, userByEmail, type Proven } from './proven.ts';
-import { attempt } from './throttle.ts';
+import { addressKey, attempt, spent } from './throttle.ts';
 
 // Signing in or up with an emailed proof (B, email first). One challenge per request: a row in
 // better-auth's verification table under a random id, holding HMACs of a 6-digit code and of a
@@ -23,10 +23,15 @@ import { attempt } from './throttle.ts';
 // Asking answers the same for an address with an account, one without, and a handle that
 // matches no one: a challenge row and a cookie every time, the mail composed and sent detached,
 // so neither the reply nor its timing tells them apart. Member or new is decided when the proof
-// is checked (proven.ts).
+// is checked (proven.ts). For the same reason the budgets that answer rate.limited count only what
+// was typed, the client address and the challenge; those per resolved address are silent
+// (throttle.ts): past them a request stores an unprovable challenge and mails nothing, and a code
+// reads as wrong.
 
 export const CHALLENGE_SECONDS = 15 * 60;
 const MAX_WRONG = 5;
+/** The longest input taken: an address's own limit. A longer one would make a throttle key too large for its index. */
+const MAX_INPUT = 320;
 /** The page an emailed link opens; it confirms with a POST to proveByLink. */
 export const emailLinkPath = '/auth/email';
 
@@ -68,12 +73,17 @@ export async function requestEmailProof(
   request: ProofRequest,
 ): Promise<{ ok: true; cookies: string[] } | { ok: false; reason: 'email.invalid' | 'rate.limited' }> {
   const input = request.input.trim();
-  if (!input || (request.purpose === 'sign-up' && !Email.allows(input))) return { ok: false, reason: 'email.invalid' };
-  const resolved = await loginEmail(input);
-  const email = resolved && Email.allows(resolved) ? resolved : null;
-  if (!(await attempt('proof-request', { ip: request.ip, id: email ?? input })).allowed) return { ok: false, reason: 'rate.limited' };
+  if (!input || input.length > MAX_INPUT || (request.purpose === 'sign-up' && !Email.allows(input)))
+    return { ok: false, reason: 'email.invalid' };
+  const typed = request.ip ? `${input} ${addressKey(request.ip)}` : input;
+  if (!(await attempt('proof-request', { ip: request.ip, id: typed })).allowed) return { ok: false, reason: 'rate.limited' };
   // The site-wide cap counts every request that got this far, mail or not, so it answers alike too.
   if (!(await attempt('proof-mail', { id: 'site' })).allowed) return { ok: false, reason: 'rate.limited' };
+  const resolved = await loginEmail(input);
+  const address = resolved && Email.allows(resolved) ? resolved : null;
+  // Silent: past the address's budget the challenge is stored all the same, but unprovable and unmailed.
+  const within = (await attempt('proof-address', { id: address ?? input })).allowed;
+  const email = within ? address : null;
 
   const id = randomId();
   const code = sixDigits();
@@ -94,21 +104,27 @@ export async function requestEmailProof(
   return { ok: true, cookies: [await setOwnCookie('email_challenge', id, CHALLENGE_SECONDS)] };
 }
 
-/** The mail for a challenge, by what the address is now: sign in, create an account, or sign-up paused (no code). */
+/**
+ * The mail for a challenge, by what the address is now: sign in, create an account, or sign-up paused (no code).
+ * Past the address's wrong-code budget (proof-wrong) it carries only the link, since no code would be taken.
+ */
 async function mailProof(email: string, code: string, token: string): Promise<void> {
   const { origin, host } = await localHandles();
   const link = new URL(`${emailLinkPath}?token=${encodeURIComponent(token)}`, origin).href;
   const member = (await userByEmail(db(), email)) !== null;
   const open = member || (await registrationSettings(db())).enabled;
+  const orCode = (await spent('proof-wrong', email))
+    ? 'Too many wrong codes were entered for this address today, so use the link: a code would not be taken.'
+    : `Or enter this code where you asked for it:\n${code}`;
   const message = member
     ? {
         subject: `Sign in to ${host}`,
-        text: `Sign in to ${host} with this link. It works once, for 15 minutes:\n${link}\n\nOr enter this code where you asked for it:\n${code}\n\nIf you did not ask, ignore this email. Nobody can sign in without the link or the code.\n`,
+        text: `Sign in to ${host} with this link. It works once, for 15 minutes:\n${link}\n\n${orCode}\n\nIf you did not ask, ignore this email. Nobody can sign in without the link or the code.\n`,
       }
     : open
       ? {
           subject: `Create your ${host} account`,
-          text: `Confirm this address to create your ${host} account. The link works once, for 15 minutes:\n${link}\n\nOr enter this code where you asked for it:\n${code}\n\nNext you choose your @handle.\n\nIf you did not ask, ignore this email. No account is made.\n`,
+          text: `Confirm this address to create your ${host} account. The link works once, for 15 minutes:\n${link}\n\n${orCode}\n\nNext you choose your @handle.\n\nIf you did not ask, ignore this email. No account is made.\n`,
         }
       : {
           subject: `Signing in to ${host}`,
@@ -138,7 +154,8 @@ export type ProofRefusal = {
 
 /**
  * Checks a typed code against this browser's challenge. Right: the challenge is used up and the
- * address settled (proven.ts); wrong: counted, and the fifth wrong code ends the challenge.
+ * address settled (proven.ts); wrong: counted, and the fifth wrong code ends the challenge. Past
+ * the address's wrong-code budget for the day (proof-wrong) every code is wrong, right ones too.
  */
 export async function proveByCode({
   headers,
@@ -156,16 +173,16 @@ export async function proveByCode({
     .select({ value: authVerification.value })
     .from(authVerification)
     .where(eq(authVerification.identifier, identifier(id)));
+  if (!(await attempt('proof-check', { ip, id })).allowed) return { kind: 'refused', reason: 'rate.limited', cookies: [] };
   const seen = stored ? Challenge.assert(JSON.parse(stored.value)) : null;
-  // Counted per address (as asking is), so new challenges do not buy more guesses.
-  const key = seen ? (seen.email ?? seen.input) : id;
-  if (!(await attempt('proof-check', { ip, id: key })).allowed) return { kind: 'refused', reason: 'rate.limited', cookies: [] };
+  // Silent, per address, so new challenges do not buy more guesses over the day; a right code is refunded below.
+  const guess = seen && (await attempt('proof-wrong', { id: seen.email ?? seen.input }));
   const expected = await codeHash(id, typedCode(code));
-  return writer().transaction(async (tx): Promise<Proven | ProofRefusal> => {
+  const outcome = await writer().transaction(async (tx): Promise<Proven | ProofRefusal> => {
     const row = await lockRow(tx, identifier(id));
     if (!row) return { kind: 'refused', reason: 'code.expired', cookies: cleared };
     const challenge = Challenge.assert(row.value);
-    if (!challenge.email || !sameHash(challenge.codeHash, expected)) {
+    if (!challenge.email || !guess?.allowed || !sameHash(challenge.codeHash, expected)) {
       const wrong = challenge.wrong + 1;
       if (wrong >= MAX_WRONG) await tx.delete(authVerification).where(eq(authVerification.id, row.id));
       else
@@ -179,6 +196,8 @@ export async function proveByCode({
     const proven = await settleProof(tx, { ...proofOf(challenge), email: challenge.email });
     return { ...proven, cookies: [...cleared, ...proven.cookies] };
   });
+  if (outcome.kind !== 'refused') await guess?.refund();
+  return outcome;
 }
 
 /**

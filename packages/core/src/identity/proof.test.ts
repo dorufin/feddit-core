@@ -10,7 +10,7 @@ import { completeSignIn } from './sign-in.ts';
 import { recordingTransport, useMailTransport, type MailTransport } from './mail.ts';
 import { readPendingSignUp } from './pending.ts';
 import { proveByCode, proveByLink, readEmailChallenge, requestEmailProof } from './proof.ts';
-import { apiTokens } from './tables.ts';
+import { apiTokens, throttles } from './tables.ts';
 
 let mail: ReturnType<typeof recordingTransport>;
 
@@ -155,13 +155,78 @@ test('sign-up takes an address only', async () => {
   expect(await requestEmailProof({ input: '  ', ip, purpose: 'sign-in' })).toEqual({ ok: false, reason: 'email.invalid' });
 });
 
-test('asking is throttled per address typed, alike for every input', async () => {
-  await seedAccount('mira');
-  for (const input of ['mira@example.test', 'nobody@example.test']) {
-    for (let i = 0; i < 5; i++)
-      expect(await requestEmailProof({ input, ip: `198.51.100.${i}`, purpose: 'sign-in' })).toMatchObject({ ok: true });
-    expect(await requestEmailProof({ input, ip: '198.51.100.99', purpose: 'sign-in' })).toEqual({ ok: false, reason: 'rate.limited' });
-  }
+test('asking is throttled visibly per what was typed from one client address, and per client address', async () => {
+  for (let i = 0; i < 5; i++)
+    expect(await requestEmailProof({ input: 'a@example.test', ip, purpose: 'sign-in' })).toMatchObject({ ok: true });
+  expect(await requestEmailProof({ input: 'A@example.test ', ip, purpose: 'sign-in' })).toEqual({ ok: false, reason: 'rate.limited' });
+  // The same input from another client address, and another input from this one, are not refused.
+  expect(await requestEmailProof({ input: 'a@example.test', ip: '198.51.100.1', purpose: 'sign-in' })).toMatchObject({ ok: true });
+  for (let i = 0; i < 14; i++)
+    expect(await requestEmailProof({ input: `b${i}@example.test`, ip, purpose: 'sign-in' })).toMatchObject({ ok: true });
+  expect(await requestEmailProof({ input: 'c@example.test', ip, purpose: 'sign-in' })).toEqual({ ok: false, reason: 'rate.limited' });
+});
+
+test('a handle and its address share no visible budget: spending the handle tells nothing about a guessed address', async () => {
+  const mira = await seedAccount('mira');
+  for (let i = 0; i < 5; i++) await ask('@mira');
+  expect(await requestEmailProof({ input: '@mira', ip, purpose: 'sign-in' })).toEqual({ ok: false, reason: 'rate.limited' });
+  // The right address and a wrong guess answer alike; the address's own budget is spent, silently.
+  const right = await ask(mira.email, { mails: 0 });
+  const guess = await ask('guess@example.test');
+  expect(guess.sent?.to).toBe('guess@example.test');
+  expect([right.jar.has('email_challenge'), guess.jar.has('email_challenge')]).toEqual([true, true]);
+  // The unmailed challenge proves nothing.
+  expect(await proveByCode({ headers: right.jar.headers(), code: '123456', ip })).toMatchObject({
+    kind: 'refused',
+    reason: 'code.invalid',
+  });
+});
+
+test("codes are throttled visibly per challenge: wrong codes on a handle's challenge leave its address's challenge alone", async () => {
+  const mira = await seedAccount('mira');
+  const handle = await ask('@mira');
+  const address = await ask(mira.email);
+  const wrong = handle.code === '000000' ? '000001' : '000000';
+  for (let i = 0; i < 5; i++) await proveByCode({ headers: handle.jar.headers(), code: wrong, ip });
+  expect(await proveByCode({ headers: address.jar.headers(), code: address.code!, ip })).toMatchObject({
+    kind: 'member',
+    userId: mira.userId,
+  });
+});
+
+test('past 30 wrong codes in a day for an address, its codes read as wrong; the link still works, and new mails carry only it', async () => {
+  const mira = await seedAccount('mira');
+  const counted = () =>
+    db()
+      .select({ count: throttles.count })
+      .from(throttles)
+      .where(and(eq(throttles.scope, 'proof-wrong'), eq(throttles.key, `id:${mira.email}`)));
+  // A wrong code counts for the address; a right one is refunded.
+  const first = await ask(mira.email);
+  await proveByCode({ headers: first.jar.headers(), code: first.code === '000000' ? '000001' : '000000', ip });
+  expect(await proveByCode({ headers: first.jar.headers(), code: first.code!, ip })).toMatchObject({ kind: 'member' });
+  expect(await counted()).toEqual([{ count: 1 }]);
+
+  // Mailed before the cap: it has a code, which is now refused like a wrong one.
+  const capped = await ask(mira.email);
+  await writer().update(throttles).set({ count: 30 }).where(eq(throttles.scope, 'proof-wrong'));
+  expect(await proveByCode({ headers: capped.jar.headers(), code: capped.code!, ip })).toEqual({
+    kind: 'refused',
+    reason: 'code.invalid',
+    cookies: [],
+  });
+  expect(await proveByLink({ token: decodeURIComponent(capped.token!), ip })).toMatchObject({ kind: 'member', userId: mira.userId });
+  const linkOnly = await ask(mira.email);
+  expect(linkOnly.code).toBeNull();
+  expect(linkOnly.sent?.text).toContain('Too many wrong codes');
+  expect(await proveByLink({ token: decodeURIComponent(linkOnly.token!), ip })).toMatchObject({ kind: 'member', userId: mira.userId });
+});
+
+test('an input longer than any address is refused as invalid', async () => {
+  expect(await requestEmailProof({ input: `${'a'.repeat(3000)}@example.test`, ip, purpose: 'sign-in' })).toEqual({
+    ok: false,
+    reason: 'email.invalid',
+  });
 });
 
 test('proving an unverified address takes every way in its registrant set up, then signs the owner in', async () => {

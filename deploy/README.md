@@ -84,11 +84,14 @@ account in ten minutes (`comment`); looking up a remote handle or address, 20 pe
 address and 10 per account in ten minutes (`resolve`); reports, 60 per client address and 30
 per account in ten minutes (`report`); a member creating a community, 10 tries per account
 an hour (`community-create`; admins are not counted); asking for an emailed sign-in code and
-link, 20 per client address an hour and 5 per address or handle typed in 15 minutes
-(`proof-request`: anyone can spend an address's budget, so a member without a password may have
-to wait those 15 minutes or use Google), and 200 such requests an hour for the whole site
-(`proof-mail`); typing a sign-in code, 30 per client address and 10 per address in 15 minutes
-(`proof-check`; five wrong codes also end the code); starting Google sign-in or linking, 20 per
+link, 20 per client address an hour and 5 per address or handle typed from one client address
+in 15 minutes (`proof-request`), and 200 such requests an hour for the whole site (`proof-mail`);
+past 5 in 15 minutes for one address mailed, a request answers the same but mails nothing
+(`proof-address`, silent, so the replies never tell whose address a handle is: anyone can spend
+it, so a member without a password may have to wait those 15 minutes or use Google); typing a
+sign-in code, 30 per client address and 10 per challenge in 15 minutes (`proof-check`; five
+wrong codes also end the code), and past 30 wrong codes for one address in a day every code for
+it reads as wrong and its mails carry only the link (`proof-wrong`, silent); starting Google sign-in or linking, 20 per
 client address and 10 per account in 15 minutes (`google-start`); asking for an emailed code that
 confirms an action, 10 per client address an hour and 5 per account in 15 minutes
 (`action-code`), and typing one, 30 per client address and 10 per account in 15 minutes
