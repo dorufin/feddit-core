@@ -8,6 +8,7 @@ import { seedBan, seedModerator, seedPost } from '../testing/seed-az.ts';
 import { declareAge } from '../testing/seed-b1.ts';
 import { seedBlock } from '../testing/seed-e1.ts';
 import { seedFeedPost, seedFeedWorld, seedFollow } from '../testing/seed-c1.ts';
+import { hideNsfw, showNsfw } from '../communities/gate.ts';
 import { decodeCursor } from './cursor.ts';
 import { periods, sorts, type Period, type Sort } from './input.ts';
 import { feedHasPosts, readFeed, readFeedSnapshot, readPostsById, type FeedRequest } from './read.ts';
@@ -108,6 +109,24 @@ describe('who sees what', () => {
     expect(await titles(all, viewerOf(people.stranger))).toEqual(['plain']);
     await declareAge(people.stranger);
     expect(new Set(await titles(all, viewerOf(people.stranger)))).toEqual(new Set(['plain', 'flagged', 'in a sensitive community']));
+  });
+
+  test('a Hide NSFW choice narrows every sort, and never opens what the declaration keeps out', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'plain' });
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'flagged', sensitive: true });
+    await seedFeedPost(instances.local, communities.adult, people.author, { title: 'in a sensitive community' });
+    const listed = async (sort: Sort, nsfw: FeedRequest['nsfw']) =>
+      new Set(await titles({ feed: 'all', sort, period: 'all', nsfw }, viewerOf(people.stranger)));
+    for (const sort of sorts) expect(await listed(sort, showNsfw), sort).toEqual(new Set(['plain']));
+    await declareAge(people.stranger);
+    for (const sort of sorts) {
+      expect(await listed(sort, hideNsfw), sort).toEqual(new Set(['plain']));
+      expect(await listed(sort, showNsfw), sort).toEqual(new Set(['plain', 'flagged', 'in a sensitive community']));
+      expect(await listed(sort, { always: false, once: [communities.adult.id] }), sort).toEqual(
+        new Set(['plain', 'in a sensitive community']),
+      );
+    }
   });
 
   test('every registered predicate applies: a test predicate removes its row from every feed', async () => {

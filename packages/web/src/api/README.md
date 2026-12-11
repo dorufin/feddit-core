@@ -12,13 +12,15 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 ## Scope and caller
 
 - `scope` is required: the one scope the token must carry, `'any'` for any valid token, `'none'` for no token.
-- Call core with `caller.principal`. Its `siteRole` is `'admin'` only on an `admin:*` operation; on every other scope the caller is a plain user, even with an elevated admin's token. `caller.grantedRole` is the token's own role, for reporting only.
+- An `admin:*` operation runs only for a caller who is an admin at that moment (an admin with two-factor, on an elevated token); anyone else is refused 403 `auth.admin_required` before the operation's input checks and handler.
+- Call core with `caller.principal`. Its `siteRole` is `'admin'` on an `admin:*` operation; on every other scope the caller is a plain user, even with an elevated admin's token. `caller.grantedRole` is the token's own role, for reporting only.
 - Never re-check authority in the handler: core decides roles, bans and visibility.
 
 ## Validators
 
 - Plain data only: no morphs, pipes or narrowing predicates (`string.url` included). Every validator must export with `toJsonSchema`.
 - Inputs reject unknown keys: `type({ '+': 'reject', ... })`.
+- A request without a body is checked as `{}`, so an operation whose body fields are all optional needs nothing sent; one that declares no body refuses any body but `{}`.
 - Path parameters are strings; query values arrive as strings and are converted only where the schema declares a number, integer or boolean.
 - Timestamps out are `Timestamp` (`toISOString()`); ids are the existing UUIDs; people and communities are refs.
 

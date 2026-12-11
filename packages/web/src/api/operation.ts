@@ -20,10 +20,10 @@ export type RawInput = { params: Record<string, string>; query: Record<string, s
 export type InputPart = 'params' | 'query' | 'body';
 
 /**
- * The token's owner as an operation sees it. `principal.siteRole` is 'admin' only on an
- * operation whose scope is an admin:* one; everywhere else the same caller acts as a plain
- * user, so a token's admin reach is exactly its admin:* scopes. `grantedRole` is the role the
- * token carries (GET /token reports it).
+ * The token's owner as an operation sees it. `principal.siteRole` is 'admin' on an operation
+ * whose scope is an admin:* one (no other caller reaches one: perform refuses it first);
+ * everywhere else the same caller acts as a plain user, so a token's admin reach is exactly its
+ * admin:* scopes. `grantedRole` is the role the token carries (GET /token reports it).
  */
 export type ApiCaller = TokenPrincipal & { grantedRole: TokenPrincipal['principal']['siteRole'] };
 
@@ -116,7 +116,8 @@ const check = (part: InputPart, validator: Type<unknown> | undefined, value: unk
     const empty = value === undefined || (typeof value === 'object' && value !== null && Object.keys(value).length === 0);
     return empty ? { ok: true, value: {} } : { ok: false, errors: [{ path: part, message: 'must be empty' }] };
   }
-  const out = validator(value);
+  // No body at all is an empty one, so an action whose fields are all optional needs no `{}`.
+  const out = validator(part === 'body' && value === undefined ? {} : value);
   return out instanceof type.errors ? { ok: false, errors: fieldErrors(part, out) } : { ok: true, value: out };
 };
 
@@ -154,11 +155,14 @@ export function defineOperation(spec: Spec<OperationScope, ApiCaller | null, unk
 
 /**
  * Runs an operation for a caller the dispatcher authenticated and allowed (or none, for scope
- * 'none'): the input checks, the handler, then the answer: 422 for bad input, the problem for
+ * 'none'): the admin check, the input checks, the handler, then the answer: 422 for bad input, the problem for
  * a refusal, else the operation's success status. Anything else the handler throws propagates
  * (the dispatcher answers 500). The tests' helper (testing.ts) runs operations through here too.
  */
 export async function perform(operation: ApiOperation, input: RawInput, caller: TokenPrincipal | null, extra: RunExtra): Promise<Response> {
+  // An admin:* operation runs only for a caller who is an admin now: an admin with two-factor, on
+  // an elevated token (principalFromToken).
+  if (operation.scope.startsWith('admin:') && caller?.principal.siteRole !== 'admin') return problem('auth.admin_required');
   const acting = operation.scope === 'none' || !caller ? null : callerFor(operation.scope, caller);
   try {
     const result = await operation.run(input, acting, extra);

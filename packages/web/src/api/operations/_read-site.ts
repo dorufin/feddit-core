@@ -1,4 +1,5 @@
 import type { ThreadComment } from '@feddit-core/core/comments/read';
+import { hideNsfw, showNsfw, type NsfwChoice } from '@feddit-core/core/communities/gate';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import type { ImageContent } from '@feddit-core/core/media/image-src';
 import type { PostBody, Viewer } from '@feddit-core/core/posts/read';
@@ -13,16 +14,22 @@ import { createMarkdownRenderer, type MarkdownRenderer } from '../../server/mark
 import { decodeCursor, encodeCursor } from '../list.ts';
 import type { ApiCaller } from '../operation.ts';
 
-// What the read operations share: the caller as core's viewer, and one request's view of the site
-// (its host for handles, its origin for media, the pages' own Markdown renderer) with the mapping
-// of core's views to the API's shapes. Browser-only state (the Hide NSFW cookies) is absent here,
-// so core's default, hide, applies wherever a page would read it.
+// What the read operations share: the caller as core's viewer, the caller's NSFW choice, and one
+// request's view of the site (its host for handles, its origin for media, the pages' own Markdown
+// renderer) with the mapping of core's views to the API's shapes.
 
 /** The caller as core's read functions take a viewer: the account, as a plain user (callerFor). */
 export const viewerOf = (caller: ApiCaller): NonNullable<Viewer> => ({
   actorId: caller.principal.actorId,
   siteRole: caller.principal.siteRole,
 });
+
+/**
+ * The `nsfw` query field (wire.ts nsfwQuery) as the Hide NSFW choice a browser's cookies give
+ * core: Show always when true, else hide. Core's gate (communities/gate.ts gateOf) still asks
+ * for the account's 16+ declaration, exactly as on the website, so true alone opens nothing.
+ */
+export const nsfwOf = (query: { nsfw?: boolean }): NsfwChoice => (query.nsfw ? showNsfw : hideNsfw);
 
 /** Without undefined values, so an absent one is an omitted key (posts.ts). */
 export const present = <T extends object>(value: T) =>

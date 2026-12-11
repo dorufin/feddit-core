@@ -1,7 +1,7 @@
 import { type } from 'arktype';
 import { Body } from './posts.ts';
 import { CommunityRef, PersonRef } from './refs.ts';
-import { listQuery, Timestamp } from './wire.ts';
+import { listQuery, nsfwQuery, Timestamp } from './wire.ts';
 
 // Communities as the read operations answer them (posts.ts states the rules for absent values).
 
@@ -21,8 +21,7 @@ export const CommunityListing = CommunityRef.merge({
 
 /**
  * The directory's query, as its page has it: local or all, the four orders and a search of names
- * and titles. A viewer the site cannot show NSFW communities to sees none, and the API never can
- * (no age declaration reaches it), so there is no NSFW choice.
+ * and titles, and `nsfw` for its Show NSFW (local flagged communities, for a declared account).
  */
 export const DirectoryQuery = type({
   '+': 'reject',
@@ -30,6 +29,7 @@ export const DirectoryQuery = type({
   'scope?': "'all' | 'local'",
   'sort?': "'subscribers' | 'active' | 'newest' | 'name'",
   'q?': 'string <= 100',
+  ...nsfwQuery,
 });
 
 /** One community (GET /communities/{id}, /communities/lookup). */
@@ -57,7 +57,7 @@ export const Community = CommunityRef.merge({
 export type Community = typeof Community.infer;
 
 /** A community lookup by `name@host` (a local community's bare name also finds it). */
-export const HandleQuery = type({ '+': 'reject', handle: '0 < string <= 300' });
+export const HandleQuery = type({ '+': 'reject', handle: '0 < string <= 300', ...nsfwQuery });
 
 /**
  * A moderator as the community's page lists them: `state` is how far this server trusts the row

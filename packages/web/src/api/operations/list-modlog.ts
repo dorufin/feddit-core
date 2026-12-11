@@ -1,4 +1,3 @@
-import { hideNsfw } from '@feddit-core/core/communities/gate';
 import { describeTargets, type ActorLabel, type ModlogLine, type ModlogTarget } from '@feddit-core/core/modlog/describe';
 import type { ModlogViewer } from '@feddit-core/core/modlog/filters';
 import { actionGroups } from '@feddit-core/core/modlog/groups';
@@ -7,13 +6,14 @@ import { ModlogEntry, ModlogQuery } from '@feddit-core/schema/api/modlog';
 import { Page } from '@feddit-core/schema/api/wire';
 import { pageLimit } from '../list.ts';
 import { defineOperation } from '../operation.ts';
-import { coreCursor, nextCursor, present, readSite, viewerOf } from './_read-site.ts';
+import { coreCursor, nextCursor, nsfwOf, present, readSite, viewerOf } from './_read-site.ts';
 
 export const operation = defineOperation({
   method: 'GET',
   path: '/modlog',
   scope: 'read',
-  summary: 'The public modlog, newest first, with the private rows about the account: by community, action group or other instances.',
+  summary:
+    "The public modlog, newest first, with the private rows about the account: by community, action group or other instances. A flagged post's title or comment's excerpt only with nsfw=true and the account's 16+ declaration.",
   query: ModlogQuery,
   response: Page(ModlogEntry),
   handle: async ({ query, caller }) => {
@@ -31,8 +31,7 @@ export const operation = defineOperation({
       },
       { viewer },
     );
-    // Hide NSFW absent (core's default): a flagged post's title or comment's excerpt is not quoted.
-    const [lines, { host }] = await Promise.all([describeTargets(page.entries, { viewer, nsfw: hideNsfw }), readSite()]);
+    const [lines, { host }] = await Promise.all([describeTargets(page.entries, { viewer, nsfw: nsfwOf(query) }), readSite()]);
     const actor = (label: ActorLabel) =>
       present({
         id: label.id ?? undefined,

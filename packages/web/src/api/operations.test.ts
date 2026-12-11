@@ -82,6 +82,19 @@ test('operation ids are unique; tags, success statuses and the shared error resp
   expect(Object.keys(document.components.responses).sort()).toEqual(['401', '403', '404', '422', '429', '503']);
 });
 
+test('a body is required only when one of its fields is', () => {
+  const body = (fields: Record<string, string>) =>
+    defineOperation({ method: 'POST', path: '/x', scope: 'any', status: 204, summary: 'x', body: type(fields), handle: async () => {} });
+  const required = (operation: ReturnType<typeof body>) =>
+    (
+      openApiDocument([operation], { origin: 'https://feddit.test', version: '0.1.0' }).paths['/x']?.post as {
+        requestBody: { required: boolean };
+      }
+    ).requestBody.required;
+  expect(required(body({ name: 'string' }))).toBe(true);
+  expect(required(body({ 'reason?': 'string' }))).toBe(false);
+});
+
 test('an operation without a scope does not compile', () => {
   // @ts-expect-error: scope is required
   const unscoped = defineOperation({ method: 'GET', path: '/x', summary: 'x', response: type({}), handle: async () => ({}) });

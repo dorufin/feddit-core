@@ -97,17 +97,21 @@ test('an NSFW or NSFL flag set on a post by its author, or on a community; an ed
 
 test('a ban that removes content, in a community or site-wide; one that keeps it owes nothing', async () => {
   const w = await world();
-  expect(await banAs(w.admin, { communityId: w.community.id, targetActorId: w.author.id }, { removeContent: false })).toMatchObject({
+  expect(
+    await banAs(w.admin, { communityId: w.community.id, targetActorId: w.author.id }, { reason: 'Spam', removeContent: false }),
+  ).toMatchObject({
     ok: true,
   });
   await expectOwed([]);
   const other = await seedAccount(w.local, 'other');
-  expect(await banAs(w.admin, { communityId: w.community.id, targetActorId: other.id }, { removeContent: true })).toMatchObject({
+  expect(
+    await banAs(w.admin, { communityId: w.community.id, targetActorId: other.id }, { reason: 'Spam', removeContent: true }),
+  ).toMatchObject({
     ok: true,
   });
   expect(await owedAfterDrain()).toContain(actorTag(other.id));
   await writer().delete(edgePurges);
-  expect(await siteBanAs(w.admin, w.author.id, { removeContent: true })).toMatchObject({ ok: true });
+  expect(await siteBanAs(w.admin, w.author.id, { reason: 'Spam', removeContent: true })).toMatchObject({ ok: true });
   // The removal of each post and comment is its own event too.
   expect(await owedAfterDrain()).toContain(actorTag(w.author.id));
 });

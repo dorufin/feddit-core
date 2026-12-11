@@ -1,6 +1,6 @@
 import { type } from 'arktype';
 import { Uuid } from '../ids.ts';
-import { listQuery, Timestamp } from './wire.ts';
+import { listQuery, nsfwQuery, Timestamp } from './wire.ts';
 
 // The public modlog (GET /modlog), as a member with no moderator or admin standing reads it: the
 // public rows, and the private ones about the caller. Newest first. posts.ts states the rules
@@ -61,4 +61,5 @@ export const ModlogQuery = type({
   'community?': Uuid,
   'action?': "'removals' | 'bans' | 'locks' | 'community' | 'site'",
   'remote?': 'boolean',
+  ...nsfwQuery,
 });

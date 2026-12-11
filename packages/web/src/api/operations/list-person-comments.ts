@@ -7,23 +7,31 @@ import { type } from 'arktype';
 import { pageLimit } from '../list.ts';
 import { defineOperation } from '../operation.ts';
 import { activityShown, profileById } from './_read-people.ts';
-import { coreCursor, nextCursor, readSite, viewerOf } from './_read-site.ts';
+import { coreCursor, nextCursor, nsfwOf, readSite, viewerOf } from './_read-site.ts';
 
 export const operation = defineOperation({
   method: 'GET',
   path: '/people/{id}/comments',
   scope: 'read',
-  summary: "A person's comments as their profile lists them, each with its post and community.",
+  summary:
+    "A person's comments as their profile lists them, each with its post and community. Comments under a flagged post only with nsfw=true and the account's 16+ declaration.",
   params: type({ '+': 'reject', id: Uuid }),
   query: ActivityQuery,
   response: Page(PersonComment),
   handle: async ({ params, query, caller }) => {
     const viewer = viewerOf(caller);
-    const profile = await profileById(params.id, viewer);
+    const nsfw = nsfwOf(query);
+    const profile = await profileById(params.id, viewer, nsfw);
     if (!activityShown(profile)) return { items: [], nextCursor: null };
-    // Hide NSFW absent (core's default): comments under a flagged post or community are not listed.
     const page = await readActivity(
-      { personId: profile.actor.id, tab: 'comments', sort: query.sort ?? 'new', cursor: coreCursor(query.cursor), limit: pageLimit(query) },
+      {
+        personId: profile.actor.id,
+        tab: 'comments',
+        sort: query.sort ?? 'new',
+        cursor: coreCursor(query.cursor),
+        limit: pageLimit(query),
+        nsfw,
+      },
       viewer,
     );
     const site = await readSite();

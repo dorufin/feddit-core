@@ -8,7 +8,7 @@ import { callOperation, tokenCaller } from '../testing.ts';
 /** An elevated admin's token with every admin scope. */
 export const adminCaller = () => tokenCaller([...adminScopes], 'admin');
 
-/** A token whose owner is no admin (or no longer one): the dispatcher hands core a plain user. */
+/** A token whose owner is no admin (or no longer one), or that is not elevated: refused before the operation runs. */
 export const memberCaller = () => tokenCaller([...adminScopes], 'user');
 
 /** The answer core gives a caller who is not an admin with two-factor, as core's admin reads and writes do. */

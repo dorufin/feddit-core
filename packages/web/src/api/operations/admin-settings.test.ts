@@ -32,7 +32,7 @@ test('every setting with its value and its default', async () => {
   });
 });
 
-test("a caller who is no admin gets core's refusal", async () => {
+test('a caller who is not an admin now is refused before the operation runs', async () => {
   expect(await callOperation(getSettings, { caller: memberCaller() })).toMatchObject(refusal('auth.admin_required', 403));
   const body = { 'posting.enabled': false };
   expect(await callOperation(updateSettings, { caller: memberCaller(), body })).toMatchObject(refusal('auth.admin_required', 403));

@@ -85,10 +85,10 @@ test('the list holds the bans in force, newest first, and the service answers a 
   expect(await siteBanAs(asAdmin, w.spammer.id, { reason: 'Spam' })).toMatchObject({ ok: true });
   expect(await siteBanAs(asAdmin, w.spammer.id, {})).toEqual({ ok: false, reason: 'target.site_banned' });
   expect(await siteBanAs(localUser(w.mira.id), w.remote.id, {})).toEqual({ ok: false, reason: 'auth.admin_required' });
-  await siteBanAs(asAdmin, w.remote.id, { expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+  await siteBanAs(asAdmin, w.remote.id, { reason: 'Flooding', expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
   const rows = await bansOf(asAdmin);
   expect(rows.map((row) => [row.person.handle, row.home, row.reason, row.source, row.bannedBy?.handle])).toEqual([
-    ['wasp@lemmy.test', 'lemmy.test', null, 'local', 'Avery'],
+    ['wasp@lemmy.test', 'lemmy.test', 'Flooding', 'local', 'Avery'],
     ['spammer', 'feddit.test', 'Spam', 'local', 'Avery'],
   ]);
   expect(rows[0]?.expiresAt).not.toBeNull();

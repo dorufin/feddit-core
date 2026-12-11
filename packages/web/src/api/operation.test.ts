@@ -73,10 +73,10 @@ test("admin power reaches only admin:* operations; GET /token's role is the toke
   expect((await callOperation(roleAt('admin:read'), { caller: admin })).body).toEqual({ siteRole: 'admin', grantedRole: 'admin' });
   expect((await callOperation(roleAt('read'), { caller: admin })).body).toEqual({ siteRole: 'user', grantedRole: 'admin' });
   expect((await callOperation(roleAt('any'), { caller: admin })).body).toEqual({ siteRole: 'user', grantedRole: 'admin' });
-  // A plain user's token stays a user on an admin operation too (the dispatcher checks the scope first).
-  expect((await callOperation(roleAt('admin:read'), { caller: tokenCaller(['admin:read']) })).body).toEqual({
-    siteRole: 'user',
-    grantedRole: 'user',
+  // A plain user's token never reaches an admin operation.
+  expect(await callOperation(roleAt('admin:read'), { caller: tokenCaller(['admin:read']) })).toMatchObject({
+    status: 403,
+    body: { code: 'auth.admin_required' },
   });
 });
 

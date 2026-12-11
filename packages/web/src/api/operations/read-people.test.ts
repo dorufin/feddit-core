@@ -55,14 +55,16 @@ test('a person by id: their profile, avatar through the proxy, and the communiti
     moderates: [{ handle: 'tea@feddit.test', title: 'Tea' }],
   });
   expect(body).not.toHaveProperty('bio.markdown');
-  expect(core.readProfile).toHaveBeenCalledWith('oak@lemmy.example', expect.anything());
+  expect(core.readProfile).toHaveBeenCalledWith('oak@lemmy.example', expect.anything(), undefined, { always: false, once: [] });
+  // The communities listed open under the same choice (GET /communities/{id}).
+  expect(core.readModerates).toHaveBeenCalledWith(remotePerson.id, expect.anything(), undefined, { always: false, once: [] });
 });
 
 test('a local person is looked up by the full handle the API writes', async () => {
   core.readProfile.mockResolvedValue(profile());
   core.readModerates.mockResolvedValue({ communities: [], more: false });
   await callOperation(operations.lookup, { caller, query: { handle: 'mira@feddit.test' } });
-  expect(core.readProfile).toHaveBeenLastCalledWith('mira', expect.anything());
+  expect(core.readProfile).toHaveBeenLastCalledWith('mira', expect.anything(), undefined, { always: false, once: [] });
 });
 
 test('an id that names a community is no person', async () => {
@@ -79,6 +81,11 @@ test("a person's posts and comments; none of someone the account blocks", async 
   core.readActivity.mockResolvedValueOnce({ items: [{ kind: 'post', post: postView() }], next: null });
   const posts = await callOperation(operations.posts, { caller, params: { id: remotePerson.id }, query: { sort: 'top' } });
   expect(posts.body).toMatchObject({ items: [{ title: 'Green tea' }], nextCursor: null });
+  // Flagged posts are listed under the same choice a fetch of one would be made with.
+  expect(core.readActivity).toHaveBeenLastCalledWith(
+    expect.objectContaining({ tab: 'posts', postsNsfw: { always: false, once: [] } }),
+    expect.anything(),
+  );
 
   core.readActivity.mockResolvedValueOnce({
     items: [
@@ -94,7 +101,11 @@ test("a person's posts and comments; none of someone the account blocks", async 
     ],
     next: null,
   });
-  const comments = await callOperation(operations.comments, { caller, params: { id: remotePerson.id } });
+  const comments = await callOperation(operations.comments, { caller, params: { id: remotePerson.id }, query: { nsfw: 'true' } });
+  expect(core.readActivity).toHaveBeenLastCalledWith(
+    expect.objectContaining({ tab: 'comments', nsfw: { always: true, once: [] } }),
+    expect.anything(),
+  );
   expect(comments.body).toMatchObject({
     items: [{ body: { markdown: 'Hi' }, post: { title: 'Green tea' }, community: { handle: 'tea@feddit.test' } }],
   });

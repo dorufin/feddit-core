@@ -53,7 +53,7 @@ test('the list, and one page with its draft and what a publish would still find 
   );
 });
 
-test("a caller who is no admin gets core's refusal", async () => {
+test('a caller who is not an admin now is refused before the operation runs', async () => {
   expect(await callOperation(getPage, { caller: memberCaller(), params: page })).toMatchObject(refusal('auth.admin_required', 403));
   expect(await callOperation(publishPage, { caller: memberCaller(), params: page })).toMatchObject(refusal('auth.admin_required', 403));
 });

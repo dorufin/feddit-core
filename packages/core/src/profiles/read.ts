@@ -15,7 +15,7 @@ import { communityBans, communityRemovals } from '../moderation/tables.ts';
 import { decodeCursor, encodeCursor, type Cursor } from '../feeds/cursor.ts';
 import { defaultPageSize, maxPageSize } from '../feeds/input.ts';
 import { visible } from '../feeds/read.ts';
-import { ageClear } from '../posts/feed-predicate.ts';
+import { ageClear, shownByChoice } from '../posts/feed-predicate.ts';
 import { commentPermalink } from '../posts/permalink.ts';
 import { postViews, type PostBody, type Viewer } from '../posts/read.ts';
 import type { ProfileSort, ProfileTab } from './input.ts';
@@ -253,6 +253,12 @@ export type ActivityRequest = {
   limit?: number;
   /** The browser's Hide NSFW choice (default: hide), for comments; posts carry their own cover, as in a feed. */
   nsfw?: NsfwChoice;
+  /**
+   * A Hide NSFW choice for the Posts tab too. Absent (the website), it lists every post the
+   * viewer's declaration allows, each under its own cover; the API passes its caller's choice,
+   * so every post it lists can be opened with the same choice.
+   */
+  postsNsfw?: NsfwChoice;
 };
 
 /** What orders an item and continues after it. */
@@ -282,6 +288,8 @@ const shownPosts = (personId: Uuid, viewer: Viewer, asOf: number): SQL[] => visi
 function postsQuery(q: Queryable, request: ActivityRequest, viewer: Viewer, cursor: Cursor | null, asOf: number, want: number) {
   const columns = { published: sql`${posts.publishedAt}`, score: sql`(${posts.upvotes} - ${posts.downvotes})`, id: sql`${posts.id}` };
   const conditions = shownPosts(request.personId, viewer, asOf);
+  const chosen = request.postsNsfw && shownByChoice(request.postsNsfw);
+  if (chosen) conditions.push(chosen);
   const next = after(cursor, request.sort, columns);
   if (next) conditions.push(next);
   return q
@@ -304,21 +312,6 @@ async function postsPage(q: Queryable, request: ActivityRequest, viewer: Viewer,
 }
 
 /**
- * Comments under a sensitive or NSFL post or community, unless this browser shows that
- * community (Show always, or Show once for it). `visible` already keeps them from signed-out
- * and undeclared viewers; this is Hide NSFW for declared ones, as the post page applies it. A
- * comment has no cover to put its text behind, so a hidden one is not listed.
- */
-function nsfwShown(nsfw: NsfwChoice): SQL | undefined {
-  if (nsfw.always) return undefined;
-  const clear = sql`not (${posts.sensitive} or ${posts.nsfl} or exists (
-    select 1 from ${actors} as comment_community
-    where comment_community.id = ${posts.communityId} and (comment_community.sensitive or comment_community.nsfl)
-  ))`;
-  return nsfw.once.length === 0 ? clear : sql`(${clear} or ${inArray(posts.communityId, [...nsfw.once])})`;
-}
-
-/**
  * The person's live comments on posts the viewer may see, under Hide NSFW (the Comments tab and
  * its count); `posts` joined. `visible` applies the viewer's blocks to the post; the comment's own
  * author is checked too (actorBlockedBy: the person, or their instance), since a blocked person's
@@ -338,9 +331,14 @@ function ownComments(personId: Uuid, viewer: Viewer): SQL[] {
   return conditions;
 }
 
-/** shownComments's conditions on the comment's post: the viewer may see it, under Hide NSFW. */
+/**
+ * shownComments's conditions on the comment's post: the viewer may see it, under Hide NSFW.
+ * `visible` already keeps comments under a sensitive or NSFL post or community from signed-out
+ * and undeclared viewers; shownByChoice is Hide NSFW for declared ones, as the post page applies
+ * it. A comment has no cover to put its text behind, so a hidden one is not listed.
+ */
 function onShownPosts(viewer: Viewer, asOf: number, nsfw: NsfwChoice): SQL[] {
-  const shown = nsfwShown(nsfw);
+  const shown = shownByChoice(nsfw);
   return [...visible('all', viewer, asOf), ...(shown ? [shown] : [])];
 }
 

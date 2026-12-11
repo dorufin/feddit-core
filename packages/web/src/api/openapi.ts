@@ -5,7 +5,8 @@ import type { ApiOperation } from './operation.ts';
 // The OpenAPI 3.1 document, generated from the registry (GET /api/v1/openapi.json). JSON Schema
 // draft 2020-12 is OpenAPI 3.1's own dialect, so ArkType's export goes in as it is, less the
 // per-schema $schema key. Each operation names its scope twice: as the bearer requirement's
-// role list (3.1 allows roles for non-OAuth schemes) and as x-feddit-core-scope. The shared error
+// role list (3.1 allows roles for non-OAuth schemes) and as x-feddit-core-scope. A body whose fields
+// are all optional is not required: an absent one is taken as {}. The shared error
 // responses are listed once under components and referenced by each operation.
 
 export const BASE = '/api/v1';
@@ -68,7 +69,14 @@ export function openApiDocument(operations: readonly ApiOperation[], { origin, v
       'x-feddit-core-scope': operation.scope,
       security: operation.scope === 'none' ? [] : [{ token: operation.scope === 'any' ? [] : [operation.scope] }],
       ...(parameters.length > 0 ? { parameters } : {}),
-      ...(schemas.body ? { requestBody: { required: true, content: { 'application/json': { schema: bare(schemas.body) } } } } : {}),
+      ...(schemas.body
+        ? {
+            requestBody: {
+              required: fields(schemas.body).some((field) => field.required),
+              content: { 'application/json': { schema: bare(schemas.body) } },
+            },
+          }
+        : {}),
       responses: {
         [operation.status]: successOf(operation, schemas.response),
         ...Object.fromEntries(

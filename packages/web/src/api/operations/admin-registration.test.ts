@@ -51,7 +51,7 @@ test('the overview, and invites without their codes', async () => {
   expect(JSON.stringify(listed.body)).not.toContain('code');
 });
 
-test("a caller who is no admin gets core's refusal", async () => {
+test('a caller who is not an admin now is refused before the operation runs', async () => {
   expect(await callOperation(listInvites, { caller: memberCaller() })).toMatchObject(refusal('auth.admin_required', 403));
   expect(await callOperation(createInvite, { caller: memberCaller(), body: { maxUses: 1 } })).toMatchObject(
     refusal('auth.admin_required', 403),

@@ -5,13 +5,14 @@ import { Post } from '@feddit-core/schema/api/posts';
 import { Page } from '@feddit-core/schema/api/wire';
 import { pageLimit } from '../list.ts';
 import { defineOperation } from '../operation.ts';
-import { coreCursor, nextCursor, readSite, viewerOf } from './_read-site.ts';
+import { coreCursor, nextCursor, nsfwOf, readSite, viewerOf } from './_read-site.ts';
 
 export const operation = defineOperation({
   method: 'GET',
   path: '/feeds/{feed}',
   scope: 'read',
-  summary: "A feed's posts as the website lists them to the account: home (its followed communities), all, local or popular.",
+  summary:
+    "A feed's posts as the website lists them to the account: home (its followed communities), all, local or popular. Flagged posts only with nsfw=true and the account's 16+ declaration.",
   params: FeedParams,
   query: FeedQuery,
   response: Page(Post),
@@ -23,6 +24,7 @@ export const operation = defineOperation({
         period: query.period ?? defaultPeriod,
         cursor: coreCursor(query.cursor),
         limit: pageLimit(query),
+        nsfw: nsfwOf(query),
       },
       viewerOf(caller),
     );

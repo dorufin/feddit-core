@@ -8,19 +8,21 @@ import { type } from 'arktype';
 import { pageLimit } from '../list.ts';
 import { defineOperation } from '../operation.ts';
 import { openCommunity } from './_read-communities.ts';
-import { coreCursor, nextCursor, readSite, viewerOf } from './_read-site.ts';
+import { coreCursor, nextCursor, nsfwOf, readSite, viewerOf } from './_read-site.ts';
 
 export const operation = defineOperation({
   method: 'GET',
   path: '/communities/{id}/posts',
   scope: 'read',
-  summary: "A community's posts as its page lists them, in the feeds' sorts.",
+  summary:
+    "A community's posts as its page lists them, in the feeds' sorts. A flagged community, or post, only with nsfw=true and the account's 16+ declaration.",
   params: type({ '+': 'reject', id: Uuid }),
   query: FeedQuery,
   response: Page(Post),
   handle: async ({ params, query, caller }) => {
     const viewer = viewerOf(caller);
-    await openCommunity(params.id, viewer);
+    const nsfw = nsfwOf(query);
+    await openCommunity(params.id, viewer, nsfw);
     const page = await readFeed(
       {
         feed: 'all',
@@ -29,6 +31,7 @@ export const operation = defineOperation({
         cursor: coreCursor(query.cursor),
         limit: pageLimit(query),
         scope: { communityId: params.id },
+        nsfw,
       },
       viewer,
     );

@@ -9,10 +9,12 @@ const core = vi.hoisted(() => ({
   findCommunityId: vi.fn(),
   listCommunities: vi.fn(),
   readFeed: vi.fn(),
+  hasDeclaredAge: vi.fn(),
 }));
 vi.mock('@feddit-core/core/communities/page', () => ({ communityGate: core.communityGate, readCommunityPage: core.readCommunityPage }));
 vi.mock('@feddit-core/core/communities/read', () => ({ findCommunityId: core.findCommunityId }));
 vi.mock('@feddit-core/core/directory/read', () => ({ listCommunities: core.listCommunities }));
+vi.mock('@feddit-core/core/communities/age', () => ({ hasDeclaredAge: core.hasDeclaredAge }));
 vi.mock('@feddit-core/core/feeds/read', () => ({ readFeed: core.readFeed }));
 vi.mock('@feddit-core/core/identity/handles', async () => (await import('./_read-testing.ts')).handles);
 vi.mock('../../server/markdown.ts', async () => (await import('./_read-testing.ts')).markdown);
@@ -69,13 +71,25 @@ test('a community by handle, with its sidebar, icon and rules', async () => {
   expect(body).not.toHaveProperty('refreshedAt');
 });
 
-test('a flagged community stays behind its gate, and so do its posts', async () => {
+test('a flagged community stays behind its gate, and so do its posts; the gate is asked with the nsfw choice', async () => {
   core.communityGate.mockResolvedValue('hidden');
   for (const operation of [operations.community, operations.posts, operations.moderators]) {
     const { status, body } = await callOperation(operation, { caller, params: { id: tea.id } });
     expect([status, (body as { code: string }).code]).toEqual([404, 'target.not_found']);
+    expect(core.communityGate).toHaveBeenLastCalledWith(tea.id, expect.anything(), { always: false, once: [] });
+    await callOperation(operation, { caller, params: { id: tea.id }, query: { nsfw: 'true' } });
+    expect(core.communityGate).toHaveBeenLastCalledWith(tea.id, expect.anything(), { always: true, once: [] });
   }
   expect(core.readFeed).not.toHaveBeenCalled();
+});
+
+test("a community's posts are listed under the same choice its gate was opened with", async () => {
+  core.communityGate.mockResolvedValue('none');
+  core.readFeed.mockResolvedValue({ items: [], next: null });
+  await callOperation(operations.posts, { caller, params: { id: tea.id } });
+  expect(core.readFeed).toHaveBeenLastCalledWith(expect.objectContaining({ nsfw: { always: false, once: [] } }), expect.anything());
+  await callOperation(operations.posts, { caller, params: { id: tea.id }, query: { nsfw: 'true' } });
+  expect(core.readFeed).toHaveBeenLastCalledWith(expect.objectContaining({ nsfw: { always: true, once: [] } }), expect.anything());
 });
 
 test('moderators page in memory, owners first', async () => {
@@ -90,7 +104,8 @@ test('moderators page in memory, owners first', async () => {
   expect(second.body).toMatchObject({ items: [{ role: 'moderator', verifiedAt: '2026-12-01T00:00:00.000Z' }], nextCursor: null });
 });
 
-test('the directory reads the offset pages a page spans, with NSFW hidden: no age declaration reaches the API', async () => {
+test("the directory reads the offset pages a page spans, with the account's own declaration and NSFW hidden unless asked", async () => {
+  core.hasDeclaredAge.mockResolvedValue(true);
   const row = (n: number) => ({
     actor: { ...tea, id: `019a0000-0000-7000-8000-${String(n).padStart(12, '0')}`, name: `c${n}`, handle: `c${n}` },
     excerpt: null,
@@ -117,6 +132,14 @@ test('the directory reads the offset pages a page spans, with NSFW hidden: no ag
   expect(JSON.parse(Buffer.from(nextCursor, 'base64url').toString())).toEqual({ offset: 70 });
   expect(core.listCommunities).toHaveBeenCalledWith(
     { scope: 'all', sort: 'subscribers', nsfw: 'hide', q: '', page: 1 },
-    { actorId: mira.id, siteRole: 'user', declared: false },
+    { actorId: mira.id, siteRole: 'user', declared: true },
+  );
+  expect(core.hasDeclaredAge).toHaveBeenCalledWith(mira.id);
+  // Show NSFW is passed on; core applies it only for a declared account (effectiveNsfw).
+  core.hasDeclaredAge.mockResolvedValue(false);
+  await callOperation(operations.directory, { caller, query: { nsfw: 'true' } });
+  expect(core.listCommunities).toHaveBeenLastCalledWith(
+    expect.objectContaining({ nsfw: 'show' }),
+    expect.objectContaining({ declared: false }),
   );
 });

@@ -1,4 +1,4 @@
-import { hideNsfw } from '@feddit-core/core/communities/gate';
+import type { NsfwChoice } from '@feddit-core/core/communities/gate';
 import { communityGate, readCommunityPage } from '@feddit-core/core/communities/page';
 import { findCommunityId } from '@feddit-core/core/communities/read';
 import type { Viewer } from '@feddit-core/core/posts/read';
@@ -7,13 +7,13 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import { refuse } from '../problem.ts';
 import { present, readSite } from './_read-site.ts';
 
-// What the community operations share: the gate the community page applies first, from the
-// community's flags alone (a flagged one stays gated, as Hide NSFW is a browser cookie and absent
-// here), and the community as GET /communities/{id} answers it.
+// What the community operations share: the gate the community page applies first (a flagged
+// community is open only to a declared account that asked for NSFW, nsfwOf), and the community as
+// GET /communities/{id} answers it.
 
-/** Refuses as not found unless the community is open to `viewer`: unknown, deleted, removed and gated alike. */
-export async function openCommunity(id: Uuid, viewer: NonNullable<Viewer>): Promise<void> {
-  if ((await communityGate(id, viewer, hideNsfw)) !== 'none') refuse('target.not_found');
+/** Refuses as not found unless the community is open to `viewer` under `nsfw`: unknown, deleted, removed and gated alike. */
+export async function openCommunity(id: Uuid, viewer: NonNullable<Viewer>, nsfw: NsfwChoice): Promise<void> {
+  if ((await communityGate(id, viewer, nsfw)) !== 'none') refuse('target.not_found');
 }
 
 /** The id a handle names; refuses as not found when it names none. */
@@ -22,8 +22,8 @@ export async function communityIdOf(handle: string): Promise<Uuid> {
 }
 
 /** The community page's facts, after its gate. */
-export async function readCommunity(id: Uuid, viewer: NonNullable<Viewer>): Promise<Community> {
-  await openCommunity(id, viewer);
+export async function readCommunity(id: Uuid, viewer: NonNullable<Viewer>, nsfw: NsfwChoice): Promise<Community> {
+  await openCommunity(id, viewer, nsfw);
   // A remote summary's images stay inline here and are signed once, for this community, below (as the page does).
   const [page, site] = await Promise.all([readCommunityPage({ id }, viewer, undefined, { rewriteImageUrl: (url) => url }), readSite()]);
   if (!page) return refuse('target.not_found');

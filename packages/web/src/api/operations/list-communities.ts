@@ -1,3 +1,4 @@
+import { hasDeclaredAge } from '@feddit-core/core/communities/age';
 import { listCommunities } from '@feddit-core/core/directory/read';
 import { defaultQuery, maxPage, pageSize } from '@feddit-core/core/directory/input';
 import { CommunityListing, DirectoryQuery } from '@feddit-core/schema/api/communities';
@@ -14,19 +15,20 @@ export const operation = defineOperation({
   method: 'GET',
   path: '/communities',
   scope: 'read',
-  summary: 'The community directory: every community this server knows, with its search and orders (at most its 500 rows).',
+  summary:
+    "The community directory: every community this server knows, with its search and orders (at most its 500 rows). Local flagged communities only with nsfw=true and the account's 16+ declaration.",
   query: DirectoryQuery,
   response: Page(CommunityListing),
   handle: async ({ query, caller }) => {
     // The directory pages by offset, 25 rows a page to its 20th; a page of `limit` rows reads the pages it spans.
-    // No age declaration reaches the API (core reads it only with a browser session), so NSFW communities stay hidden.
-    const viewer = { ...viewerOf(caller), declared: false };
+    // The directory's Show NSFW, which core applies only for a declared account (effectiveNsfw), as on the page.
+    const viewer = { ...viewerOf(caller), declared: await hasDeclaredAge(caller.principal.actorId) };
     const limit = pageLimit(query);
     const offset = decodeCursor(Cursor, query.cursor)?.offset ?? 0;
     const asked = {
       scope: query.scope ?? defaultQuery.scope,
       sort: query.sort ?? defaultQuery.sort,
-      nsfw: 'hide',
+      nsfw: query.nsfw ? 'show' : 'hide',
       q: query.q?.trim() ?? '',
     } as const;
     const rows = [];

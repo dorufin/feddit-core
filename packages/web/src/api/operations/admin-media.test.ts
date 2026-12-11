@@ -90,7 +90,7 @@ test('the overview, the quarantine with people as refs, and the blocklist', asyn
   });
 });
 
-test("a caller who is no admin gets core's refusal", async () => {
+test('a caller who is not an admin now is refused before the operation runs', async () => {
   expect(await callOperation(listQuarantine, { caller: memberCaller() })).toMatchObject(refusal('auth.admin_required', 403));
   expect(await callOperation(confirmMedia, { caller: memberCaller(), params: { mediaId }, body: {} })).toMatchObject(
     refusal('auth.admin_required', 403),

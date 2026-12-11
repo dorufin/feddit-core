@@ -26,6 +26,17 @@ export const listLimit = { default: 25, max: 50 } as const;
 export const listQuery = { 'cursor?': '0 < string <= 512', 'limit?': '1 <= number.integer <= 50' } as const;
 export const ListQuery = type({ '+': 'reject', ...listQuery });
 
+/**
+ * The read operations' NSFW choice, the website's Hide NSFW setting as a query field: true asks
+ * for content flagged sensitive or NSFL. It takes effect only for an account that declared 16+,
+ * as on the website. Off (the default), flagged posts are left out of every list and refused by
+ * id alike, so each id a list returns can be fetched with the same choice.
+ */
+export const nsfwQuery = {
+  'nsfw?': type('boolean').describe('true to include content flagged sensitive or NSFL; effective only once the account declared 16+'),
+} as const;
+export const NsfwQuery = type({ '+': 'reject', ...nsfwQuery });
+
 /** The answer of a list operation: a page of `item`, and the cursor of the next page (null on the last). */
 export const Page = type('<item>', { items: 'item[]', nextCursor: 'string | null' });
 

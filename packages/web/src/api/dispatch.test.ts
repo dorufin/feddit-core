@@ -225,6 +225,45 @@ test('input is checked: 422 names each field without echoing it, unknown keys re
   expect(JSON.stringify(body)).not.toContain('far too long');
 });
 
+test('a missing body is an empty one: optional fields need none sent, required ones are named', async () => {
+  tokens.lookup.mockResolvedValue(caller(['posts:write']));
+  const optional = defineOperation({
+    method: 'DELETE',
+    path: '/things/{id}',
+    scope: 'posts:write',
+    status: 204,
+    summary: 'Gone.',
+    params: type({ '+': 'reject', id: 'string' }),
+    body: type({ '+': 'reject', 'reason?': 'string' }),
+    handle: async () => {},
+  });
+  const send = (method: string, path: string, operations: ApiOperation[], body?: string) =>
+    handleApi(
+      new Request(`https://feddit.test/api/v1${path}`, {
+        method,
+        headers: { authorization: `Bearer ${good}`, ...(body !== undefined && { 'content-type': 'application/json' }) },
+        ...(body !== undefined && { body }),
+      }),
+      operations,
+    );
+  expect((await send('DELETE', '/things/a', [optional])).status).toBe(204);
+  expect((await send('DELETE', '/things/a', [optional], '{"reason":"x"}')).status).toBe(204);
+  const required = await send('POST', `/echo/${id}`, [echo]);
+  expect(await required.json()).toMatchObject({ status: 422, errors: [{ path: 'body.name' }] });
+  // An operation that takes no body still refuses one.
+  const none = defineOperation({
+    method: 'POST',
+    path: '/bare',
+    scope: 'posts:write',
+    status: 204,
+    summary: 'Bare.',
+    handle: async () => {},
+  });
+  expect((await send('POST', '/bare', [none])).status).toBe(204);
+  expect(await code(await send('POST', '/bare', [none], '{"x":1}'))).toEqual([422, 'form.invalid']);
+  expect(await code(await send('POST', '/bare', [none], 'null'))).toEqual([422, 'form.invalid']);
+});
+
 test('the body is JSON of at most 256 KiB, whatever Content-Length says', async () => {
   tokens.lookup.mockResolvedValue(caller(['posts:write']));
   expect(await code(await post(`/echo/${id}`, 'name=x', { 'content-type': 'application/x-www-form-urlencoded' }))).toEqual([
@@ -302,6 +341,39 @@ test("an elevated admin's token: admin on an admin:* operation, a plain user els
   expect(await get('/role/admin-read')).toEqual({ siteRole: 'admin' });
   expect(await get('/role/read')).toEqual({ siteRole: 'user' });
   expect(await get('/token')).toMatchObject({ owner: { siteRole: 'admin' } });
+});
+
+test('an admin:* operation refuses a demoted owner and a token that is not elevated, before its handler', async () => {
+  // Core gives both a plain user's principal whatever scopes the token carries (api-tokens.test.ts).
+  const handle = vi.fn(async () => ({}));
+  const adminRead = defineOperation({
+    method: 'POST',
+    path: '/admin/thing',
+    scope: 'admin:read',
+    summary: 'Admin.',
+    body: type({ '+': 'reject', name: 'string' }),
+    response: type({}),
+    handle,
+  });
+  const post = () =>
+    handleApi(
+      new Request('https://feddit.test/api/v1/admin/thing', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${good}`, 'content-type': 'application/json' },
+        body: '{"name":"x"}',
+      }),
+      [adminRead],
+    );
+  const demoted = { ok: true as const, ...tokenCaller(['admin:read'], 'user') };
+  const notElevated = { ok: true as const, ...tokenCaller(['read', 'admin:read'], 'user') };
+  for (const found of [demoted, notElevated]) {
+    tokens.lookup.mockResolvedValueOnce(found);
+    expect(await code(await post())).toEqual([403, 'auth.admin_required']);
+  }
+  expect(handle).not.toHaveBeenCalled();
+  tokens.lookup.mockResolvedValueOnce({ ok: true as const, ...tokenCaller(['admin:read'], 'admin') });
+  expect((await post()).status).toBe(200);
+  expect(handle).toHaveBeenCalledTimes(1);
 });
 
 test("a handler's refusal leaves through the dispatcher with its status and its own Retry-After", async () => {

@@ -13,8 +13,8 @@ import { problem, type ApiCode } from './problem.ts';
 // counted against nothing; then a slot under the API's concurrency cap, held to the end; the
 // api.enabled switch; the bearer token, which is looked up whenever its checksum holds, so a
 // valid one is counted only against its own budget; the budget; the operation and its scope;
-// the body (JSON, 256 KiB at most); then perform (operation.ts): the input checks, the
-// operation as its scope's caller, and its answer or refusal. Cookies are never read, so
+// the body (JSON, 256 KiB at most); then perform (operation.ts): the admin check, the input
+// checks, the operation as its scope's caller, and its answer or refusal. Cookies are never read, so
 // no request is made on a browser's ambient credentials. Every answer leaves through `finish`,
 // which sets the headers each response carries. Tokens and the Authorization header never reach
 // a log line or an answer.

@@ -38,7 +38,7 @@ test('a post with its body, handles in full and the picture through the proxy, a
     body: { markdown: 'Steep it **short**.', html: '<p>Steep it **short**.</p>' },
     myVote: 1,
   });
-  expect(core.readPost).toHaveBeenCalledWith(postId, { actorId: mira.id, siteRole: 'user' });
+  expect(core.readPost).toHaveBeenCalledWith(postId, { actorId: mira.id, siteRole: 'user' }, undefined, { always: false, once: [] });
 });
 
 test("a deleted post names no author to someone who is neither its author nor the community's staff", async () => {
@@ -55,6 +55,14 @@ test('a post behind the sensitive-content gate, or none at all, answers 404', as
   expect([gated.status, (gated.body as { code: string }).code]).toEqual([404, 'target.not_found']);
   core.readPost.mockResolvedValue(null);
   expect((await callOperation(operation, { caller: tokenCaller(['read']), params: { id: postId } })).status).toBe(404);
+});
+
+test('nsfw=true asks core for the post as Show always would; core still asks for the declaration', async () => {
+  core.readPost.mockResolvedValue(page());
+  await callOperation(operation, { caller: tokenCaller(['read']), params: { id: postId }, query: { nsfw: 'true' } });
+  expect(core.readPost).toHaveBeenLastCalledWith(postId, expect.anything(), undefined, { always: true, once: [] });
+  const bad = await callOperation(operation, { caller: tokenCaller(['read']), params: { id: postId }, query: { nsfw: 'yes' } });
+  expect(bad.body).toMatchObject({ code: 'form.invalid', errors: [{ path: 'query.nsfw' }] });
 });
 
 const thread = (comments: unknown[]) => ({

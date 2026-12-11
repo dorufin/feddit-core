@@ -1,7 +1,7 @@
 import { type } from 'arktype';
 import { Body } from './posts.ts';
 import { CommunityRef, PersonRef } from './refs.ts';
-import { listQuery, Timestamp } from './wire.ts';
+import { listQuery, nsfwQuery, Timestamp } from './wire.ts';
 
 // People as the read operations answer them (posts.ts states the rules for absent values).
 
@@ -26,4 +26,4 @@ export const Person = PersonRef.merge({
 export type Person = typeof Person.infer;
 
 /** A person's posts or comments: newest first, or by score. */
-export const ActivityQuery = type({ '+': 'reject', ...listQuery, 'sort?': "'new' | 'top'" });
+export const ActivityQuery = type({ '+': 'reject', ...listQuery, 'sort?': "'new' | 'top'", ...nsfwQuery });

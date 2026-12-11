@@ -69,7 +69,7 @@ test('bans list with people as refs', async () => {
   });
 });
 
-test("a caller who is no admin gets core's refusal", async () => {
+test('a caller who is not an admin now is refused before the operation runs', async () => {
   expect(await callOperation(listBans, { caller: memberCaller() })).toMatchObject(refusal('auth.admin_required', 403));
   const body = { person: wasp.id, reason: 'Spam' };
   expect(await callOperation(createBan, { caller: memberCaller(), body })).toMatchObject(refusal('auth.admin_required', 403));

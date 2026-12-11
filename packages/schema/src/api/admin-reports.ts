@@ -9,9 +9,12 @@ import { Page, Timestamp } from './wire.ts';
 export const ReportAudience = type("'moderators' | 'admins'");
 export const ReportTargetKind = type("'post' | 'comment' | 'actor'");
 
+/** The admin Reports tab's own tabs. */
+export const ReportTab = type("'open' | 'escalated' | 'admins' | 'resolved' | 'dismissed'");
+
 export const ReportQueueQuery = type({
   '+': 'reject',
-  'tab?': "'open' | 'escalated' | 'admins' | 'resolved' | 'dismissed'",
+  'tab?': ReportTab,
   'sort?': "'oldest' | 'newest' | 'most'",
   /** A community's id or handle. */
   'community?': '0 < string <= 300',
@@ -20,6 +23,9 @@ export const ReportQueueQuery = type({
 
 /** One group of reports: its audience, and the kind and id of what was reported. */
 export const ReportGroupParams = type({ '+': 'reject', audience: ReportAudience, kind: ReportTargetKind, id: Uuid });
+
+/** The tab one group is read under: open when absent. */
+export const ReportGroupQuery = type({ '+': 'reject', 'tab?': ReportTab });
 
 export const ReportEntry = type({
   id: Uuid,

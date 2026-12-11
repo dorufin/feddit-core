@@ -2,7 +2,7 @@ import { type } from 'arktype';
 import { Uuid } from '../ids.ts';
 import { AuthorRole, Body } from './posts.ts';
 import { CommunityRef, PersonRef } from './refs.ts';
-import { Page, Timestamp } from './wire.ts';
+import { nsfwQuery, Page, Timestamp } from './wire.ts';
 
 // Comments as the read operations answer them (posts.ts states the rules for absent values).
 
@@ -42,7 +42,7 @@ export const ThreadSort = type("'hot' | 'top' | 'new' | 'old'");
  * comments (or of a comment's replies) in the sort's order, each with its first replies, to a
  * fixed depth, depth first. The page size is the site's own, so there is no `limit`.
  */
-export const ThreadQuery = type({ '+': 'reject', 'cursor?': '0 < string <= 512', 'sort?': ThreadSort });
+export const ThreadQuery = type({ '+': 'reject', 'cursor?': '0 < string <= 512', 'sort?': ThreadSort, ...nsfwQuery });
 
 /** One comment's own page: the post it is under, the comment (first item), and its replies. */
 export const CommentContext = Page(Comment).merge({ post: { id: Uuid, title: 'string', community: CommunityRef } });

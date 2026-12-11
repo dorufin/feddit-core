@@ -4,13 +4,14 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { encodeCursor } from '../list.ts';
 import { callOperation } from '../testing.ts';
 import { adminCaller, expectScopes, localHandlesStub, memberCaller, refusal } from './_admin-testing.ts';
+import { operation as getReport } from './admin-get-report.ts';
 import { operation as listReports } from './admin-list-reports.ts';
 import { operation as removeReported } from './admin-remove-reported.ts';
 import { operation as resolveReports } from './admin-resolve-reports.ts';
 import { operation as routeReports } from './admin-route-reports.ts';
 
-const core = vi.hoisted(() => ({ queue: vi.fn(), resolve: vi.fn(), route: vi.fn(), remove: vi.fn() }));
-vi.mock('@feddit-core/core/reports/groups', () => ({ readQueueByCommunity: core.queue }));
+const core = vi.hoisted(() => ({ queue: vi.fn(), group: vi.fn(), resolve: vi.fn(), route: vi.fn(), remove: vi.fn() }));
+vi.mock('@feddit-core/core/reports/groups', () => ({ readQueueByCommunity: core.queue, readFiledReportGroup: core.group }));
 vi.mock('@feddit-core/core/reports/actions', () => ({
   resolveReportsAs: core.resolve,
   routeReportsAs: core.route,
@@ -81,7 +82,7 @@ beforeEach(() => {
 });
 
 test('the queue needs admin:read and each action admin:reports', async () => {
-  await expectScopes([listReports], [resolveReports, routeReports, removeReported], 'admin:reports');
+  await expectScopes([listReports, getReport], [resolveReports, routeReports, removeReported], 'admin:reports');
 });
 
 test('the queue lists groups with names as name@host and pages by cursor', async () => {
@@ -106,12 +107,31 @@ test('the queue lists groups with names as name@host and pages by cursor', async
   });
 });
 
-test("a caller who is no admin gets core's refusal", async () => {
-  expect(await callOperation(listReports, { caller: memberCaller() })).toMatchObject(refusal('mod.moderator_required', 403));
+test('a caller who is not an admin now is refused before the operation runs', async () => {
+  // Neither reaches core.
+  expect(await callOperation(listReports, { caller: memberCaller() })).toMatchObject(refusal('auth.admin_required', 403));
   const body = { resolution: 'dismissed' };
   expect(await callOperation(resolveReports, { caller: memberCaller(), params: key, body })).toMatchObject(
     refusal('auth.admin_required', 403),
   );
+  expect(core.queue).not.toHaveBeenCalled();
+  expect(core.resolve).not.toHaveBeenCalled();
+});
+
+test('one group answers as an item of the queue, under the tab asked for', async () => {
+  core.group.mockResolvedValue({ ok: true, group, community: technik });
+  const answer = await callOperation(getReport, { caller: adminCaller(), params: key, query: { tab: 'resolved' } });
+  expect(answer).toMatchObject({
+    status: 200,
+    body: { audience: 'moderators', target: { kind: 'post', id: postId }, community: { handle: 'technik@feddit.test' } },
+  });
+  expect(core.group).toHaveBeenCalledWith(expect.objectContaining({ siteRole: 'admin' }), {
+    tab: 'resolved',
+    group: { target: { kind: 'post', id: postId }, audience: 'moderators' },
+  });
+  core.group.mockResolvedValue({ ok: false, reason: 'target.not_found' });
+  expect(await callOperation(getReport, { caller: adminCaller(), params: key })).toMatchObject(refusal('target.not_found', 404));
+  expect(core.group).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ tab: 'open' }));
 });
 
 test('resolve, route and remove act on the group the path names', async () => {

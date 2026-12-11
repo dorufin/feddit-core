@@ -338,6 +338,22 @@ describe('readActivity', () => {
     expect(await titles(w.viewer)).toBe(2);
   });
 
+  test("a choice for the Posts tab (the API's) leaves flagged posts out unless it shows them, and opens nothing undeclared", async () => {
+    const w = await world();
+    await seedFeedPost(w.local, w.adult, w.alice, { title: 'in adult' });
+    await seedFeedPost(w.local, w.news, w.alice, { title: 'flagged', nsfl: true });
+    await seedFeedPost(w.local, w.news, w.alice, { title: 'plain' });
+    const titles = async (viewer: { id: string }, postsNsfw?: NsfwChoice) =>
+      (await readActivity({ personId: w.alice.id, tab: 'posts', sort: 'new', postsNsfw }, w.as(viewer))).items.map((item) =>
+        item.kind === 'post' ? item.post.title : '',
+      );
+    expect(await titles(w.viewer, showNsfw)).toEqual(['plain']);
+    await declareAge(w.viewer);
+    expect(await titles(w.viewer)).toEqual(['plain', 'flagged', 'in adult']);
+    expect(await titles(w.viewer, hideNsfw)).toEqual(['plain']);
+    expect(await titles(w.viewer, showNsfw)).toEqual(['plain', 'flagged', 'in adult']);
+  });
+
   test('Hide NSFW keeps a declared viewer from comments under a flagged post or community, unless this browser shows it', async () => {
     const w = await world();
     const inAdult = await seedFeedPost(w.local, w.adult, w.alice, { title: 'in adult' });

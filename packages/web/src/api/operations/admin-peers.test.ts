@@ -40,7 +40,7 @@ test('peers list with their controls and whether the modlog trusts them', async 
   });
 });
 
-test("a caller who is no admin gets core's refusal", async () => {
+test('a caller who is not an admin now is refused before the operation runs', async () => {
   expect(await callOperation(listPeers, { caller: memberCaller() })).toMatchObject(refusal('auth.admin_required', 403));
   const params = { domain: 'lemmy.test', action: 'block' };
   expect(await callOperation(actOnPeer, { caller: memberCaller(), params, body: {} })).toMatchObject(refusal('auth.admin_required', 403));
