@@ -22,7 +22,13 @@ export type Scope =
   | 'resolve'
   | 'report'
   | 'community-create'
-  | 'api-token';
+  | 'api-token'
+  | 'proof-request'
+  | 'proof-mail'
+  | 'proof-check'
+  | 'google-start'
+  | 'action-code'
+  | 'action-check';
 
 const minutes = (count: number) => count * 60;
 
@@ -53,6 +59,22 @@ export const budgets: Record<Scope, { ip?: Budget; id?: Budget }> = {
   'community-create': { id: { max: 10, seconds: minutes(60) } },
   /** Making an API token, per account, refused or not, counted by the settings form before createToken; never refunded. */
   'api-token': { id: { max: 10, seconds: minutes(60) } },
+  /**
+   * Asking for a sign-in code and link (proof.ts), per address and per address or handle typed, whatever it
+   * names. The per-identifier budget is kept modest: anyone can spend it, and a member without a password
+   * then waits out its 15 minutes (or uses Google).
+   */
+  'proof-request': { ip: { max: 20, seconds: minutes(60) }, id: { max: 5, seconds: minutes(15) } },
+  /** Site-wide hourly cap on sign-in mail (one key, 'site'): any visitor can make the instance mail any address. */
+  'proof-mail': { id: { max: 200, seconds: minutes(60) } },
+  /** Typing an emailed sign-in code, per address and per challenge's address (5 wrong codes also end a challenge). */
+  'proof-check': { ip: { max: 30, seconds: minutes(15) }, id: { max: 10, seconds: minutes(15) } },
+  /** Starting Google sign-in or linking, per address, and per account when linking. */
+  'google-start': { ip: { max: 20, seconds: minutes(15) }, id: { max: 10, seconds: minutes(15) } },
+  /** Mailing a member an action code (action-code.ts), per address and per account. */
+  'action-code': { ip: { max: 10, seconds: minutes(60) }, id: { max: 5, seconds: minutes(15) } },
+  /** Typing an action code, per address and per account (5 wrong codes also end the code). */
+  'action-check': { ip: { max: 30, seconds: minutes(15) }, id: { max: 10, seconds: minutes(15) } },
 };
 
 /** An address as its key: IPv4 as is (also when mapped into IPv6), IPv6 by its /64, one subscriber's block. */

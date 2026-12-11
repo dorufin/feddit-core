@@ -75,6 +75,28 @@ export async function mailedLink(to: string, baseURL: string, after = 0): Promis
   return new URL(link.pathname + link.search, baseURL).href;
 }
 
+/**
+ * The 6-digit code in the newest mail to `to` (a sign-in or action code), once it has had more
+ * than `after` mails. The code stands on a line of its own, so a link's token never matches.
+ */
+export async function mailedCode(to: string, after = 0): Promise<string> {
+  let code: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const search = await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
+        const { messages } = (await search.json()) as { messages: { ID: string }[] };
+        if (messages.length <= after) return false;
+        const message = await fetch(`${mailpit}/api/v1/message/${messages[0]?.ID}`);
+        code = /^(\d{6})\r?$/m.exec(((await message.json()) as { Text: string }).Text)?.[1];
+        return code !== undefined;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  return code ?? '';
+}
+
 /** How many mails `to` has had. */
 export async function mailCount(to: string): Promise<number> {
   const search = await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`);
