@@ -2,6 +2,7 @@ import { createPostAs } from '@feddit-core/core/posts/actions';
 import { NewPost as CorePost, normalizeTitle, PostEdit as CoreFields } from '@feddit-core/core/posts/input';
 import { NewPost } from '@feddit-core/schema/api/post-writes';
 import { PostDetail } from '@feddit-core/schema/api/posts';
+import { spendPostBudget } from '../budget.ts';
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
 import { checkedBy, lineFeeds } from './_write-input.ts';
@@ -13,8 +14,9 @@ export const operation = defineOperation({
   method: 'POST',
   path: '/posts',
   scope: 'posts:write',
+  outbound: true,
   summary:
-    "Create a text post or a link post in a community. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
+    "Create a text post or a link post in a community, at most 30 an hour per account. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
   body: NewPost,
   status: 201,
   response: PostDetail,
@@ -31,6 +33,7 @@ export const operation = defineOperation({
       },
       names,
     );
+    spendPostBudget(caller);
     await precheck(caller, { communityId: body.communityId });
     const preview = link === null ? null : await previewOf(caller, link);
     const named = title || normalizeTitle(preview?.title ?? '');

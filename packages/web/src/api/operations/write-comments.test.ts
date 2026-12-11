@@ -90,11 +90,14 @@ test('bad input is a 422 before the budget and core: blank, over 10,000 characte
     { body: 'x'.repeat(20_001) },
     { body: 'Hi', parentId: 'nope' },
     { body: 'Hi', language: 'en' },
+    { body: 'Hi\u0000' },
   ]) {
     expect((await callOperation(create, { caller, params: { id: postId }, body })).status).toBe(422);
   }
   const long = await callOperation(update, { caller, params: { id: commentId }, body: { body: 'é'.repeat(10_001) } });
   expect(long).toMatchObject({ status: 422, body: { errors: [{ path: 'body.body' }] } });
+  const nul = await callOperation(update, { caller, params: { id: commentId }, body: { body: 'a\u0000b' } });
+  expect(nul).toMatchObject({ status: 422, body: { errors: [{ path: 'body.body' }] } });
   expect(core.attempt).not.toHaveBeenCalled();
   expect(core.createCommentAs).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import { storable } from '../storable.ts';
 
 // The editable fields of a local person's profile. Pure ArkType with no database import, so the
 // edit form validates with the schema core enforces. Avatar, banner and extra fields come with
@@ -6,9 +7,6 @@ import { type } from 'arktype';
 
 export const displayNameMax = 100;
 export const bioMax = 2_000;
-
-/** Text PostgreSQL can store: its text type holds no NUL (U+0000), so a field with one is refused here, before any write. */
-const storable = type('string').narrow((text, ctx) => !text.includes('\u0000') || ctx.mustBe('text without U+0000'));
 
 /** A key that is absent keeps the stored value; an empty name or bio, or null, clears it. */
 export const ProfileInput = type({

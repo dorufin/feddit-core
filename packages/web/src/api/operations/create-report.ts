@@ -1,9 +1,10 @@
 import { createReportAs } from '@feddit-core/core/reports/actions';
+import { ReportInput } from '@feddit-core/core/reports/create';
 import { NewReport, ReportFiled } from '@feddit-core/schema/api/reports';
 import { spendActionBudget } from '../budget.ts';
 import { defineOperation } from '../operation.ts';
 import { unwrap } from '../problem.ts';
-import { lineFeeds } from './_write-input.ts';
+import { checkedBy, lineFeeds } from './_write-input.ts';
 
 export const operation = defineOperation({
   method: 'POST',
@@ -15,14 +16,10 @@ export const operation = defineOperation({
   status: 201,
   response: ReportFiled,
   handle: async ({ caller, body }) => {
+    const { details } = checkedBy(ReportInput, { details: lineFeeds(body.details ?? '') });
     await spendActionBudget(caller, 'report');
     const { number } = unwrap(
-      await createReportAs(caller.principal, {
-        target: body.target,
-        category: body.category,
-        forward: body.forward ?? false,
-        details: lineFeeds(body.details ?? ''),
-      }),
+      await createReportAs(caller.principal, { target: body.target, category: body.category, forward: body.forward ?? false, details }),
     );
     return { number };
   },

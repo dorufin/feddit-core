@@ -45,6 +45,7 @@ export const operation = defineOperation({
   method: 'POST',
   path: '/resolve',
   scope: 'read',
+  outbound: true,
   summary:
     "Finds a community, person, post or comment on another server by handle or https link, as the website's resolve page does, and answers what it is here. Needs a verified email; a lookup that goes out spends the account's resolve budget.",
   body: ResolveBody,

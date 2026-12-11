@@ -13,6 +13,7 @@ export const operation = defineOperation({
   method: 'PATCH',
   path: '/posts/{id}',
   scope: 'posts:write',
+  outbound: true,
   summary:
     "Edit one's own post: only the fields sent change, and the post keeps its kind. A link post's new address gets that page's preview (this spends the link-preview budget).",
   params: type({ '+': 'reject', id: Id }),

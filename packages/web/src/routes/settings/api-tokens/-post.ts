@@ -11,7 +11,9 @@ import { asTokenError, expiryDays, newTokenPath, presetIds, presets, tokensPath 
 // the address, as the security page's session revoke). 303 back to the page; the enhanced forms ask for JSON
 // and get the same address in `redirect`, or the refusal's code in `error`. Core's createToken enforces every
 // rule; a new token travels to the list in a flash (identity/flash.ts), never in an address or an answer.
-// Each create with the API on spends the account's 'api-token' budget (identity/throttle.ts), refused or not.
+// Each create with the API on spends the account's 'api-token' budget (identity/throttle.ts) before core is
+// asked, refused or not: it is what bounds tries at an admin scope's authenticator code, since a wrong code
+// here never counts towards the sign-in lockout (current-code.ts).
 
 const Body = type({
   intent: "'create'",
@@ -47,8 +49,10 @@ export async function handleTokensPost(request: Request): Promise<Response> {
     return new Response(null, { status: 303, headers: { location: `${back}?${new URLSearchParams({ error: shownCode, ...keep })}` } });
   };
   const { first, scopes } = await fields(request);
-  // A revoke form names its token in the address; the body wins.
-  const body = Body({ ...Object.fromEntries(new URL(request.url).searchParams), ...first });
+  // A revoke form names its token in the address, the one field read from there (the body still wins); the
+  // code and every other field come from the body only, so none is ever taken from an address.
+  const named = new URL(request.url).searchParams.get('token');
+  const body = Body({ ...(named !== null && { token: named }), ...first });
   if (body instanceof type.errors) return refuse('form.invalid', first.intent === 'create' ? newTokenPath : tokensPath);
 
   if (body.intent === 'revoke') {

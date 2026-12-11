@@ -2,7 +2,7 @@ import type { TokenPrincipal } from '@feddit-core/core/identity/api-tokens';
 import type { ApiScope } from '@feddit-core/schema/api/scopes';
 import { type } from 'arktype';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { bodyReads, budgets, cap, lookups, maxKeys, recordLookup, resetLimits, seenValid } from './limits.ts';
+import { acquireSlot, bodyReads, budgets, cap, lookups, maxKeys, outboundCap, recordLookup, resetLimits, seenValid } from './limits.ts';
 import { defineOperation, type ApiOperation } from './operation.ts';
 import { refuse } from './problem.ts';
 import { callOperation, tokenCaller } from './testing.ts';
@@ -262,6 +262,39 @@ test("a write spends its account's write budget too: refused 429 once spent, whi
   expect((await send('POST', 'pblp_other')).status).toBe(200);
 });
 
+test('a HEAD request spends no write budget', async () => {
+  tokens.lookup.mockImplementation(async () => caller(['posts:write']));
+  const head = await handleApi(new Request('https://feddit.test/api/v1/ping', { method: 'HEAD', ...bearer() }), [echo, ping]);
+  expect(head.headers.get('ratelimit')).toMatch(/^"account";r=299;t=\d+$/);
+  const write = await handleApi(
+    new Request(`https://feddit.test/api/v1/echo/${id}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${good}`, 'content-type': 'application/json' },
+      body: '{"name":"x"}',
+    }),
+    [echo, ping],
+  );
+  expect(write.headers.get('ratelimit')).toMatch(/^"write";r=119;t=\d+$/);
+});
+
+test('an internal error before any body is opened closes the connection for a large or unmeasured body, as the other early answers do', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  tokens.lookup.mockRejectedValue(new Error('database gone'));
+  for (const [headers, connection] of [
+    [{ 'transfer-encoding': 'chunked' }, 'close'],
+    [{ 'content-length': String(BODY_LIMIT + 1) }, 'close'],
+    [{ 'content-length': '12' }, null],
+  ] as const) {
+    const response = await handleApi(
+      new Request('https://feddit.test/api/v1/ping', { headers: { authorization: 'Bearer pblp_unseen', ...headers } }),
+      [ping],
+    );
+    expect(await code(response)).toEqual([500, 'api.internal']);
+    expect(response.headers.get('connection')).toBe(connection);
+  }
+  logged.mockRestore();
+});
+
 test('a literal path segment wins over a parameter, whatever the registry order', async () => {
   const search = defineOperation({
     method: 'GET',
@@ -368,16 +401,17 @@ function expectPromisedHeaders(response: Response) {
   if (response.status === 429 || response.status === 503) expect(Number(headers.get('retry-after'))).toBeGreaterThan(0);
 }
 
-/** An operation whose handler waits until `open()`, recording each caller's token as it starts. */
-function held() {
+/** An operation whose handler waits until `open()`, recording each caller's token as it starts; `outbound` fetches from other servers. */
+function held({ path = '/slow', outbound }: { path?: `/${string}`; outbound?: true } = {}) {
   let open = () => {};
   const gate = new Promise<void>((resolve) => (open = resolve));
   const started: string[] = [];
   const operation = defineOperation({
     method: 'GET',
-    path: '/slow',
+    path,
     scope: 'any',
     summary: 'Slow.',
+    outbound,
     response: type({ done: 'boolean' }),
     handle: async ({ caller }) => {
       started.push(caller.tokenId);
@@ -476,6 +510,63 @@ test('every token of one account shares one share of the handler slots; another 
   await vi.waitFor(() => expect(slow.started).toHaveLength(cap.perCaller + 1));
   slow.open();
   expect((await Promise.all([...mine, other])).map((response) => response.status)).toEqual([200, 200, 200]);
+});
+
+test('an operation that fetches from other servers takes a slot of its own pool, one per account, and leaves the main slots to the rest', async () => {
+  const fetching = held({ path: '/fetch', outbound: true });
+  const slow = held();
+  const operations = [fetching.operation, slow.operation];
+  const accounts = outboundCap.running + 1 + cap.running;
+  for (let n = 0; n < accounts; n += 1) await send(operations, '/nothing', tokenOf(n));
+
+  const fetches = Array.from({ length: outboundCap.running }, (_, n) => send(operations, '/fetch', tokenOf(n)));
+  await vi.waitFor(() => expect(fetching.started).toHaveLength(outboundCap.running));
+  // An account already fetching is busy at once, though it holds only one of its two places.
+  const again = await send(operations, '/fetch', tokenOf(0));
+  expect(await code(again)).toEqual([503, 'api.busy']);
+  expectPromisedHeaders(again);
+  const waiting = send(operations, '/fetch', tokenOf(outboundCap.running));
+
+  // Every main slot is still free for everything else.
+  const others = Array.from({ length: cap.running }, (_, n) => send(operations, '/slow', tokenOf(outboundCap.running + 1 + n)));
+  await vi.waitFor(() => expect(slow.started).toHaveLength(cap.running));
+  expect(fetching.started).toHaveLength(outboundCap.running);
+
+  fetching.open();
+  slow.open();
+  expect((await Promise.all([...fetches, waiting, ...others])).map((response) => response.status)).toEqual(
+    [...fetches, waiting, ...others].map(() => 200),
+  );
+  expect((await send(operations, '/fetch', tokenOf(0))).status).toBe(200);
+});
+
+test("the outbound pool's line is short, and a slot that never came, or was handed on, gives its account's place back", async () => {
+  vi.useFakeTimers();
+  try {
+    const running = await Promise.all(Array.from({ length: outboundCap.running }, (_, n) => acquireSlot('outbound', `run${n}`)));
+    const waiting = Array.from({ length: outboundCap.queued }, (_, n) => acquireSlot('outbound', `wait${n}`));
+    // The line is full: refused, and holding nothing.
+    expect(await acquireSlot('outbound', 'late')).toBeNull();
+    await vi.advanceTimersByTimeAsync(outboundCap.waitMs);
+    expect(await Promise.all(waiting)).toEqual(waiting.map(() => null));
+
+    // A wait that ran out holds no place: the same account waits again, and is handed the slot released before it.
+    const handed = acquireSlot('outbound', 'wait0');
+    expect(await acquireSlot('outbound', 'wait0')).toBeNull();
+    running[0]!();
+    const slot = await handed;
+    expect(slot).not.toBeNull();
+    // The account whose slot was handed on holds none, and waits again.
+    const back = acquireSlot('outbound', 'run0');
+    slot!();
+    const last = await back;
+    expect(last).not.toBeNull();
+    last!();
+    running[1]!();
+    expect(await acquireSlot('outbound', 'wait0')).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 /** Every numbered token (pblp_t<n>, its own account) and the good one may write. */
@@ -717,7 +808,7 @@ test('the record of tokens seen valid expires and is capped, the oldest forgotte
   expect(seenValid(`pblp_seen${maxKeys}`, now + lookups.rememberMs)).toBe(false);
 });
 
-test('an operation that throws is a 500 that says nothing of it, and gives its slot back', async () => {
+test('an operation that throws is a 500 that says nothing of it, and gives its slot back, in either pool', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   const broken = defineOperation({
     method: 'GET',
@@ -729,10 +820,22 @@ test('an operation that throws is a 500 that says nothing of it, and gives its s
       throw new Error(`token ${good} leaked`);
     },
   });
-  for (let i = 0; i <= cap.perCaller; i += 1) {
-    const response = await handleApi(new Request('https://feddit.test/api/v1/broken', bearer()), [broken]);
-    expect(await code(response)).toEqual([500, 'api.internal']);
-  }
+  const fetching = defineOperation({
+    method: 'GET',
+    path: '/broken-fetch',
+    scope: 'none',
+    summary: 'Broken while fetching.',
+    outbound: true,
+    response: type({}),
+    handle: async () => {
+      throw new Error('remote gone');
+    },
+  });
+  for (const path of ['/broken', '/broken-fetch'])
+    for (let i = 0; i <= cap.perCaller; i += 1) {
+      const response = await handleApi(new Request(`https://feddit.test/api/v1${path}`, bearer()), [broken, fetching]);
+      expect(await code(response)).toEqual([500, 'api.internal']);
+    }
   expect(error.mock.calls.flat().join(' ')).not.toContain(good);
   error.mockRestore();
 });

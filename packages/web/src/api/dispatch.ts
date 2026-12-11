@@ -32,7 +32,7 @@ import { problem, type ApiCode } from './problem.ts';
 //    is answered 503; the charge is given back when the token proves valid. A valid token counts
 //    against its owner's account (every token of one account shares one budget and one share of
 //    the slots), anything else against its address.
-// 4. The budget (and, for a write, any method but GET, the account's write budget too), the
+// 4. The budget (and, for a write, any method but GET and HEAD, the account's write budget too), the
 //    operation and method, the scope and the admin check.
 // 5. One of the caller's places (limits.ts cap.perCaller), held until the handler ends, or 503.
 // 6. The body (JSON, 256 KiB at most), within a site-wide bound on reads at once (503 past it),
@@ -40,7 +40,8 @@ import { problem, type ApiCode } from './problem.ts';
 //    before it is read to its end closes the connection (`leaveUnread`); so does one sent before it
 //    is opened, when the body is declared over the limit or comes without a length (`closeIfUnbounded`).
 // 7. Only then a handler slot, held while perform (operation.ts) runs the input checks and the
-//    operation as its scope's caller.
+//    operation as its scope's caller. An operation that fetches from other servers (`outbound`)
+//    takes it from a small pool of its own, so a slow remote host never holds the others' slots.
 // So a request that is refused, or whose body is still arriving, never holds a handler slot.
 // Cookies are never read, so no request is made on a browser's ambient credentials. Every answer
 // leaves through `finish`, which sets the headers each response carries. Tokens and the
@@ -52,6 +53,8 @@ export const BODY_DEADLINE_MS = 5000;
 /** The Retry-After of a 503 api.busy, in seconds. */
 const BUSY_RETRY_SECONDS = 2;
 const withBody = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/** The methods that spend no write budget. */
+const reads = new Set(['GET', 'HEAD']);
 
 const cors = {
   'access-control-allow-origin': '*',
@@ -247,7 +250,7 @@ async function serve(request: Request, address: string, operations: readonly Api
     }
   }
   if (!budget.allowed) return finish(problem('rate.limited'), budget);
-  if (caller && request.method !== 'GET') {
+  if (caller && !reads.has(request.method)) {
     const writes = spend('write', caller.userId);
     if (!writes.allowed || writes.remaining < budget.remaining) budget = writes;
     if (!writes.allowed) return finish(problem('rate.limited'), budget);
@@ -266,7 +269,8 @@ async function serve(request: Request, address: string, operations: readonly Api
   }
   if (!adminAllowed(operation, caller)) return finish(problem('auth.admin_required'), budget);
 
-  const share = callerShare(caller ? `account:${caller.userId}` : `address:${address}`);
+  const who = caller ? `account:${caller.userId}` : `address:${address}`;
+  const share = callerShare(who);
   if (!share) return finish(busy(), budget);
   try {
     const opens = hasBody(request);
@@ -288,7 +292,7 @@ async function serve(request: Request, address: string, operations: readonly Api
     for (const [key, value] of url.searchParams) if (!(key in query)) query[key] = value;
     const input: RawInput = { params, query, body: body.value };
 
-    const release = await acquireSlot();
+    const release = await acquireSlot(operation.outbound ? 'outbound' : 'main', who);
     if (!release) return finish(busy(), budget);
     try {
       return finish(await perform(operation, input, caller, { request, operations }), budget);
@@ -324,7 +328,7 @@ export async function handleApi(request: Request, operations: readonly ApiOperat
   } catch (error) {
     console.error(`api: ${request.method} request failed: ${errorLine(error)}`);
     const failed = finish(problem('api.internal'), peek('address', address));
-    // A read that failed part-way may leave its body unread.
-    return withBody.has(request.method) ? leaveUnread(request, failed) : failed;
+    // A read that failed part-way may leave its body unread; a body never opened gets the early answers' rule.
+    return withBody.has(request.method) ? leaveUnread(request, failed) : closeIfUnbounded(request, failed);
   }
 }

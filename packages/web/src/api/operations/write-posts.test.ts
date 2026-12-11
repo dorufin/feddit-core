@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
+import { postBudget, resetLimits } from '../limits.ts';
 import { callOperation, tokenCaller } from '../testing.ts';
 
 // The post writes with core's actions, authorize, the link preview and the throttle stubbed.
@@ -39,6 +40,7 @@ const page = (over: Record<string, unknown> = {}) => ({
 const preview = { title: 'How to steep', description: null, urlContentType: 'text/html', thumbnailUrl: 'https://tea.example/leaf.png' };
 
 beforeEach(() => {
+  resetLimits();
   for (const fn of Object.values(core)) fn.mockReset();
   core.authorize.mockResolvedValue({ ok: true, grant: {} });
   core.attempt.mockResolvedValue({ allowed: true });
@@ -125,6 +127,37 @@ test('bad input is a 422 before core: a long title, an address with credentials,
   expect(long.body).toMatchObject({ errors: [{ path: 'body.title' }] });
   expect(core.authorize).not.toHaveBeenCalled();
   expect(core.createPostAs).not.toHaveBeenCalled();
+});
+
+test("creating posts spends the account's own API allowance first, before any other budget, fetch or core; edits spend none", async () => {
+  for (let i = 0; i < postBudget.limit; i += 1)
+    expect((await callOperation(create, { caller, body: { communityId, title: 'Hi' } })).status).toBe(201);
+  for (const fn of Object.values(core)) fn.mockClear();
+  const refused = await callOperation(create, { caller, body: { communityId, url: link } });
+  expect([refused.status, (refused.body as { code: string }).code]).toEqual([429, 'rate.limited']);
+  const wait = Number(refused.headers.get('retry-after'));
+  expect(wait).toBeGreaterThan(0);
+  expect(wait).toBeLessThanOrEqual(postBudget.windowSeconds);
+  for (const fn of [core.authorize, core.attempt, core.fetchLinkPreview, core.createPostAs]) expect(fn).not.toHaveBeenCalled();
+
+  expect((await callOperation(update, { caller, params: { id: postId }, body: { title: 'Renamed' } })).status).toBe(200);
+  const other = { ...caller, userId: '019a0000-0000-7000-8000-0000000000b1' };
+  expect((await callOperation(create, { caller: other, body: { communityId, title: 'Hi' } })).status).toBe(201);
+});
+
+test('text with a NUL is a 422 naming its field, before any budget, fetch or core', async () => {
+  for (const [body, path] of [
+    [{ communityId, title: 'Green\u0000tea' }, 'body.title'],
+    [{ communityId, title: 'Green tea', body: 'Steep\u0000' }, 'body.body'],
+    [{ communityId, url: `${link}?q=\u0000` }, 'body.url'],
+  ] as const) {
+    expect(await callOperation(create, { caller, body }), path).toMatchObject({ status: 422, body: { errors: [{ path }] } });
+  }
+  const edit = await callOperation(update, { caller, params: { id: postId }, body: { body: 'a\u0000b' } });
+  expect(edit).toMatchObject({ status: 422, body: { errors: [{ path: 'body.body' }] } });
+  expect(core.authorize).not.toHaveBeenCalled();
+  expect(core.attempt).not.toHaveBeenCalled();
+  expect(core.fetchLinkPreview).not.toHaveBeenCalled();
 });
 
 test("an edit changes the fields sent; a link post's new address gets its preview, the same one is not fetched", async () => {

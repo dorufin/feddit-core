@@ -64,7 +64,7 @@ test("core's refusal is the answer: a banned member, a second open report, other
   expect(core.createReportAs).toHaveBeenCalledTimes(4);
 });
 
-test('bad input is a 422 before the budget and core: an unknown category or kind, details over 2000, forwarding hosts', async () => {
+test('bad input is a 422 before the budget and core: an unknown category or kind, details over 2000 or with a NUL, forwarding hosts', async () => {
   for (const body of [
     { target: { kind: 'post', id }, category: 'rude' },
     { target: { kind: 'person', id }, category: 'spam' },
@@ -74,6 +74,8 @@ test('bad input is a 422 before the budget and core: an unknown category or kind
   ]) {
     expect((await callOperation(operation, { caller, body })).status).toBe(422);
   }
+  const nul = await callOperation(operation, { caller, body: { target: { kind: 'post', id }, category: 'spam', details: 'a\u0000b' } });
+  expect(nul).toMatchObject({ status: 422, body: { errors: [{ path: 'body.details' }] } });
   expect(core.attempt).not.toHaveBeenCalled();
   expect(core.createReportAs).not.toHaveBeenCalled();
 });

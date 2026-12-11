@@ -63,6 +63,8 @@ type Spec<S extends OperationScope, C, P, Q, B, R> = {
   params?: Type<P>;
   query?: Type<Q>;
   body?: Type<B>;
+  /** True for an operation that may fetch from other servers: it runs in the outbound slots (limits.ts outboundCap). */
+  outbound?: true;
 } & Answer<C, P, Q, B, R>;
 
 export type OperationSchemas = { [K in InputPart]?: JsonSchema } & { response?: JsonSchema };
@@ -76,6 +78,8 @@ export type ApiOperation = {
   scope: OperationScope;
   summary: string;
   status: SuccessStatus;
+  /** Whether it may fetch from other servers, and so takes its handler slot from the outbound pool. */
+  outbound: boolean;
   /** The response validator, for the tests' output check (api/testing.ts); none on a 204. */
   response?: Type<unknown>;
   /** Each validator as JSON Schema; throws for one that cannot export (api/operations.test.ts checks them all). */
@@ -140,6 +144,7 @@ export function defineOperation(spec: Spec<OperationScope, ApiCaller | null, unk
     scope: spec.scope,
     summary: spec.summary,
     status: spec.status ?? 200,
+    outbound: spec.outbound ?? false,
     response: spec.response,
     schemas,
     run: async (input, caller, { request, operations }) => {

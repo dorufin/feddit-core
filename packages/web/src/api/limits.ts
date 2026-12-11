@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 
 // The API's own limits, in memory per process (one web replica): request budgets in fixed
-// five-minute windows, handler slots of the API's own (apart from the page renders'), and a bound
-// on token lookups. Action budgets (comments, reports, ...) are core's Postgres throttles, shared
-// with the web forms.
+// five-minute windows, the API's own allowance for creating posts, handler slots of the API's own
+// (apart from the page renders'; those for operations that fetch from other servers apart again),
+// and a bound on token lookups. Action budgets (comments, reports, ...) are core's Postgres
+// throttles, shared with the web forms.
 //
 // A request with a valid token counts against its owner's account, so every token of one account
 // draws on one budget and one share of the handler slots, and never against its address, so
@@ -11,7 +12,7 @@ import { createHash } from 'node:crypto';
 // cannot spend it once the token has been seen valid. Requests without a valid token (the
 // tokenless operations, failed authentication) count against the client's address, and so does
 // the lookup of a bearer value not seen valid lately, given back when it proves valid. A write (any
-// method but GET) also counts against its account's write budget: member writes federate, and
+// method but GET and HEAD) also counts against its account's write budget: member writes federate, and
 // the website bounds only some of them with action budgets of its own.
 
 export const budgets = {
@@ -28,6 +29,20 @@ export type BudgetKind = keyof typeof budgets;
  * never holds more than that share of the body reads, the line or the slots.
  */
 export const cap = { running: 4, queued: 16, waitMs: 2000, perCaller: 2 } as const;
+
+/**
+ * Handler slots for the operations that fetch from other servers (`outbound`: a link preview, a
+ * resolve), apart from `cap`'s, so a slow remote host delays only them: `running` at once, `queued`
+ * more waiting up to `waitMs`, and at most `perCaller` of them running or waiting for one caller.
+ */
+export const outboundCap = { running: 2, queued: 4, waitMs: 2000, perCaller: 1 } as const;
+
+/** The slot pools: `outbound` for operations that fetch from other servers, `main` for the rest (whose `perCaller` is the caller's share already). */
+const pools = { main: cap, outbound: outboundCap } as const;
+export type SlotPool = keyof typeof pools;
+
+/** Posts one account may create through the API in each window, in memory; no request budget, so not in the RateLimit headers. */
+export const postBudget = { limit: 30, windowSeconds: 60 * 60 } as const;
 
 /**
  * Lookups of a bearer value not seen valid in the last `rememberMs`: `running` at once, at most
@@ -47,10 +62,15 @@ export const SWITCH_TTL_MS = 5000;
 export const maxKeys = 10_000;
 
 type Window = { start: number; used: number };
-type State = {
-  windows: Map<string, Window>;
+type Pool = {
   running: number;
   queue: (() => void)[];
+  /** Slots held or waited for, per caller; a caller at none is deleted. */
+  holders: Map<string, number>;
+};
+type State = {
+  windows: Map<string, Window>;
+  pools: Record<SlotPool, Pool>;
   /** Handlers running or waiting, per caller; a caller at none is deleted. */
   callers: Map<string, number>;
   lookups: number;
@@ -67,8 +87,7 @@ const holder = globalThis as { __fedditCoreApiLimits?: State };
 const state = (): State =>
   (holder.__fedditCoreApiLimits ??= {
     windows: new Map(),
-    running: 0,
-    queue: [],
+    pools: { main: { running: 0, queue: [], holders: new Map() }, outbound: { running: 0, queue: [], holders: new Map() } },
     callers: new Map(),
     lookups: 0,
     lookupsBy: new Map(),
@@ -84,10 +103,10 @@ export function resetLimits(): void {
 /** Where a budget stands after a request, for the RateLimit headers. */
 export type BudgetState = { kind: BudgetKind; allowed: boolean; remaining: number; resetSeconds: number };
 
-function windowOf(key: string, kind: BudgetKind, now: number): Window {
+function windowOf(key: string, windowSeconds: number, now: number): Window {
   const { windows } = state();
   const current = windows.get(key);
-  const window = current && now - current.start < budgets[kind].windowSeconds * 1000 ? current : { start: now, used: 0 };
+  const window = current && now - current.start < windowSeconds * 1000 ? current : { start: now, used: 0 };
   // Most recent last, so past the cap the oldest key is forgotten (which only loosens its count).
   windows.delete(key);
   windows.set(key, window);
@@ -107,9 +126,17 @@ function stateOf(kind: BudgetKind, window: Window, now: number): BudgetState {
 
 /** Counts one request against `key`; a refused one counts too, so hammering stays refused. */
 export function spend(kind: BudgetKind, key: string, now = Date.now()): BudgetState {
-  const window = windowOf(`${kind}:${key}`, kind, now);
+  const window = windowOf(`${kind}:${key}`, budgets[kind].windowSeconds, now);
   window.used += 1;
   return stateOf(kind, window, now);
+}
+
+/** Counts one post created through the API against the account's `postBudget`, refused ones too; `retryAfter` in seconds. */
+export function spendPost(userId: string, now = Date.now()): { allowed: boolean; retryAfter: number } {
+  const window = windowOf(`post:${userId}`, postBudget.windowSeconds, now);
+  window.used += 1;
+  const retryAfter = Math.max(1, Math.ceil((window.start + postBudget.windowSeconds * 1000 - now) / 1000));
+  return { allowed: window.used <= postBudget.limit, retryAfter };
 }
 
 /** Gives back one request counted against `key` in its current window; nothing once the window has turned. */
@@ -162,19 +189,25 @@ export function bodyRead(): (() => void) | null {
 }
 
 /**
- * A handler slot, for a request holding its caller's share: at once while fewer than
- * `cap.running` run, else after waiting in line up to `cap.waitMs`. Null when the line is full or
- * the wait ran out. The caller releases the slot in a finally.
+ * A handler slot from `pool`, for a request holding `caller`'s share: at once while fewer than the
+ * pool's `running` run, else after waiting in line up to its `waitMs`. Null when the line is full,
+ * the wait ran out, or the caller already holds or waits for the pool's `perCaller`. The caller
+ * releases the slot in a finally; a slot that never came gives its place back itself.
  */
-export async function acquireSlot(): Promise<(() => void) | null> {
-  const s = state();
-  if (s.running >= cap.running && s.queue.length >= cap.queued) return null;
+export async function acquireSlot(pool: SlotPool, caller: string): Promise<(() => void) | null> {
+  const limits = pools[pool];
+  const s = state().pools[pool];
+  if ((s.holders.get(caller) ?? 0) >= limits.perCaller) return null;
+  if (s.running >= limits.running && s.queue.length >= limits.queued) return null;
+  count(s.holders, caller, 1);
+  const leave = once(() => count(s.holders, caller, -1));
   const release = once(() => {
+    leave();
     const next = s.queue.shift();
     if (next) next();
     else s.running -= 1;
   });
-  if (s.running < cap.running) {
+  if (s.running < limits.running) {
     s.running += 1;
     return release;
   }
@@ -187,8 +220,9 @@ export async function acquireSlot(): Promise<(() => void) | null> {
     const timer = setTimeout(() => {
       const index = s.queue.indexOf(take);
       if (index >= 0) s.queue.splice(index, 1);
+      leave();
       resolve(null);
-    }, cap.waitMs);
+    }, limits.waitMs);
     s.queue.push(take);
   });
 }

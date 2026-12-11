@@ -73,13 +73,14 @@ describe('report.create', () => {
     expect(await reason(localUser(people.user.id), post(world))).toBe('auth.site_banned');
   });
 
-  test('categories fit the target and other needs details', async () => {
+  test('categories fit the target, other needs details, and details are text the database can store', async () => {
     const world = await seedModerationWorld();
     const user = localUser(world.people.user.id);
     expect(await reason(user, post(world), 'under_16')).toBe('report.category_invalid');
     expect(await reason(user, { kind: 'actor', id: world.people.author.id }, 'sexual_content')).toBe('report.category_invalid');
     expect(await reason(user, post(world), 'other')).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'x'.repeat(2001))).toBe('report.reason_required');
+    expect(await reason(user, post(world), 'other', false, 'Wrong\u0000community')).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'Wrong community')).toBe('ok');
   });
 

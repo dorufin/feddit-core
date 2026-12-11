@@ -36,6 +36,11 @@ test('a token is offered exactly the scopes some operation requires', () => {
   ).toEqual([]);
 });
 
+test('exactly the operations that fetch from other servers take the outbound slots', () => {
+  const outbound = apiOperations.filter((operation) => operation.outbound).map((operation) => `${operation.method} ${operation.path}`);
+  expect(outbound.sort()).toEqual(['PATCH /posts/{id}', 'POST /posts', 'POST /resolve']);
+});
+
 test('no two operations share a method and path', () => {
   const keys = apiOperations.map((operation) => `${operation.method} ${operation.path}`);
   expect(new Set(keys).size).toBe(keys.length);

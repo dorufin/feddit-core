@@ -1,11 +1,9 @@
 import { type } from 'arktype';
+import { storable } from '../storable.ts';
 
 // The editable fields of a local community (lane F). Pure ArkType with no database import, so
 // a web form validates with the same schema core enforces. The name is not here: it comes from
 // the community.create subject and never changes (it is part of the ap_id).
-
-/** Text PostgreSQL can store: its text type holds no NUL (U+0000), so a field with one is refused here, before any write. */
-const storable = type('string').narrow((text, ctx) => !text.includes('\u0000') || ctx.mustBe('text without U+0000'));
 
 /** Text trimmed first, then held to its length. An empty description, warning or rule body is stored as null. */
 const displayName = storable.to('string.trim').to('1 <= string <= 100');

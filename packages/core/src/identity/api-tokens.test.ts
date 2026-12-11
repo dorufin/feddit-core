@@ -152,29 +152,37 @@ test('an admin scope also needs a current authenticator code, good once; a token
   expect(await tokenCount(admin.userId)).toBe(2);
 });
 
-test('a code spent at sign-in is not good for a token, and wrong codes count towards the sign-in lockout', async () => {
+test('a code spent at sign-in is not good for a token; codes here never change the sign-in lockout, and a lock it holds refuses', async () => {
   const admin = await owner('root', { admin: true, passed: true });
   const step = stepNow();
   expect(await claimTotpStep(admin.userId, step)).toBe(true);
   expect(await make(admin, ['admin:read'], { code: await codeAt(step) })).toEqual({ ok: false, reason: 'token.code_invalid' });
+  const lockout = async () => {
+    const [row] = await db()
+      .select({ failed: authTwoFactor.failedVerificationCount, lockedUntil: authTwoFactor.lockedUntil })
+      .from(authTwoFactor)
+      .where(eq(authTwoFactor.userId, admin.userId));
+    return row;
+  };
+  const before = await lockout();
 
   const wrong = await wrongCode();
-  for (let i = 0; i < 9; i += 1)
+  for (let i = 0; i < 12; i += 1)
     expect(await make(admin, ['admin:read'], { code: wrong })).toEqual({ ok: false, reason: 'token.code_invalid' });
-  const [counted] = await db().select().from(authTwoFactor).where(eq(authTwoFactor.userId, admin.userId));
-  expect(counted).toMatchObject({ failedVerificationCount: 9, lockedUntil: null });
-  expect(await make(admin, ['admin:read'], { code: wrong })).toEqual({ ok: false, reason: 'token.code_invalid' });
-  // Locked now: even a good code is refused until the lock runs out.
+  expect(await lockout()).toEqual(before);
+
+  // A lock the sign-in challenge set refuses even a good code while it lasts.
+  const setLockout = (failed: number, lockedUntil: Date) =>
+    writer().update(authTwoFactor).set({ failedVerificationCount: failed, lockedUntil }).where(eq(authTwoFactor.userId, admin.userId));
+  await setLockout(10, new Date(Date.now() + 60_000));
   expect(await make(admin, ['admin:read'], { code: await codeAt(step + 1) })).toEqual({ ok: false, reason: 'token.code_locked' });
   expect(await tokenCount(admin.userId)).toBe(0);
 
-  await writer()
-    .update(authTwoFactor)
-    .set({ lockedUntil: new Date(Date.now() - 1) })
-    .where(eq(authTwoFactor.userId, admin.userId));
+  // Once it has run out a good code makes the token, and the sign-in's count and lock stay as it left them.
+  const ended = new Date(Date.now() - 1);
+  await setLockout(3, ended);
   expect(await make(admin, ['admin:read'], { code: await codeAt(step + 1) })).toMatchObject({ ok: true, elevated: true });
-  const [reset] = await db().select().from(authTwoFactor).where(eq(authTwoFactor.userId, admin.userId));
-  expect(reset).toMatchObject({ failedVerificationCount: 0, lockedUntil: null });
+  expect(await lockout()).toEqual({ failed: 3, lockedUntil: ended });
 });
 
 test('admin power ends when two-factor is turned off or the role is removed', async () => {
