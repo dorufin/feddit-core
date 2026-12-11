@@ -23,6 +23,7 @@ Counted in Postgres, so every web process shares them. Each limit is a fixed win
 | Looking up a remote handle or address                                                                          | 20                 | 10 per account               | 10 minutes |
 | Reports                                                                                                        | 60                 | 30 per account               | 10 minutes |
 | Creating a community, for members who are not site admins                                                      |                    | 10 per account               | 1 hour     |
+| Creating an API token (every press of **Create token**, refused or not)                                        |                    | 10 per account               | 1 hour     |
 
 Expired windows are deleted after a day by the worker.
 
@@ -36,6 +37,23 @@ Counted in memory, per web process, in one-minute windows:
 - **Stored delivery bodies:** 128 MiB an hour from one server and 512 MiB an hour in all.
 
 Over the request, key lookup or stored-bytes limits, the inbox answers `429` with `Retry-After`, and the sending server retries later. These counts are per process: a restart resets them.
+
+## API limits
+
+The [API](/api/getting-started/) is off until an admin turns it on. Its limits apply per account, so every token of one account shares them. They are counted in memory, per web process: a restart resets them.
+
+- **Request budget:** 300 requests per 5 minutes per account, and 60 per 5 minutes per client address for requests without a valid token. Over budget, the API answers `429` with `Retry-After`.
+- **Requests at once:** 4 API requests run at a time in a web process, and 16 more wait up to 2 seconds for a turn. One account, or one address without a valid token, has at most 2 running or waiting. Past that, the API answers `503` with `Retry-After: 2`. Web pages do not count toward this limit.
+- **Request bodies:** at most 256 KiB, arriving in full within 5 seconds, or the API answers `413` or `408`.
+- **The API switch** is read again at most every 5 seconds, so turning it on or off takes a few seconds to reach every request.
+
+Tokens have limits of their own, kept in Postgres:
+
+- An account may hold 20 live tokens.
+- A token lasts at most 1 year, or 90 days with any moderation or admin scope.
+- Creating tokens counts against the per-account limit in the table above.
+
+See [Rate limits](/api/rate-limits/) for what clients see.
 
 ## Media proxy
 

@@ -16,3 +16,5 @@ playwright-report/
 DCO
 # Mux UI writes these; formatting would break their content hash (scripts/mux-guard.ts, css-theme-sheet).
 packages/ui/src/brand/*/theme.css
+# Written by `pnpm openapi`; refreshed, never edited (docs/README.md).
+docs/openapi/feddit-core.json

@@ -1,13 +1,13 @@
 ---
 title: Kill switches
-description: The switches that pause registration, posting, uploads, remote media, the inbox and federation, and when to use each.
+description: The switches that pause registration, posting, uploads, remote media, the inbox, federation and the API, and when to use each.
 sidebar:
   order: 3
 ---
 
 The **Kill switches** section at the bottom of the **Settings** tab (`/admin/settings`) turns a whole feature off or on with one button. Use them in an emergency, such as a spam wave, an attack or a problem with another instance, or during maintenance.
 
-Each switch shows its state, **On** or **Paused**, a line saying what it does now, and one button. Each button takes effect at once and is written to the modlog. Pressing a button twice does nothing more: it asks for the state the switch should have.
+Each switch shows its state, **On** or **Paused**, a line saying what it does now, and one button. Each button is written to the modlog and takes effect at once, except the API switch, which takes a few seconds. Pressing a button twice does nothing more: it asks for the state the switch should have.
 
 ## The switches
 
@@ -19,8 +19,9 @@ Each switch shows its state, **On** or **Paused**, a line saying what it does no
 | **Remote media**         | On      | The image proxy and link previews fetching images from other instances. Posts show a link instead. | Text from other instances.                                                                  |
 | **Inbox**                | On      | Accepting activities from other instances. The inbox answers 503 with Retry-After.                 | Other instances keep their activities and try again later, so nothing is lost.              |
 | **Sending and fetching** | On      | Every request to other instances: nothing is sent and nothing is fetched.                          | Deliveries wait and go out when you resume. Incoming activities that need a fetch wait too. |
+| **API**                  | Off     | Every API request, and creating API tokens.                                                        | Tokens are kept and work again when you turn it on. Members can still revoke theirs.        |
 
-The button names follow the switch: **Pause registration** and **Resume registration**, **Pause posting**, **Turn uploads off** and **Turn uploads on**, **Pause remote media**, **Pause inbox**, **Pause sending and fetching**, and their **Resume** counterparts.
+The button names follow the switch: **Pause registration** and **Resume registration**, **Pause posting**, **Turn uploads off** and **Turn uploads on**, **Pause remote media**, **Pause inbox**, **Pause sending and fetching**, and their **Resume** counterparts, and **Turn the API off** and **Turn the API on**.
 
 ## When to use each
 
@@ -36,8 +37,12 @@ The button names follow the switch: **Pause registration** and **Resume registra
 
 **Sending and fetching.** Pause it to stop all outgoing traffic, for example while you fix a delivery problem. Deliveries queue up and go out when you resume.
 
+**API.** This switch starts off: the [API](/api/getting-started/) exposes nothing until you turn it on. Turn it off to stop every app and script at once, for example when a token is being misused and you cannot reach its owner. Within a few seconds every API request is refused with `404` and the code `api.disabled`, and members cannot create tokens. Tokens are not revoked: they work again when you turn the API back on. While it is off, the **API tokens** tab still shows for members who have tokens, so they can revoke them.
+
 :::tip
 To act on one other instance rather than all of them, use the **Peers** tab: you can pause one instance's inbox or block it entirely. See [Peers](/administering/reports-bans-peers/#peers).
 :::
+
+A site admin's token with the `admin:settings` scope can also change the switches through the API. See [Moderation and admin](/api/moderation-and-admin/).
 
 The **Media** tab also shows whether **Uploads** and **Remote media** are on or off, with a link back to Settings.

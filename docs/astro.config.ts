@@ -96,8 +96,20 @@ export default defineConfig({
         // The reference pages are generated at build time, so the validator cannot see them.
         starlightLinksValidator({ exclude: [`${base}api/reference/`, `${base}api/reference/**`] }),
         starlightLlmsTxt(),
-        // A placeholder until the API's own OpenAPI document replaces the file.
-        starlightOpenAPI([{ base: 'api/reference', schema: './openapi/feddit-core.yaml', sidebar: { label: 'Reference' } }]),
+        // The API's OpenAPI document, written by its export script (README.md, API reference). One
+        // sidebar group per tag (the path's first segment), operations listed by path with their
+        // method; each page is titled with the operation's summary.
+        starlightOpenAPI([
+          {
+            base: 'api/reference',
+            schema: './openapi/feddit-core.json',
+            sidebar: {
+              label: 'Reference',
+              operations: { labels: 'path', badges: true, sort: 'alphabetical' },
+              tags: { sort: 'alphabetical' },
+            },
+          },
+        ]),
       ],
       sidebar: [
         section('Introduction', 'introduction'),
@@ -115,6 +127,7 @@ export default defineConfig({
             'api/errors',
             'api/pagination',
             'api/conventions',
+            'api/moderation-and-admin',
             ...openAPISidebarGroups,
             'api/changelog',
           ],

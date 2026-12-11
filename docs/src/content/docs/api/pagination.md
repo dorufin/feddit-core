@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Operations that return a list answer one page at a time. The [API reference](/api/reference/) shows which operations do.
+Most operations that return a list answer one page at a time: each one that does takes `cursor` and answers `nextCursor`. The [API reference](/api/reference/) shows which operations do.
 
 ## The query
 
@@ -15,6 +15,8 @@ Operations that return a list answer one page at a time. The [API reference](/ap
 | `cursor`  | none    | Where the page starts: the `nextCursor` of the page before. Leave it out for the first. |
 
 A `limit` outside 1 to 50 answers `422` with `query.limit` in `errors`, for example `must be at most 50`.
+
+Some paged operations take `cursor` but no `limit`, and choose the page size themselves: comment threads and the site-wide report queue. A few short lists are not paged and answer whole, such as the image blocklist, which holds the latest 500 entries.
 
 ## The answer
 

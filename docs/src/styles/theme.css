@@ -562,3 +562,12 @@ main .sl-markdown-content .sl-openapi-operation-url input {
   border-radius: var(--pb-radius-xs);
   background: var(--pb-raised);
 }
+
+/* An operation page is titled with the operation's summary, often a sentence or two, so its title
+   is set smaller. The tag groups (the path's first segment, lowercase) start with a capital. */
+main:has(.sl-openapi-operation-description) h1#_top {
+  font-size: var(--sl-text-h2);
+}
+.sidebar-content details details details > summary .group-label {
+  text-transform: capitalize;
+}

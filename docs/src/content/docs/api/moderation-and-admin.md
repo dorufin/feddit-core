@@ -1,0 +1,58 @@
+---
+title: Moderation and admin
+description: How the moderation and admin operations are organised, which scope each group needs and when a reason is required.
+sidebar:
+  order: 7
+---
+
+Besides reading, the API lets moderators and site admins do through a script what they do on the website. The operations follow the same rules as the website's tools and write the same modlog entries. This page explains how they are organised; the [API reference](/api/reference/) has each operation.
+
+## Moderation, under `/mod`
+
+Moderation operations sit under `/api/v1/mod`. They work in the communities the token's owner moderates, as on the website. Elsewhere they refuse with `mod.moderator_required`, or, for reads, answer what a member sees.
+
+- **`mod:read`** covers what a moderator looks at: the report queue of the communities you moderate, one reported post, comment or person with its reports, a community's bans, and the modlog of your communities. It also reads posts and comment threads with removed content shown, where you moderate the community.
+- **`mod:write`** covers what a moderator does: remove and restore posts and comments, lock and unlock posts, feature and unfeature them, ban and unban people from a community, add and remove moderators, and resolve, dismiss, escalate or act on reports.
+
+A few actions have narrower rules:
+
+- Locking and featuring work only in communities this site hosts. For a community on another server, the request is refused with `community.not_local`.
+- Adding and removing moderators works only in communities this site hosts, and only for the community's owners. Owners cannot be made, changed or removed through the API: the request is refused with `community.owner_change_unavailable`.
+- There is no way to create a community through the API.
+
+On moderation operations a site admin acts as a member: admin power applies only on the `/admin` operations. A site admin's token moderates only the communities the admin moderates.
+
+## Administration, under `/admin`
+
+Admin operations sit under `/api/v1/admin` and answer only while the token's owner is a site admin who can act as one now. Otherwise they refuse with `403` and `auth.admin_required`. See [Admin scopes](/api/tokens-and-scopes/#admin-scopes).
+
+Every read under `/admin` needs `admin:read`. Each kind of change has its own scope:
+
+| Scope                | Changes                                                                                                                |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `admin:reports`      | Remove reported content, resolve or dismiss reports, and move reports between the admins and a community's moderators. |
+| `admin:bans`         | Ban people from the site and lift bans.                                                                                |
+| `admin:peers`        | Act on another server: its media, its inbox, blocking or unblocking it.                                                |
+| `admin:registration` | Create and revoke invites.                                                                                             |
+| `admin:settings`     | Change site settings, the [kill switches](/administering/kill-switches/) included.                                     |
+| `admin:pages`        | Save, publish and unpublish the site's pages.                                                                          |
+| `admin:media`        | Block and unblock image hashes, and confirm, release or hold quarantined images.                                       |
+
+An invite's code is in the answer that creates it and is never shown again, as on the website.
+
+## Reasons
+
+Actions that take something away need a reason, as on the website:
+
+- Removing a post or comment, and banning someone from a community or from the site, need a `reason`. An empty one is refused with `form.invalid`, and one of only spaces with `reason.required` or `form.invalid`.
+- Removing reported content needs the community `rule` it broke and an `explanation`. Together they become the statement of reasons.
+- Releasing a quarantined image needs a `note` saying why.
+- Holding a quarantined image needs the authority, its reference and a date.
+
+Most other actions take an optional `reason` or `note`, such as restoring, locking, lifting a ban or resolving reports.
+
+Most moderation actions take an optional `public`. They are shown in the public modlog unless the request sends `"public": false`, which keeps them to staff and the person concerned. A site ban's reason is shown publicly only when the request sends `"public": true`.
+
+## Answers
+
+A moderation action answers with the id of the modlog entry it wrote. Report actions answer with how many reports they closed or moved. A request for a change already made, such as locking a locked post, answers `409`. See [Errors](/api/errors/#the-state-of-the-thing).

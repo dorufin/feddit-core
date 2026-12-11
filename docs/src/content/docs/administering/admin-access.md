@@ -19,6 +19,8 @@ Being an admin takes three things at once:
 
 If any of these is missing, your account works like any other member's. The admin pages refuse you, and actions that need an admin are refused too.
 
+Most admin actions can also be automated through the API, with a token that has `admin:` scopes. Such a token can be created only in a session that passed two-factor, and acts as an admin only while all three hold. See [Moderation and admin](/api/moderation-and-admin/).
+
 ## Turn on two-factor
 
 1. Sign in with your admin account.

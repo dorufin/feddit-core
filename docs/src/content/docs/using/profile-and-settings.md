@@ -1,6 +1,6 @@
 ---
 title: Profile, settings, two-factor and blocks
-description: How to edit your profile, change your password, turn on two-factor sign-in, manage sessions, block people and delete your account.
+description: How to edit your profile, change your password, turn on two-factor sign-in, manage sessions and API tokens, block people and delete your account.
 sidebar:
   order: 5
 ---
@@ -27,7 +27,7 @@ Your name and bio are public, and other servers are told when they change. Your 
 
 ## Settings
 
-Open the account menu and choose **Settings**. It has three tabs: **Account**, **Security** and **Blocks**.
+Open the account menu and choose **Settings**. It has the tabs **Account**, **Security** and **Blocks**, and **API tokens** while the site's API is on or you have tokens.
 
 ### Account
 
@@ -45,9 +45,9 @@ To change your password:
 2. Under **Password**, enter your **Current password** and a **New password** of at least 12 characters.
 3. Press **Change password**.
 
-Your other sessions are signed out.
+Your other sessions are signed out, and every API token you have is revoked. When you have tokens, the form says so: "Changing your password also revokes your API tokens."
 
-If you forgot your password, press **Forgot password** on the sign-in page. Enter your email and press **Send the link**. The link works for one hour. Changing your password this way signs out every session.
+If you forgot your password, press **Forgot password** on the sign-in page. Enter your email and press **Send the link**. The link works for one hour. Changing your password this way signs out every session and revokes every API token.
 
 ## Two-factor sign-in
 
@@ -74,12 +74,20 @@ If you do not have your app, press **Use a recovery code** and enter one of your
 
 On the Security tab, enter your **Password** and press **Turn off**.
 
+Turning two-factor off revokes every API token you created while signed in with a two-factor code.
+
 ## Sessions
 
 The **Sessions** list on the Security tab shows each browser or device signed in to your account, with when it was last active and when it signed in. The one you are using is marked **THIS DEVICE**.
 
 - **Revoke** signs one session out.
 - **Sign out all other sessions** signs out every session but this one.
+
+## API tokens
+
+An API token lets an app or script use the site as you, through the [API](/api/getting-started/). The **API tokens** tab lists your tokens, with what each can do, when it was created, last used and expires, and lets you make a new one or revoke one. It shows while the site's API is on, and whenever you have tokens, so you can always revoke them.
+
+A token ends when you revoke it, when it expires, when you change or reset your password, and, for tokens created while signed in with two-factor, when you turn two-factor off. See [Tokens and scopes](/api/tokens-and-scopes/).
 
 ## Blocks
 

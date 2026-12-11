@@ -17,6 +17,8 @@ A community's **Moderators** are listed on its page, under About. Each one is an
 
 Owners and moderators have the same tools. A moderator who is banned from the site loses their tools until the ban ends.
 
+Moderators can also use these tools from a script or bot, through the API with a token that has the `mod:read` and `mod:write` scopes. See [Moderation and admin](/api/moderation-and-admin/).
+
 ## Where the tools are
 
 - On a post's page, the **Moderation** panel beside the post holds the tools for that post. On a narrow screen they are in the **Mod tools** menu.

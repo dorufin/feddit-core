@@ -11,7 +11,7 @@ feddit-core has a JSON API under `/api/v1` for scripts, bots and tools. Every re
 
 The API is off by default, so a new instance exposes nothing until an admin chooses to. A site admin turns it on in **Admin**, **Settings**, under **Kill switches**: the **API** switch, button **Turn the API on**. See [Kill switches](/administering/kill-switches/).
 
-While the API is off, every API request answers `404` with the code `api.disabled`, including the operations that need no token. Turning it off again with **Turn the API off** stops every API request at once. Tokens are kept, and work again when the API is turned back on.
+While the API is off, every API request answers `404` with the code `api.disabled`, including the operations that need no token. Turning it off again with **Turn the API off** stops every API request within a few seconds. Tokens are kept, and work again when the API is turned back on.
 
 ## Check that the API answers
 
@@ -35,7 +35,7 @@ curl https://example.social/api/v1/site
 
 ## Create a token
 
-Sign in on the website, open the account menu, choose **Settings**, then the **API tokens** tab, and press **New token**. Give it a name, choose what it can do, and press **Create token**. Copy the token straight away: it is shown once. [Tokens and scopes](/api/tokens-and-scopes/) has the details.
+Sign in on the website, open the account menu, choose **Settings**, then the **API tokens** tab, and press **New token**. Give it a **Name**, choose what it can do, for example **Read only**, and press **Create token**. Press **Copy** straight away: the token is shown once. [Tokens and scopes](/api/tokens-and-scopes/) has the details.
 
 Keep the token out of your code, for example in an environment variable that your script reads:
 
@@ -88,6 +88,7 @@ The same operations are listed in the [API reference](/api/reference/).
 
 ## Next
 
-- [Tokens and scopes](/api/tokens-and-scopes/): what a token may do, and how to revoke one.
+- [Tokens and scopes](/api/tokens-and-scopes/): what a token may do, what ends one, and how to revoke one.
+- [Moderation and admin](/api/moderation-and-admin/): how the moderation and admin operations are organised.
 - [Conventions](/api/conventions/): ids, handles, timestamps, bodies, CORS and caching.
 - [Rate limits](/api/rate-limits/) and [Errors](/api/errors/): how to behave when the API says no.

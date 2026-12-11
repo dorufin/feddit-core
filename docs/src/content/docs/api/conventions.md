@@ -58,7 +58,7 @@ A community:
 
 ## Lists
 
-Operations that return lists take `cursor` and `limit` and answer a page with `items` and `nextCursor`. See [Pagination](/api/pagination/).
+Most operations that return lists answer a page with `items` and `nextCursor`, and take `cursor`, and most also `limit`. See [Pagination](/api/pagination/).
 
 ## Query parameters
 
@@ -68,10 +68,11 @@ Operations that return lists take `cursor` and `limit` and answer a page with `i
 
 ## Request bodies
 
-- Only `POST`, `PUT`, `PATCH` and `DELETE` requests carry a body.
+- Only `POST`, `PUT`, `PATCH` and `DELETE` requests carry a body. A body sent with `GET` is not read.
 - A body must be JSON, sent with `Content-Type: application/json`. Another type answers `415`, and JSON that does not parse answers `400`.
 - A body may be at most 256 KiB, whatever `Content-Length` says. A larger one answers `413`.
-- An empty body counts as no body.
+- A body must arrive in full within 5 seconds. A slower one answers `408` with `api.body_timeout`.
+- A missing or empty body counts as an empty object, `{}`. An operation whose body fields are all optional needs nothing sent, and an operation that takes no body accepts none or `{}` and refuses anything else.
 - A field the operation does not take is refused with `422`, its path in `errors` and the message `must be removed`. Nothing unknown is silently ignored, so a misspelt field is caught.
 
 ```sh
@@ -80,6 +81,15 @@ curl -X POST https://example.social/api/v1/token \
 ```
 
 This answers `405` with `Allow: GET`: `/api/v1/token` takes only `GET`.
+
+## Flagged content
+
+Read operations that can return posts, comments, communities or people take an optional `nsfw` query parameter. It is the API's form of the website's **Hide NSFW** choice (see [NSFW communities and posts](/using/feeds-and-communities/#nsfw-communities-and-posts)):
+
+- Left out or `false`, content flagged sensitive or NSFL is hidden: lists leave it out, and asking for it by id answers `404` with `target.not_found`.
+- `true` asks for flagged content too, but only for an account that has declared it is 16 or older, as on the website. For an account without that declaration, `true` changes nothing.
+
+Use the same `nsfw` value when you follow an id from a list, so every id a list returns can be fetched. The reference says on each operation what `nsfw` covers there.
 
 ## CORS and cookies
 
