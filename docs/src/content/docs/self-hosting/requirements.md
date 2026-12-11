@@ -29,7 +29,7 @@ The image starts one of three processes, chosen by the `FEDDIT_CORE_PROCESS` env
 | `worker`  | Runs the background work: delivering activities to other servers, processing what arrived in the inbox, scheduled jobs and clean-up. | No port. Makes outbound calls  |
 | `migrate` | Applies database migrations, then exits. On the first run it also creates the instance's own record from `PUBLIC_ORIGIN`.            | No port. Runs once per upgrade |
 
-Run one `web` and one `worker`. A second worker is safe but stays idle. The web process keeps a little state in memory (such as the words typed into a refused form), so a second web replica works but loses that state between replicas.
+Run one `web` and one `worker`. A second worker is safe but stays idle. One web process is the supported setup: it keeps some state in its own memory, such as the words typed into a refused form, the API's request limits and the cap on signed-out page renders. A second web process runs, but it loses the form state between processes, and each process counts those limits on its own, so two processes allow twice as much.
 
 ## What talks to what
 

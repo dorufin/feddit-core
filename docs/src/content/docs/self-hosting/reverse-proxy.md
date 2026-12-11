@@ -18,7 +18,7 @@ Run feddit-core behind a reverse proxy that terminates TLS and forwards the whol
 
 ## The trusted-proxy setting
 
-feddit-core needs each client's address for its rate limits (sign-in, password and mail forms, lookups, reports and more; see [Built-in limits](/self-hosting/limits/)), for the inbox's limits on key lookups, and for the list of sessions in a person's settings. `FEDDIT_CORE_TRUSTED_PROXY` tells it where that address comes from:
+feddit-core needs each client's address for its rate limits (sign-in, password and mail forms, lookups, reports and more; see [Built-in limits](/self-hosting/limits/)), for the inbox's limits on key lookups, for the API's per-address limits on requests without a valid token, and for the list of sessions in a person's settings. `FEDDIT_CORE_TRUSTED_PROXY` tells it where that address comes from:
 
 | Value            | Where the client address comes from      | Use it when                                                                                                                             |
 | ---------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ Despite its name, `traefik` works with any reverse proxy: it means only "the las
 
 ### What breaks when it is wrong
 
-- **Left at `none` behind a proxy:** every client appears to come from the proxy's address. All visitors share one budget per address, so a handful of failed sign-ins or reset requests from anyone refuses everyone for the rest of the window. The inbox's per-address allowance for looking up unknown signers is shared by every server that delivers to you, so new peers are refused more often. The session list shows the proxy's address for everyone.
+- **Left at `none` behind a proxy:** every client appears to come from the proxy's address. All visitors share one budget per address, so a handful of failed sign-ins or reset requests from anyone refuses everyone for the rest of the window. The inbox's per-address allowance for looking up unknown signers is shared by every server that delivers to you, so new peers are refused more often. API requests without a valid token all draw on one address budget. The session list shows the proxy's address for everyone.
 - **A header value with web reachable directly:** the address feddit-core records no longer reliably belongs to the client, so the per-address limits stop doing their job. Fix the network so web is reachable only through the proxy, or go back to `none`.
 
 ## Check it
