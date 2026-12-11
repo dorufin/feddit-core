@@ -1,0 +1,124 @@
+---
+title: Profile, settings, two-factor and blocks
+description: How to edit your profile, change your password, turn on two-factor sign-in, manage sessions, block people and delete your account.
+sidebar:
+  order: 5
+---
+
+## Your profile
+
+Open the account menu and choose **Profile**. Your profile shows:
+
+- your display name and handle, such as `@rowan@example.social`;
+- when you joined, and how many posts and comments you have;
+- the communities you moderate;
+- your activity, in three tabs: **Overview**, **Posts** and **Comments**. Sort them by **New** or **Top**.
+
+Badges beside a name: **Admin** for a site admin, **Mod** for a moderator, **Bot** for an automated account, and **You** on your own profile.
+
+### Edit your profile
+
+1. On your profile, press **Edit profile**.
+2. Change your **Display name**, up to 100 characters. It is shown above your handle. Leave it empty to show your handle instead.
+3. Change your **Bio**, up to 2,000 characters, in [Markdown](/using/posting-and-formatting/#formatting-with-markdown).
+4. Press **Save changes**.
+
+Your name and bio are public, and other servers are told when they change. Your handle cannot be changed.
+
+## Settings
+
+Open the account menu and choose **Settings**. It has three tabs: **Account**, **Security** and **Blocks**.
+
+### Account
+
+The Account tab shows your **Username**, your **Email** and whether it is verified, and whether you declared that you are 16 or older.
+
+- If your email is not verified yet, press **Verify it**. On that page, **Send the link again** sends you a new link. It works for 24 hours.
+- **Sign out** signs this browser out.
+- **Appearance** sets the colours: **System**, **Light** or **Dark**. It is saved in this browser.
+
+## Password
+
+To change your password:
+
+1. Open **Settings**, then **Security**.
+2. Under **Password**, enter your **Current password** and a **New password** of at least 12 characters.
+3. Press **Change password**.
+
+Your other sessions are signed out.
+
+If you forgot your password, press **Forgot password** on the sign-in page. Enter your email and press **Send the link**. The link works for one hour. Changing your password this way signs out every session.
+
+## Two-factor sign-in
+
+Two-factor sign-in asks for a code from an authenticator app each time you sign in, as well as your password.
+
+### Turn it on
+
+1. Open **Settings**, then **Security**.
+2. Under **Two-factor authentication**, confirm your password and press **Turn on**.
+3. Scan the QR code with your authenticator app. If you cannot scan it, enter the key shown under it in your app.
+4. Enter the 6 digit code from the app and press **Verify and turn on**.
+5. Save your **Recovery codes**. **Copy** and **Download .txt** help. They are shown only this once.
+6. Tick **I saved these codes somewhere safe.** and press **Done**.
+
+Each recovery code works once. Keep them somewhere other than your phone.
+
+### Sign in with it
+
+After your password, the site asks for a **Two-factor code**. Enter the 6 digit code from your app and press **Verify**.
+
+If you do not have your app, press **Use a recovery code** and enter one of your saved codes.
+
+### Turn it off
+
+On the Security tab, enter your **Password** and press **Turn off**.
+
+## Sessions
+
+The **Sessions** list on the Security tab shows each browser or device signed in to your account, with when it was last active and when it signed in. The one you are using is marked **THIS DEVICE**.
+
+- **Revoke** signs one session out.
+- **Sign out all other sessions** signs out every session but this one.
+
+## Blocks
+
+Blocking hides someone or something from you. They are not told.
+
+| You block   | What happens                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------------- |
+| A person    | You stop seeing their posts, comments and replies to you. They can still read your public posts.         |
+| A community | Its posts disappear from every feed and you leave it.                                                    |
+| An instance | Every person, community and comment from that server disappears for you, and your memberships there end. |
+
+A comment by someone you block keeps its place in a thread, without its text.
+
+### Block from a page
+
+- A person: press **Block** on their profile, or on one of their posts or comments.
+- A community: press **Block community** on its page.
+
+### Block by handle
+
+1. Open **Settings**, then **Blocks**.
+2. Choose the **People**, **Communities** or **Instances** tab.
+3. Enter a handle: `@name@host` for a person, `!name@host` for a community, or a host such as `example.social` for an instance.
+4. Press **Block**.
+
+Right after you block, **Undo** takes it back.
+
+Only people, communities and instances this server already knows about can be found here.
+
+You cannot block yourself, an admin, or this server. You can block up to 500 people, 500 communities and 200 instances.
+
+### Unblock
+
+Press **Unblock** beside the name on the Blocks tab, or on the person's profile.
+
+## Delete your account
+
+1. Open **Settings**, then **Account**.
+2. Under **Delete account**, type your username to confirm, and enter your **Password**.
+3. Press **Delete my account**.
+
+Your profile is cleared and every session signs out. Your posts and comments stay, credited to a deleted account. Other servers are told the account is deleted. This cannot be undone.

@@ -11,6 +11,8 @@ playwright-report
 spikes
 lab
 plans
+# The docs site is a separate pnpm root the image never builds (docs/README.md).
+docs
 .env
 .env.*
 # content/ is not listed: the shipped legal pages are inlined into the web build.

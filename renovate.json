@@ -31,6 +31,11 @@
       "groupName": "TanStack Start toolchain"
     },
     { "matchPackageNames": ["drizzle-orm", "drizzle-kit"], "groupName": "Drizzle" },
+    {
+      "description": "The docs site: Astro, Starlight and its plugins declare tight peer ranges, so they move together.",
+      "matchPackageNames": ["astro", "@astrojs/**", "starlight-*"],
+      "groupName": "Docs site"
+    },
     { "matchPackageNames": ["react", "react-dom", "@types/react", "@types/react-dom"], "groupName": "React" },
     { "matchPackageNames": ["better-auth", "@better-auth/**"], "groupName": "better-auth" },
     {

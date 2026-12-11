@@ -1,0 +1,6 @@
+# The docs site is its own pnpm root, outside the app's workspace: its dependencies and lockfile
+# never touch the app's install, lockfile or image.
+
+# pnpm 10 runs no dependency build scripts unless listed here.
+onlyBuiltDependencies:
+  - esbuild

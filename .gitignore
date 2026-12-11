@@ -26,6 +26,8 @@ spikes/*/captures/
 # generated: route tree, glob registries and i18n catalogues (pnpm gen)
 *.gen.ts
 .tanstack/
+# generated: the docs site's content types (astro)
+.astro/
 .pnpm-store/
 
 # e2e evidence stays on disk
