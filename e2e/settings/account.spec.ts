@@ -31,6 +31,9 @@ for (const scripts of [true, false]) {
     await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toHaveCount(scripts ? 1 : 0);
     await expect(page.getByRole('heading', { name: 'Appearance' })).toHaveCount(scripts ? 1 : 0);
     const form = page.getByRole('form', { name: 'Delete account' });
+    // A member with a password confirms with it; the emailed code is for members without one.
+    await expect(form.getByLabel('Code from your email')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Send a code' })).toHaveCount(0);
     await form.getByLabel('Type your username to confirm').fill(person.name);
     await form.getByLabel('Password', { exact: true }).fill('not the password');
     const posted = page.waitForResponse(
