@@ -15,6 +15,7 @@ Rules for `/api/v1` operations. The shared files (`dispatch.ts`, `operation.ts`,
 - An `admin:*` operation runs only for a caller who is an admin at that moment (an admin with two-factor, on an elevated token); anyone else is refused 403 `auth.admin_required` before the operation's input checks and handler.
 - Call core with `caller.principal`. Its `siteRole` is `'admin'` on an `admin:*` operation; on every other scope the caller is a plain user, even with an elevated admin's token. `caller.grantedRole` is the token's own role, for reporting only.
 - Never re-check authority in the handler: core decides roles, bans and visibility.
+- A read operation builds its viewer only with `viewerOf` (`operations/_read-site.ts`), which always asks core for the member view. `moderatorViewerOf`, the moderator view, is only for `mod:read` operations.
 
 ## Before the handler
 

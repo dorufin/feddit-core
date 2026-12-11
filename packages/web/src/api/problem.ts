@@ -52,6 +52,7 @@ const statusTable: [ProblemStatus, readonly ApiCode[]][] = [
       'mod.moderator_required',
       'mod.announce_mismatch',
       'community.owner_required',
+      'community.owner_change_unavailable',
       'community.banned',
       'community.posting_restricted',
       'community.not_local',

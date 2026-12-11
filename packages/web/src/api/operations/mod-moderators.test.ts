@@ -29,9 +29,12 @@ test('an owner appoints a moderator and removes one; both take mod:write', async
   );
 });
 
-test("someone who is not the owner is refused with core's reason; a role cannot be asked for", async () => {
+test("a refusal answers core's reason with its status; a role cannot be asked for", async () => {
   core.setModeratorAs.mockResolvedValueOnce({ ok: false, reason: 'community.owner_required' });
   const refused = await callOperation(add, { caller: owner, params, body: {} });
   expect([refused.status, (refused.body as { code: string }).code]).toEqual([403, 'community.owner_required']);
   expect((await callOperation(add, { caller: owner, params, body: { role: 'owner' } })).status).toBe(422);
+  core.setModeratorAs.mockResolvedValueOnce({ ok: false, reason: 'community.owner_change_unavailable' });
+  const owners = await callOperation(remove, { caller: owner, params, body: {} });
+  expect([owners.status, (owners.body as { code: string }).code]).toEqual([403, 'community.owner_change_unavailable']);
 });
