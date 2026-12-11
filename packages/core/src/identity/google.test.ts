@@ -5,7 +5,7 @@ import { authAccount } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { cookieJar } from '../testing/cookie-jar.ts';
 import { truncateAll } from '../testing/db.ts';
-import { seedAccount, seedLocalInstance, seedSetting } from '../testing/seed-a.ts';
+import { seedAccount, seedLocalInstance, seedSetting, seedTwoFactor } from '../testing/seed-a.ts';
 import { recordingTransport, useMailTransport } from './mail.ts';
 import { finishGoogle, googleEnabled, startGoogle, useGoogleProvider, type GoogleProvider } from './google.ts';
 import { readPendingSignUp } from './pending.ts';
@@ -91,6 +91,13 @@ test('the round trip uses PKCE and our return URI; a member by address gets the 
   expect((await roundTrip()).outcome).toMatchObject({ kind: 'member', userId: ana.userId });
 });
 
+test('a member with two-factor on signs in by address, but Google is not linked before two-factor is passed', async () => {
+  const ana = await seedAccount('ana');
+  await seedTwoFactor(ana.userId);
+  expect((await roundTrip()).outcome).toMatchObject({ kind: 'member', userId: ana.userId, wiped: false });
+  expect((await signInMethods(ana.userId)).google).toBeNull();
+});
+
 test('a new address with sign-up on waits for the Finish step with the Google name and the invite', async () => {
   const { outcome, jar } = await roundTrip({ invite: 'PB-7K2Q-XM4D' });
   expect(outcome).toMatchObject({ kind: 'new' });
@@ -115,7 +122,14 @@ test('an unverified local account with the address is claimed first', async () =
 });
 
 test('refusals: cancelled, unverified, a failed exchange, a foreign audience, a forged or reused state', async () => {
-  expect((await roundTrip({ error: 'access_denied' })).outcome).toMatchObject({ kind: 'refused', reason: 'google.cancelled' });
+  // A refusal after the state was read carries the trip's redirect and invite back, for a retry.
+  expect((await roundTrip({ error: 'access_denied', invite: 'PB-7K2Q-XM4D' })).outcome).toEqual({
+    kind: 'refused',
+    reason: 'google.cancelled',
+    redirect: '/c/lanterns',
+    invite: 'PB-7K2Q-XM4D',
+    cookies: [expect.stringMatching(/Max-Age=0/)],
+  });
   expect((await roundTrip({ code: 'bad' })).outcome).toMatchObject({ kind: 'refused', reason: 'google.failed' });
   person = { ...person, email_verified: false };
   expect((await roundTrip()).outcome).toMatchObject({ kind: 'refused', reason: 'google.unverified' });
@@ -131,7 +145,7 @@ test('refusals: cancelled, unverified, a failed exchange, a foreign audience, a 
   const finish = (cookies: string[]) =>
     finishGoogle({ query: { state, code: 'good' }, headers: cookieJar(cookies).headers(), session: null });
   // Another browser's state, a forged cookie, then the right one twice.
-  expect(await finish(other.cookies)).toMatchObject({ reason: 'google.failed' });
+  expect(await finish(other.cookies)).toMatchObject({ reason: 'google.failed', redirect: null, invite: null });
   expect(await finish([started.cookies[0]!.replace(/\.[^.;]*;/, '.forged;')])).toMatchObject({ reason: 'google.failed' });
   expect(await finish(started.cookies)).toMatchObject({ kind: 'new' });
   expect(await finish(started.cookies)).toMatchObject({ reason: 'google.failed' });

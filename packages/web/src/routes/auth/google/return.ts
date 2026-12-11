@@ -24,9 +24,15 @@ export const Route = createFileRoute('/auth/google/return')({
           headers: request.headers,
           session: session && { userId: session.view.userId, sessionId: session.sessionId },
         });
+        const { origin } = await localHandles();
         if (outcome.kind === 'linked')
-          return reply({ redirect: safeRedirect(outcome.redirect ?? undefined, (await localHandles()).origin), cookies: outcome.cookies });
-        if (outcome.kind === 'refused') return reply({ error: outcome.reason, back: '/auth/google', cookies: outcome.cookies });
+          return reply({ redirect: safeRedirect(outcome.redirect ?? undefined, origin), cookies: outcome.cookies });
+        if (outcome.kind === 'refused') {
+          // The trip's redirect and invite stay in the address, so a retry and "Sign in another way" carry them.
+          const redirect = outcome.redirect ? safeRedirect(outcome.redirect, origin) : '/';
+          const keep = { redirect: redirect === '/' ? undefined : redirect, invite: outcome.invite ?? undefined };
+          return reply({ error: outcome.reason, back: '/auth/google', keep, cookies: outcome.cookies });
+        }
         return afterProof(request, outcome, '/auth/google');
       },
     },

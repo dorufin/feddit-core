@@ -280,10 +280,25 @@ describe('Google', () => {
   });
 
   test('a cancelled or refused trip, and a Google address with no account while sign-up is paused, land on the Google page', async () => {
-    core.finishGoogle.mockResolvedValue({ kind: 'refused', reason: 'google.cancelled', cookies: [] });
+    core.finishGoogle.mockResolvedValue({ kind: 'refused', reason: 'google.cancelled', redirect: null, invite: null, cookies: [] });
     expect((await googleBack('state=s&error=access_denied')).location).toBe('/auth/google?error=google.cancelled');
-    core.finishGoogle.mockResolvedValue({ kind: 'refused', reason: 'google.linked_elsewhere', cookies: [] });
-    expect((await googleBack()).location).toBe('/auth/google?error=google.linked_elsewhere');
+    // The trip's redirect and invite come back with the refusal, the redirect only when it stays on the site.
+    core.finishGoogle.mockResolvedValue({
+      kind: 'refused',
+      reason: 'google.linked_elsewhere',
+      redirect: '/c/lanterns',
+      invite: 'PB-7K2Q-XM4D',
+      cookies: [],
+    });
+    expect((await googleBack()).location).toBe('/auth/google?error=google.linked_elsewhere&redirect=%2Fc%2Flanterns&invite=PB-7K2Q-XM4D');
+    core.finishGoogle.mockResolvedValue({
+      kind: 'refused',
+      reason: 'google.failed',
+      redirect: '//evil.example',
+      invite: null,
+      cookies: [],
+    });
+    expect((await googleBack()).location).toBe('/auth/google?error=google.failed');
     core.finishGoogle.mockResolvedValue({ kind: 'paused', email: 'ana@example.test', cookies: [] });
     expect((await googleBack()).location).toBe('/auth/google?paused=yes');
     core.finishGoogle.mockResolvedValue({ kind: 'new', redirect: '/c/x', cookies: ['feddit-core.pending_signup=p'] });

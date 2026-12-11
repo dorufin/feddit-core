@@ -71,7 +71,7 @@ test('without a proven address there is nothing to finish', async () => {
   });
 });
 
-test('a Google-proven address links that Google account, unless another account took it meanwhile', async () => {
+test('a Google-proven address links that Google account; one another account took meanwhile is left out', async () => {
   const inviteCode = await invite();
   const google = { sub: 'google-sub-1', name: 'Ana', idToken: 'token' };
   const result = await registerPasswordless({
@@ -89,8 +89,7 @@ test('a Google-proven address links that Google account, unless another account 
   ).toEqual([{ providerId: 'google', accountId: 'google-sub-1' }]);
 
   const again = await proven({ email: 'other@example.test', via: 'google', google });
-  expect(await registerPasswordless({ headers: again.headers(), name: 'other', age: 30, inviteCode })).toEqual({
-    ok: false,
-    reason: 'google.linked_elsewhere',
-  });
+  const other = await registerPasswordless({ headers: again.headers(), name: 'other', age: 30, inviteCode });
+  if (!other.ok) throw new Error(other.reason);
+  expect(await db().select().from(authAccount).where(eq(authAccount.userId, other.userId))).toEqual([]);
 });

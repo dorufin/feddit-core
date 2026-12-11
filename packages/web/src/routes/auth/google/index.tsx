@@ -58,6 +58,8 @@ function GoogleOutcome() {
   useRouteHydrated();
   const error = asFormError(search.error);
   const signIn = withQuery('/auth/sign-in', { redirect: search.redirect });
+  // A trip that started from an invite's sign-up goes back there; otherwise to sign in.
+  const otherWay = search.invite ? withQuery('/auth/sign-up', { invite: search.invite }) : signIn;
   if (signedIn)
     return (
       <AuthPage title={t('auth', 'google.title')} state="signed-in">
@@ -105,7 +107,7 @@ function GoogleOutcome() {
           </form>
         )}
         <Text as="p" size="sm">
-          <Link href={signIn}>{t('auth', 'google.otherWay')}</Link>
+          <Link href={otherWay}>{t('auth', 'google.otherWay')}</Link>
         </Text>
       </div>
     </AuthPage>

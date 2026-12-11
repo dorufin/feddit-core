@@ -2,7 +2,9 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import { generateRandomString } from 'better-auth/crypto';
 import { google } from 'better-auth/social-providers';
 import { type } from 'arktype';
-import { writer } from '../db/write.ts';
+import { eq } from 'drizzle-orm';
+import { authUser } from '../db/tables/auth.ts';
+import { writer, type WriteTx } from '../db/write.ts';
 import { logLine } from '../log-line.ts';
 import { confirmAction, type Confirmation } from './action-code.ts';
 import { putRow, randomId, takeRow } from './codes.ts';
@@ -105,12 +107,17 @@ export type GoogleRefusal =
   'google.cancelled' | 'google.failed' | 'google.unverified' | 'google.linked_elsewhere' | 'google.session_changed';
 
 export type GoogleOutcome =
-  Proven | { kind: 'linked'; redirect: string | null; cookies: string[] } | { kind: 'refused'; reason: GoogleRefusal; cookies: string[] };
+  | Proven
+  | { kind: 'linked'; redirect: string | null; cookies: string[] }
+  /** `redirect` and `invite`: the trip's, so a retry carries them; null when the trip's state was never read. */
+  | { kind: 'refused'; reason: GoogleRefusal; redirect: string | null; invite: string | null; cookies: string[] };
 
 /**
  * Google's return (the query of /auth/google/return). Sign-in: a linked Google account signs its
  * member in; otherwise its verified address does what an emailed proof does (proven.ts), and the
- * Google account is linked to the member it signs in, when that member has none. Link: the
+ * Google account is linked to the member it signs in, when that member has none and no two-factor
+ * (a link made before two-factor is passed would be a way in that skipped it; they can link from
+ * Security once signed in). Link: the
  * Google account is linked to the session's account, which must be the one that started.
  * `session`: the browser's signed-in session, if any.
  */
@@ -124,13 +131,15 @@ export async function finishGoogle({
   session: { userId: Uuid; sessionId: Uuid } | null;
 }): Promise<GoogleOutcome> {
   const cookies = [await clearOwnCookie('google_state')];
-  const refused = (reason: GoogleRefusal): GoogleOutcome => ({ kind: 'refused', reason, cookies });
+  let trip: { redirect: string | null; invite: string | null } = { redirect: null, invite: null };
+  const refused = (reason: GoogleRefusal): GoogleOutcome => ({ kind: 'refused', reason, ...trip, cookies });
   const configured = setup();
   const state = await readOwnCookie(headers, 'google_state');
   if (!configured || !state || state !== query.state) return refused(query.error ? 'google.cancelled' : 'google.failed');
   const value = await writer().transaction((tx) => takeRow(tx, identifier(state)));
   if (value === null) return refused('google.failed');
   const stored = State.assert(value);
+  trip = { redirect: stored.redirect, invite: stored.invite };
   if (query.error || !query.code) return refused(query.error ? 'google.cancelled' : 'google.failed');
 
   const { origin } = await localHandles();
@@ -176,9 +185,16 @@ export async function finishGoogle({
       invite: stored.invite,
       redirect: stored.redirect,
     });
-    // The member this address signs in gets this Google account linked, unless they have another one.
-    if (settled.kind === 'member' && !(await hasGoogle(tx, settled.userId))) await linkGoogle(tx, settled.userId, google);
+    // The member this address signs in gets this Google account linked, unless they have another one or two-factor
+    // (read after settleProof: a pre-claim wipe turns it off).
+    if (settled.kind === 'member' && !(await hasGoogle(tx, settled.userId)) && !(await twoFactorOn(tx, settled.userId)))
+      await linkGoogle(tx, settled.userId, google);
     return settled;
   });
   return { ...proven, cookies: [...cookies, ...proven.cookies] };
+}
+
+async function twoFactorOn(tx: WriteTx, userId: Uuid): Promise<boolean> {
+  const [user] = await tx.select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, userId));
+  return user?.on === true;
 }

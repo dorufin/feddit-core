@@ -25,7 +25,8 @@ import { Refused } from '../tx/refused.ts';
  *
  * With `pendingId` (registerPasswordless) the address was proven: the pending sign-up is
  * consumed here, so a refusal leaves it for another try; the account has no password, its email
- * counts as verified, and the Google account that proved it is linked when it is still free.
+ * counts as verified, and the Google account that proved it is linked when it is still free (one
+ * that was linked to another account meanwhile is left out: the address is proven all the same).
  */
 export const registerAccount = defineMutation({
   action: 'account.register',
@@ -43,15 +44,16 @@ export const registerAccount = defineMutation({
     const inviteId = authority.ref;
     const pending = 'pendingId' in input ? await takePending(t.db, input.pendingId) : null;
     if ('pendingId' in input && pending?.email !== subject.email) throw new Refused('account.register', 'signup.expired');
-    if (pending?.google) {
+    let google = pending?.google ?? null;
+    if (google) {
       await lockGoogleLinks(t.db);
-      if (await googleOwner(t.db, pending.google.sub)) throw new Refused('account.register', 'google.linked_elsewhere');
+      if (await googleOwner(t.db, google.sub)) google = null;
     }
     const account = await insertAccount(t.db, 'account.register', {
       name: subject.name,
       email: subject.email,
       passwordHash: 'passwordHash' in input ? input.passwordHash : null,
-      google: pending?.google,
+      google,
       keys: input.keys,
       role: 'user',
       emailVerified: pending !== null,
