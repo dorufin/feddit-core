@@ -2,7 +2,14 @@ import { auth, authErrorCode } from '@feddit-core/core/identity/auth';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { deviceSessions, revokeSession } from '@feddit-core/core/identity/session';
 import { attempt } from '@feddit-core/core/identity/throttle';
-import { changePasswordAs, confirmTotpSetup, pendingTotp, startTotpSetup, takeRecoveryCodes } from '@feddit-core/core/identity/two-factor';
+import {
+  changePasswordAs,
+  confirmTotpSetup,
+  pendingTotp,
+  startTotpSetup,
+  takeRecoveryCodes,
+  turnOffTwoFactor,
+} from '@feddit-core/core/identity/two-factor';
 import type { DeviceSession } from '@feddit-core/schema/session';
 import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
@@ -114,9 +121,10 @@ export const Route = createFileRoute('/settings/security/')({
               return reply({ redirect: page, cookies: cookies ?? [] });
             }
             case 'totp-off': {
-              const result = await api.disableTwoFactor({ body: { password: body.password }, headers, returnHeaders: true });
+              // Also revokes the API tokens made in a session that passed two-factor.
+              const cookies = await turnOffTwoFactor(session.view.userId, headers, body.password);
               await counted?.refund();
-              return reply({ redirect: page, cookies: result.headers.getSetCookie() });
+              return reply({ redirect: page, cookies });
             }
             case 'revoke':
               await revokeSession(session.view.userId, body.session);

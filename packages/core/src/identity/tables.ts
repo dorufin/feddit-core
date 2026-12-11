@@ -61,8 +61,9 @@ export const throttles = pgTable(
 
 /**
  * API tokens (identity/api-tokens.ts). Only an HMAC of the token is stored, with its last four
- * characters for display; the token itself is shown once. `elevated`: created in a session that
- * passed two-factor, which admin scopes need. Goes with the account (auth_user).
+ * characters for display; the token itself is shown once. `elevated`: created while two-factor
+ * was on, in a session that passed it, which admin scopes need; turning two-factor off revokes
+ * such tokens (two-factor.ts). Goes with the account (auth_user).
  */
 export const apiTokens = pgTable(
   'api_tokens',

@@ -105,7 +105,9 @@ export async function createToken(
       .from(authSession)
       .where(and(eq(authSession.id, input.sessionId), eq(authSession.userId, input.userId), gt(authSession.expiresAt, now)));
     if (!session) return { ok: false, reason: 'auth.required' };
-    const elevated = await sessionPassedTwoFactor(input.sessionId, { q: t, userId: input.userId });
+    // A session keeps its two-factor mark after two-factor is turned off, so the account's own flag counts too:
+    // a token made then must not become an admin's when two-factor is turned on again.
+    const elevated = owner.twoFactorEnabled === true && (await sessionPassedTwoFactor(input.sessionId, { q: t, userId: input.userId }));
     const admin = owner.role === 'admin' && owner.twoFactorEnabled === true && elevated;
     if (scopes.some(isAdminScope) && !admin) return { ok: false, reason: 'token.scope_ineligible' };
     const [live] = await t
@@ -176,6 +178,19 @@ export async function revokeToken(userId: Uuid, tokenId: Uuid): Promise<boolean>
     .where(and(eq(apiTokens.id, tokenId), eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)))
     .returning({ id: apiTokens.id });
   return rows.length > 0;
+}
+
+/**
+ * Revokes every live token of the account made in a session that passed two-factor: when two-factor is
+ * turned off (two-factor.ts), so such a token cannot act as an admin again once it is turned back on.
+ */
+export async function revokeElevatedTokens(userId: Uuid): Promise<number> {
+  const rows = await writer()
+    .update(apiTokens)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(apiTokens.userId, userId), eq(apiTokens.elevated, true), isNull(apiTokens.revokedAt)))
+    .returning({ id: apiTokens.id });
+  return rows.length;
 }
 
 export type TokenPrincipal = {

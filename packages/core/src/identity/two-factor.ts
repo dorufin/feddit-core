@@ -1,5 +1,6 @@
 import { createOTP } from '@better-auth/utils/otp';
 import type { Uuid } from '@feddit-core/schema/ids';
+import { revokeElevatedTokens } from './api-tokens.ts';
 import { auth } from './auth.ts';
 import { sessionPassedTwoFactor } from './second-factor.ts';
 import { markSession, sessionIdOf } from './session-two-factor.ts';
@@ -50,6 +51,9 @@ export async function pendingTotp(userId: Uuid, sessionId: Uuid, email: string):
 export async function confirmTotpSetup(userId: Uuid, sessionId: Uuid, headers: Headers, code: string): Promise<string[] | null> {
   const instance = await auth();
   if (!(await ownedSetup(await instance.$context, userId, sessionId))) return null;
+  // Turning two-factor off revokes these (turnOffTwoFactor); should that step have stopped between its two
+  // writes, any left over are revoked here, before two-factor is on again.
+  await revokeElevatedTokens(userId);
   const { headers: answer } = await instance.api.verifyTOTP({ body: { code }, headers, returnHeaders: true });
   return answer.getSetCookie();
 }
@@ -62,6 +66,18 @@ export async function takeRecoveryCodes(userId: Uuid, sessionId: Uuid): Promise<
   if (reveal?.value !== userId) return null;
   const { backupCodes } = await instance.api.viewBackupCodes({ body: { userId } });
   return backupCodes;
+}
+
+/**
+ * Turns two-factor off (better-auth's disableTwoFactor, which checks the password), then revokes every
+ * API token the account made in a session that passed two-factor: a token keeps no admin power through
+ * two-factor going off and on again. Returns better-auth's Set-Cookie values; throws its APIError for a
+ * wrong password, and then revokes nothing.
+ */
+export async function turnOffTwoFactor(userId: Uuid, headers: Headers, password: string): Promise<string[]> {
+  const { headers: answer } = await (await auth()).api.disableTwoFactor({ body: { password }, headers, returnHeaders: true });
+  await revokeElevatedTokens(userId);
+  return answer.getSetCookie();
 }
 
 /**

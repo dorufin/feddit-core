@@ -1,20 +1,23 @@
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { FormSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { Text } from '@feddit-core/ui/components/text';
-import { getRouteApi, useLocation } from '@tanstack/react-router';
+import { getRouteApi, useLocation, useMatch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { PageHeader } from '../../../shell/view-header.tsx';
 
 /**
  * A settings page in the Commons frame's centre column: the page's name in the frame's bar (its route sets
- * `staticData: ownHeader`), then Account, Security, Blocks, and Invites for admins, as tabs that are real links (so they work before hydration), then its sections.
+ * `staticData: ownHeader`), then Account, Security, Blocks, API tokens while the site's API is on (the /settings
+ * route's loader), and Invites for admins, as tabs that are real links (so they work before hydration), then its sections.
  * `busy` while its loading host stands in for it (settingsPending).
  */
 export function SettingsLayout({ admin, title, busy, children }: { admin: boolean; title: string; busy?: boolean; children: ReactNode }) {
   const { t } = useTranslate();
   const { pathname } = useLocation();
-  const item = (to: string, label: string) => ({ to, label, active: pathname.replace(/\/+$/, '') === to });
+  const api = useMatch({ from: '/settings', shouldThrow: false })?.loaderData?.api === true;
+  const here = pathname.replace(/\/+$/, '');
+  const item = (to: string, label: string) => ({ to, label, active: here === to });
   return (
     <main className="pb-page settings settings__page" aria-busy={busy || undefined}>
       <PageHeader title={title} />
@@ -25,6 +28,8 @@ export function SettingsLayout({ admin, title, busy, children }: { admin: boolea
           item('/settings/account', t('settings', 'nav.account')),
           item('/settings/security', t('settings', 'nav.security')),
           item('/settings/blocks', t('settings', 'nav.blocks')),
+          // Its New token page is under it too.
+          ...(api ? [{ ...item('/settings/api-tokens', t('tokens', 'nav')), active: here.startsWith('/settings/api-tokens') }] : []),
           ...(admin ? [item('/admin/registration', t('settings', 'nav.invites'))] : []),
         ]}
       />

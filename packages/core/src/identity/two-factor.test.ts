@@ -1,13 +1,17 @@
 import { symmetricDecrypt } from 'better-auth/crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { beforeEach, expect, test } from 'vitest';
 import { db } from '../db/read.ts';
-import { authSession, authTwoFactor } from '../db/tables/auth.ts';
+import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
+import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedAccount, seedLocalInstance, seedTwoFactor, totpCode } from '../testing/seed-a.ts';
 import { auth, authErrorCode } from './auth.ts';
+import { createToken, principalFromToken } from './api-tokens.ts';
 import { currentSession } from './session.ts';
-import { confirmTotpSetup, startTotpSetup } from './two-factor.ts';
+import { markSession } from './session-two-factor.ts';
+import { apiTokens } from './tables.ts';
+import { confirmTotpSetup, startTotpSetup, turnOffTwoFactor } from './two-factor.ts';
 
 beforeEach(async () => {
   await truncateAll();
@@ -90,4 +94,84 @@ test('recovery codes are stored sealed with the auth secret, at setup and after 
   const after = await storedTwoFactor(mira.userId);
   expect(after.raw).toMatch(/^[0-9a-f]+$/);
   expect(after.codes).toEqual(rest);
+});
+
+/** An admin with two-factor on, signed in through the code: the cookies and the session, which passed two-factor. */
+async function signedInWithCode(name: string) {
+  const person = await seedAccount(name, { role: 'admin' });
+  const { secret } = await seedTwoFactor(person.userId);
+  const { headers } = await (
+    await auth()
+  ).api.verifyTOTP({
+    body: { code: totpCode(secret) },
+    headers: await challenge(person.email, person.password),
+    returnHeaders: true,
+  });
+  const cookies = new Headers({
+    cookie: headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; '),
+  });
+  const sessionId = (await currentSession(cookies))!.sessionId;
+  return { ...person, secret, cookies, sessionId };
+}
+
+const liveTokens = async (userId: string) =>
+  (
+    await db()
+      .select({ id: apiTokens.id })
+      .from(apiTokens)
+      .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)))
+  ).map(({ id }) => id);
+
+test('turning two-factor off revokes the tokens made in a session that passed it, and only those', async () => {
+  const mira = await signedInWithCode('mira');
+  const theo = await signedInWithCode('theo');
+  const make = async (who: { userId: string }, sessionId: string, scopes: string[]) => {
+    const made = await createToken({ userId: who.userId, sessionId, name: 'script', scopes });
+    if (!made.ok) throw new Error(made.reason);
+    return made;
+  };
+  const elevated = await make(mira, mira.sessionId, ['read', 'admin:read']);
+  // A session signed in with the password alone (two-factor was turned on after it began).
+  const [plainSession] = await writer()
+    .insert(authSession)
+    .values({ token: 'session-mira-plain', userId: mira.userId, expiresAt: new Date(Date.now() + 86_400_000) })
+    .returning({ id: authSession.id });
+  const plain = await make(mira, plainSession!.id, ['read']);
+  const others = await make(theo, theo.sessionId, ['read', 'admin:read']);
+  expect([elevated.elevated, plain.elevated, others.elevated]).toEqual([true, false, true]);
+
+  // A wrong password changes nothing.
+  expect(await refusal(turnOffTwoFactor(mira.userId, mira.cookies, 'not the password'))).toBe('INVALID_PASSWORD');
+  expect((await liveTokens(mira.userId)).sort()).toEqual([elevated.id, plain.id].sort());
+
+  const cookies = await turnOffTwoFactor(mira.userId, mira.cookies, mira.password);
+  expect(await liveTokens(mira.userId)).toEqual([plain.id]);
+  expect(await liveTokens(theo.userId)).toEqual([others.id]);
+
+  // A session marked as having passed two-factor still makes no elevated token while it is off.
+  const now = new Headers({ cookie: cookies.map((value) => value.split(';')[0]).join('; ') });
+  const after = (await currentSession(now))!.sessionId;
+  await markSession(after);
+  expect(await make(mira, after, ['read'])).toMatchObject({ elevated: false });
+
+  // Two-factor on again: the revoked token stays refused.
+  await writer().update(authUser).set({ twoFactorEnabled: true }).where(eq(authUser.id, mira.userId));
+  expect(await principalFromToken(elevated.token)).toEqual({ ok: false, reason: 'auth.token_invalid' });
+  expect(await principalFromToken(plain.token)).toMatchObject({ ok: true, principal: { siteRole: 'user' } });
+});
+
+test('confirming a two-factor setup revokes an elevated token left over from before', async () => {
+  const mira = await seedAccount('mira');
+  const cookies = await challenge(mira.email, mira.password);
+  const sessionId = (await currentSession(cookies))!.sessionId;
+  const made = await createToken({ userId: mira.userId, sessionId, name: 'script', scopes: ['read'] });
+  if (!made.ok) throw new Error(made.reason);
+  // As if turning two-factor off had stopped before its revoke.
+  await writer().update(apiTokens).set({ elevated: true }).where(eq(apiTokens.id, made.id));
+  await startTotpSetup(sessionId, mira.userId, cookies, mira.password);
+  await confirmTotpSetup(mira.userId, sessionId, cookies, totpCode((await storedTwoFactor(mira.userId)).secret));
+  expect(await liveTokens(mira.userId)).toEqual([]);
 });
