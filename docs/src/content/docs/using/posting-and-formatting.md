@@ -32,6 +32,8 @@ Some communities ask for more:
 
 If the site has image uploads switched off, the Image type cannot be chosen. Post a link instead.
 
+Posting, commenting and voting can also be automated through the [API](/api/posting-and-your-account/), with text and link posts only.
+
 ### Drafts
 
 **Save draft** keeps what you wrote in this browser, one draft per community. When you come back to that community in the form, your draft is back. An image is not kept in a draft. **Discard** throws away what you wrote and leaves the form.

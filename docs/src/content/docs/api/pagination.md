@@ -32,6 +32,8 @@ The last page of an empty list:
 - `items` holds up to `limit` items, each shaped as the operation's reference says.
 - `nextCursor` is the cursor for the next page, or `null` on the last page.
 
+A few pages hold more beside these two keys: a comment's page also holds the post it is under, and a page of notifications holds the unread counts. Each operation's reference says so.
+
 ## Paging through a list
 
 1. Ask for the first page without `cursor`.

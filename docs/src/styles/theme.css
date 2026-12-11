@@ -517,6 +517,21 @@ main .sl-markdown-content .sl-openapi-operation-method {
   align-items: center;
   gap: 0.625rem;
 }
+/* A long path wraps instead of scrolling out of sight; on a narrow screen the code sample picker
+   takes a row of its own, so the path has the width. */
+main .sl-markdown-content .sl-openapi-operation-method-path {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 50rem) {
+  main .sl-markdown-content .sl-openapi-operation-description-header:has(.sl-openapi-snippet-picker) {
+    grid-template-columns: min-content 1fr;
+    row-gap: 0.625rem;
+  }
+  main .sl-markdown-content .sl-openapi-operation-description-header sl-openapi-snippet-picker {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 main .sl-markdown-content .sl-openapi-operation-method-badge,
 .sidebar-content .sl-badge[class*='sl-openapi-method-'] {
   border: 0;

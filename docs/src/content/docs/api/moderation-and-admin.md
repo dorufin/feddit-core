@@ -2,7 +2,7 @@
 title: Moderation and admin
 description: How the moderation and admin operations are organised, which scope each group needs and when a reason is required.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 Besides reading, the API lets moderators and site admins do through a script what they do on the website. The operations follow the same rules as the website's tools and write the same modlog entries. This page explains how they are organised; the [API reference](/api/reference/) has each operation.
@@ -18,7 +18,7 @@ A few actions have narrower rules:
 
 - Locking and featuring work only in communities this site hosts. For a community on another server, the request is refused with `community.not_local`.
 - Adding and removing moderators works only in communities this site hosts, and only for the community's owners. Owners cannot be made, changed or removed through the API: the request is refused with `community.owner_change_unavailable`.
-- There is no way to create a community through the API.
+- There is no way to create a community through the API. Editing a community's settings is a member operation, with `communities:write`: see [Posting and your account](/api/posting-and-your-account/#communities-you-run).
 
 On moderation operations a site admin acts as a member: admin power applies only on the `/admin` operations. A site admin's token moderates only the communities the admin moderates.
 

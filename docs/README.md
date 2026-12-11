@@ -48,7 +48,7 @@ Only inline Markdown links get the base, in `.md` and `.mdx` alike. Reference-st
 
 The theme lives in `src/styles/theme.css`: Starlight's colour, type and layout variables in light and dark, plus the few rules Starlight's variables do not reach (sidebar rows, tables, asides, the home page panels and the generated API reference). Inter and Roboto Mono come from `@fontsource-variable` packages, so the site makes no font requests elsewhere. Code blocks are styled through `expressiveCode` in `astro.config.ts`, and a small Markdown plugin there wraps every table in a frame that scrolls on narrow screens.
 
-Two Starlight components are overridden, in `src/components/`: `SiteTitle` (the title set in type, no logo) and `PageTitle` (the sidebar groups as a breadcrumb above the title, and the page's `description` as a lead below it).
+Two Starlight components are overridden, in `src/components/`: `SiteTitle` (the title set in type, no logo) and `PageTitle` (the sidebar groups as a breadcrumb above the title, and the page's `description` as a lead below it). Starlight route middleware in `src/routeData.ts` gives the generated reference's paths in the sidebar a place to wrap after each slash.
 
 API pages written in MDX can use two components from `src/components/`:
 

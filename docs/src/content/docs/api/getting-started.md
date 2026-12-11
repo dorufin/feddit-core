@@ -89,6 +89,7 @@ The same operations are listed in the [API reference](/api/reference/).
 ## Next
 
 - [Tokens and scopes](/api/tokens-and-scopes/): what a token may do, what ends one, and how to revoke one.
+- [Posting and your account](/api/posting-and-your-account/): how a token posts, comments, votes, reports and looks after its own account.
 - [Moderation and admin](/api/moderation-and-admin/): how the moderation and admin operations are organised.
 - [Conventions](/api/conventions/): ids, handles, timestamps, bodies, CORS and caching.
 - [Rate limits](/api/rate-limits/) and [Errors](/api/errors/): how to behave when the API says no.

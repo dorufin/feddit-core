@@ -54,6 +54,8 @@ export default defineConfig({
         PageTitle: './src/components/PageTitle.astro',
         SiteTitle: './src/components/SiteTitle.astro',
       },
+      // Lets the reference's long paths in the sidebar wrap at their slashes.
+      routeMiddleware: './src/routeData.ts',
       expressiveCode: {
         themes: ['vitesse-dark', 'vitesse-light'],
         // Untitled shell blocks get no empty terminal title bar; a `title` shows as a tab.
@@ -127,6 +129,7 @@ export default defineConfig({
             'api/errors',
             'api/pagination',
             'api/conventions',
+            'api/posting-and-your-account',
             'api/moderation-and-admin',
             ...openAPISidebarGroups,
             'api/changelog',

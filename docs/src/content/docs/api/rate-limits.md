@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-The API limits how often a client may call it, how many of its requests are in flight at once and how long a request body may take to arrive. Limits are per account, not per token: every token of one account shares them. Every answer says where its budget stands.
+The API limits how often a client may call it, how often an account may write, how many of its requests are in flight at once and how long a request body may take to arrive. Limits are per account, not per token: every token of one account shares them. Every answer says where its budget stands.
 
 ## Request budgets
 
@@ -13,6 +13,8 @@ The API limits how often a client may call it, how many of its requests are in f
 | ------------------------------------------- | ------------ | --------- |
 | An account, for requests with a valid token | 300 requests | 5 minutes |
 | A client address, for every other request   | 60 requests  | 5 minutes |
+
+An account's writes have a [budget of their own](#write-budget) as well.
 
 - A request with a valid token counts against its owner's account, whichever of the account's tokens it carries.
 - A request without a token (`GET /api/v1/site`, `GET /api/v1/openapi.json`), and every request whose token is refused, counts against the client's address. An IPv6 client is counted by its `/64` block.
@@ -37,6 +39,16 @@ So repeated requests with bad tokens from one address are refused early, without
 
 Every token is still checked on every request, so a revoked or expired token, or a change to its account, takes effect at once.
 
+## Write budget
+
+Every request with a valid token and a method other than `GET` (`POST`, `PUT`, `PATCH` or `DELETE`) also counts against its account's write budget: 120 requests per 5 minutes, all the account's tokens together. A write counts against both budgets, so it spends one of the 300 requests and one of the 120 writes.
+
+- `POST /api/v1/resolve` is a write here, although it needs only the `read` scope.
+- A write is counted once the request budget lets it through, before the operation is looked up, so a write that ends `404`, `405`, `403` or `422` counts too. A request the request budget refuses does not count against the write budget.
+- Requests without a valid token have no write budget: they count only against their address.
+
+When the write budget is spent, writes are refused with `429`, `rate.limited` and `Retry-After`, while reads go on until the request budget is spent.
+
 ## Requests at once
 
 One account, all its tokens together, has at most 2 requests in flight at once; a client without a valid token has the same share per address. A request holds its place from when its body starts arriving (for a request without a body, once its token and scope are checked) until its answer is ready, so a body still uploading holds one of the two. A third request at once answers `503` with the code `api.busy` and `Retry-After: 2`.
@@ -52,25 +64,43 @@ Past any of these, the API answers `503` with `api.busy` and `Retry-After: 2`. T
 
 A request body must arrive in full within 5 seconds of when it starts to be read. A slower one is refused with `408` and the code `api.body_timeout`. A body may be at most 256 KiB. See [Conventions](/api/conventions/#request-bodies).
 
-## Action budgets
+## Budgets shared with the website
 
-Some website forms also count per account: comments, reports, link previews and remote lookups. See [Built-in limits](/self-hosting/limits/). The operations in this version of the API spend none of these budgets: they read, moderate and administer.
+Some writes also spend one of the website's own per-account budgets, the same one the website's form spends, so the API and the website draw on one budget. They are counted per account only, never per address.
+
+| Write                                                            | Also spends                      |
+| ---------------------------------------------------------------- | -------------------------------- |
+| Creating a link post, or giving a link post a new address        | Link previews: 20 per 10 minutes |
+| Commenting, replying, editing or deleting a comment              | Comments: 30 per 10 minutes      |
+| Filing a report                                                  | Reports: 30 per 10 minutes       |
+| `POST /resolve`, only when the lookup goes out to another server | Lookups: 10 per 10 minutes       |
+
+Nothing else spends one: text posts, editing a post without changing its address, deleting and restoring posts, votes, follows, saves, blocks, pins, notifications, the profile, community edits, and the moderation and admin operations. They all still count against the write budget. See [Posting and your account](/api/posting-and-your-account/).
+
+A spent budget is refused with `429`, `rate.limited` and `Retry-After` set to the budget's whole window, 600 seconds, since the website's budgets keep no time of their own for when a window ends. That answer's `RateLimit` header still reports the request or write budget. The website's own limits on these are in [Built-in limits](/self-hosting/limits/).
 
 ## Headers
 
-Every answer carries two headers, in the syntax of the IETF draft for rate-limit headers:
+Every answer carries two headers, in the syntax of the IETF draft for rate-limit headers. An answer to a request with a valid token lists both of the account's budgets, whatever its method:
 
 ```http
-RateLimit-Policy: "account";q=300;w=300
+RateLimit-Policy: "account";q=300;w=300, "write";q=120;w=300
 RateLimit: "account";r=287;t=164
 ```
 
-- The policy name is `account` for a request counted against its account, and `address` for one counted against the client's address (`"address";q=60;w=300`).
-- `q` is the budget and `w` the window, in seconds.
-- `r` is the number of requests left in this window. `t` is the number of seconds until the window ends, at least `1`.
-- `r=0` means the next request in this window is refused.
+An answer counted against the client's address lists only the address budget:
 
-A `429` also carries `Retry-After`, in seconds, equal to `t`. A `503` from `api.busy` carries `Retry-After: 2`.
+```http
+RateLimit-Policy: "address";q=60;w=300
+RateLimit: "address";r=58;t=241
+```
+
+- `RateLimit-Policy` names each budget, with `q` the number of requests it allows and `w` its window, in seconds.
+- `RateLimit` reports one budget: the one nearer its limit. That is `account` or `address`, or `write` for a write when the write budget has fewer requests left than the request budget, or is spent.
+- `r` is the number of requests left in that budget's window. `t` is the number of seconds until the window ends, at least `1`.
+- `r=0` means the next request it counts in this window is refused.
+
+A `429` for a spent request or write budget also carries `Retry-After`, in seconds, equal to `t`. A `429` for a [budget shared with the website](#budgets-shared-with-the-website) carries that budget's own `Retry-After`. A `503` from `api.busy` carries `Retry-After: 2`.
 
 A preflight, and every answer while the API is off, reports the address budget without counting the request.
 
@@ -80,7 +110,7 @@ Browsers can read these headers: the API exposes `RateLimit`, `RateLimit-Policy`
 
 A well-behaved client:
 
-1. Reads `RateLimit` on every answer. When `r` reaches `0`, it waits `t` seconds before the next request.
+1. Reads `RateLimit` on every answer. When `r` reaches `0`, it waits `t` seconds before the next request that budget counts. A script that writes a lot spaces its writes over the window.
 2. On a `429` or a `503`, waits the number of seconds in `Retry-After`, then tries again. If the same request is refused again, it waits longer each time.
 3. Does not retry other `4xx` answers unchanged: they will fail the same way. On a `401`, it stops and asks for a new token. See [Errors](/api/errors/).
 4. Sends one or two requests at a time per account, never many in parallel: a third at once is refused. A request still uploading its body counts as one of the two.

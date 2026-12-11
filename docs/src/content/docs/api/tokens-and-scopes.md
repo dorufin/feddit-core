@@ -45,10 +45,11 @@ Revoked and expired tokens stay listed for 30 days, after the live ones, so you 
    - **Read only**: `read`.
    - **Moderation bot**: `read`, `mod:read` and `mod:write`. Offered to moderators and site admins.
    - **Admin tool**: `read`, `admin:read`, `admin:reports` and `admin:bans`. Offered to site admins, and only in a session signed in with two-factor.
-4. To pick single scopes instead, open **Choose exactly**. It starts from the preset and lists every scope you may choose, in the groups **Reading**, **Your account**, **Posting**, **Moderation** and **Site admin**.
+4. To pick single scopes instead, open **Choose exactly**. It starts from the preset and lists every scope you may choose, in the groups **Reading**, **Your account**, **Posting**, **Moderation** and **Site admin**. No preset includes the account and posting scopes: choose them here.
 5. Under **Expires**, choose **in 30 days**, **in 60 days**, **in 90 days** (the default) or **in 1 year**. A token with moderation or admin powers lasts at most 90 days.
-6. Press **Create token**.
-7. Under **Copy your new token**, press **Copy** and put the token where the app can read it. It will not be shown again. Press **Done**.
+6. If the token has any admin scope, enter the current 6 digit code from your authenticator app under **Two-factor code**. See [The two-factor code](#the-two-factor-code).
+7. Press **Create token**.
+8. Under **Copy your new token**, press **Copy** and put the token where the app can read it. It will not be shown again. Press **Done**.
 
 ### Limits on creating
 
@@ -60,21 +61,32 @@ Revoked and expired tokens stay listed for 30 days, after the live ones, so you 
 
 Each operation needs exactly one scope, named on its page in the [API reference](/api/reference/) and in the OpenAPI document. No scope includes another: a token with `mod:read` and no `read` cannot use the `read` operations. `GET /api/v1/token` works with any valid token, and `GET /api/v1/site` and `GET /api/v1/openapi.json` need no token.
 
-| Scope                | Allows                                                          |
-| -------------------- | --------------------------------------------------------------- |
-| `read`               | Read posts, comments, communities and profiles as you see them. |
-| `mod:read`           | See reports and removed content in communities you moderate.    |
-| `mod:write`          | Remove, restore, lock and ban in communities you moderate.      |
-| `admin:read`         | See the admin pages.                                            |
-| `admin:reports`      | Act on reports across the site.                                 |
-| `admin:bans`         | Ban and unban people from the site.                             |
-| `admin:peers`        | Choose which instances this site connects with.                 |
-| `admin:registration` | Manage sign-ups and invites.                                    |
-| `admin:settings`     | Change the site settings.                                       |
-| `admin:pages`        | Edit the site pages.                                            |
-| `admin:media`        | Manage uploaded images.                                         |
+What each scope allows, in the groups the form lists them in:
 
-The form also offers `account:read`, `account:write`, `posts:write`, `comments:write`, `votes:write`, `reports:write`, `media:write` and `communities:write`. No operation in this version of the API needs any of them, so a token gains nothing from them yet.
+| Group        | Scope                | Allows                                                                                                  |
+| ------------ | -------------------- | ------------------------------------------------------------------------------------------------------- |
+| Reading      | `read`               | Read posts, comments, communities and profiles as you see them, and look up addresses on other servers. |
+| Your account | `account:read`       | See your inbox, saved posts, follows and blocks.                                                        |
+| Your account | `account:write`      | Change your profile, follows, saved posts and blocks.                                                   |
+| Posting      | `posts:write`        | Write and edit posts.                                                                                   |
+| Posting      | `comments:write`     | Write and edit comments.                                                                                |
+| Posting      | `votes:write`        | Vote.                                                                                                   |
+| Posting      | `reports:write`      | Report posts, comments, people and communities.                                                         |
+| Posting      | `communities:write`  | Edit communities you own or moderate.                                                                   |
+| Moderation   | `mod:read`           | See reports and removed content in communities you moderate.                                            |
+| Moderation   | `mod:write`          | Remove, restore, lock and ban in communities you moderate.                                              |
+| Site admin   | `admin:read`         | See the admin pages.                                                                                    |
+| Site admin   | `admin:reports`      | Act on reports across the site.                                                                         |
+| Site admin   | `admin:bans`         | Ban and unban people from the site.                                                                     |
+| Site admin   | `admin:peers`        | Choose which instances this site connects with.                                                         |
+| Site admin   | `admin:registration` | Manage sign-ups and invites.                                                                            |
+| Site admin   | `admin:settings`     | Change the site settings.                                                                               |
+| Site admin   | `admin:pages`        | Edit the site pages.                                                                                    |
+| Site admin   | `admin:media`        | Manage uploaded images.                                                                                 |
+
+The **Moderation** group shows to moderators and site admins, and **Site admin** to site admins.
+
+A token can be given only scopes that some operation needs. `media:write`, for uploading images, is defined but not offered: the API has no uploads yet, so the form does not list it and a token cannot have it.
 
 A request whose token lacks the operation's scope is refused with `403` and `api.scope_missing`. A token with the scope is still refused when the account may not do the thing, with the code the website would give, such as `mod.moderator_required`.
 
@@ -91,11 +103,23 @@ A request whose token lacks the operation's scope is refused with `403` and `api
 The `admin:` scopes are for site admins, and are guarded more closely:
 
 - Only a site admin with two-factor turned on can choose them, and only in a session signed in with a two-factor code. A session that did not pass two-factor is refused with `token.scope_ineligible`: sign in again with your code. See [Two-factor sign-in](/using/profile-and-settings/#two-factor-sign-in).
+- Creating the token also needs a current code from your authenticator app, given at that moment. See [The two-factor code](#the-two-factor-code).
 - A token with an `admin:` scope lasts at most 90 days.
 - A token acts as an admin only while its owner is a site admin with two-factor on, and only if it was created under the two-factor the account has now: a token made before two-factor was turned off and on again never acts as an admin. Otherwise its `admin:` operations are refused with `403` and `auth.admin_required`. This is checked on every request.
 - Admin power applies only on operations that need an `admin:` scope. On every other operation the token acts as an ordinary member.
 
 `GET /api/v1/token` reports `owner.siteRole` as `admin` when the token can act as an admin, and `user` otherwise.
+
+### The two-factor code
+
+When the scopes you chose include any admin scope, the form shows a **Two-factor code** field just before **Create token**, with the hint "Admin powers need the current 6 digit code from your authenticator app, each time you make a token." A session signed in with two-factor is not enough on its own: every admin token needs a code of its own.
+
+- Only a code from your authenticator app is taken. Recovery codes are not.
+- A code works once. A code you used to sign in cannot also make a token, and a code that made a token cannot be used again. A code is used up only when the token is made, so a refusal for another reason does not spend it.
+- A missing or wrong code is refused with "Admin powers need the newest code from your authenticator app. Enter it and try again.", and the field is emptied for the next code.
+- Wrong codes count toward the same lockout as two-factor sign-in. After 10 wrong codes, your two-factor codes are refused for 15 minutes, here and when signing in, and the form says "Too many wrong codes. Wait a few minutes and try again."
+
+Tokens without an admin scope need no code.
 
 ## What ends a token
 
@@ -135,4 +159,4 @@ These stay on the website, where they need your password, a two-factor code or a
 - deleting your account;
 - creating, listing and revoking API tokens.
 
-This version of the API also does not post, comment, vote, report, upload or follow, does not change your account, and does not create communities. Its operations read, moderate and administer. See the [Changelog](/api/changelog/).
+The API also does not upload images, show or change your email address, declare your age, create communities or change their owners. See [Posting and your account](/api/posting-and-your-account/#what-is-not-in-the-api).

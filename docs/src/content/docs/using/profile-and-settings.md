@@ -87,6 +87,8 @@ The **Sessions** list on the Security tab shows each browser or device signed in
 
 An API token lets an app or script use the site as you, through the [API](/api/getting-started/). The **API tokens** tab lists your tokens, with what each can do, when it was created, last used and expires, and lets you make a new one or revoke one. It shows while the site's API is on, and whenever you have tokens, so you can always revoke them.
 
+A token with admin powers can be made only by a site admin signed in with two-factor, and the form asks for a **Two-factor code** each time: the current 6 digit code from your authenticator app, not a recovery code. A code works once, so the code you signed in with will not do; wait for the next one. Wrong codes count toward the same lockout as signing in. See [The two-factor code](/api/tokens-and-scopes/#the-two-factor-code).
+
 A token ends when you revoke it, when it expires, when you change or reset your password, and, for tokens created while signed in with two-factor, when you turn two-factor off. See [Tokens and scopes](/api/tokens-and-scopes/).
 
 ## Blocks
