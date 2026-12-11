@@ -19,6 +19,8 @@ const Body = type({
   preset: type.enumerated(...presetIds),
   expires: type.enumerated(...expiryDays),
   'exact?': "'1'",
+  // The authenticator code an admin scope needs (core checks it); a closed field sends none.
+  'code?': 'string <= 64',
 }).or({
   intent: "'revoke'",
   token: 'string.uuid',
@@ -55,7 +57,8 @@ export async function handleTokensPost(request: Request): Promise<Response> {
     return reply({ redirect: `${tokensPath}?revoked=1` });
   }
 
-  const keep: Record<string, string> = body.exact ? { exact: '1' } : {};
+  // Without script a refusal reloads the form: it comes back with these choices, never with the code.
+  const keep: Record<string, string> = { preset: body.preset, expires: body.expires, ...(body.exact && { exact: '1' }) };
   if (!(await readSetting('api.enabled'))) return refuse('api.disabled', newTokenPath, keep);
   if (!(await attempt('api-token', { id: session.view.userId })).allowed) return refuse('rate.limited', newTokenPath, keep);
   const created = await createToken({
@@ -65,6 +68,7 @@ export async function handleTokensPost(request: Request): Promise<Response> {
     // "Choose exactly" sends its boxes and exact=1; otherwise the preset decides, whatever boxes a closed panel held.
     scopes: body.exact ? scopes : presets[body.preset],
     days: Number(body.expires),
+    code: body.code,
   });
   if (!created.ok) return refuse(created.reason, newTokenPath, keep);
   await putFlash(session.sessionId, createdFlash, JSON.stringify({ id: created.id, token: created.token }));

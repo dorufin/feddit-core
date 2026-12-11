@@ -10,6 +10,7 @@ import { actors } from '../db/tables/actors.ts';
 import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { derivedKey } from './auth.ts';
+import { checkCurrentCode } from './current-code.ts';
 import type { Result } from './result.ts';
 import { sessionPassedTwoFactor } from './second-factor.ts';
 import { apiTokens } from './tables.ts';
@@ -87,14 +88,17 @@ export type NewApiToken = {
   scopes: readonly string[];
   /** Lifetime in days; tokenDays.default when left out. */
   days?: number;
+  /** A current code from the owner's authenticator app, typed for this token: needed with any admin:* scope. */
+  code?: string;
 };
 
 /**
  * Creates a token for a live local account with a verified email and no site ban, from one of its
  * own live sessions. An admin:* scope needs an admin owner with two-factor on, creating it in a
- * session that passed two-factor. The owner's row is locked while the live tokens are counted, so two
- * creates at once cannot pass the limit; the account's tokens dead for longer than keptDead are deleted
- * then. The token is in the answer only.
+ * session that passed two-factor, and a current authenticator code given with the request
+ * (current-code.ts), so a session alone never makes an admin-capable token. The owner's row is
+ * locked while the live tokens are counted, so two creates at once cannot pass the limit; the
+ * account's tokens dead for longer than keptDead are deleted then. The token is in the answer only.
  */
 export async function createToken(
   input: NewApiToken,
@@ -148,6 +152,12 @@ export async function createToken(
       .from(apiTokens)
       .where(and(eq(apiTokens.userId, input.userId), isNull(apiTokens.revokedAt), gt(apiTokens.expiresAt, now)));
     if ((live?.n ?? 0) >= tokenLimit) return { ok: false, reason: 'token.limit' };
+    // Last before the insert, so a good code is spent only on a token that is made.
+    if (scopes.some(isAdminScope)) {
+      const checked = await checkCurrentCode(t, input.userId, input.code, now);
+      if (checked === 'locked') return { ok: false, reason: 'token.code_locked' };
+      if (checked === 'invalid') return { ok: false, reason: 'token.code_invalid' };
+    }
     const cutoff = new Date(now.getTime() - keptDead);
     await t
       .delete(apiTokens)

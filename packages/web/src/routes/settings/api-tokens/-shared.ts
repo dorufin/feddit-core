@@ -42,6 +42,8 @@ export const tokenErrors = [
   'token.scopes_invalid',
   'token.expiry_invalid',
   'token.scope_ineligible',
+  'token.code_invalid',
+  'token.code_locked',
   'token.limit',
   'token.not_found',
   'api.disabled',

@@ -111,10 +111,28 @@ test("core's refusal comes back as its code, and a page without script keeps Cho
   expect(answer.status).toBe(400);
   expect(await answer.json()).toEqual({ error: 'token.scopes_invalid' });
   const plain = await post(create([['exact', '1']]));
-  expect(plain.headers.get('location')).toBe('/settings/api-tokens/new?error=token.scopes_invalid&exact=1');
+  expect(plain.headers.get('location')).toBe('/settings/api-tokens/new?error=token.scopes_invalid&preset=mod&expires=90&exact=1');
   // A refusal the page has no message for shows as generic.
   core.createToken.mockResolvedValue({ ok: false, reason: 'auth.required' });
   expect(await (await post(create(), { json: true })).json()).toEqual({ error: 'generic' });
+  expect(core.putFlash).not.toHaveBeenCalled();
+});
+
+test('the authenticator code goes to core as typed; a refusal about it comes back with the choices and never the code', async () => {
+  const admin = create([['code', '123 456']]).map(([name, value]) => [name, name === 'preset' ? 'admin' : value] as [string, string]);
+  await post(admin);
+  expect(core.createToken).toHaveBeenLastCalledWith(
+    expect.objectContaining({ scopes: ['read', 'admin:read', 'admin:reports', 'admin:bans'], code: '123 456' }),
+  );
+  core.putFlash.mockClear();
+
+  for (const reason of ['token.code_invalid', 'token.code_locked']) {
+    core.createToken.mockResolvedValue({ ok: false, reason });
+    expect(await (await post(admin, { json: true })).json()).toEqual({ error: reason });
+    const location = (await post(admin)).headers.get('location');
+    expect(location).toBe(`/settings/api-tokens/new?error=${reason}&preset=admin&expires=90`);
+    expect(location).not.toContain('123');
+  }
   expect(core.putFlash).not.toHaveBeenCalled();
 });
 
@@ -152,7 +170,7 @@ test("each create spends the account's token budget; once it is spent nothing is
   const answer = await post(create(), { json: true });
   expect(answer.status).toBe(429);
   expect(await answer.json()).toEqual({ error: 'rate.limited' });
-  expect((await post(create())).headers.get('location')).toBe('/settings/api-tokens/new?error=rate.limited');
+  expect((await post(create())).headers.get('location')).toBe('/settings/api-tokens/new?error=rate.limited&preset=mod&expires=90');
   expect(core.createToken).not.toHaveBeenCalled();
 
   core.attempt.mockClear();
