@@ -39,6 +39,8 @@ const fieldOfError: Partial<Record<FormError, readonly string[]>> = {
   'password.too_long': ['password', 'next'],
   'password.wrong': ['password', 'current'],
   'two_factor.invalid_code': ['code'],
+  'code.invalid': ['code'],
+  'code.expired': ['code'],
   'confirm.mismatch': ['confirm'],
 };
 
