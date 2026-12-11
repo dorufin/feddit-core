@@ -148,6 +148,13 @@
       "when": 1795597423221,
       "tag": "0020_peer_media_shown",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796972574406,
+      "tag": "0021_api_tokens",
+      "breakpoints": true
     }
   ]
 }
