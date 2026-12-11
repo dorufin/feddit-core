@@ -182,8 +182,6 @@ export async function proveByCode({
     const row = await lockRow(tx, identifier(id));
     if (!row) return { kind: 'refused', reason: 'code.expired', cookies: cleared };
     const challenge = Challenge.assert(row.value);
-    // Past the address's daily cap every code reads as wrong, and none counts against the challenge, so its link still works.
-    if (challenge.email && guess && !guess.allowed) return { kind: 'refused', reason: 'code.invalid', cookies: [] };
     if (!challenge.email || !guess?.allowed || !sameHash(challenge.codeHash, expected)) {
       const wrong = challenge.wrong + 1;
       if (wrong >= MAX_WRONG) await tx.delete(authVerification).where(eq(authVerification.id, row.id));
