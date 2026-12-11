@@ -93,7 +93,8 @@ export default defineConfig({
         },
       },
       plugins: [
-        starlightLinksValidator(),
+        // The reference pages are generated at build time, so the validator cannot see them.
+        starlightLinksValidator({ exclude: [`${base}api/reference/`, `${base}api/reference/**`] }),
         starlightLlmsTxt(),
         // A placeholder until the API's own OpenAPI document replaces the file.
         starlightOpenAPI([{ base: 'api/reference', schema: './openapi/feddit-core.yaml', sidebar: { label: 'Reference' } }]),
@@ -113,6 +114,7 @@ export default defineConfig({
             'api/rate-limits',
             'api/errors',
             'api/pagination',
+            'api/conventions',
             ...openAPISidebarGroups,
             'api/changelog',
           ],

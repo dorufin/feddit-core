@@ -2,14 +2,45 @@
 title: Pagination
 description: How list endpoints page through results with cursors.
 sidebar:
-  order: 5
-  badge:
-    text: Draft
-    variant: caution
+  order: 6
 ---
 
-How list endpoints page through results with cursors.
+Operations that return a list answer one page at a time. The [API reference](/api/reference/) shows which operations do.
 
-:::caution[Draft]
-This page is a placeholder. Its content is not written yet.
-:::
+## The query
+
+| Parameter | Default | Meaning                                                                                 |
+| --------- | ------- | --------------------------------------------------------------------------------------- |
+| `limit`   | `25`    | How many items a page holds: a whole number from 1 to 50.                               |
+| `cursor`  | none    | Where the page starts: the `nextCursor` of the page before. Leave it out for the first. |
+
+A `limit` outside 1 to 50 answers `422` with `query.limit` in `errors`, for example `must be at most 50`.
+
+## The answer
+
+The last page of an empty list:
+
+```json
+{
+  "items": [],
+  "nextCursor": null
+}
+```
+
+- `items` holds up to `limit` items, each shaped as the operation's reference says.
+- `nextCursor` is the cursor for the next page, or `null` on the last page.
+
+## Paging through a list
+
+1. Ask for the first page without `cursor`.
+2. While `nextCursor` is not `null`, ask again with `cursor` set to it, and with the same other query parameters.
+3. Stop when `nextCursor` is `null`.
+
+A page may hold fewer items than `limit`; only `nextCursor` says whether more follow.
+
+## Cursors
+
+- A cursor is opaque. Do not build one, change one or read meaning into it: its contents may change between versions of feddit-core.
+- A cursor is at most 512 characters.
+- A cursor that is not one the operation gave answers `422`, with `query.cursor` and the message `must be a cursor from an earlier page`.
+- Every page counts against the [request budget](/api/rate-limits/). Ask only for the pages you need.
