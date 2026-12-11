@@ -1,5 +1,6 @@
 import { createToken, revokeToken } from '@feddit-core/core/identity/api-tokens';
 import { putFlash } from '@feddit-core/core/identity/flash';
+import { attempt } from '@feddit-core/core/identity/throttle';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { type } from 'arktype';
 import { forbidden, formSession, sameOrigin } from '../../../server/auth.ts';
@@ -10,6 +11,7 @@ import { asTokenError, expiryDays, newTokenPath, presetIds, presets, tokensPath 
 // the address, as the security page's session revoke). 303 back to the page; the enhanced forms ask for JSON
 // and get the same address in `redirect`, or the refusal's code in `error`. Core's createToken enforces every
 // rule; a new token travels to the list in a flash (identity/flash.ts), never in an address or an answer.
+// Each create with the API on spends the account's 'api-token' budget (identity/throttle.ts), refused or not.
 
 const Body = type({
   intent: "'create'",
@@ -39,7 +41,7 @@ export async function handleTokensPost(request: Request): Promise<Response> {
   const json = wantsJson(request);
   const refuse = (code: string, back: string, keep: Record<string, string> = {}) => {
     const shownCode = asTokenError(code) ?? 'generic';
-    if (json) return Response.json({ error: shownCode }, { status: 400 });
+    if (json) return Response.json({ error: shownCode }, { status: shownCode === 'rate.limited' ? 429 : 400 });
     return new Response(null, { status: 303, headers: { location: `${back}?${new URLSearchParams({ error: shownCode, ...keep })}` } });
   };
   const { first, scopes } = await fields(request);
@@ -55,6 +57,7 @@ export async function handleTokensPost(request: Request): Promise<Response> {
 
   const keep: Record<string, string> = body.exact ? { exact: '1' } : {};
   if (!(await readSetting('api.enabled'))) return refuse('api.disabled', newTokenPath, keep);
+  if (!(await attempt('api-token', { id: session.view.userId })).allowed) return refuse('rate.limited', newTokenPath, keep);
   const created = await createToken({
     userId: session.view.userId,
     sessionId: session.sessionId,

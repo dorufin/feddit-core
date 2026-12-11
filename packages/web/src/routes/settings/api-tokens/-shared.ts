@@ -41,6 +41,7 @@ export const tokenErrors = [
   'auth.email_unverified',
   'auth.site_banned',
   'form.invalid',
+  'rate.limited',
   'generic',
   'network',
 ] as const;

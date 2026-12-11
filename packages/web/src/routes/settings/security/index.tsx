@@ -1,3 +1,4 @@
+import { listTokens } from '@feddit-core/core/identity/api-tokens';
 import { auth, authErrorCode } from '@feddit-core/core/identity/auth';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { deviceSessions, revokeSession } from '@feddit-core/core/identity/session';
@@ -57,6 +58,8 @@ const loadSecurity = createServerFn({ method: 'GET' }).handler(async () => {
     // Consumed here: the codes show on the first view after confirming, and never again.
     recoveryCodes: twoFactorEnabled ? await takeRecoveryCodes(userId, session.sessionId) : null,
     sessions: await deviceSessions(userId, session.sessionId),
+    // A password change revokes every API token (identity/two-factor.ts); the form says so when there are live ones.
+    liveTokens: (await listTokens(userId)).some((token) => token.revokedAt === null && token.expiresAt.getTime() > Date.now()),
   };
 });
 
@@ -106,7 +109,7 @@ export const Route = createFileRoute('/settings/security/')({
         try {
           switch (body.intent) {
             case 'password': {
-              // Other sessions end; this one gets a fresh cookie (and keeps its two-factor mark).
+              // Other sessions end and every API token is revoked; this one gets a fresh cookie (and keeps its two-factor mark).
               const cookies = await changePasswordAs(session.sessionId, headers, { current: body.current, next: body.next });
               await counted?.refund();
               return reply({ redirect: `${page}?saved=password`, cookies });
@@ -162,6 +165,11 @@ function Security() {
             autoComplete="new-password"
             hint={t('settings', 'security.newHint')}
           />
+          {data.liveTokens && (
+            <Text as="p" size="sm" color="muted">
+              {t('tokens', 'security.password')}
+            </Text>
+          )}
           <Button type="submit" variant="primary" name="intent" value="password">
             {t('settings', 'security.change')}
           </Button>

@@ -2,7 +2,7 @@ import { symmetricDecrypt } from 'better-auth/crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { beforeEach, expect, test } from 'vitest';
 import { db } from '../db/read.ts';
-import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
+import { authSession, authTwoFactor, authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedAccount, seedLocalInstance, seedTwoFactor, totpCode } from '../testing/seed-a.ts';
@@ -11,7 +11,7 @@ import { createToken, principalFromToken } from './api-tokens.ts';
 import { currentSession } from './session.ts';
 import { markSession } from './session-two-factor.ts';
 import { apiTokens } from './tables.ts';
-import { confirmTotpSetup, startTotpSetup, turnOffTwoFactor } from './two-factor.ts';
+import { changePasswordAs, confirmTotpSetup, resetPasswordWithToken, startTotpSetup, turnOffTwoFactor } from './two-factor.ts';
 
 beforeEach(async () => {
   await truncateAll();
@@ -174,4 +174,77 @@ test('confirming a two-factor setup revokes an elevated token left over from bef
   await startTotpSetup(sessionId, mira.userId, cookies, mira.password);
   await confirmTotpSetup(mira.userId, sessionId, cookies, totpCode((await storedTwoFactor(mira.userId)).secret));
   expect(await liveTokens(mira.userId)).toEqual([]);
+});
+
+/** The cookies a sign-in or a verify answered with, as a request's Cookie header. */
+const cookiesOf = (headers: Headers) =>
+  new Headers({
+    cookie: headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; '),
+  });
+
+test("an elevated token from an earlier two-factor is a plain user's once two-factor is on again, whatever path turned it on", async () => {
+  const mira = await signedInWithCode('mira');
+  const old = await createToken({ userId: mira.userId, sessionId: mira.sessionId, name: 'script', scopes: ['read', 'admin:read'] });
+  if (!old.ok) throw new Error(old.reason);
+  expect(await principalFromToken(old.token)).toMatchObject({ ok: true, principal: { siteRole: 'admin' } });
+
+  // Off and on again through better-auth alone, with neither of our revokes: as if both had stopped short.
+  const api = (await auth()).api;
+  const off = await api.disableTwoFactor({ body: { password: mira.password }, headers: mira.cookies, returnHeaders: true });
+  const cookies = cookiesOf(off.headers);
+  const sessionId = (await currentSession(cookies))!.sessionId;
+  await startTotpSetup(sessionId, mira.userId, cookies, mira.password);
+  // The next step's code: this step's was used to sign in.
+  const code = totpCode((await storedTwoFactor(mira.userId)).secret, Date.now() + 30_000);
+  const on = await api.verifyTOTP({ body: { code }, headers: cookies, returnHeaders: true });
+  expect(await liveTokens(mira.userId)).toEqual([old.id]);
+  expect(await principalFromToken(old.token)).toMatchObject({ ok: true, principal: { siteRole: 'user' } });
+
+  // A token made under the new two-factor, in the session that confirmed it, is an admin's.
+  const confirmed = (await currentSession(cookiesOf(on.headers)))!.sessionId;
+  const made = await createToken({ userId: mira.userId, sessionId: confirmed, name: 'script', scopes: ['read', 'admin:read'] });
+  if (!made.ok) throw new Error(made.reason);
+  expect(await principalFromToken(made.token)).toMatchObject({ ok: true, principal: { siteRole: 'admin' } });
+});
+
+test('changing the password revokes every token of the account; a wrong or unacceptable password revokes none', async () => {
+  const mira = await signedInWithCode('mira');
+  const theo = await signedInWithCode('theo');
+  const make = async (who: { userId: string; sessionId: string }, scopes: string[]) => {
+    const made = await createToken({ userId: who.userId, sessionId: who.sessionId, name: 'script', scopes });
+    if (!made.ok) throw new Error(made.reason);
+    return made.id;
+  };
+  const mine = [await make(mira, ['read']), await make(mira, ['read', 'admin:read'])].sort();
+  const others = await make(theo, ['read']);
+
+  const change = (current: string, next: string) => changePasswordAs(mira.sessionId, mira.cookies, { current, next });
+  expect(await refusal(change('not the password', 'a new twelve char password'))).toBe('INVALID_PASSWORD');
+  expect(await refusal(change(mira.password, 'too short'))).toBe('PASSWORD_TOO_SHORT');
+  expect((await liveTokens(mira.userId)).sort()).toEqual(mine);
+
+  await change(mira.password, 'a new twelve char password');
+  expect(await liveTokens(mira.userId)).toEqual([]);
+  expect(await liveTokens(theo.userId)).toEqual([others]);
+});
+
+test('a password reset revokes every token of the account; an unknown token or unacceptable password revokes none', async () => {
+  const mira = await signedInWithCode('mira');
+  const made = await createToken({ userId: mira.userId, sessionId: mira.sessionId, name: 'script', scopes: ['read', 'admin:read'] });
+  if (!made.ok) throw new Error(made.reason);
+  // The row better-auth's requestPasswordReset writes for the mailed link.
+  await writer()
+    .insert(authVerification)
+    .values({ identifier: 'reset-password:mailed-token', value: mira.userId, expiresAt: new Date(Date.now() + 60_000) });
+
+  expect(await refusal(resetPasswordWithToken('another-token', 'a brand new passphrase'))).toBe('INVALID_TOKEN');
+  expect(await refusal(resetPasswordWithToken('mailed-token', 'too short'))).toBe('PASSWORD_TOO_SHORT');
+  expect(await liveTokens(mira.userId)).toEqual([made.id]);
+
+  await resetPasswordWithToken('mailed-token', 'a brand new passphrase');
+  expect(await liveTokens(mira.userId)).toEqual([]);
+  expect(await principalFromToken(made.token)).toEqual({ ok: false, reason: 'auth.token_invalid' });
 });

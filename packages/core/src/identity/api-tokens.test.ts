@@ -6,8 +6,8 @@ import { actors } from '../db/tables/actors.ts';
 import { authSession, authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
-import { seedAccount, seedLocalInstance } from '../testing/seed-a.ts';
-import { createToken, listTokens, newApiToken, principalFromToken, revokeToken, wellFormedApiToken } from './api-tokens.ts';
+import { seedAccount, seedLocalInstance, seedTwoFactor } from '../testing/seed-a.ts';
+import { createToken, hasTokens, listTokens, newApiToken, principalFromToken, revokeToken, wellFormedApiToken } from './api-tokens.ts';
 import { markSession } from './session-two-factor.ts';
 import { apiTokens } from './tables.ts';
 
@@ -21,7 +21,11 @@ const day = 24 * 60 * 60 * 1000;
 /** An account with a live session; `admin` also turns two-factor on, `passed` marks the session. */
 async function owner(name: string, options: { admin?: boolean; passed?: boolean; emailVerified?: boolean } = {}) {
   const account = await seedAccount(name, { role: options.admin ? 'admin' : 'user', emailVerified: options.emailVerified ?? true });
-  if (options.admin) await writer().update(authUser).set({ twoFactorEnabled: true }).where(eq(authUser.id, account.userId));
+  if (options.admin) {
+    await seedTwoFactor(account.userId);
+    // A token counts as made under this two-factor from the millisecond after its row's (madeUnderTwoFactor).
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
   const [session] = await writer()
     .insert(authSession)
     .values({ token: `session-${name}`, userId: account.userId, expiresAt: new Date(Date.now() + day) })
@@ -159,5 +163,33 @@ test("revoking is the owner's only", async () => {
   expect(await revokeToken(nova.userId, created.id)).toBe(false);
   expect(await revokeToken(mira.userId, created.id)).toBe(true);
   expect(await revokeToken(mira.userId, created.id)).toBe(false);
-  expect(await listTokens(mira.userId)).toEqual([]);
+  expect(await listTokens(mira.userId)).toMatchObject([{ id: created.id, revokedAt: expect.any(Date) }]);
+});
+
+test('the list shows live tokens first, then those revoked or expired in the last 30 days; a create deletes older ones', async () => {
+  const mira = await owner('mira');
+  const ids = [];
+  for (const name of ['old revoked', 'old expired', 'revoked', 'expired', 'live']) ids.push((await issued(mira, ['read'])).id);
+  const [oldRevoked, oldExpired, revoked, expired, live] = ids as [string, string, string, string, string];
+  const ago = (days: number) => new Date(Date.now() - days * day);
+  const set = (id: string, values: Partial<typeof apiTokens.$inferInsert>) =>
+    writer().update(apiTokens).set(values).where(eq(apiTokens.id, id));
+  await set(oldRevoked, { revokedAt: ago(31) });
+  await set(oldExpired, { createdAt: ago(60), expiresAt: ago(31) });
+  await set(revoked, { revokedAt: ago(1) });
+  await set(expired, { createdAt: ago(60), expiresAt: ago(1) });
+
+  expect((await listTokens(mira.userId)).map((token) => token.id)).toEqual([live, revoked, expired]);
+  expect(await db().select().from(apiTokens).where(eq(apiTokens.userId, mira.userId))).toHaveLength(5);
+  const newest = await issued(mira);
+  expect(
+    (await db().select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.userId, mira.userId))).map((row) => row.id).sort(),
+  ).toEqual([newest.id, live, revoked, expired].sort());
+
+  // Only tokens dead for longer than 30 days leave the list, and the tokens tab with them.
+  const nova = await owner('nova');
+  expect(await hasTokens(nova.userId)).toBe(false);
+  await set((await issued(nova)).id, { revokedAt: ago(31) });
+  expect(await hasTokens(nova.userId)).toBe(false);
+  expect(await hasTokens(mira.userId)).toBe(true);
 });

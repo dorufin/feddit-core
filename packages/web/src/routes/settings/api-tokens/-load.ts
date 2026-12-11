@@ -20,14 +20,20 @@ export type TokenCard = {
   expiresAt: string;
   lastUsedAt: string | null;
   expired: boolean;
+  /** When it was revoked; a revoked or expired token is listed for 30 days, after the live ones. */
+  revokedAt: string | null;
 };
+
+/** Neither revoked nor expired: counts against tokenLimit and can be revoked. */
+export const isLive = (token: { revokedAt: unknown; expiresAt: Date }, now: number) =>
+  token.revokedAt === null && token.expiresAt.getTime() > now;
 
 export type TokensData = {
   admin: boolean;
   /** The site setting api.enabled: off, the page says so and offers no new token. */
   api: boolean;
   tokens: TokenCard[];
-  /** Tokens neither revoked nor expired, which count against tokenLimit. */
+  /** Live tokens (isLive), which count against tokenLimit. */
   live: number;
   /** The token just made, shown once: its id among `tokens`, and the token itself. */
   created: { id: string; token: string } | null;
@@ -51,13 +57,14 @@ export const loadTokens = createServerFn({ method: 'GET' }).handler(async (): Pr
     expiresAt: row.expiresAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     expired: row.expiresAt.getTime() <= now,
+    revokedAt: row.revokedAt?.toISOString() ?? null,
   }));
   const created = flash === null ? null : Created(JSON.parse(flash));
   return {
     admin: session.role === 'admin',
     api,
     tokens,
-    live: tokens.filter((token) => !token.expired).length,
+    live: rows.filter((row) => isLive(row, now)).length,
     created: created instanceof type.errors || !tokens.some((token) => token.id === created?.id) ? null : created,
   };
 });
@@ -84,5 +91,5 @@ export const loadNewToken = createServerFn({ method: 'GET' }).handler(async (): 
       : session.view.twoFactorEnabled
         ? 'session'
         : 'two-factor-off';
-  return { admin, api, full: rows.filter((row) => row.expiresAt.getTime() > now).length >= tokenLimit, adminScopes };
+  return { admin, api, full: rows.filter((row) => isLive(row, now)).length >= tokenLimit, adminScopes };
 });

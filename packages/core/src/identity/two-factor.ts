@@ -1,7 +1,10 @@
 import { createOTP } from '@better-auth/utils/otp';
 import type { Uuid } from '@feddit-core/schema/ids';
-import { revokeElevatedTokens } from './api-tokens.ts';
-import { auth } from './auth.ts';
+import { eq } from 'drizzle-orm';
+import { db } from '../db/read.ts';
+import { authSession } from '../db/tables/auth.ts';
+import { revokeAllTokens, revokeElevatedTokens } from './api-tokens.ts';
+import { auth, type Auth } from './auth.ts';
 import { sessionPassedTwoFactor } from './second-factor.ts';
 import { markSession, sessionIdOf } from './session-two-factor.ts';
 import { ownedSetup, recordSetupOwner, revealKey } from './totp-setup.ts';
@@ -80,16 +83,32 @@ export async function turnOffTwoFactor(userId: Uuid, headers: Headers, password:
   return answer.getSetCookie();
 }
 
+/** Whether better-auth will take `password` as a new one (its length bounds, auth.ts). */
+const acceptable = (context: Awaited<Auth['$context']>, password: string) =>
+  password.length >= context.password.config.minPasswordLength && password.length <= context.password.config.maxPasswordLength;
+
 /**
- * better-auth's password change, ending every other session. The session it hands back keeps
- * this one's two-factor mark (session-two-factor.ts; the old mark goes with the old session).
- * Returns better-auth's Set-Cookie values; throws its APIError for a wrong or unacceptable password.
+ * better-auth's password change, ending every other session and revoking every API token of the
+ * account. better-auth's writes and the revoke cannot share a transaction, so the revoke goes first,
+ * once the current password and the new one are known good: a change that then fails leaves the
+ * tokens revoked, and a mistyped password revokes nothing. The session it hands back keeps this
+ * one's two-factor mark (session-two-factor.ts; the old mark goes with the old session). Returns
+ * better-auth's Set-Cookie values; throws its APIError for a wrong or unacceptable password.
  */
 export async function changePasswordAs(sessionId: Uuid, headers: Headers, passwords: { current: string; next: string }): Promise<string[]> {
   const passed = await sessionPassedTwoFactor(sessionId);
-  const { headers: answer, response } = await (
-    await auth()
-  ).api.changePassword({
+  const instance = await auth();
+  const context = await instance.$context;
+  const [session] = await db().select({ userId: authSession.userId }).from(authSession).where(eq(authSession.id, sessionId));
+  const account = session ? await context.internalAdapter.findCredentialAccount(session.userId) : null;
+  if (
+    session &&
+    account?.password &&
+    acceptable(context, passwords.next) &&
+    (await context.password.verify({ hash: account.password, password: passwords.current }))
+  )
+    await revokeAllTokens(session.userId);
+  const { headers: answer, response } = await instance.api.changePassword({
     body: { currentPassword: passwords.current, newPassword: passwords.next, revokeOtherSessions: true },
     headers,
     returnHeaders: true,
@@ -97,4 +116,19 @@ export async function changePasswordAs(sessionId: Uuid, headers: Headers, passwo
   const replacement = response.token ? await sessionIdOf(response.token) : null;
   if (passed && replacement) await markSession(replacement);
   return answer.getSetCookie();
+}
+
+/**
+ * better-auth's password reset by the mailed link's token, which ends every session (auth.ts) and
+ * revokes every API token of the account. As in changePasswordAs the revoke goes first, once the
+ * token and the new password are known good, so a reset that then fails leaves the tokens revoked.
+ * Throws better-auth's APIError for an unknown or expired token or an unacceptable password.
+ */
+export async function resetPasswordWithToken(token: string, password: string): Promise<void> {
+  const instance = await auth();
+  const context = await instance.$context;
+  // better-auth's own identifier for a reset token (its resetPassword reads the same row).
+  const pending = await context.internalAdapter.findVerificationValue(`reset-password:${token}`);
+  if (pending && pending.expiresAt > new Date() && acceptable(context, password)) await revokeAllTokens(pending.value);
+  await instance.api.resetPassword({ body: { token, newPassword: password } });
 }

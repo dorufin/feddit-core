@@ -14,6 +14,7 @@ const core = vi.hoisted(() => ({
   createToken: vi.fn(),
   revokeToken: vi.fn(),
   putFlash: vi.fn(),
+  attempt: vi.fn(),
   apiEnabled: { value: true },
 }));
 vi.mock('@feddit-core/core/identity/api-tokens', () => ({
@@ -23,6 +24,7 @@ vi.mock('@feddit-core/core/identity/api-tokens', () => ({
 }));
 vi.mock('@feddit-core/core/identity/flash', () => ({ putFlash: core.putFlash, takeFlash: async () => null }));
 vi.mock('@feddit-core/core/settings/read', () => ({ readSetting: async () => core.apiEnabled.value }));
+vi.mock('@feddit-core/core/identity/throttle', () => ({ attempt: core.attempt }));
 const signedIn = vi.hoisted(() => ({ session: null as CurrentSession | null }));
 vi.mock('../../../server/auth.ts', async (original) => {
   const real = await original<typeof import('../../../server/auth.ts')>();
@@ -43,6 +45,7 @@ beforeEach(() => {
   core.createToken.mockReset().mockResolvedValue({ ok: true, id: tokenId, token: secret, expiresAt: new Date(), elevated: false });
   core.revokeToken.mockReset().mockResolvedValue(true);
   core.putFlash.mockReset().mockResolvedValue(undefined);
+  core.attempt.mockReset().mockResolvedValue({ allowed: true, refund: async () => {} });
 });
 
 /** A form post from this site, as the browser sends it; `json` as the enhanced form asks. */
@@ -139,4 +142,21 @@ test("revoking a token that is not this account's, or is gone, says so", async (
   const answer = await post([['intent', 'revoke']], { query: `?token=${tokenId}` });
   expect(answer.headers.get('location')).toBe('/settings/api-tokens?error=token.not_found');
   expect(await (await post([['intent', 'revoke']], { query: '?token=not-a-uuid', json: true })).json()).toEqual({ error: 'form.invalid' });
+});
+
+test("each create spends the account's token budget; once it is spent nothing is made, and revoking spends none", async () => {
+  await post(create());
+  expect(core.attempt).toHaveBeenCalledWith('api-token', { id: mine.userId });
+  core.attempt.mockResolvedValue({ allowed: false, refund: async () => {} });
+  core.createToken.mockClear();
+  const answer = await post(create(), { json: true });
+  expect(answer.status).toBe(429);
+  expect(await answer.json()).toEqual({ error: 'rate.limited' });
+  expect((await post(create())).headers.get('location')).toBe('/settings/api-tokens/new?error=rate.limited');
+  expect(core.createToken).not.toHaveBeenCalled();
+
+  core.attempt.mockClear();
+  await post([['intent', 'revoke']], { query: `?token=${tokenId}` });
+  expect(core.attempt).not.toHaveBeenCalled();
+  expect(core.revokeToken).toHaveBeenCalledWith(mine.userId, tokenId);
 });

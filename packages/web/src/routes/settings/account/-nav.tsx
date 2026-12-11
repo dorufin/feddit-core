@@ -15,7 +15,7 @@ import { PageHeader } from '../../../shell/view-header.tsx';
 export function SettingsLayout({ admin, title, busy, children }: { admin: boolean; title: string; busy?: boolean; children: ReactNode }) {
   const { t } = useTranslate();
   const { pathname } = useLocation();
-  const api = useMatch({ from: '/settings', shouldThrow: false })?.loaderData?.api === true;
+  const tokensTab = useMatch({ from: '/settings', shouldThrow: false })?.loaderData?.tokensTab === true;
   const here = pathname.replace(/\/+$/, '');
   const item = (to: string, label: string) => ({ to, label, active: here === to });
   return (
@@ -29,7 +29,7 @@ export function SettingsLayout({ admin, title, busy, children }: { admin: boolea
           item('/settings/security', t('settings', 'nav.security')),
           item('/settings/blocks', t('settings', 'nav.blocks')),
           // Its New token page is under it too.
-          ...(api ? [{ ...item('/settings/api-tokens', t('tokens', 'nav')), active: here.startsWith('/settings/api-tokens') }] : []),
+          ...(tokensTab ? [{ ...item('/settings/api-tokens', t('tokens', 'nav')), active: here.startsWith('/settings/api-tokens') }] : []),
           ...(admin ? [item('/admin/registration', t('settings', 'nav.invites'))] : []),
         ]}
       />
