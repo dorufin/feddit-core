@@ -1,0 +1,40 @@
+---
+// Starlight override: the page title with a breadcrumb of its sidebar groups above it
+// ("API / Reference / Tokens") and its description below it as a lead. Pages outside any group,
+// such as the 404 page, get no breadcrumb; generated pages without a description get no lead.
+// The id `_top` is Starlight's skip-link target, which it does not export.
+import type { StarlightRouteData } from '@astrojs/starlight/route-data';
+
+type Entry = StarlightRouteData['sidebar'][number];
+
+/** The labels of the groups that hold the current page, outermost first, or undefined. */
+function trail(entries: Entry[], parents: string[] = []): string[] | undefined {
+  for (const entry of entries) {
+    if (entry.type === 'link') {
+      if (entry.isCurrent) return parents;
+    } else {
+      const found = trail(entry.entries, [...parents, entry.label]);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+const { entry, sidebar } = Astro.locals.starlightRoute;
+const crumbs = trail(sidebar) ?? [];
+---
+
+{crumbs.length > 0 && <p class="pb-breadcrumb">{crumbs.join(' / ')}</p>}
+<h1 id="_top">{entry.data.title}</h1>
+{entry.data.description && <p class="pb-lead">{entry.data.description}</p>}
+
+<style>
+  h1 {
+    font-size: var(--sl-text-h1);
+    line-height: var(--sl-line-height-headings);
+    color: var(--sl-color-white);
+  }
+  h1:first-child {
+    margin-top: 1rem;
+  }
+</style>

@@ -1,0 +1,82 @@
+---
+// The facts a caller needs before an API request: the token scope it requires, its rate
+// limit and, optionally, how it authenticates. Usage in MDX:
+// <EndpointMeta scope="token:read" rateLimit="60 requests a minute per token" auth="Bearer token" />
+// `scope` takes one scope or a list; leave it out for an endpoint that needs none.
+interface Props {
+  scope?: string | string[];
+  rateLimit?: string;
+  auth?: string;
+}
+
+const { scope, rateLimit, auth } = Astro.props;
+const scopes = scope === undefined ? [] : [scope].flat();
+---
+
+<dl class="endpoint-meta not-content">
+  {
+    scopes.length > 0 && (
+      <div>
+        <dt>{scopes.length > 1 ? 'Scopes' : 'Scope'}</dt>
+        <dd>
+          {scopes.map((name, index) => (
+            <>
+              {index > 0 && ', '}
+              <code>{name}</code>
+            </>
+          ))}
+        </dd>
+      </div>
+    )
+  }
+  {
+    rateLimit && (
+      <div>
+        <dt>Rate limit</dt>
+        <dd>{rateLimit}</dd>
+      </div>
+    )
+  }
+  {
+    auth && (
+      <div>
+        <dt>Auth</dt>
+        <dd>{auth}</dd>
+      </div>
+    )
+  }
+</dl>
+
+<style>
+  .endpoint-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0 0;
+    padding: 0;
+  }
+  .endpoint-meta div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: var(--pb-radius-s);
+    font-size: var(--sl-text-xs);
+  }
+  dt {
+    color: var(--pb-muted);
+    font-weight: 500;
+  }
+  dd {
+    margin: 0;
+    color: var(--sl-color-white);
+  }
+  code {
+    padding: 0.0625rem 0.375rem;
+    border-radius: var(--pb-radius-xs);
+    background: var(--pb-raised);
+    color: var(--sl-color-white);
+    font: 0.75rem var(--__sl-font-mono);
+  }
+</style>

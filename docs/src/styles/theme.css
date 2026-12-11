@@ -1,0 +1,564 @@
+/*
+ * Look A, "product-native": Inter and Roboto Mono, the product's cool neutrals, doubled radii,
+ * filled surfaces and one quiet moss accent. This file is unlayered, so it wins over Starlight's
+ * layered defaults without !important. Starlight's :root is the dark theme and
+ * [data-theme='light'] the light one; both set the whole grey ramp, which Starlight and
+ * starlight-openapi read directly.
+ */
+
+:root {
+  --sl-font: 'Inter Variable', 'Inter';
+  --sl-font-mono: 'Roboto Mono Variable', 'Roboto Mono';
+
+  --pb-radius-xs: 0.5rem;
+  --pb-radius-s: 0.75rem;
+  --pb-radius-m: 1rem;
+  --pb-radius-l: 1.5rem;
+
+  /* Type scale and layout */
+  --sl-text-body: 0.9375rem;
+  --sl-text-body-sm: 0.8125rem;
+  --sl-text-code: 0.8125rem;
+  --sl-text-code-sm: 0.75rem;
+  --sl-text-h1: 2rem;
+  --sl-text-h2: 1.375rem;
+  --sl-text-h3: 1.0625rem;
+  --sl-text-h4: 1rem;
+  --sl-text-h5: 0.9375rem;
+  --sl-line-height: 1.6;
+  --sl-line-height-headings: 1.25;
+  --sl-nav-height: 3.75rem;
+  --sl-nav-pad-x: 1rem;
+  --sl-sidebar-width: 17rem;
+  --sl-menu-button-size: 2.5rem;
+  --sl-content-width: 46rem;
+
+  /* Dark neutrals */
+  --sl-color-white: #f1f4f6;
+  --sl-color-gray-1: #e9edf0;
+  --sl-color-gray-2: #dce1e5;
+  --sl-color-gray-3: #98a2aa;
+  --sl-color-gray-4: #5b6770;
+  --sl-color-gray-5: #323a40;
+  --sl-color-gray-6: #242a2f;
+  --sl-color-gray-7: #1f2529;
+  --sl-color-black: #1b2125;
+
+  --sl-color-accent-low: #27301f;
+  --sl-color-accent: #a9c08f;
+  --sl-color-accent-high: #cfdcbf;
+  --sl-color-orange-low: #352718;
+  --sl-color-orange: #f0b673;
+  --sl-color-orange-high: #f6d3aa;
+
+  --sl-color-text: var(--sl-color-gray-2);
+  --sl-color-text-accent: var(--sl-color-accent);
+  --sl-color-text-invert: var(--sl-color-black);
+  --sl-color-bg: var(--sl-color-black);
+  --sl-color-bg-nav: var(--sl-color-black);
+  --sl-color-bg-sidebar: var(--sl-color-black);
+  --sl-color-bg-inline-code: var(--pb-raised);
+  --sl-color-bg-accent: var(--sl-color-accent);
+  --sl-color-hairline: var(--sl-color-gray-5);
+  --sl-color-hairline-light: var(--sl-color-gray-5);
+  --sl-color-hairline-shade: var(--sl-color-gray-5);
+
+  --pb-raised: var(--sl-color-gray-6);
+  --pb-raised-2: #2c3439;
+  --pb-muted: var(--sl-color-gray-3);
+  --pb-caution: var(--sl-color-orange);
+  --pb-caution-low: var(--sl-color-orange-low);
+}
+
+:root[data-theme='light'] {
+  --sl-color-white: #181e22;
+  --sl-color-gray-1: #232a2f;
+  --sl-color-gray-2: #2c3439;
+  --sl-color-gray-3: #5b6770;
+  --sl-color-gray-4: #8a959d;
+  --sl-color-gray-5: #dce1e5;
+  --sl-color-gray-6: #f1f4f6;
+  --sl-color-gray-7: #f7f9fa;
+  --sl-color-black: #ffffff;
+
+  --sl-color-accent-low: #eaf0e3;
+  --sl-color-accent: #4f6b3a;
+  --sl-color-accent-high: #3a5029;
+  --sl-color-orange-low: #fbefe2;
+  --sl-color-orange: #8a4b0f;
+  --sl-color-orange-high: #6b3a0b;
+
+  --pb-raised-2: #e9edf0;
+}
+
+body {
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+/* Links: text-coloured with a hairline underline; the accent stays for small marks. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: var(--sl-color-white);
+  text-decoration-color: var(--sl-color-hairline);
+  text-underline-offset: 0.2em;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  color: var(--sl-color-white);
+  text-decoration-color: currentColor;
+}
+
+/* Header */
+.site-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sl-color-white);
+}
+site-search button[data-open-modal] {
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--pb-radius-m);
+  background: var(--pb-raised);
+  color: var(--pb-muted);
+  font-size: var(--sl-text-sm);
+}
+site-search button[data-open-modal]:hover {
+  color: var(--sl-color-white);
+}
+site-search button[data-open-modal] > kbd {
+  background: var(--sl-color-bg);
+  border-radius: var(--pb-radius-xs);
+  font-family: var(--__sl-font);
+  font-weight: 500;
+}
+starlight-theme-select select {
+  height: 2.5rem;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: var(--pb-radius-m);
+  background: var(--sl-color-bg);
+  font-weight: 500;
+}
+.sl-menu-button {
+  border: 0;
+  border-radius: var(--pb-radius-m);
+  background: var(--pb-raised);
+  box-shadow: none;
+  color: var(--sl-color-white);
+}
+@media (max-width: 49.99rem) {
+  site-search button[data-open-modal] {
+    width: 2.5rem;
+    justify-content: center;
+    padding: 0;
+  }
+}
+@media (min-width: 50rem) {
+  site-search button[data-open-modal] {
+    padding-inline: 0.875rem 0.5rem;
+  }
+}
+
+/* Sidebar */
+.sidebar-content {
+  --sl-sidebar-item-padding-inline: 0.75rem;
+}
+.sidebar-content .top-level > li + li {
+  margin-top: 0.75rem;
+}
+.sidebar-content summary {
+  padding-block: 0.25rem;
+}
+.sidebar-content .group-label .large {
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+.sidebar-content .group-label :not(.large) {
+  font-size: var(--sl-text-2xs);
+  font-weight: 500;
+  color: var(--pb-muted);
+}
+.sidebar-content a {
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--pb-radius-s);
+  font-size: var(--sl-text-sm);
+  line-height: 1.35;
+  color: var(--sl-color-text);
+}
+.sidebar-content a:hover,
+.sidebar-content a:focus-visible {
+  background: var(--pb-raised);
+  color: var(--sl-color-white);
+}
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+  background: var(--pb-raised-2);
+  color: var(--sl-color-white);
+  font-weight: 500;
+}
+/* A section's own pages sit flush under its label; deeper groups keep Starlight's guide line. */
+.sidebar-content .top-level > li > details > ul > li {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+}
+.sidebar-content ul ul li {
+  border-inline-start-color: var(--sl-color-hairline);
+}
+.sidebar-content .sl-badge {
+  border: 0;
+  border-radius: var(--pb-radius-xs);
+  background: var(--sl-color-accent-low);
+  color: var(--sl-color-accent);
+  font-family: var(--__sl-font-mono);
+  font-weight: 500;
+}
+.sidebar-content a[aria-current='page'] .sl-badge {
+  background: var(--sl-color-bg);
+}
+
+/* Article */
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.sl-markdown-content h2 {
+  margin-top: 2.75rem;
+}
+.sl-markdown-content h3 {
+  margin-top: 1.75rem;
+}
+.sl-markdown-content li::marker {
+  color: var(--pb-muted);
+}
+.sl-markdown-content :not(pre) > code {
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--pb-radius-xs);
+  color: var(--sl-color-white);
+  overflow-wrap: anywhere;
+}
+
+/* Tables: the table-frame Markdown plugin wraps each table in .table-wrap, which scrolls. */
+.sl-markdown-content .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: var(--pb-radius-m);
+}
+.sl-markdown-content .table-wrap table {
+  display: table;
+  width: 100%;
+  min-width: 32rem;
+  margin: 0;
+  font-size: var(--sl-text-sm);
+  line-height: 1.45;
+}
+.sl-markdown-content .table-wrap :is(th, td) {
+  padding: 0.625rem 0.875rem;
+  border: 0;
+  vertical-align: top;
+}
+.sl-markdown-content .table-wrap th {
+  background: var(--pb-raised);
+  color: var(--pb-muted);
+  font-size: var(--sl-text-xs);
+  font-weight: 500;
+}
+.sl-markdown-content .table-wrap tr + tr td,
+.sl-markdown-content .table-wrap tbody tr:first-child td {
+  border-top: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content .table-wrap thead + tbody tr:first-child td {
+  border-top: 0;
+}
+.sl-markdown-content .table-wrap td:first-child code {
+  white-space: nowrap;
+}
+
+/* Asides */
+.starlight-aside {
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-radius: var(--pb-radius-l);
+  background: var(--pb-raised);
+}
+.starlight-aside__title {
+  gap: 0.5rem;
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+.starlight-aside--note .starlight-aside__title,
+.starlight-aside--tip .starlight-aside__title {
+  color: var(--sl-color-accent);
+}
+.starlight-aside--caution,
+.starlight-aside--danger {
+  background: var(--pb-caution-low);
+}
+.starlight-aside--caution .starlight-aside__title,
+.starlight-aside--danger .starlight-aside__title {
+  color: var(--pb-caution);
+}
+
+/* Breadcrumb above the page title (PageTitle override) */
+.pb-breadcrumb {
+  margin: 1rem 0 0.5rem;
+  font-size: var(--sl-text-xs);
+  font-weight: 500;
+  color: var(--pb-muted);
+}
+.pb-breadcrumb + h1 {
+  margin-top: 0;
+}
+.pb-lead {
+  margin: 0.75rem 0 0;
+  font-size: 1.0625rem;
+  color: var(--pb-muted);
+}
+/* No rules between the title and the article, or beside the table of contents. */
+.content-panel + .content-panel {
+  border-top: 0;
+}
+.content-panel:has(h1#_top) {
+  padding-bottom: 0;
+}
+.right-sidebar {
+  border-inline-start: 0;
+}
+.content-panel h1 {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+/* Previous and next */
+.pagination-links {
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+.pagination-links a {
+  padding: 1rem 1.25rem;
+  border: 0;
+  border-radius: var(--pb-radius-l);
+  background: var(--pb-raised);
+  box-shadow: none;
+  color: var(--pb-muted);
+  font-size: var(--sl-text-xs);
+  font-weight: 500;
+}
+.pagination-links a:hover {
+  background: var(--pb-raised-2);
+}
+.pagination-links .link-title {
+  color: var(--sl-color-white);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+/* On this page */
+starlight-toc h2,
+mobile-starlight-toc .toggle {
+  font-size: var(--sl-text-xs);
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+starlight-toc a {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--sl-color-hairline);
+  color: var(--pb-muted);
+}
+starlight-toc ul ul a {
+  padding-inline-start: 1.5rem;
+}
+starlight-toc a:hover {
+  color: var(--sl-color-white);
+}
+starlight-toc a[aria-current='true'],
+starlight-toc a[aria-current='true']:hover {
+  border-inline-start-color: var(--sl-color-accent);
+  color: var(--sl-color-white);
+  font-weight: 500;
+}
+
+/* Home page (splash): hero, two buttons, the reader panels and the section list */
+[data-has-hero] .hero {
+  grid-template-columns: 100%;
+  max-width: 44rem;
+  justify-items: start;
+  padding-block: 1.5rem 0;
+  text-align: start;
+}
+[data-has-hero] .hero :is(.copy, .actions) {
+  align-items: start;
+  text-align: start;
+}
+[data-has-hero] .hero h1 {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+[data-has-hero] .hero .tagline {
+  font-size: 1.125rem;
+  color: var(--pb-muted);
+}
+.sl-markdown-content .home-actions p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.sl-markdown-content .home-actions a {
+  display: inline-flex;
+  align-items: center;
+  height: 2.75rem;
+  padding: 0 1.25rem;
+  border-radius: var(--pb-radius-m);
+  background: var(--pb-raised);
+  color: var(--sl-color-white);
+  font-weight: 500;
+  text-decoration: none;
+}
+.sl-markdown-content .home-actions a:first-child {
+  background: var(--sl-color-white);
+  color: var(--sl-color-bg);
+}
+.sl-markdown-content .readers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 3rem;
+}
+.sl-markdown-content .reader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 1.5rem;
+  border-radius: var(--pb-radius-l);
+  background: var(--pb-raised);
+}
+.sl-markdown-content .reader > * {
+  margin: 0;
+}
+.sl-markdown-content .reader h2 {
+  font-size: 1.125rem;
+}
+.sl-markdown-content .reader p {
+  margin-bottom: 0.5rem;
+  color: var(--pb-muted);
+}
+.sl-markdown-content .reader ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: auto;
+  padding: 0;
+  list-style: none;
+}
+.sl-markdown-content .reader li {
+  margin: 0;
+}
+.sl-markdown-content .reader a {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--pb-radius-s);
+  background: var(--sl-color-bg);
+  font-size: var(--sl-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+.sl-markdown-content .reader a::after {
+  content: '\2192';
+  color: var(--pb-muted);
+}
+.sl-markdown-content .sections {
+  margin-top: 3rem;
+  font-size: var(--sl-text-sm);
+  color: var(--pb-muted);
+}
+.sl-markdown-content .sections p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.sl-markdown-content .sections a {
+  color: var(--sl-color-text);
+  font-weight: 500;
+}
+@media (max-width: 50rem) {
+  .sl-markdown-content .readers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Generated API reference (starlight-openapi): its styles are scoped and unlayered, so these
+   selectors start with `main` to win. */
+main .sl-markdown-content .sl-openapi-operation-description {
+  margin-bottom: 1.5rem;
+  border: 0;
+  border-radius: var(--pb-radius-m);
+  background: var(--pb-raised);
+  overflow: hidden;
+}
+main .sl-markdown-content .sl-openapi-operation-description-header {
+  align-items: center;
+  padding: 0.875rem 1rem;
+  border-bottom: 1px solid var(--sl-color-hairline);
+  color: var(--sl-color-white);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+main .sl-markdown-content .sl-openapi-operation-description-button,
+main .sl-markdown-content .sl-openapi-snippet-picker select,
+main .sl-markdown-content .sl-openapi-content-picker-select select,
+main .sl-markdown-content .sl-openapi-content-picker-select-value {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: var(--pb-radius-xs);
+  background: var(--sl-color-bg);
+}
+main .sl-markdown-content .sl-openapi-operation-method {
+  align-items: center;
+  gap: 0.625rem;
+}
+main .sl-markdown-content .sl-openapi-operation-method-badge,
+.sidebar-content .sl-badge[class*='sl-openapi-method-'] {
+  border: 0;
+  color: var(--sl-color-accent);
+}
+main .sl-markdown-content .sl-openapi-operation-method-badge {
+  background: var(--sl-color-accent-low);
+  padding: 0.375rem 0.5rem;
+  border-radius: var(--pb-radius-xs);
+  font: 600 0.75rem/1 var(--__sl-font-mono);
+}
+main .sl-markdown-content :is(.put, .patch, .delete).sl-openapi-operation-method-badge {
+  background: var(--pb-caution-low);
+}
+main .sl-markdown-content :is(.put, .patch, .delete).sl-openapi-operation-method-badge,
+.sidebar-content :is(.sl-openapi-method-put, .sl-openapi-method-patch, .sl-openapi-method-delete) {
+  color: var(--pb-caution);
+}
+main .sl-markdown-content .sl-openapi-snippets {
+  border-bottom: 0;
+}
+main .sl-markdown-content .sl-openapi-section-panel {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: var(--pb-radius-m);
+  background: transparent;
+}
+main .sl-markdown-content .sl-openapi-type {
+  color: var(--sl-color-accent);
+  font-family: var(--__sl-font-mono);
+  font-size: var(--sl-text-xs);
+  font-weight: 500;
+}
+main .sl-markdown-content .sl-openapi-key-required {
+  color: var(--pb-caution);
+  font-size: var(--sl-text-xs);
+}
+main .sl-markdown-content .sl-openapi-tag {
+  border-color: var(--sl-color-hairline);
+  border-radius: var(--pb-radius-xs);
+}
+main .sl-markdown-content .sl-openapi-operation-url input {
+  border: 1px solid var(--sl-color-hairline);
+  border-radius: var(--pb-radius-xs);
+  background: var(--pb-raised);
+}

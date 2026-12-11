@@ -32,11 +32,66 @@ export default defineConfig({
           },
         },
       ],
+      hastPlugins: [
+        {
+          // Each table gets a rounded frame that scrolls when the table is wider than the page.
+          name: 'table-frame',
+          element: {
+            filter: ['table'],
+            visit(node, ctx) {
+              ctx.wrapNode(node, { raw: '<div class="table-wrap"></div>' });
+            },
+          },
+        },
+      ],
     }),
   },
   integrations: [
     starlight({
       title: 'feddit-core docs',
+      customCss: ['@fontsource-variable/inter', '@fontsource-variable/roboto-mono', './src/styles/theme.css'],
+      components: {
+        PageTitle: './src/components/PageTitle.astro',
+        SiteTitle: './src/components/SiteTitle.astro',
+      },
+      expressiveCode: {
+        themes: ['vitesse-dark', 'vitesse-light'],
+        // Untitled shell blocks get no empty terminal title bar; a `title` shows as a tab.
+        defaultProps: { frame: 'code' },
+        styleOverrides: {
+          borderRadius: '1rem',
+          // The width also draws the rule under a block's title; the outer edge stays invisible.
+          borderWidth: '1px',
+          borderColor: 'transparent',
+          codeBackground: 'var(--pb-raised)',
+          codeFontFamily: 'var(--__sl-font-mono)',
+          codeFontSize: '0.8125rem',
+          codeLineHeight: '1.65',
+          uiFontFamily: 'var(--__sl-font)',
+          uiFontSize: '0.8125rem',
+          uiFontWeight: '500',
+          frames: {
+            frameBoxShadowCssValue: 'none',
+            editorBackground: 'var(--pb-raised)',
+            editorTabBarBackground: 'var(--pb-raised)',
+            editorTabBarBorderBottomColor: 'var(--sl-color-hairline)',
+            editorActiveTabBackground: 'var(--pb-raised)',
+            editorActiveTabForeground: 'var(--pb-muted)',
+            editorActiveTabBorderColor: 'transparent',
+            editorActiveTabIndicatorTopColor: 'transparent',
+            editorActiveTabIndicatorBottomColor: 'var(--sl-color-hairline)',
+            terminalBackground: 'var(--pb-raised)',
+            terminalTitlebarBackground: 'var(--pb-raised)',
+            terminalTitlebarForeground: 'var(--pb-muted)',
+            terminalTitlebarBorderBottomColor: 'var(--sl-color-hairline)',
+            terminalTitlebarDotsOpacity: '0',
+            inlineButtonBackground: 'var(--sl-color-bg)',
+            inlineButtonBackgroundIdleOpacity: '1',
+            inlineButtonForeground: 'var(--sl-color-text)',
+            inlineButtonBorder: 'transparent',
+          },
+        },
+      },
       plugins: [
         starlightLinksValidator(),
         starlightLlmsTxt(),

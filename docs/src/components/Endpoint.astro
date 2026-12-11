@@ -1,0 +1,46 @@
+---
+// An API endpoint line: the HTTP method and the path, as the API pages show them above the
+// description. Usage in MDX: <Endpoint method="GET" path="/api/v1/token" />
+interface Props {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  path: string;
+}
+
+const { method, path } = Astro.props;
+const writes = method === 'PUT' || method === 'PATCH' || method === 'DELETE';
+---
+
+<div class="endpoint not-content">
+  <span class:list={['method', { writes }]}>{method}</span>
+  <code class="path">{path}</code>
+</div>
+
+<style>
+  .endpoint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--pb-radius-m);
+    background: var(--pb-raised);
+  }
+  .method {
+    padding: 0.375rem 0.5rem;
+    border-radius: var(--pb-radius-xs);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent);
+    font: 600 0.75rem/1 var(--__sl-font-mono);
+  }
+  .method.writes {
+    background: var(--pb-caution-low);
+    color: var(--pb-caution);
+  }
+  .path {
+    padding: 0;
+    background: none;
+    color: var(--sl-color-white);
+    font: 500 0.9375rem var(--__sl-font-mono);
+    overflow-wrap: anywhere;
+  }
+</style>

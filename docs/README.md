@@ -42,7 +42,26 @@ Every page needs a `title` and a one-sentence `description`. A page that is not 
 
 Link to another page from the site root, with the trailing slash: `[Mail](/self-hosting/mail/)`. The build adds the base in front, so the same link works under any `DOCS_BASE`, and the links validator checks it. Relative links (`../mail/`) fail the check.
 
-Only inline Markdown links get the base. Reference-style links, raw HTML anchors, component `href`s, `hero.actions` links and root-relative image paths are left as written, so avoid them or write them for the base the site is built with.
+Only inline Markdown links get the base, in `.md` and `.mdx` alike. Reference-style links, raw HTML anchors, component `href`s, `hero.actions` links and root-relative image paths are left as written, so avoid them or write them for the base the site is built with.
+
+## Look and components
+
+The theme lives in `src/styles/theme.css`: Starlight's colour, type and layout variables in light and dark, plus the few rules Starlight's variables do not reach (sidebar rows, tables, asides, the home page panels and the generated API reference). Inter and Roboto Mono come from `@fontsource-variable` packages, so the site makes no font requests elsewhere. Code blocks are styled through `expressiveCode` in `astro.config.ts`, and a small Markdown plugin there wraps every table in a frame that scrolls on narrow screens.
+
+Two Starlight components are overridden, in `src/components/`: `SiteTitle` (the title set in type, no logo) and `PageTitle` (the sidebar groups as a breadcrumb above the title, and the page's `description` as a lead below it).
+
+API pages written in MDX can use two components from `src/components/`:
+
+```mdx
+import Endpoint from '../../../components/Endpoint.astro';
+import EndpointMeta from '../../../components/EndpointMeta.astro';
+
+<Endpoint method="GET" path="/api/v1/token" />
+
+<EndpointMeta scope="token:read" rateLimit="60 requests a minute per token" auth="Bearer token" />
+```
+
+`Endpoint` takes `method` (`GET`, `POST`, `PUT`, `PATCH` or `DELETE`) and `path`. `EndpointMeta` takes `scope` (one scope or a list), `rateLimit` and `auth`, each optional. Inline Markdown links in MDX get the base and are checked like those in Markdown.
 
 ## API reference
 

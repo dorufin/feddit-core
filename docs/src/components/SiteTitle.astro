@@ -1,0 +1,25 @@
+---
+// Starlight override: the site title set in type, its first word strong and the rest
+// ("docs") quiet. No logo.
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+const [name, ...rest] = siteTitle.split(' ');
+---
+
+<a href={siteTitleHref} class="site-title" translate="no">
+  {name}{rest.length > 0 && <span>{rest.join(' ')}</span>}
+</a>
+
+<style>
+  .site-title {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    min-width: 0;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  span {
+    font-weight: 400;
+    color: var(--pb-muted);
+  }
+</style>

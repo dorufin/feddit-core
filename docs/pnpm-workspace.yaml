@@ -4,3 +4,10 @@
 # pnpm 10 runs no dependency build scripts unless listed here.
 onlyBuiltDependencies:
   - esbuild
+
+# astro 7.4.14 accepts @astrojs/vite-plugin-astro ^0.1.4, but 0.1.5 (released with astro 7.5.0) emits
+# root-relative script ids in builds that 7.4.14 still looks up by absolute path, so any component
+# script inside the site root, Starlight's search included, fails the build. Astro 7.5.0 builds
+# without it, so drop this override when upgrading astro.
+overrides:
+  '@astrojs/vite-plugin-astro': 0.1.4
