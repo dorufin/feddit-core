@@ -9958,7 +9958,7 @@
         "tags": [
           "posts"
         ],
-        "summary": "Create a text post or a link post in a community. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
+        "summary": "Create a text post or a link post in a community, at most 30 an hour per account. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
         "x-feddit-core-scope": "posts:write",
         "security": [
           {

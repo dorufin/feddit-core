@@ -63,26 +63,26 @@ Each operation needs exactly one scope, named on its page in the [API reference]
 
 What each scope allows, in the groups the form lists them in:
 
-| Group        | Scope                | Allows                                                                                                  |
-| ------------ | -------------------- | ------------------------------------------------------------------------------------------------------- |
-| Reading      | `read`               | Read posts, comments, communities and profiles as you see them, and look up addresses on other servers. |
-| Your account | `account:read`       | See your inbox, saved posts, follows and blocks.                                                        |
-| Your account | `account:write`      | Change your profile, follows, saved posts and blocks.                                                   |
-| Posting      | `posts:write`        | Write and edit posts.                                                                                   |
-| Posting      | `comments:write`     | Write and edit comments.                                                                                |
-| Posting      | `votes:write`        | Vote.                                                                                                   |
-| Posting      | `reports:write`      | Report posts, comments, people and communities.                                                         |
-| Posting      | `communities:write`  | Edit communities you own or moderate.                                                                   |
-| Moderation   | `mod:read`           | See reports and removed content in communities you moderate.                                            |
-| Moderation   | `mod:write`          | Remove, restore, lock and ban in communities you moderate.                                              |
-| Site admin   | `admin:read`         | See the admin pages.                                                                                    |
-| Site admin   | `admin:reports`      | Act on reports across the site.                                                                         |
-| Site admin   | `admin:bans`         | Ban and unban people from the site.                                                                     |
-| Site admin   | `admin:peers`        | Choose which instances this site connects with.                                                         |
-| Site admin   | `admin:registration` | Manage sign-ups and invites.                                                                            |
-| Site admin   | `admin:settings`     | Change the site settings.                                                                               |
-| Site admin   | `admin:pages`        | Edit the site pages.                                                                                    |
-| Site admin   | `admin:media`        | Manage uploaded images.                                                                                 |
+| Group        | Scope                | Allows                                                                                                      |
+| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Reading      | `read`               | Read posts, comments, communities and profiles as you see them, and look them up on other servers.          |
+| Your account | `account:read`       | See your inbox, saved posts, follows and blocks.                                                            |
+| Your account | `account:write`      | Change your profile, follows, saved posts and blocks.                                                       |
+| Posting      | `posts:write`        | Write and edit posts.                                                                                       |
+| Posting      | `comments:write`     | Write and edit comments.                                                                                    |
+| Posting      | `votes:write`        | Vote.                                                                                                       |
+| Posting      | `reports:write`      | Report posts, comments, people and communities.                                                             |
+| Posting      | `communities:write`  | Edit communities you own or moderate.                                                                       |
+| Moderation   | `mod:read`           | See reports and removed content in communities you moderate.                                                |
+| Moderation   | `mod:write`          | Remove, restore and lock content, pin posts, ban, and add or remove moderators in communities you moderate. |
+| Site admin   | `admin:read`         | See the admin pages.                                                                                        |
+| Site admin   | `admin:reports`      | Act on reports across the site.                                                                             |
+| Site admin   | `admin:bans`         | Ban and unban people from the site.                                                                         |
+| Site admin   | `admin:peers`        | Choose which instances this site connects with.                                                             |
+| Site admin   | `admin:registration` | Manage sign-ups and invites.                                                                                |
+| Site admin   | `admin:settings`     | Change the site settings.                                                                                   |
+| Site admin   | `admin:pages`        | Edit the site pages.                                                                                        |
+| Site admin   | `admin:media`        | Manage uploaded images.                                                                                     |
 
 The **Moderation** group shows to moderators and site admins, and **Site admin** to site admins.
 
@@ -116,8 +116,9 @@ When the scopes you chose include any admin scope, the form shows a **Two-factor
 
 - Only a code from your authenticator app is taken. Recovery codes are not.
 - A code works once. A code you used to sign in cannot also make a token, and a code that made a token cannot be used again. A code is used up only when the token is made, so a refusal for another reason does not spend it.
-- A missing or wrong code is refused with "Admin powers need the newest code from your authenticator app. Enter it and try again.", and the field is emptied for the next code.
-- Wrong codes count toward the same lockout as two-factor sign-in. After 10 wrong codes, your two-factor codes are refused for 15 minutes, here and when signing in, and the form says "Too many wrong codes. Wait a few minutes and try again."
+- A missing, wrong or already used code is refused with "Admin powers need the newest code from your authenticator app. Enter it and try again.", and the field is emptied for the next code.
+- A wrong or used code here never counts toward the two-factor sign-in lockout, and never clears it. What bounds tries is the allowance for creating tokens: every press of **Create token** spends one of the account's 10 an hour before the code is checked. See [Limits on creating](#limits-on-creating).
+- While your second factor is locked after too many wrong codes at sign-in, the form refuses admin tokens for as long as the lock lasts, with "Too many wrong codes. Wait a few minutes and try again."
 
 Tokens without an admin scope need no code.
 

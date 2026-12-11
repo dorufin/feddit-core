@@ -91,6 +91,8 @@ curl 'https://example.social/api/v1/site?lang=en'
 - `path` names the part of the request and the field in it, joined by dots: `params.id`, `query.limit`, `body.reason`. It is the part alone (`query`, `body`) when the operation takes nothing there.
 - `message` says what was expected, such as `must be at most 50` or `must be an integer`. A field the operation does not take reads `must be removed`. Messages are for people and may be reworded.
 
+Text containing the character U+0000 is refused, since the database cannot store it. In a post's title, body or link, a comment or a report's details, the answer is `form.invalid` with the field in `errors`, before the post allowance or any budget shared with the website is spent. In a profile or community field, it is `profile.invalid` or `community.invalid`.
+
 ## Reason codes
 
 The codes a client is most likely to meet. Operations pass on the same codes the website uses, so others can appear; the status is always in the answer.
@@ -156,8 +158,8 @@ Each of these answers `422`: the request has the right shape, but the operation 
 | `report.reason_required`     | The category `other` needs `details`.                                                                             |
 | `report.forward_unavailable` | The report cannot be sent to another server: its category stays here, or there is no one there to send it to.     |
 | `block.own_instance`         | This server's own host cannot be blocked.                                                                         |
-| `profile.invalid`            | A profile field is too long once trimmed.                                                                         |
-| `community.invalid`          | A community field is outside its limits.                                                                          |
+| `profile.invalid`            | A profile field is too long once trimmed, or contains U+0000.                                                     |
+| `community.invalid`          | A community field is outside its limits, or contains U+0000.                                                      |
 
 ### The state of the thing
 

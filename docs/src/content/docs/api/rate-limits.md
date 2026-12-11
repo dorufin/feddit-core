@@ -41,7 +41,7 @@ Every token is still checked on every request, so a revoked or expired token, or
 
 ## Write budget
 
-Every request with a valid token and a method other than `GET` (`POST`, `PUT`, `PATCH` or `DELETE`) also counts against its account's write budget: 120 requests per 5 minutes, all the account's tokens together. A write counts against both budgets, so it spends one of the 300 requests and one of the 120 writes.
+Every request with a valid token and a method other than `GET` or `HEAD` (`POST`, `PUT`, `PATCH` or `DELETE`) also counts against its account's write budget: 120 requests per 5 minutes, all the account's tokens together. A write counts against both budgets, so it spends one of the 300 requests and one of the 120 writes.
 
 - `POST /api/v1/resolve` is a write here, although it needs only the `read` scope.
 - A write is counted once the request budget lets it through, before the operation is looked up, so a write that ends `404`, `405`, `403` or `422` counts too. A request the request budget refuses does not count against the write budget.
@@ -60,9 +60,29 @@ The API also has limits across the whole site:
 
 Past any of these, the API answers `503` with `api.busy` and `Retry-After: 2`. These limits are the API's own and count no web pages.
 
+### Operations that fetch from other servers
+
+Creating a post, editing a post and `POST /api/v1/resolve` may fetch from other servers, for a link preview or a lookup. They are handled in a small pool of their own instead of the 4 places above, so a slow remote server holds up only them:
+
+- At most 2 of them are handled at once across the site, and 4 more wait up to 2 seconds for a turn.
+- One account has at most 1 of them handled or waiting at once. It still counts as one of the account's 2 requests in flight.
+
+Past either, the answer is `503` with `api.busy` and `Retry-After: 2`, while the account's other requests go on.
+
 ## Request bodies
 
 A request body must arrive in full within 5 seconds of when it starts to be read. A slower one is refused with `408` and the code `api.body_timeout`. A body may be at most 256 KiB. See [Conventions](/api/conventions/#request-bodies).
+
+## Creating posts
+
+Creating a post through the API, text or link, also spends an allowance of its own: 30 posts per hour per account, all its tokens together. The website's own post form has no such allowance, so posts made there do not count.
+
+- A post is counted once its fields pass the checks made on arrival, so a post refused afterwards counts too: one for a community it may not post in, for example, or a link post refused with `422` because neither it nor the linked page has a title. A post refused by the checks on arrival does not count.
+- A refused try counts as well, so retrying during the hour keeps it refused.
+- The hour starts with the first post counted and is fixed, like the request budgets' windows.
+- The count is kept in the memory of the web process, so it starts again when the site restarts.
+
+When it is spent, the answer is `429` with `rate.limited` and `Retry-After` set to the seconds left in the hour. The allowance is not reported in the `RateLimit` headers, which still report the request or write budget.
 
 ## Budgets shared with the website
 
@@ -75,7 +95,7 @@ Some writes also spend one of the website's own per-account budgets, the same on
 | Filing a report                                                  | Reports: 30 per 10 minutes       |
 | `POST /resolve`, only when the lookup goes out to another server | Lookups: 10 per 10 minutes       |
 
-Nothing else spends one: text posts, editing a post without changing its address, deleting and restoring posts, votes, follows, saves, blocks, pins, notifications, the profile, community edits, and the moderation and admin operations. They all still count against the write budget. See [Posting and your account](/api/posting-and-your-account/).
+Nothing else spends one: text posts (which spend only [their own allowance](#creating-posts)), editing a post without changing its address, deleting and restoring posts, votes, follows, saves, blocks, pins, notifications, the profile, community edits, and the moderation and admin operations. They all still count against the write budget. See [Posting and your account](/api/posting-and-your-account/).
 
 A spent budget is refused with `429`, `rate.limited` and `Retry-After` set to the budget's whole window, 600 seconds, since the website's budgets keep no time of their own for when a window ends. That answer's `RateLimit` header still reports the request or write budget. The website's own limits on these are in [Built-in limits](/self-hosting/limits/).
 
@@ -100,7 +120,7 @@ RateLimit: "address";r=58;t=241
 - `r` is the number of requests left in that budget's window. `t` is the number of seconds until the window ends, at least `1`.
 - `r=0` means the next request it counts in this window is refused.
 
-A `429` for a spent request or write budget also carries `Retry-After`, in seconds, equal to `t`. A `429` for a [budget shared with the website](#budgets-shared-with-the-website) carries that budget's own `Retry-After`. A `503` from `api.busy` carries `Retry-After: 2`.
+A `429` for a spent request or write budget also carries `Retry-After`, in seconds, equal to `t`. A `429` for a [budget shared with the website](#budgets-shared-with-the-website) carries that budget's own `Retry-After`, and one for the [post allowance](#creating-posts) the seconds left in its hour. A `503` from `api.busy` carries `Retry-After: 2`.
 
 A preflight, and every answer while the API is off, reports the address budget without counting the request.
 

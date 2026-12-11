@@ -74,11 +74,13 @@ Most operations that return lists answer a page with `items` and `nextCursor`, a
 - A body must arrive in full within 5 seconds of when the server starts reading it. A slower one answers `408` with `api.body_timeout`. While it arrives, the request holds one of its account's two places for [requests at once](/api/rate-limits/#requests-at-once).
 - A missing or empty body counts as an empty object, `{}`. An operation whose body fields are all optional needs nothing sent, and an operation that takes no body accepts none or `{}` and refuses anything else.
 - A field the operation does not take is refused with `422`, its path in `errors` and the message `must be removed`. Nothing unknown is silently ignored, so a misspelt field is caught.
+- The text of a post, comment, report, profile or community may not contain the character U+0000. A field with one is refused with `422`. See [Validation errors](/api/errors/#validation-errors).
 - An answer sent before the whole body has been read closes the connection. See [Errors](/api/errors/#answers-before-the-body-has-arrived).
 
 ## Edits and toggles
 
 - A `PATCH` changes only the fields it sends: a field left out stays as it is. Where an operation takes `null` for a field, `null` clears it.
+- A community edit whose fields all match what is stored succeeds and does nothing: no modlog entry, and nothing sent to other servers.
 - Following a community, saving a post, following a thread, blocking and pinning are a `PUT` to the thing's path, and undoing them is a `DELETE` to the same path. Doing either twice changes nothing, so a request can be sent again safely.
 - Operations under `/api/v1/account` always act on the token's own account: their paths name only the thing acted on.
 

@@ -22,6 +22,8 @@ The rest of the website's rules apply too:
 
 Every write also spends the account's [write budget](/api/rate-limits/#write-budget), and some spend one of the website's own budgets as well. See [Rate limits](/api/rate-limits/#budgets-shared-with-the-website).
 
+Text containing the character U+0000 in a post, comment, report, profile or community field is refused with `422`. For posts, comments and reports this happens before the post allowance or any budget shared with the website is spent. See [Validation errors](/api/errors/#validation-errors).
+
 ## Posts
 
 With `posts:write`, a token writes posts in a community, by its id.
@@ -30,6 +32,10 @@ With `posts:write`, a token writes posts in a community, by its id.
 - **Link posts** have a `url`, starting with `http://` or `https://`, and an optional `title`. They take no `body`.
 
 Image posts cannot be made through the API, since it has no way to upload a file. Mark a post sensitive with `"sensitive": true`; in a community flagged sensitive, every post is marked.
+
+An account can create at most 30 posts per hour through the API, text and link posts together. Past that, the answer is `429` with `rate.limited`. Posts made on the website do not count. See [Creating posts](/api/rate-limits/#creating-posts).
+
+Creating or editing a post, and looking up an address, may fetch from other servers, so they run in a small pool of their own: at most 2 across the site at once, and 1 per account. Past it, the answer is `503` with `api.busy` and `Retry-After: 2`. See [Operations that fetch from other servers](/api/rate-limits/#operations-that-fetch-from-other-servers).
 
 ### Link previews
 
@@ -114,6 +120,8 @@ A token edits the profile's display name, up to 100 characters, and its bio, in 
 With `communities:write`, an owner or moderator of a community hosted on this server edits it with the fields of the website's community form: its display name, sidebar, flags, posting restriction, search consent, languages and rules. A field left out stays as it is. Its icon and banner are uploads, so they cannot be changed through the API.
 
 Anyone who does not own or moderate the community is refused with `mod.moderator_required`. A site admin edits a community they do not moderate on the website.
+
+An edit that sends no field is refused with `422`. An edit whose fields all match what is stored succeeds and does nothing: no modlog entry is written, and nothing is sent to other servers.
 
 ## Looking up an address on another server
 
