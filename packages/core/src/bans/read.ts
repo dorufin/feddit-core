@@ -1,6 +1,9 @@
+import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
 import { and, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { adminReader } from '../authz/admin-read.ts';
+import { siteBanned } from '../authz/principal.ts';
 import { freshModerator } from '../authz/roles.ts';
 import { localInstance } from '../db/local-instance.ts';
 import { db as readDb, type Queryable } from '../db/read.ts';
@@ -8,6 +11,7 @@ import { actors } from '../db/tables/actors.ts';
 import { comments, posts } from '../db/tables/content.ts';
 import { instances } from '../db/tables/instances.ts';
 import { communityModerators } from '../db/tables/moderation.ts';
+import type { Result } from '../identity/result.ts';
 import { siteBans } from './tables.ts';
 
 // Read models of the moderation UI (lane MODF): the site ban list, the counts a ban's
@@ -94,8 +98,10 @@ export type SiteBanRow = {
   expiresAt: string | null;
 };
 
-/** The site bans in force, newest first. */
-export async function listSiteBans(q: Queryable = readDb()): Promise<SiteBanRow[]> {
+/** The site bans in force, newest first; for an admin only (adminReader). */
+export async function listSiteBans(viewer: ActingPrincipal | null, q: Queryable = readDb()): Promise<Result<{ bans: SiteBanRow[] }>> {
+  const allowed = await adminReader(viewer, q);
+  if (!allowed.ok) return allowed;
   const rows = await q
     .select({ ...columns, ban: siteBans })
     .from(siteBans)
@@ -109,7 +115,7 @@ export async function listSiteBans(q: Queryable = readDb()): Promise<SiteBanRow[
       ? []
       : await q.select(columns).from(actors).innerJoin(instances, eq(instances.id, actors.instanceId)).where(inArray(actors.id, bannerIds));
   const byId = new Map(banners.map((row) => [row.id, refOf(row)]));
-  return rows.map((row) => ({
+  const bans = rows.map((row) => ({
     person: refOf(row),
     home: row.domain,
     reason: row.ban.reason,
@@ -119,6 +125,27 @@ export async function listSiteBans(q: Queryable = readDb()): Promise<SiteBanRow[
     createdAt: row.ban.createdAt.toISOString(),
     expiresAt: row.ban.expiresAt?.toISOString() ?? null,
   }));
+  return { ok: true, bans };
+}
+
+export type SiteBanCandidate = { person: ActorRef; counts: { posts: number; comments: number }; banned: boolean };
+
+/**
+ * The person or bot (a site ban takes a Service too) the bans page asks about by handle, with
+ * the content a ban that removes it would remove and whether a ban is in force; null when we
+ * hold nobody by that handle. For an admin only (adminReader).
+ */
+export async function siteBanCandidate(
+  viewer: ActingPrincipal | null,
+  handle: string,
+  q: Queryable = readDb(),
+): Promise<Result<{ candidate: SiteBanCandidate | null }>> {
+  const allowed = await adminReader(viewer, q);
+  if (!allowed.ok) return allowed;
+  const person = await findActorByHandle(handle, ['Person', 'Service'], q);
+  if (!person) return { ok: true, candidate: null };
+  const [counts, banned] = await Promise.all([contentCounts(person.id, undefined, q), siteBanned(q, person.id)]);
+  return { ok: true, candidate: { person, counts, banned } };
 }
 
 /**

@@ -88,7 +88,9 @@ test('a revoked invite stops working, and the table shows who used each invite',
   });
   expect(await authorize('invite.revoke', admin(avery.actorId), { inviteId: id })).toEqual({ ok: false, reason: 'invite.revoked' });
 
-  const [row] = await listInvites();
+  const listed = await listInvites(admin(avery.actorId));
+  if (!listed.ok) throw new Error(`refused: ${listed.reason}`);
+  const [row] = listed.invites;
   expect(row).toMatchObject({
     label: 'Founding group',
     referrer: { name: 'avery', handle: 'avery@a.feddit-core.test' },

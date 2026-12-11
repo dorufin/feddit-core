@@ -1,7 +1,7 @@
 import { putFlash, takeFlash } from '@feddit-core/core/identity/flash';
 import { findLocalPerson, localHandles } from '@feddit-core/core/identity/handles';
 import { createInviteAs, listInvites, lookupInvite, revokeInviteAs } from '@feddit-core/core/registration/invites';
-import { registrationOverview } from '@feddit-core/core/registration/settings';
+import { adminRegistrationOverview } from '@feddit-core/core/registration/settings';
 import { InviteCreateBody, type InviteRow, type InviteStatus } from '@feddit-core/schema/invite';
 import { Badge, type BadgeTone } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
@@ -54,10 +54,24 @@ const loadRegistration = createServerFn({ method: 'GET' }).handler(async () => {
     setResponseStatus(403);
     return { access } as const;
   }
-  const [registration, invites, code] = await Promise.all([registrationOverview(), listInvites(), takeFlash(session.sessionId, CREATED)]);
+  const principal = principalOf(session.view);
+  const [registration, listed] = await Promise.all([adminRegistrationOverview(principal), listInvites(principal)]);
+  // Core checks admin standing again; a refusal here (two-factor turned off since) is the same denial.
+  if (!registration.ok || !listed.ok) {
+    setResponseStatus(403);
+    return { access: 'not-admin' } as const;
+  }
+  const code = await takeFlash(session.sessionId, CREATED);
   // The code of the invite just made, on the first view after making it and never again.
   const created = code ? { code, ...(await lookupInvite(code)) } : null;
-  return { access, origin, me: handle(session.view.name).handle, registration, invites, created } as const;
+  return {
+    access,
+    origin,
+    me: handle(session.view.name).handle,
+    registration: { enabled: registration.enabled, cap: registration.cap, accounts: registration.accounts },
+    invites: listed.invites,
+    created,
+  } as const;
 });
 
 const days = { '7': 7, '30': 30, '90': 90, never: null } as const;

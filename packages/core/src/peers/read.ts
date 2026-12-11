@@ -1,9 +1,13 @@
+import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { count, eq, sql } from 'drizzle-orm';
+import { adminReader } from '../authz/admin-read.ts';
 import { db as readDb, type Queryable } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
 import { instances } from '../db/tables/instances.ts';
+import type { Result } from '../identity/result.ts';
 import { instanceHealth } from '../remote/tables.ts';
+import { readSetting } from '../settings/read.ts';
 import { peerControls } from './tables.ts';
 
 // The Peers tab's list (lane MODF): every instance we know of except this one.
@@ -24,7 +28,13 @@ export type PeerRow = {
   purgedAt: string | null;
 };
 
-export async function listPeers(q: Queryable = readDb()): Promise<PeerRow[]> {
+/** Every peer, and the domains whose modlog reasons the public modlog shows (the tab marks them); for an admin only (adminReader). */
+export async function listPeers(
+  viewer: ActingPrincipal | null,
+  q: Queryable = readDb(),
+): Promise<Result<{ peers: PeerRow[]; trusted: string[] }>> {
+  const allowed = await adminReader(viewer, q);
+  if (!allowed.ok) return allowed;
   const people = q
     .select({ instanceId: actors.instanceId, n: count().as('n') })
     .from(actors)
@@ -44,7 +54,7 @@ export async function listPeers(q: Queryable = readDb()): Promise<PeerRow[]> {
     .leftJoin(instanceHealth, eq(instanceHealth.instanceId, instances.id))
     .where(eq(instances.local, false))
     .orderBy(sql`${instances.lastSeenAt} desc nulls last`, instances.domain);
-  return rows.map(({ instance, control, people, health }) => ({
+  const peers = rows.map(({ instance, control, people, health }) => ({
     instanceId: instance.id,
     domain: instance.domain,
     software: instance.software,
@@ -57,4 +67,5 @@ export async function listPeers(q: Queryable = readDb()): Promise<PeerRow[]> {
     reason: control?.reason ?? null,
     purgedAt: control?.purgedAt?.toISOString() ?? null,
   }));
+  return { ok: true, peers, trusted: await readSetting('modlog.trusted_instances', q) };
 }

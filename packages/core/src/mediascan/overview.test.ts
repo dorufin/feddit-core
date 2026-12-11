@@ -30,9 +30,16 @@ beforeEach(async () => {
   uploaderId = (await seedActor(instance, 'Person', 'uploader')).id;
 });
 
+/** The Media tab's data as the admin reads it; a refusal fails the test. */
+async function overviewOf(now: Date) {
+  const overview = await mediaOverview(admin(adminId), now);
+  if (!overview.ok) throw new Error(`refused: ${overview.reason}`);
+  return overview;
+}
+
 /** The evidence table's byte status of each incident of the image, oldest first. */
 const bytesOf = async (mediaId: string, now = new Date()) =>
-  (await mediaOverview(now)).evidence
+  (await overviewOf(now)).evidence
     .filter((row) => row.mediaId === mediaId)
     .reverse()
     .map((row) => [row.status, row.bytes]);

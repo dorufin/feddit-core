@@ -1,3 +1,4 @@
+import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import { sql } from 'drizzle-orm';
 import { beforeEach, expect, test } from 'vitest';
 import { writer } from '../db/write.ts';
@@ -8,6 +9,13 @@ import { contentCounts, findActorByHandle, listSiteBans, moderatedCommunities } 
 import { siteBanAs, siteUnbanAs } from './service.ts';
 
 beforeEach(truncateAll);
+
+/** The site bans as an admin reads them; a refusal fails the test. */
+async function bansOf(viewer: ActingPrincipal) {
+  const listed = await listSiteBans(viewer);
+  if (!listed.ok) throw new Error(`refused: ${listed.reason}`);
+  return listed.bans;
+}
 
 async function world() {
   const local = await seedInstance('feddit.test');
@@ -78,14 +86,14 @@ test('the list holds the bans in force, newest first, and the service answers a 
   expect(await siteBanAs(asAdmin, w.spammer.id, {})).toEqual({ ok: false, reason: 'target.site_banned' });
   expect(await siteBanAs(localUser(w.mira.id), w.remote.id, {})).toEqual({ ok: false, reason: 'auth.admin_required' });
   await siteBanAs(asAdmin, w.remote.id, { expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
-  const rows = await listSiteBans();
+  const rows = await bansOf(asAdmin);
   expect(rows.map((row) => [row.person.handle, row.home, row.reason, row.source, row.bannedBy?.handle])).toEqual([
     ['wasp@lemmy.test', 'lemmy.test', null, 'local', 'Avery'],
     ['spammer', 'feddit.test', 'Spam', 'local', 'Avery'],
   ]);
   expect(rows[0]?.expiresAt).not.toBeNull();
   await writer().execute(sql`update site_bans set expires_at = now() - interval '1 second' where actor_id = ${w.remote.id}`);
-  expect((await listSiteBans()).map((row) => row.person.handle)).toEqual(['spammer']);
+  expect((await bansOf(asAdmin)).map((row) => row.person.handle)).toEqual(['spammer']);
   expect(await siteUnbanAs(asAdmin, w.spammer.id, {})).toMatchObject({ ok: true });
-  expect(await listSiteBans()).toEqual([]);
+  expect(await bansOf(asAdmin)).toEqual([]);
 });

@@ -22,8 +22,10 @@ test('every known peer is listed with its people and controls; a new peer has it
   });
   expect(await updatePeerAs(admin(avery.id), 'feddit.test', { blocked: true })).toEqual({ ok: false, reason: 'peer.local_instance' });
   expect(await updatePeerAs(admin(avery.id), 'nope', { blocked: true })).toEqual({ ok: false, reason: 'peer.invalid_domain' });
-  const rows = await listPeers();
-  expect(rows.map((row) => [row.domain, row.people, row.media, row.inboxPaused, row.blocked, row.reason, row.dormant])).toEqual([
+  const listed = await listPeers(admin(avery.id));
+  if (!listed.ok) throw new Error(`refused: ${listed.reason}`);
+  expect(listed.trusted).toEqual([]);
+  expect(listed.peers.map((row) => [row.domain, row.people, row.media, row.inboxPaused, row.blocked, row.reason, row.dormant])).toEqual([
     ['lemmy.test', 2, 'quarantined', true, false, 'Spam wave', false],
     ['piefed.test', 0, 'approved', false, false, null, false],
   ]);

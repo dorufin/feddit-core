@@ -1,5 +1,7 @@
+import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { and, count, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
+import { adminReader } from '../authz/admin-read.ts';
 import { db } from '../db/read.ts';
 import { localInstance } from '../db/local-instance.ts';
 import { actors } from '../db/tables/actors.ts';
@@ -7,6 +9,7 @@ import { posts } from '../db/tables/content.ts';
 import { instances } from '../db/tables/instances.ts';
 import { media } from '../db/tables/media.ts';
 import { mediaEvidence, type HoldAuthority } from '../evidence/tables.ts';
+import type { Result } from '../identity/result.ts';
 import { readSetting } from '../settings/read.ts';
 import { scanConfig } from './config.ts';
 import { heldSql, holdKeepsBytes } from './purge.ts';
@@ -16,7 +19,8 @@ import { mediaUrl } from './usage.ts';
 // Owned by lane SAFE. What the admin Media tab shows: facts and counts, never an image, and no
 // link to one. Dates are ISO strings so the page's server function can hand them to the browser.
 
-export type Person = { handle: string } | null;
+/** `handle` is `@name@host`; the id and `local` let the API name the person as it names any other. */
+export type Person = { id: Uuid; handle: string; local: boolean } | null;
 
 export type QuarantineRow = {
   mediaId: Uuid;
@@ -82,15 +86,15 @@ export type MediaOverview = {
 const iso = (date: Date | null) => date?.toISOString() ?? null;
 
 /** `@name@host` for an actor id, as one lookup for a set of ids. */
-async function people(ids: (Uuid | null)[]): Promise<Map<Uuid, { handle: string }>> {
+async function people(ids: (Uuid | null)[]): Promise<Map<Uuid, NonNullable<Person>>> {
   const wanted = [...new Set(ids.filter((id): id is Uuid => id !== null))];
   if (wanted.length === 0) return new Map();
   const rows = await db()
-    .select({ id: actors.id, name: actors.name, domain: instances.domain })
+    .select({ id: actors.id, name: actors.name, domain: instances.domain, local: actors.local })
     .from(actors)
     .innerJoin(instances, eq(instances.id, actors.instanceId))
     .where(inArray(actors.id, wanted));
-  return new Map(rows.map((row) => [row.id, { handle: `@${row.name}@${row.domain}` }]));
+  return new Map(rows.map((row) => [row.id, { id: row.id, handle: `@${row.name}@${row.domain}`, local: row.local }]));
 }
 
 /** The live posts that show each of `ids`, from one scan of posts for local media URLs. */
@@ -116,7 +120,10 @@ async function livePosts(ids: Uuid[]): Promise<Map<Uuid, { id: Uuid; title: stri
   return found;
 }
 
-export async function mediaOverview(now = new Date()): Promise<MediaOverview> {
+/** Everything the Media tab shows; for an admin only (adminReader). */
+export async function mediaOverview(viewer: ActingPrincipal | null, now = new Date()): Promise<Result<MediaOverview>> {
+  const allowed = await adminReader(viewer);
+  if (!allowed.ok) return allowed;
   const config = scanConfig();
   const dayAgo = new Date(now.getTime() - 86_400_000);
   const [quarantined] = await db().select({ n: count() }).from(media).where(eq(media.scanState, 'quarantined'));
@@ -166,6 +173,7 @@ export async function mediaOverview(now = new Date()): Promise<MediaOverview> {
   const person = (id: Uuid | null): Person => (id ? (who.get(id) ?? null) : null);
 
   return {
+    ok: true,
     scanner: {
       kind: config.arachnid ? 'provider' : config.localOnly ? 'local-only' : 'none',
       providers: config.arachnid ? ['arachnid'] : [],

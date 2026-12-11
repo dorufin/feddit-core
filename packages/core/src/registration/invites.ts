@@ -2,6 +2,7 @@ import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { InviteLookup, InviteRow } from '@feddit-core/schema/invite';
 import { aliasedTable, desc, eq, inArray, sql } from 'drizzle-orm';
+import { adminReader } from '../authz/admin-read.ts';
 import { authorize } from '../authz/authorize.ts';
 import { db } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
@@ -74,8 +75,10 @@ export async function lookupInvite(code: string): Promise<InviteLookup> {
   };
 }
 
-/** Every invite, newest first, with who used it (the admin invites table). */
-export async function listInvites(): Promise<InviteRow[]> {
+/** Every invite, newest first, with who used it (the admin invites table); for an admin only (adminReader). */
+export async function listInvites(viewer: ActingPrincipal | null): Promise<Result<{ invites: InviteRow[] }>> {
+  const allowed = await adminReader(viewer);
+  if (!allowed.ok) return allowed;
   const { handle } = await localHandles();
   const referrer = aliasedTable(actors, 'referrer');
   const rows = await db()
@@ -109,7 +112,7 @@ export async function listInvites(): Promise<InviteRow[]> {
           .leftJoin(authUser, eq(authUser.id, actors.userId))
           .where(inArray(inviteUses.inviteId, ids))
           .orderBy(inviteUses.usedAt);
-  return rows.map((row) => ({
+  const list = rows.map((row) => ({
     id: row.id,
     label: row.label,
     referrer: row.referrer === null ? null : handle(row.referrer),
@@ -127,6 +130,7 @@ export async function listInvites(): Promise<InviteRow[]> {
         deleted: use.deletedAt !== null,
       })),
   }));
+  return { ok: true, invites: list };
 }
 
 /** invite.create for web: authorize as `principal`, then create; the code comes back once. */

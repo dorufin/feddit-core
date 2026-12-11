@@ -1,0 +1,32 @@
+import { type } from 'arktype';
+import { Uuid } from '../ids.ts';
+import { Timestamp } from './wire.ts';
+
+// /api/v1/admin/peers: every server this one knows of, and what it does about each.
+
+export const Peer = type({
+  id: Uuid,
+  domain: 'string',
+  software: 'string | null',
+  /** People we hold from the peer. */
+  people: 'number.integer >= 0',
+  lastHeardAt: Timestamp.or('null'),
+  /** Deliveries failed for the dormancy window and it sent nothing. */
+  dormant: 'boolean',
+  media: "'approved' | 'quarantined' | 'denied'",
+  inboxPaused: 'boolean',
+  blocked: 'boolean',
+  reason: 'string | null',
+  purgedAt: Timestamp.or('null'),
+  /** The public modlog shows this peer's moderation reasons (the setting modlog.trusted_instances). */
+  trusted: 'boolean',
+});
+
+export const PeerList = type({ items: Peer.array() });
+
+export const peerActions = ['approve', 'quarantine', 'purge', 'pause', 'resume', 'block', 'unblock'] as const;
+
+/** A peer by host (one never seen is added, so it can be blocked in advance) and the action, one per button of the Peers tab. */
+export const PeerActionParams = type({ '+': 'reject', domain: '0 < string <= 253', action: type.enumerated(...peerActions) });
+
+export const PeerActionBody = type({ '+': 'reject', 'reason?': 'string <= 10000' });
