@@ -2,7 +2,7 @@ import { banAs, removeAs, restoreAs, siteBanAs, siteUnbanAs, unbanAs } from '@fe
 import { createFileRoute } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { forbidden, formSession, privateResponses, principalOf, readForm, safeRedirect, sameOrigin } from '../../server/auth.ts';
-import { answer, Body, banEnd, needsReason, readReason, type Outcome } from './-act.ts';
+import { answer, Body, banEnd, readReason, type Outcome } from './-act.ts';
 
 // POST /modlog/act: every moderator form (the panels under a post, a comment or a profile, and the
 // Bans tab) posts here with an `intent` and its target. The author is always told by the
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/modlog/act')({
         const expiresAt = banEnd(parsed);
         if (reason === undefined || ((parsed.intent === 'ban' || parsed.intent === 'site_ban') && expiresAt === undefined))
           return respond({ ok: false, reason: 'form.invalid' });
-        if (needsReason(parsed.intent) && reason === null) return respond({ ok: false, reason: 'reason.required' });
+        // Which actions need a reason is core's rule (bans/service.ts): a blank one comes back as reason.required.
         const input = { reason, public: parsed.public !== undefined };
         const principal = principalOf(session.view);
         const { id, kind, community, person } = parsed;

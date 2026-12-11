@@ -53,15 +53,18 @@ export const createdAtText = sql<string>`${modlog.createdAt}::text`;
 
 type Options = {
   viewer: ModlogViewer | null;
+  /** Only rows of these communities (a moderator's own view, moderator.ts); absent for every community. */
+  within?: readonly Uuid[];
   /** Leave out these parts of the filter: a facet's count ignores its own choice. */
   skip?: readonly ('community' | 'actions' | 'remote' | 'cursor')[];
 };
 
-export async function modlogConditions(filter: ModlogFilter, q: Queryable, { viewer, skip = [] }: Options): Promise<SQL[]> {
+export async function modlogConditions(filter: ModlogFilter, q: Queryable, { viewer, within, skip = [] }: Options): Promise<SQL[]> {
   const { id, communityId, actorId, action, actions, remote, cursor, since, until } = filter;
   const conditions: SQL[] = [];
   const visible = visibleTo(viewer);
   if (visible) conditions.push(visible);
+  if (within) conditions.push(within.length > 0 ? inArray(modlog.communityId, [...within]) : sql`false`);
   if (id) conditions.push(eq(modlog.id, id));
   if (communityId && !skip.includes('community')) conditions.push(eq(modlog.communityId, communityId));
   if (actorId) conditions.push(eq(modlog.actorId, actorId));
