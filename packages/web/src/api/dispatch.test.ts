@@ -596,7 +596,7 @@ test("a body refused, or whose stream fails part-way, gives back its account's s
   logged.mockRestore();
 });
 
-test('an answer sent before an opened body is read to its end cancels the body and closes the connection; one sent before the body is opened leaves both alone', async () => {
+test('an answer sent before an opened body is read to its end cancels the body and closes the connection; one sent before the body is opened leaves the body alone and closes only for a large or unmeasured body', async () => {
   writers();
   const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
   const encode = (text: string) => new TextEncoder().encode(text);
@@ -642,6 +642,18 @@ test('an answer sent before an opened body is read to its end cancels the body a
   expect(await code(refused)).toEqual([403, 'api.scope_missing']);
   expect(refused.headers.get('connection')).toBeNull();
   expect(cancel).not.toHaveBeenCalled();
+  // Declared over the limit, or sent without a length: the connection closes, so the server never reads the rest.
+  for (const [headers, connection] of [
+    [{ 'content-length': String(BODY_LIMIT + 1) }, 'close'],
+    [{ 'transfer-encoding': 'chunked' }, 'close'],
+    [{ 'content-length': '12' }, null],
+  ] as const) {
+    const early = sent([encode('{"name":"x"}')], { headers });
+    const response = await early.answer;
+    expect(await code(response)).toEqual([403, 'api.scope_missing']);
+    expect(response.headers.get('connection')).toBe(connection);
+    expect(early.cancel).not.toHaveBeenCalled();
+  }
   logged.mockRestore();
 });
 

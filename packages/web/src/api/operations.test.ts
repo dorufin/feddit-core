@@ -56,9 +56,10 @@ test('the OpenAPI document lists every operation with its scope and the bearer s
 });
 
 test('operation ids are unique; tags, success statuses and the shared error responses', () => {
+  // Samples on paths no real operation uses, so they add to the document rather than replace an entry.
   const made = defineOperation({
     method: 'POST',
-    path: '/posts/{id}/comments',
+    path: '/posts/{id}/samples',
     scope: 'comments:write',
     status: 201,
     summary: 'x',
@@ -68,11 +69,11 @@ test('operation ids are unique; tags, success statuses and the shared error resp
   });
   const gone = defineOperation({
     method: 'DELETE',
-    path: '/posts/{id}',
+    path: '/posts/{id}/samples/{sampleId}',
     scope: 'posts:write',
     status: 204,
     summary: 'x',
-    params: type({ '+': 'reject', id: 'string' }),
+    params: type({ '+': 'reject', id: 'string', sampleId: 'string' }),
     handle: async () => {},
   });
   const operations = [...apiOperations, made, gone];
@@ -84,11 +85,11 @@ test('operation ids are unique; tags, success statuses and the shared error resp
   expect(new Set(ids).size).toBe(ids.length);
 
   expect(document.paths['/openapi.json']?.get).toMatchObject({ tags: ['openapi'] });
-  const create = document.paths['/posts/{id}/comments']?.post as { tags: string[]; responses: Record<string, unknown> };
+  const create = document.paths['/posts/{id}/samples']?.post as { tags: string[]; responses: Record<string, unknown> };
   expect(create.tags).toEqual(['posts']);
   expect(Object.keys(create.responses).sort()).toEqual(['201', '401', '403', '404', '408', '422', '429', '503', 'default']);
   expect(create.responses['404']).toEqual({ $ref: '#/components/responses/404' });
-  expect((document.paths['/posts/{id}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
+  expect((document.paths['/posts/{id}/samples/{sampleId}']?.delete as { responses: Record<string, unknown> }).responses['204']).toEqual({
     description: 'No Content',
   });
   const site = Object.keys((document.paths['/site']?.get as { responses: object }).responses);

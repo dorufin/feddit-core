@@ -76,7 +76,7 @@ test('creation refuses a bad name, bad scopes, a bad expiry and a 21st live toke
   expect(await make(mira, ['read'], { name: '  ' })).toEqual({ ok: false, reason: 'token.name_invalid' });
   expect(await make(mira, ['read'], { name: 'x'.repeat(81) })).toEqual({ ok: false, reason: 'token.name_invalid' });
   // posts:write: a real scope, not offered until an operation requires it.
-  for (const scopes of [[], ['made:up'], ['read', 'read'], ['read', 'posts:write']])
+  for (const scopes of [[], ['made:up'], ['read', 'read'], ['read', 'media:write']])
     expect(await make(mira, scopes)).toEqual({ ok: false, reason: 'token.scopes_invalid' });
   expect(await make(mira, ['read'], { days: 0 })).toEqual({ ok: false, reason: 'token.expiry_invalid' });
   expect(await make(mira, ['read'], { days: 366 })).toEqual({ ok: false, reason: 'token.expiry_invalid' });

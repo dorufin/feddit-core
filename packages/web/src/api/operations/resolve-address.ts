@@ -8,7 +8,7 @@ import { resolveLookup } from '@feddit-core/federation/resolve/web';
 import { Resolved, ResolveBody } from '@feddit-core/schema/api/resolve';
 import { spendActionBudget } from '../budget.ts';
 import { defineOperation } from '../operation.ts';
-import { refuse, unwrap, type ProblemStatus } from '../problem.ts';
+import { refuse, unwrap } from '../problem.ts';
 import { refMaker } from './_account.ts';
 
 // POST /resolve: the website's resolve form (routes/resolve/-resolve.ts resolveForm) as an
@@ -20,21 +20,11 @@ import { refMaker } from './_account.ts';
 const badLookup = () =>
   refuse('form.invalid', { errors: [{ path: 'body.q', message: 'must be !community@host, @person@host, name@host or an https link' }] });
 
-/** The resolver's codes whose status the shared table does not know (problem.ts gives the rest). */
-const statuses: Partial<Record<ResolveError, ProblemStatus>> = {
-  'instance.blocked': 403,
-  'content.nsfw_rejected': 403,
-  'target.gone': 404,
-  'resolve.paused': 503,
-  'peer.unreachable': 503,
-};
-
 /** Ends with the resolver's code as the API's: a lookup it will not fetch is a bad `q`, an unnamed failure resolve.failed. */
 function refuseResolve(error: ResolveError): never {
   if (error === 'input.invalid') return badLookup();
   if (error === 'generic') return refuse('resolve.failed');
-  const status = statuses[error];
-  return refuse(error, status ? { status } : {});
+  return refuse(error);
 }
 
 const hostOf = (lookup: Lookup): string => (lookup.kind === 'handle' ? lookup.host : new URL(lookup.url).host);

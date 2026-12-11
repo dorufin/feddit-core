@@ -37,7 +37,8 @@ import { problem, type ApiCode } from './problem.ts';
 // 5. One of the caller's places (limits.ts cap.perCaller), held until the handler ends, or 503.
 // 6. The body (JSON, 256 KiB at most), within a site-wide bound on reads at once (503 past it),
 //    which must arrive in full within BODY_DEADLINE_MS. An answer sent once the body is opened but
-//    before it is read to its end closes the connection (`leaveUnread`).
+//    before it is read to its end closes the connection (`leaveUnread`); so does one sent before it
+//    is opened, when the body is declared over the limit or comes without a length (`closeIfUnbounded`).
 // 7. Only then a handler slot, held while perform (operation.ts) runs the input checks and the
 //    operation as its scope's caller.
 // So a request that is refused, or whose body is still arriving, never holds a handler slot.
@@ -146,7 +147,7 @@ type Body = { ok: true; value: unknown } | { ok: false; code: ApiCode; unread?: 
 /**
  * An answer sent while an opened request body is still partly unread: the stream is let go and the connection
  * closed after the answer, so no connection is reused with part of a request body still on it. A body never
- * opened (any refusal before the read) Node discards itself.
+ * opened (any refusal before the read) Node discards itself, unless `closeIfUnbounded` closes the connection first.
  */
 function leaveUnread(request: Request, response: Response): Response {
   // A stream already locked by the read was cancelled through its reader; this then rejects, and that is fine.
@@ -154,6 +155,20 @@ function leaveUnread(request: Request, response: Response): Response {
   response.headers.set('connection', 'close');
   return response;
 }
+
+/**
+ * An answer sent before the body was opened: Node would read the rest of the body only to discard it, so for one
+ * declared over the limit, or sent without a length, the connection is closed after the answer instead. It reads
+ * headers only, since touching `request.body` opens the stream.
+ */
+function closeIfUnbounded(request: Request, response: Response): Response {
+  const length = request.headers.get('content-length');
+  if (length === null ? request.headers.has('transfer-encoding') : Number(length) > BODY_LIMIT) response.headers.set('connection', 'close');
+  return response;
+}
+
+/** Requests whose body `serve` opened; an answer to any other goes out through `closeIfUnbounded`. */
+const opening = new WeakSet<Request>();
 
 const hasBody = (request: Request) => withBody.has(request.method) && request.body !== null;
 
@@ -254,7 +269,9 @@ async function serve(request: Request, address: string, operations: readonly Api
   const share = callerShare(caller ? `account:${caller.userId}` : `address:${address}`);
   if (!share) return finish(busy(), budget);
   try {
-    const reading = hasBody(request) ? bodyRead() : () => {};
+    const opens = hasBody(request);
+    if (opens) opening.add(request);
+    const reading = opens ? bodyRead() : () => {};
     if (!reading) return leaveUnread(request, finish(busy(), budget));
     let body: Body;
     try {
@@ -299,10 +316,11 @@ export async function handleApi(request: Request, operations: readonly ApiOperat
         'access-control-max-age': '86400',
       },
     });
-    return finish(preflight, peek('address', address));
+    return closeIfUnbounded(request, finish(preflight, peek('address', address)));
   }
   try {
-    return await serve(request, address, operations);
+    const response = await serve(request, address, operations);
+    return opening.has(request) ? response : closeIfUnbounded(request, response);
   } catch (error) {
     console.error(`api: ${request.method} request failed: ${errorLine(error)}`);
     const failed = finish(problem('api.internal'), peek('address', address));

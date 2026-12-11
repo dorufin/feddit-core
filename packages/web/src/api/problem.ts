@@ -67,11 +67,22 @@ const statusTable: [ProblemStatus, readonly ApiCode[]][] = [
       'ban.origin_mismatch',
       'ban.not_remote',
       'peer.blocked',
+      'instance.blocked',
+      'content.nsfw_rejected',
     ],
   ],
   [
     404,
-    ['target.not_found', 'target.deleted', 'community.deleted', 'community.removed', 'invite.unknown', 'api.disabled', 'api.not_found'],
+    [
+      'target.not_found',
+      'target.deleted',
+      'community.deleted',
+      'community.removed',
+      'invite.unknown',
+      'api.disabled',
+      'api.not_found',
+      'target.gone',
+    ],
   ],
   [405, ['api.method_not_allowed']],
   [
@@ -118,7 +129,7 @@ const statusTable: [ProblemStatus, readonly ApiCode[]][] = [
   [415, ['api.unsupported_media_type']],
   [429, ['rate.limited', 'community.rate_limited', 'community.attempts_limited']],
   [500, ['api.internal']],
-  [503, ['api.busy', 'media.scan_unavailable']],
+  [503, ['api.busy', 'media.scan_unavailable', 'resolve.paused', 'peer.unreachable']],
 ];
 const statuses = new Map(statusTable.flatMap(([status, codes]) => codes.map((code) => [code, status] as const)));
 
