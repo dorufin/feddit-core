@@ -252,8 +252,22 @@ function describe(row: PostRow, c: Context, nsfw: NsfwChoice): PostPage {
  * pages full).
  */
 export async function postViews(rows: readonly PostRow[], viewer: Viewer, q: Queryable = db()): Promise<PostView[]> {
+  return (await postPages(rows, viewer, q, showNsfw)).map(({ view }) => view);
+}
+
+/**
+ * Posts with their bodies, in the order given, each decided as readPost decides one under `nsfw`
+ * (a feed's Atom entries, which carry the body). As in postViews, a post in a deleted or removed
+ * community is left out, so match by `view.id`.
+ */
+export async function postPages(
+  rows: readonly PostRow[],
+  viewer: Viewer,
+  q: Queryable = db(),
+  nsfw: NsfwChoice = hideNsfw,
+): Promise<PostPage[]> {
   const context = await load(q, rows, viewer);
-  return rows.filter((row) => !context.closed.has(row.communityId)).map((row) => describe(row, context, showNsfw).view);
+  return rows.filter((row) => !context.closed.has(row.communityId)).map((row) => describe(row, context, nsfw));
 }
 
 /**
