@@ -442,6 +442,17 @@
       "unit": "hex",
       "value": "#ffffff"
     },
+    "semantic.surface.hover": {
+      "mix": {
+        "color": "#00000000",
+        "space": "srgb",
+        "token": "semantic.color.neutral-50",
+        "weight": 0.05
+      },
+      "type": "color",
+      "unit": "hex",
+      "value": "#818b930d"
+    },
     "semantic.typography.display-line-height": {
       "type": "number",
       "unit": "unitless",
