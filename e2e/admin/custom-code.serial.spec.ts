@@ -61,7 +61,7 @@ async function visitor(browser: Browser) {
 }
 
 /** At `path` after a click, whether the router moved there or a whole page loaded, and hydrated. */
-async function arrived(on: Page, path: string | RegExp) {
+async function arrived(on: Page, path: string | RegExp | ((url: URL) => boolean)) {
   await on.waitForURL(path, { waitUntil: 'commit' });
   await on.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
 }
@@ -161,6 +161,32 @@ test('a link across the line loads the whole document, both ways; one on the sam
   // Back, across the line again: the sign-up page, as a document of its own, without it.
   await reader.goBack();
   await arrived(reader, /\/auth\/sign-up/);
+  expect(await present(reader)).toEqual(none);
+  // An address with a #fragment, which the browser would only scroll to: still a full load, both ways.
+  for (const [href, expected] of [
+    ['/auth/sign-in#top', none],
+    ['/#top', all],
+  ] as const) {
+    await gotoHydrated(reader, expected === all ? '/auth/sign-in' : '/');
+    await mark(reader);
+    await reader.evaluate((to) => {
+      const link = Object.assign(document.createElement('a'), { href: to, id: 'pb-e2e-link', textContent: 'Go' });
+      document.querySelector('main')?.prepend(link);
+    }, href);
+    await reader.locator('#pb-e2e-link').click({ noWaitAfter: true });
+    await arrived(reader, (url) => url.pathname + url.hash === href);
+    expect(await sameDocument(reader), href).toBe(false);
+    expect(await present(reader), href).toEqual(expected);
+  }
+  // Hovered first, so the router preloads the page, then clicked: still a full load.
+  await gotoHydrated(reader, '/');
+  await mark(reader);
+  const signIn = reader.locator('a[href="/auth/sign-in"]').first();
+  await signIn.hover();
+  await reader.waitForTimeout(1000);
+  await signIn.click();
+  await arrived(reader, /\/auth\/sign-in/);
+  expect(await sameDocument(reader)).toBe(false);
   expect(await present(reader)).toEqual(none);
   await reader.context().close();
 
