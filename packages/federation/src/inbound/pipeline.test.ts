@@ -213,6 +213,17 @@ describe('one member of a batched Announce', () => {
   });
 });
 
+describe('a row whose outcome names text from another server', () => {
+  test('is recorded without its NUL characters, and a member that waits keeps waiting', async () => {
+    const like = { id: activityId(lemmy, 'like'), type: 'Like', actor: lemmyuser, object: `${lemmy}/post/none`, audience: lab };
+    const reject = { id: activityId(lemmy, 'reject'), type: 'Reject', actor: lab, object: `${lemmy}/follow/\u0000x` };
+    const { stored } = await deliver({ ...announceBy(lab, like), object: [like, reject] });
+    expect(stored?.state).toBe('skipped');
+    expect(stored?.error).toMatch(new RegExp(`^target\\.missing ${lemmy}/post/none`));
+    expect(stored?.error).not.toContain('\u0000');
+  });
+});
+
 describe('a batch that waits for several objects', () => {
   test('goes back in line when any of them arrives, whichever comes first', async () => {
     const vote = (n: number, actor: string, object: string) => ({

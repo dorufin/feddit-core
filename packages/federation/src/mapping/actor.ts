@@ -44,7 +44,9 @@ export function actorFromWire(json: unknown): ActorRecord {
     languages: group ? many(actor.language).flatMap(({ identifier }) => (identifier.includes('\u0000') ? [] : [identifier])) : [],
     publishedAt: date(actor.published),
     updatedAt: date(actor.updated),
-    publicKey: actor.publicKey ? { keyId: actor.publicKey.id, ownerApId: actor.publicKey.owner, pem: actor.publicKey.publicKeyPem } : null,
+    publicKey: actor.publicKey
+      ? { keyId: actor.publicKey.id, ownerApId: actor.publicKey.owner, pem: withoutNul(actor.publicKey.publicKeyPem) }
+      : null,
     raw: jsonWithoutNul(json),
   };
 }

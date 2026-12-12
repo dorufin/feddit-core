@@ -26,8 +26,8 @@ export const proxyLimits = {
    * Places in the slots and queue above that one client (by address) may hold at once; the rest
    * of its requests wait in a line of their own, up to `perClientQueued`, and are refused with 503
    * past it. Six is what a browser opens to one host over HTTP/1.1, so a page loads as it would
-   * there, and it takes 16 clients to fill all 96 places. The line is long enough for every
-   * image a page asks for at once (they load lazily).
+   * there, and one client holds at most a sixteenth of all places. The line is long enough for
+   * every image a page asks for at once (they load lazily).
    */
   perClient: 6,
   perClientQueued: 64,

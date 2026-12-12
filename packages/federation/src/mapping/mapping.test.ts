@@ -323,6 +323,8 @@ describe('text the database cannot store', () => {
     expect(() => actorFromWire({ ...person, id: nul('https://lemmy.test/u/|a') })).toThrow(MappingError);
     expect(() => actorFromWire({ ...person, inbox: nul('https://lemmy.test/u/a/|inbox') })).toThrow(MappingError);
     expect(() => actorFromWire({ ...person, preferredUsername: nul('|a') })).toThrow(MappingError);
+    const publicKey = { id: `${person.id}#main-key`, owner: person.id, publicKeyPem: nul('-----BEGIN PUBLIC KEY-----|') };
+    expect(actorFromWire({ ...person, publicKey }).publicKey?.pem).toBe('-----BEGIN PUBLIC KEY-----');
     const note = { type: 'Note', id: 'https://lemmy.test/comment/4', attributedTo: 'https://lemmy.test/u/a', to: [PUBLIC] };
     expect(() => commentFromNote({ ...note, inReplyTo: nul('https://lemmy.test/post/|3') })).toThrow(MappingError);
   });
