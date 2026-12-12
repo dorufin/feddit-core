@@ -166,6 +166,43 @@ export async function liftableBans(viewer: NonNullable<Viewer>, personId: Uuid, 
   return rows.map(refOf);
 }
 
+/** The Person or Service rows a parsed handle may name: the name in any case, on this instance or the named host. */
+const personNamed = (parsed: { name: string; host: string | null }) =>
+  and(
+    inArray(actors.kind, ['Person', 'Service']),
+    sql`lower(${actors.name}) = ${parsed.name.toLowerCase()}`,
+    parsed.host === null ? eq(instances.local, true) : eq(instances.domain, parsed.host),
+  );
+
+/** Of personNamed's rows, the one spelled exactly as asked, else the first: two remote names may differ only in case. */
+const exactFirst = <Row extends { name: string }>(found: Row[], name: string): Row | undefined =>
+  found.find((candidate) => candidate.name === name) ?? found[0];
+
+/**
+ * The person a handle names, by readProfile's rule, and whether the account is deleted: none of the
+ * profile's counts, badges or text (a feed's Atom document, which only needs to know they exist).
+ */
+export async function findPerson(handle: string, q: Queryable = db()): Promise<{ actor: ActorRef; deleted: boolean } | null> {
+  const parsed = parseHandle(handle);
+  if (!parsed) return null;
+  const found = await q
+    .select({
+      id: actors.id,
+      apId: actors.apId,
+      kind: actors.kind,
+      name: actors.name,
+      displayName: actors.displayName,
+      local: actors.local,
+      domain: instances.domain,
+      deletedAt: actors.deletedAt,
+    })
+    .from(actors)
+    .innerJoin(instances, eq(instances.id, actors.instanceId))
+    .where(personNamed(parsed));
+  const row = exactFirst(found, parsed.name);
+  return row ? { actor: refOf(row), deleted: row.deletedAt !== null } : null;
+}
+
 /**
  * The profile of a Person or a Service (a bot) by handle: `name` for a local one, `name@host`
  * for a remote one already stored here. Null for an unknown handle, a community or the
@@ -190,14 +227,8 @@ export async function readProfile(
     .from(actors)
     .innerJoin(instances, eq(instances.id, actors.instanceId))
     .leftJoin(authUser, eq(authUser.id, actors.userId))
-    .where(
-      and(
-        inArray(actors.kind, ['Person', 'Service']),
-        sql`lower(${actors.name}) = ${parsed.name.toLowerCase()}`,
-        parsed.host === null ? eq(instances.local, true) : eq(instances.domain, parsed.host),
-      ),
-    );
-  const row = found.find((candidate) => candidate.name === parsed.name) ?? found[0];
+    .where(personNamed(parsed));
+  const row = exactFirst(found, parsed.name);
   if (!row) return null;
 
   const deleted = row.deletedAt !== null;

@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { siteBans } from '../bans/tables.ts';
 import { actors } from '../db/tables/actors.ts';
 import { writer } from '../db/write.ts';
+import { peerControls } from '../peers/tables.ts';
 import { eq } from 'drizzle-orm';
 import { truncateAll } from '../testing/db.ts';
 import { seedComment } from '../testing/seed-az.ts';
 import { seedFeedPost, seedFeedWorld } from '../testing/seed-c1.ts';
-import { personHasFeed, readSyndication, syndicationSize, type SyndicationSubject } from './syndication.ts';
+import { readSyndication, syndicationSize, type SyndicationSubject } from './syndication.ts';
 
 // What a feed's Atom document lists, against a real database: what a signed-out visitor sees of
 // Home, Local, a community and a person, whoever asks (the read takes no viewer), flagged posts
@@ -69,28 +70,28 @@ describe('what a feed lists', () => {
       expect(await readSyndication({ kind: 'community', handle }), handle).toBeNull();
   });
 
-  test('a person: their posts, not their comments; none for an unknown, deleted or site-banned person', async () => {
+  test('a person: their posts, not their comments, as their Posts tab lists them; none for an unknown or deleted person', async () => {
     const { instances, people, communities } = await seedFeedWorld();
     const mine = await seedFeedPost(instances.local, communities.news, people.author, { title: 'by author' });
     await seedFeedPost(instances.local, communities.news, people.remoteAuthor, { title: 'by someone else' });
     await seedFeedPost(instances.local, communities.news, people.author, { title: 'flagged by author', sensitive: true });
+    await seedFeedPost(instances.local, communities.adult, people.author, { title: 'in a sensitive community' });
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'not yet published', ago: -60_000 });
+    await seedFeedPost(instances.local, communities.remoteTech, people.author, { title: 'in a blocked peer’s community' });
+    await writer().insert(peerControls).values({ instanceId: instances.lemmy.id, blocked: true });
     await seedComment(instances.local, mine, people.author);
 
     const author = await readSyndication({ kind: 'person', handle: 'author' });
     expect(author?.actor?.handle).toBe('author');
     expect(author?.posts.map(({ view }) => view.title)).toEqual(['by author']);
+    expect(await titles({ kind: 'person', handle: '@Author' })).toEqual(['by author']);
     expect(await readSyndication({ kind: 'person', handle: 'nobody' })).toBeNull();
 
-    // A ban that has run out is no ban.
-    await writer()
-      .insert(siteBans)
-      .values({ actorId: people.author.id, source: 'local', expiresAt: new Date(Date.now() - 1_000) });
-    expect(await personHasFeed(people.author.id)).toBe(true);
-    await writer().update(siteBans).set({ expiresAt: null }).where(eq(siteBans.actorId, people.author.id));
-    expect(await personHasFeed(people.author.id)).toBe(false);
-    expect(await readSyndication({ kind: 'person', handle: 'author' })).toBeNull();
+    // A site ban leaves the profile page as it was, and so the feed.
+    await writer().insert(siteBans).values({ actorId: people.author.id, source: 'local' });
+    expect(await titles({ kind: 'person', handle: 'author' })).toEqual(['by author']);
 
-    await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, people.remoteAuthor.id));
-    expect(await readSyndication({ kind: 'person', handle: 'remote_author@lemmy.test' })).toBeNull();
+    await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, people.author.id));
+    expect(await readSyndication({ kind: 'person', handle: 'author' })).toBeNull();
   });
 });

@@ -1,6 +1,5 @@
 import { parseNsfwChoice } from '@feddit-core/core/communities/gate';
 import { defaultPageSize } from '@feddit-core/core/feeds/input';
-import { personHasFeed } from '@feddit-core/core/feeds/syndication';
 import type { Viewer } from '@feddit-core/core/posts/read';
 import { peerSoftware } from '@feddit-core/core/peers/public';
 import { readModerates } from '@feddit-core/core/profiles/moderates';
@@ -51,7 +50,7 @@ export type ProfileData = {
   /** A remote person's home software from its NodeInfo, null when unknown; always null for a local person. */
   homeSoftware: string | null;
   indexable: boolean;
-  /** The person has an Atom feed (core's personHasFeed), so the page's head links to it: live and not site-banned. */
+  /** The person has an Atom feed (core's readSyndication), so the page's head links to it: any live account, as the feed answers whenever this page lists posts. */
   hasFeed: boolean;
   /** The signed-in person, or null. */
   viewer: { actorId: Uuid; admin: boolean } | null;
@@ -110,14 +109,13 @@ async function buildProfile(
   });
 
   // The rail's facts: not for a deleted account, and no list of a person the viewer blocks.
-  const [moderates, homeSoftware, bannedFrom, hasFeed] = await Promise.all([
+  const [moderates, homeSoftware, bannedFrom] = await Promise.all([
     withActivity && profile.state === 'live' && profile.blocked === null
       ? readModerates(profile.actor.id, viewer)
       : { communities: [], more: false },
     withActivity && profile.home ? peerSoftware(profile.home.host) : null,
     // The moderator's tools: not on the edit page, nor for a deleted account (no actions there).
     withActivity && viewer && profile.state === 'live' ? liftableBans(viewer, profile.actor.id) : [],
-    withActivity && profile.state === 'live' ? personHasFeed(profile.actor.id) : false,
   ]);
 
   const person = { kind: 'actor', id: profile.actor.id, apId: profile.actor.apId } as const;
@@ -151,7 +149,7 @@ async function buildProfile(
       moderatesMore: moderates.more,
       homeSoftware,
       indexable: profile.indexable,
-      hasFeed,
+      hasFeed: profile.state === 'live',
       viewer: viewer && { actorId: viewer.actorId, admin: viewer.siteRole === 'admin' },
       tab: data.tab,
       sort: data.sort,
