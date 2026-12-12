@@ -32,6 +32,8 @@ export const createPostPath = '/submit';
 /** The community form (lane COMM): a new community (admins) and the edit page of one. */
 export const newCommunityPath = '/c/new';
 export const editCommunityPath = (handle: string) => `${communityPath({ handle })}/edit`;
+// Not /moderators: federation answers /c/<name>/moderators, an imported community's moderators collection (federation/src/http.ts).
+export const moderatorsPath = (handle: string) => `${communityPath({ handle })}/mods`;
 
 /** The modlog (lane MODF), the whole of it or one community's, by its handle. */
 export const modlogPath = (handle?: string) => (handle ? `/modlog?${new URLSearchParams({ community: handle })}` : '/modlog');
