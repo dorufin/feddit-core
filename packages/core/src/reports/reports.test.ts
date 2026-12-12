@@ -78,6 +78,9 @@ describe('report.create', () => {
     const user = localUser(world.people.user.id);
     expect(await reason(user, post(world), 'under_16')).toBe('report.category_invalid');
     expect(await reason(user, { kind: 'actor', id: world.people.author.id }, 'sexual_content')).toBe('report.category_invalid');
+    // Under 16 fits a person, never a community.
+    expect(await reason(user, { kind: 'actor', id: world.communities.local.live.id }, 'under_16')).toBe('report.category_invalid');
+    expect(await reason(user, { kind: 'actor', id: world.people.author.id }, 'under_16')).toBe('ok');
     expect(await reason(user, post(world), 'other')).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'x'.repeat(2001))).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'Wrong\u0000community')).toBe('report.reason_required');
