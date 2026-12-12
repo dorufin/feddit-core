@@ -24,6 +24,7 @@ export type Scope =
   | 'report'
   | 'community-create'
   | 'api-token'
+  | 'admin-role'
   | 'proof-request'
   | 'proof-address'
   | 'proof-mail'
@@ -72,6 +73,8 @@ export const budgets: Record<Scope, { ip?: Budget; id?: Budget }> = {
   'community-create': { id: { max: 10, seconds: minutes(60) } },
   /** Making an API token, per account, refused or not, counted by the settings form before createToken; never refunded. */
   'api-token': { id: { max: 10, seconds: minutes(60) } },
+  /** Making or removing an admin, per acting account, refused or not (the Admins tab): bounds tries at its authenticator code. */
+  'admin-role': { id: { max: 10, seconds: minutes(60) } },
   /*
    * The emailed sign-in (proof.ts). A visible budget (one that answers rate.limited) is keyed only on what was
    * typed, the client address and the challenge, never on the account a handle resolves to: otherwise spending a

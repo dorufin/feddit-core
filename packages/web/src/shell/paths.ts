@@ -64,4 +64,5 @@ export const adminPaths = {
   registration: '/admin/registration',
   signIn: '/admin/sign-in',
   customCode: '/admin/custom-code',
+  admins: '/admin/admins',
 } as const;

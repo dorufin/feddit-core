@@ -1,0 +1,322 @@
+import type { AdminCandidate, AdminRow as Admin } from '@feddit-core/core/admins/read';
+import { Badge } from '@feddit-core/ui/components/badge';
+import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { Card } from '@feddit-core/ui/components/card';
+import { Handle } from '@feddit-core/ui/components/handle';
+import { Link } from '@feddit-core/ui/components/link';
+import { Notice } from '@feddit-core/ui/components/notice';
+import { Text } from '@feddit-core/ui/components/text';
+import { TextAreaField } from '@feddit-core/ui/components/text-area';
+import { TextField } from '@feddit-core/ui/components/text-field';
+import type { ActorRef } from '@feddit-core/schema/views';
+import { createFileRoute } from '@tanstack/react-router';
+import { useRef, type FormEvent, type ReactNode } from 'react';
+import { useTranslate } from '../../../i18n/use-translate.ts';
+import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { alwaysFresh } from '../../../shell/kept-pages.ts';
+import { adminPaths, userPath } from '../../../shell/paths.ts';
+import { headTitle } from '../../../shell/title.ts';
+import { authHead } from '../../auth/-route.ts';
+import { CodeField, Hidden, rich } from '../../auth/-ui/form.tsx';
+import { useDate } from '../../auth/-ui/page.tsx';
+import { Denial } from '../-denial.tsx';
+import { AdminPage, ownHeader } from '../-page.tsx';
+import { adminPending } from '../-pending.tsx';
+import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
+import { type AdminsData, loadAdmins } from './-load.ts';
+import { handleAdminsPost } from './-post.ts';
+import { type AdminsError, asAdminsError } from './-shared.ts';
+import adminsCss from './-ui/admins.css?url';
+
+// /admin/admins: the Admins tab (mock A, 2026-12-12). A form to make someone of this instance an
+// admin by handle: Check opens a card that says whether they can be one, and takes the acting
+// admin's current authenticator code. Below, the admins, each with Remove, and Step down on the
+// viewer's own row while another usable admin remains; Remove and Step down open their card under
+// the list (?remove=<person id>) with an optional reason and the code. The forms post to this
+// route (-post.ts), which answers 303 back here; a refusal comes back with ?error= and the card
+// open again, its code field empty.
+
+type Search = { person?: string; remove?: string; error?: string; granted?: string; removed?: string };
+
+const parseSearch = (raw: Record<string, unknown>): Search => {
+  const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : undefined);
+  const keys = ['person', 'remove', 'error', 'granted', 'removed'] as const;
+  return Object.fromEntries(keys.flatMap((key) => (text(raw[key]) === undefined ? [] : [[key, text(raw[key])]])));
+};
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const Route = createFileRoute('/admin/admins/')({
+  validateSearch: parseSearch,
+  loaderDeps: ({ search }) => ({
+    ...(search.person !== undefined && { person: search.person }),
+    ...(search.granted && uuid.test(search.granted) && { granted: search.granted }),
+    ...(search.removed && uuid.test(search.removed) && { removed: search.removed }),
+  }),
+  // Always fresh (shell/kept-pages.ts): every arrival asks for the admins as they are now.
+  ...alwaysFresh,
+  loader: ({ deps }) => loadAdmins({ data: deps }),
+  head: (context) => ({
+    meta: headTitle(context, 'admins', 'title'),
+    links: [...authHead().links, { rel: 'stylesheet', href: adminsCss }],
+  }),
+  staticData: ownHeader,
+  pendingComponent: adminPending((t) => t('admins', 'title'), 'list'),
+  component: Admins,
+  server: { handlers: { POST: ({ request }) => handleAdminsPost(request) } },
+});
+
+function Admins() {
+  const { t } = useTranslate();
+  const data = Route.useLoaderData();
+  const search = Route.useSearch();
+  useRouteHydrated();
+  if (data.access !== 'ok')
+    return (
+      <AdminPage title={t('admins', 'title')} className="admins-page">
+        <Denial
+          access={data.access}
+          copy={{
+            needsTwoFactor: t('admins', 'needsTwoFactor'),
+            securityLink: t('admins', 'securityLink'),
+            notAdmin: t('admins', 'notAdmin'),
+          }}
+        />
+      </AdminPage>
+    );
+  return <AdminsPage data={data} search={search} />;
+}
+
+/** A form posted once: a second press, or Enter, while the first is on its way posts nothing, so a good code is not sent twice. */
+function OnceForm({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+  const sending = useRef(false);
+  const once = (event: FormEvent<HTMLFormElement>) => {
+    if (sending.current) event.preventDefault();
+    sending.current = true;
+  };
+  return (
+    <form method="post" action={adminPaths.admins} aria-label={label} className="admins-stack" onSubmit={once} data-testid={testId}>
+      {children}
+    </form>
+  );
+}
+
+const personLink = (person: ActorRef) => (
+  <Link href={userPath(person)}>
+    <Handle prefix="@" handle={person.handle} />
+  </Link>
+);
+
+function AdminsPage({ data, search }: { data: Extract<AdminsData, { access: 'ok' }>; search: Search }) {
+  const { t } = useTranslate();
+  const date = useDate();
+  const { admins, candidate, me, done } = data;
+  const error = search.error ? asAdminsError(search.error) : undefined;
+  const removing = search.remove ? admins.find((admin) => admin.person.id === search.remove) : undefined;
+  return (
+    <AdminPage title={t('admins', 'title')} className="admins-page">
+      {done && (
+        <Notice tone="success" role="status" data-testid="admins-done">
+          {rich(t('admins', done.kind), { handle: <Handle prefix="@" handle={done.handle} /> })}
+        </Notice>
+      )}
+      <form method="get" action={adminPaths.admins} className="admins-find">
+        <TextField
+          name="person"
+          label={t('admins', 'find')}
+          placeholder={t('admins', 'findPlaceholder')}
+          defaultValue={candidate ? ('missing' in candidate ? candidate.missing : `@${candidate.person.handle}`) : ''}
+          description={t('admins', 'findHint')}
+          required
+        />
+        <Button type="submit" variant="neutral">
+          {t('admins', 'check')}
+        </Button>
+      </form>
+      {candidate && 'missing' in candidate && (
+        <Notice tone="warning" role="alert" data-testid="admin-missing">
+          {t('admins', 'missing', { handle: candidate.missing })}
+        </Notice>
+      )}
+      {candidate && 'person' in candidate && <GrantCard candidate={candidate} error={error} />}
+      <div className="admins-head">
+        <Text as="h2" variant="label" className="adm-section__title">
+          {t('admins', 'list')}
+        </Text>
+        <Text as="p" size="sm" color="muted">
+          {t('admins', admins.length === 1 ? 'count.one' : 'count.other', { count: admins.length })}
+        </Text>
+      </div>
+      <AdminRows label={t('admins', 'list')} testId="admins-list">
+        {admins.map((admin) => (
+          <Row key={admin.person.id} admin={admin} mine={admin.person.id === me} date={date} />
+        ))}
+      </AdminRows>
+      {removing && <RemoveCard key={removing.person.id} admin={removing} self={removing.person.id === me} error={error} />}
+      {search.remove && !removing && (
+        <Notice tone="warning" role="alert" data-testid="remove-missing">
+          {t('admins', 'removeMissing')}
+        </Notice>
+      )}
+    </AdminPage>
+  );
+}
+
+function Row({ admin, mine, date }: { admin: Admin; mine: boolean; date: (iso: string) => string }) {
+  const { t } = useTranslate();
+  const { person, granted, last } = admin;
+  const handle = `@${person.handle}`;
+  return (
+    <AdminRow
+      testId="admin-row"
+      title={personLink(person)}
+      full={handle}
+      status={
+        (mine || last || !admin.twoFactor) && (
+          <>
+            {mine && <Badge tone="brand">{t('admins', 'you')}</Badge>}
+            {last && <Badge tone="neutral">{t('admins', 'only')}</Badge>}
+            {!admin.twoFactor && <Badge tone="warning">{t('admins', 'twoFactorOff')}</Badge>}
+          </>
+        )
+      }
+      details={[
+        granted ? t('admins', 'since', { date: date(granted.at) }) : t('admins', 'joined', { date: date(admin.joinedAt) }),
+        granted?.by ? (
+          <Whole key="by" full={`@${granted.by.handle}`}>
+            {rich(t('admins', 'madeBy'), { who: personLink(granted.by) })}
+          </Whole>
+        ) : null,
+      ]}
+      end={
+        !last && (
+          <ButtonLink
+            variant="neutral"
+            size="sm"
+            href={`${adminPaths.admins}?${new URLSearchParams({ remove: person.id })}#admin-remove`}
+            aria-label={mine ? undefined : t('admins', 'removeFor', { handle })}
+          >
+            {t('admins', mine ? 'stepDown' : 'remove')}
+          </ButtonLink>
+        )
+      }
+    >
+      {mine && last && (
+        <Text as="p" size="sm" color="muted">
+          {t('admins', 'lastNote')}
+        </Text>
+      )}
+    </AdminRow>
+  );
+}
+
+/** The refusal a post came back with, above the code field. */
+function Refusal({ error }: { error: AdminsError | undefined }) {
+  const { t } = useTranslate();
+  if (!error) return null;
+  return (
+    <Notice tone="danger" role="alert" className="admins-wide" data-testid="admins-error">
+      {t('admins', `error.${error}`)}
+    </Notice>
+  );
+}
+
+function GrantCard({ candidate, error }: { candidate: AdminCandidate; error: AdminsError | undefined }) {
+  const { t, locale } = useTranslate();
+  const { person, refusal, counts } = candidate;
+  const month = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const about = [
+    candidate.joinedAt ? t('admins', 'joinedMonth', { date: month.format(new Date(candidate.joinedAt)) }) : null,
+    `${t('admins', counts.posts === 1 ? 'posts.one' : 'posts.other', { count: counts.posts })}, ${t('admins', counts.comments === 1 ? 'comments.one' : 'comments.other', { count: counts.comments })}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <Card.Root variant="outlined" padding="sm" aria-label={t('admins', 'confirm')} role="region" data-testid="admin-confirm">
+      <Card.Header>
+        <Text as="h2" variant="title" size="sm">
+          {rich(t('admins', 'confirmTitle'), { handle: personLink(person) })}
+        </Text>
+      </Card.Header>
+      <Card.Body>
+        {refusal ? (
+          <div className="admins-stack">
+            <Text as="p" size="sm" color="muted" className="admins-wide">
+              {about}
+            </Text>
+            <Notice tone="warning" role="alert" className="admins-wide" data-testid="admin-refused">
+              {rich(t('admins', `refused.${asAdminsError(refusal)}`), { handle: personLink(person) })}
+            </Notice>
+          </div>
+        ) : (
+          <OnceForm label={t('admins', 'grantForm')}>
+            <Text as="p" className="admins-wide">
+              {t('admins', 'powers')}
+            </Text>
+            <div className="admins-line">
+              <Badge tone="success">{t('admins', 'twoFactorOn')}</Badge>
+              <Text as="p" size="sm" color="muted">
+                {about}
+              </Text>
+            </div>
+            <Refusal error={error} />
+            <CodeField label={t('admins', 'code')} hint={t('admins', 'codeHint.grant')} required />
+            <Hidden name="intent" value="grant" />
+            <Hidden name="person" value={person.id} />
+            <Hidden name="handle" value={`@${person.handle}`} />
+            <div className="admins-line">
+              <Button type="submit" variant="primary">
+                {t('admins', 'grant')}
+              </Button>
+              <ButtonLink variant="neutral" href={adminPaths.admins}>
+                {t('admins', 'cancel')}
+              </ButtonLink>
+            </div>
+          </OnceForm>
+        )}
+      </Card.Body>
+    </Card.Root>
+  );
+}
+
+function RemoveCard({ admin, self, error }: { admin: Admin; self: boolean; error: AdminsError | undefined }) {
+  const { t } = useTranslate();
+  const kind = self ? 'stepDown' : 'remove';
+  return (
+    <Card.Root variant="outlined" padding="sm" id="admin-remove" data-testid="admin-remove">
+      <Card.Header>
+        <Text as="h2" variant="title" size="sm">
+          {rich(t('admins', `${kind}.title`), { handle: personLink(admin.person) })}
+        </Text>
+      </Card.Header>
+      <Card.Body>
+        <OnceForm label={t('admins', `${kind}.form`)}>
+          <Text as="p" className="admins-wide">
+            {t('admins', `${kind}.body`)}
+          </Text>
+          <Refusal error={error} />
+          <TextAreaField
+            className="admins-wide admins-reason"
+            label={t('admins', 'reason')}
+            description={t('admins', 'reasonHint')}
+            name="reason"
+            rows={2}
+            maxLength={10000}
+          />
+          <CodeField label={t('admins', 'code')} hint={t('admins', `codeHint.${kind}`)} required />
+          <Hidden name="intent" value="revoke" />
+          <Hidden name="person" value={admin.person.id} />
+          <div className="admins-line">
+            <Button type="submit" variant="danger">
+              {t('admins', `${kind}.submit`)}
+            </Button>
+            <ButtonLink variant="neutral" href={adminPaths.admins}>
+              {t('admins', 'cancel')}
+            </ButtonLink>
+          </div>
+        </OnceForm>
+      </Card.Body>
+    </Card.Root>
+  );
+}

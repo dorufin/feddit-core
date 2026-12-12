@@ -24,6 +24,7 @@ test('every admin, sign-in, sign-up, invite and credentials page is left out, an
   expect(left).toEqual(
     [
       '/admin',
+      '/admin/admins/',
       '/admin/bans/',
       '/admin/custom-code/',
       '/admin/media/',
