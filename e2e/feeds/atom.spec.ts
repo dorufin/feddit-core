@@ -84,24 +84,41 @@ test('each address answers a well-formed Atom document, cached publicly for five
   }
 });
 
-test('a repeat with the validator answers 304, and a signed-in request gets the same document', async ({ page, request }) => {
-  const { feed } = feeds()[2]!;
-  const first = await fetchFeed(request, feed);
-  const etag = first.response.headers()['etag']!;
-  const repeat = await request.get(feed, { headers: { 'if-none-match': etag } });
-  expect(repeat.status()).toBe(304);
-  expect(repeat.headers()['etag']).toBe(etag);
-  expect(await repeat.text()).toBe('');
+test('a repeat with the validator answers 304, and is never indexed', async ({ request }) => {
+  for (const { feed } of feeds()) {
+    const first = await fetchFeed(request, feed);
+    expect(first.response.headers()['x-robots-tag'], feed).toBe('noindex');
+    const etag = first.response.headers()['etag']!;
+    const repeat = await request.get(feed, { headers: { 'if-none-match': etag } });
+    // Home and Local may have gained a post from another spec in between: then the new document, with its own validator.
+    if (repeat.status() === 200) {
+      expect(repeat.headers()['etag'], feed).not.toBe(etag);
+      continue;
+    }
+    expect(repeat.status(), feed).toBe(304);
+    expect(repeat.headers()['etag'], feed).toBe(etag);
+    expect(await repeat.text(), feed).toBe('');
+  }
+});
 
+test('a signed-in request with the Show NSFW choice gets the same document as a signed-out one', async ({ page, request }) => {
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.people.viewer}`, seed.password);
   await landed(page, '/');
   // The page's own request context carries the session cookie, and the Hide NSFW one says show.
   await page.context().addCookies([{ name: 'feddit_core_nsfw', value: '1', url: page.url() }]);
-  const signedIn = await page.request.get(feed);
-  expect(signedIn.status()).toBe(200);
-  expect(signedIn.headers()['etag']).toBe(etag);
-  expect(await signedIn.text()).toBe(first.body);
+  for (const { feed } of feeds()) {
+    // Signed out on either side of the signed-in read: Home and Local may gain a post from another spec, so a
+    // pair that differs is read again.
+    await expect(async () => {
+      const before = (await fetchFeed(request, feed)).body;
+      const signedIn = await page.request.get(feed);
+      const after = (await fetchFeed(request, feed)).body;
+      expect(before, `${feed} did not change while it was read`).toBe(after);
+      expect(signedIn.status(), feed).toBe(200);
+      expect(await signedIn.text(), feed).toBe(before);
+    }).toPass({ timeout: 15_000 });
+  }
 });
 
 test('Home, Local, a community and a person link to their feed in the head; a page without a feed does not', async ({ page }) => {

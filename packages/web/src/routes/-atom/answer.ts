@@ -100,7 +100,8 @@ export async function answerFeed(request: Request, subject: SyndicationSubject):
   if (!found) return new Response('not found\n', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const xml = await feedDocument(subject, found, origin);
   const etag = `W/"${createHash('sha256').update(xml).digest('base64url').slice(0, 32)}"`;
-  const headers = { 'cache-control': cacheControl, etag };
+  // Never indexed: the pages it lists are, where their community or person allows it (their own noindex).
+  const headers = { 'cache-control': cacheControl, etag, 'x-robots-tag': 'noindex' };
   if (matches(request.headers.get('if-none-match'), etag)) return new Response(null, { status: 304, headers });
   return new Response(request.method === 'HEAD' ? null : xml, { headers: { ...headers, 'content-type': atomType } });
 }
