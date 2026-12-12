@@ -29,7 +29,7 @@ test.beforeAll(() => {
   seed = JSON.parse(out) as Seed;
 });
 
-const feed = '/all?sort=new';
+const feed = '/?sort=new';
 const row = (page: Page, post: string) => page.locator(`.feed-list > li[data-post="${post}"]`);
 const communityName = (page: Page, post: string) => row(page, post).locator('.pb-post__community');
 const authorName = (page: Page, post: string) => row(page, post).locator('.pb-post__author');

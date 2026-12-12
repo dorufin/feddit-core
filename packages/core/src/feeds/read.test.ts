@@ -68,18 +68,16 @@ describe('who sees what', () => {
     expect(await titles(feed, null)).toEqual([]);
   });
 
-  test('Local is the posts of local communities, All every open community, Popular All with a score of at least 2', async () => {
+  test('Local is the posts of local communities, All every open community', async () => {
     const { instances, people, communities } = await seedFeedWorld();
     const post = (community: { id: string }, title: string, up = 0) =>
       seedFeedPost(instances.local, community, people.author, { title, up });
     await post(communities.news, 'local one', 2);
     await post(communities.remoteTech, 'remote one', 1);
-    await post(communities.remoteTech, 'remote popular', 5);
     await post(communities.gone, 'in a removed community', 9);
     await post(communities.deleted, 'in a deleted community', 9);
     expect(new Set(await titles({ feed: 'local', sort: 'new' }, null))).toEqual(new Set(['local one']));
-    expect(new Set(await titles({ feed: 'all', sort: 'new' }, null))).toEqual(new Set(['local one', 'remote one', 'remote popular']));
-    expect(new Set(await titles({ feed: 'popular', sort: 'hot' }, null))).toEqual(new Set(['local one', 'remote popular']));
+    expect(new Set(await titles({ feed: 'all', sort: 'new' }, null))).toEqual(new Set(['local one', 'remote one']));
   });
 
   test('Moderating is the communities where the viewer is a moderator now; an expired or unconfirmed row grants nothing', async () => {
@@ -133,7 +131,7 @@ describe('who sees what', () => {
     const { instances, people, communities } = await seedFeedWorld();
     await seedFeedPost(instances.local, communities.news, people.author, { title: 'shown', up: 3 });
     await seedFeedPost(instances.local, communities.news, people.author, { title: 'hidden by a predicate', up: 3 });
-    for (const feed of ['subscribed', 'local', 'all', 'popular', 'moderating'] as const)
+    for (const feed of ['subscribed', 'local', 'all', 'moderating'] as const)
       for (const sort of sorts) expect(await titles({ feed, sort }, viewerOf(people.viewer)), `${feed} ${sort}`).toEqual(['shown']);
   });
 

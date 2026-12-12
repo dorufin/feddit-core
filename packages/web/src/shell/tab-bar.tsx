@@ -24,10 +24,10 @@ export function PhoneTabs({ session, shell, pathname }: { session: SessionView |
   const tabs: BottomTab[] = [
     {
       id: 'home',
-      href: feedPaths.subscribed,
+      href: feedPaths.home,
       label: t('shell', 'tab.home'),
       icon: <HouseIcon />,
-      current: at(feedPaths.subscribed, feeds.includes(pathname)),
+      current: at(feedPaths.home, feeds.includes(pathname)),
     },
     {
       id: 'communities',

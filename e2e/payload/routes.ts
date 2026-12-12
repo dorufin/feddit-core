@@ -93,10 +93,10 @@ function drawnName(handle: string): RegExp {
 }
 
 export const routes: readonly PayloadRoute[] = [
+  // Home, 2026-12-12: `/subscribed/` (Subscribed, moved off `/`) is a new page that waits for its measured figure from
+  // the batch's production build; the inventory test fails until it is added here.
   { route: '/', path: '/', js: { budget: 209.8, measured: 199.8, on: '2026-11-23' } },
-  { route: '/all/', path: '/all', js: { budget: 209.8, measured: 199.8, on: '2026-11-23' } },
   { route: '/local/', path: '/local', js: { budget: 209.8, measured: 199.8, on: '2026-11-23' } },
-  { route: '/popular/', path: '/popular', js: { budget: 209.8, measured: 199.8, on: '2026-11-23' } },
   { route: '/moderating/', path: '/moderating', js: { budget: 209.8, measured: 199.8, on: '2026-11-23' } },
   // Seeded first, so the font budget always measures the replacement mark at the head of the list.
   {
@@ -263,6 +263,8 @@ export const notPages: Readonly<Record<string, string>> = {
   '/modlog/act': 'the POST endpoint of the moderator forms; it answers with a redirect or JSON',
   '/media/$id': 'an uploaded image endpoint, not a page',
   '/api/$': 'the JSON API under /api/v1; every answer is JSON, never a page',
+  '/all/': "All's old address, now a permanent redirect to Home (`/`)",
+  '/popular/': "Popular's old address, now a permanent redirect to Home (`/`)",
 };
 
 /** File routes that are neither budgeted nor listed as having no payload. */

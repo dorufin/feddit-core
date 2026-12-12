@@ -1454,6 +1454,7 @@ const routeAreas: Record<string, (typeof areas)[number]> = {
   all: 'feed',
   local: 'feed',
   popular: 'feed',
+  subscribed: 'feed',
   moderating: 'feed',
   post: 'thread',
   c: 'community',

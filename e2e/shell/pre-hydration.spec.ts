@@ -46,7 +46,7 @@ test('with scripts off, the page reads and the sidebar links are plain links', a
     await page.goto('/');
     const side = page.getByRole('complementary', { name: 'Sidebar' });
     const feeds = side.getByRole('navigation', { name: 'Feeds and communities' });
-    for (const name of ['Local', 'All', 'Popular', 'Privacy']) await expect(feeds.getByRole('link', { name, exact: true })).toBeVisible();
+    for (const name of ['Home', 'Local', 'Privacy']) await expect(feeds.getByRole('link', { name, exact: true })).toBeVisible();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/sign-in');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Find a community' })).toHaveAttribute('href', '/communities');
     // The dark mode switch needs scripts: its foot is not drawn, so it leaves no gap.

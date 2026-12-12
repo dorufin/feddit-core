@@ -209,7 +209,7 @@ test('the three widths at 1440, 1100 and 390: the frame and the rail, and text f
   request,
 }) => {
   // A post on the lane database whose page has body text.
-  const html = await (await request.get('/all')).text();
+  const html = await (await request.get('/')).text();
   let withProse = '';
   for (const [, path] of html.matchAll(/href="(\/post\/[^"/]+)"/g))
     if ((await (await request.get(path!)).text()).includes('pb-prose')) {

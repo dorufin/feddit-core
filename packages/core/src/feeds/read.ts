@@ -57,8 +57,6 @@ export type Key = {
 
 /** Lemmy ranks the posts of the last week and gives every older one a rank of zero. */
 const hotWindowMs = 7 * 24 * 3_600_000;
-/** Popular is the All feed ranked by Hot, without the posts nobody has voted for. */
-const popularMinimumScore = 2;
 
 const msToInstant = (ms: number) => sql`('epoch'::timestamptz + ${ms}::bigint * interval '1 millisecond')`;
 const microsToInstant = (micros: number) => sql`('epoch'::timestamptz + ${micros}::bigint * interval '1 microsecond')`;
@@ -139,7 +137,6 @@ export function visible(feed: FeedName, viewer: Viewer, asOf: number, scope?: Fe
       )`,
     );
   if (scope) conditions.push('communityId' in scope ? eq(posts.communityId, scope.communityId) : eq(posts.authorId, scope.authorId));
-  if (feed === 'popular') conditions.push(sql`${score} >= ${popularMinimumScore}`);
   conditions.push(...shownTo(viewer));
   return conditions;
 }

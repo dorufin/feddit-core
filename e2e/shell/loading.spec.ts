@@ -24,12 +24,12 @@ test("a slow feed shows its own bar and its rows as shapes in a busy main, one s
 }) => {
   await gotoHydrated(page, '/about');
   await slowData(page);
-  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('link', { name: 'All', exact: true }).click();
+  await page.getByRole('complementary', { name: 'Sidebar' }).getByRole('link', { name: 'Home', exact: true }).click();
   await expect(busy(page)).toBeVisible();
   await expect(busy(page).getByRole('status')).toHaveText('Loading posts');
   await expect(busy(page).locator('.muxui-skeleton__line').first()).toBeVisible();
   // The feed's bar, with its name, and not the frame's default one.
-  await expect(busy(page).locator('.pb-frame-vh').getByRole('heading', { level: 1, name: 'All' })).toBeVisible();
+  await expect(busy(page).locator('.pb-frame-vh').getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   await expect(defaultBar(page)).toHaveCount(0);
   // The shapes are inert and hidden from assistive technology: nothing to reach or read but the status.
   await expect(busy(page).locator('.pb-rows').locator('a, button, input')).toHaveCount(0);
@@ -41,7 +41,7 @@ test("a slow feed shows its own bar and its rows as shapes in a busy main, one s
 });
 
 test("a slow post shows the post and the first of its thread as shapes, with the post's own status", async ({ page }) => {
-  await gotoHydrated(page, '/all?sort=new');
+  await gotoHydrated(page, '/?sort=new');
   const title = page.locator('#pb-main .pb-post__title a').first();
   test.skip(!(await title.count()), 'needs a post in the lane database');
   await slowData(page);

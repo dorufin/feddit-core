@@ -51,7 +51,7 @@ const sidebar = (page: Page) => {
   const nav = navigation(page);
   return {
     'sidebar link': nav.getByRole('link', { name: 'Local', exact: true }).locator('.muxui-sidebar__nav-label'),
-    'sidebar current item': nav.getByRole('link', { name: 'All', exact: true }).locator('.muxui-sidebar__nav-label'),
+    'sidebar current item': nav.getByRole('link', { name: 'Home', exact: true }).locator('.muxui-sidebar__nav-label'),
     'sidebar section label': nav.locator('.muxui-sidebar__section-label').first(),
     'sidebar footer link': nav.getByRole('link', { name: 'Code of conduct' }).locator('.muxui-sidebar__nav-label'),
     'sidebar icon': nav.getByRole('link', { name: 'Local', exact: true }).locator('svg'),
@@ -60,9 +60,9 @@ const sidebar = (page: Page) => {
 
 for (const scheme of ['Light', 'Dark'] as const) {
   test(`in ${scheme}, chosen as a person does, the sidebar and the header text reach 4.5:1`, async ({ page, browser }) => {
-    await gotoHydrated(page, '/all');
+    await gotoHydrated(page, '/');
     await choose(page, scheme);
-    await expect(navigation(page).getByRole('link', { name: 'All', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(navigation(page).getByRole('link', { name: 'Home', exact: true })).toHaveAttribute('aria-current', 'page');
     const top = page.getByRole('banner');
     await page.screenshot({ path: test.info().outputPath(`${scheme.toLowerCase()}.png`) });
     await measure(
@@ -110,7 +110,7 @@ const surfaces = ['surface-background', 'surface-raised', 'surface-subtle'] as c
 const inks = ['content-link', 'content-link-hover', 'content-muted'] as const;
 for (const scheme of ['Light', 'Dark'] as const) {
   test(`in ${scheme}, link and muted text reach 4.5:1 on the page, raised and subtle surfaces`, async ({ page }) => {
-    await gotoHydrated(page, '/all');
+    await gotoHydrated(page, '/');
     await choose(page, scheme);
     await page
       .locator('main')
@@ -150,7 +150,7 @@ const grounds = ['surface-background', 'surface-canvas', 'surface-raised', 'surf
 const rings = ['focus-ring', 'focus-neutral-ring'] as const;
 for (const scheme of ['Light', 'Dark'] as const) {
   test(`under the feddit pack in ${scheme}, both focus rings reach 3:1 on every ground`, async ({ page }) => {
-    await gotoHydrated(page, '/all');
+    await gotoHydrated(page, '/');
     await choose(page, scheme);
     await page.evaluate(() => document.documentElement.setAttribute('data-muxui-theme', 'feddit'));
     await page.addStyleTag({ content: themeSheet });

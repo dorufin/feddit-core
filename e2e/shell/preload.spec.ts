@@ -20,22 +20,22 @@ function dataRequests(page: Page): string[] {
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
 
 test('a mouse resting on a feed link fetches its page, and the click then asks for nothing', async ({ page }) => {
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   const seen = dataRequests(page);
-  const popular = sidebar(page).getByRole('link', { name: 'Popular', exact: true });
+  const local = sidebar(page).getByRole('link', { name: 'Local', exact: true });
   const fetched = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith('/_serverFn/'));
-  await popular.hover();
+  await local.hover();
   await fetched;
   expect(seen).toHaveLength(1);
-  await popular.click();
-  await page.waitForURL('**/popular');
+  await local.click();
+  await page.waitForURL('**/local');
   await expect(page.locator('#pb-main main.feed')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Popular' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Local' })).toBeVisible();
   expect(seen).toHaveLength(1);
 });
 
 test('a link whose page spends something on load (sign-up) is never fetched ahead', async ({ page }) => {
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   const seen = dataRequests(page);
   await page.getByRole('banner').getByRole('link', { name: 'Sign up' }).hover();
   // Well past the rest the feed link above needed.

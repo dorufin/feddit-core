@@ -52,7 +52,7 @@ test('the admin works through a peer’s controls', async ({ page, browser }) =>
 
   // A blocked peer's posts leave the feeds; the post page is still reachable by its link.
   const visitor = await freshPage(browser);
-  await gotoHydrated(visitor, '/all');
+  await gotoHydrated(visitor, '/');
   await expect(visitor.getByText(`Remote post ${world.suffix}`)).toHaveCount(0);
   expect((await visitor.request.get(`/post/${world.posts.remote}`)).status()).toBe(200);
   await visitor.close();
