@@ -16,7 +16,8 @@ describe('subjectKey', () => {
     for (const handle of ['news', 'NEWS', 'news@feddit.test', 'News@FEDDIT.TEST'])
       expect(key('community', handle), handle).toBe('community:news');
     expect(key('community', 'Tech@Lemmy.Test')).toBe('community:tech@lemmy.test');
-    // findCommunityId reads no leading @, so it is no other form of `news`.
+    // findCommunityId reads no leading @, so it is no other form of `news`; nor is a remote handle with the local host after it.
+    expect(key('community', 'tech@lemmy.test@feddit.test')).not.toBe('community:tech@lemmy.test');
     expect(key('community', '@news')).not.toBe('community:news');
   });
 

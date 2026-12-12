@@ -21,7 +21,8 @@ export function subjectKey(subject: SyndicationSubject, localHost: string): stri
   const at = handle.lastIndexOf('@');
   const name = at < 0 ? handle : handle.slice(0, at);
   const host = at < 0 ? null : handle.slice(at + 1).toLowerCase();
-  const local = host === null || host === localHost.toLowerCase();
+  // A name with an @ of its own names nothing; it keeps its host, so it never shares a found subject's key.
+  const local = host === null || (host === localHost.toLowerCase() && !name.includes('@'));
   const key = subject.kind === 'community' || local ? name.toLowerCase() : name;
   return `${subject.kind}:${local ? key : `${key}@${host}`}`;
 }

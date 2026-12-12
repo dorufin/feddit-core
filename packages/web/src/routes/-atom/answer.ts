@@ -67,7 +67,7 @@ function entryHtml({ view, body }: PostPage, renderer: MarkdownRenderer): string
   const source = body?.kind === 'markdown' ? body.source : body?.html;
   const text =
     source !== undefined && source.length > entryBodyMax
-      ? `<p>${htmlText(view.excerpt ?? '')}</p><p><a href="${htmlText(view.permalink!)}">${htmlText(translate(DEFAULT_LOCALE, 'feeds', 'atom.more'))}</a></p>`
+      ? `${view.excerpt ? `<p>${htmlText(view.excerpt)}</p>` : ''}<p><a href="${htmlText(view.permalink!)}">${htmlText(translate(DEFAULT_LOCALE, 'feeds', 'atom.more'))}</a></p>`
       : body?.kind === 'markdown'
         ? renderer.render(body.source, { idPrefix: view.id, content }).html
         : body
