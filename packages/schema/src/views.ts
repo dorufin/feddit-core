@@ -104,6 +104,10 @@ export const CommentView = type({
   'permalink?': 'string.url',
   /** Arrived since the viewer's previous visit to the thread. */
   'isNew?': 'boolean',
+  /** The viewer wrote it. Set by the thread's loader, also on a tombstone whose author it withholds: the flag says only that it is the viewer's. */
+  'mine?': 'boolean',
+  /** Why a moderator removed it (null: no reason given), only for its author and the community's moderators. */
+  'removalReason?': 'string | null',
 });
 export type CommentView = typeof CommentView.infer;
 
