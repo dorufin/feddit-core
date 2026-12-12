@@ -162,9 +162,9 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
         <Text as="h1" variant="heading" size="sm" id="post-title" className="post-title">
           <BidiText text={post.title} />
         </Text>
-        {(post.locked || post.featured || post.sensitive || post.nsfl || data.spoiler) && (
+        {(post.locked || post.featured || post.featuredLocal || post.sensitive || post.nsfl || data.spoiler) && (
           <div className="post-flags">
-            {post.featured && <Badge kind="pinned">{t('posts', 'flag.pinned')}</Badge>}
+            {(post.featured || post.featuredLocal) && <Badge kind="pinned">{t('posts', 'flag.pinned')}</Badge>}
             {post.locked && <Badge kind="locked">{t('posts', 'flag.locked')}</Badge>}
             {post.nsfl ? (
               <Badge kind="nsfl">{t('posts', 'flag.nsfl')}</Badge>

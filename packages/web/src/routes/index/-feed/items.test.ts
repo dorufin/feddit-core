@@ -110,3 +110,10 @@ test("the community's icon is resolved for the community with the avatar mark, i
   expect(item.communityInitial).toBe('Ü');
   expect(feedItem(post({}), proxy)).toMatchObject({ communityAvatarSrc: null, communityInitial: 'C' });
 });
+
+test('a row shows Pinned where its list pins: by default the community pin, or the pin the list names (Home and Local a site pin)', () => {
+  const community = post({ featured: true, featuredLocal: false });
+  const site = post({ featured: false, featuredLocal: true });
+  expect([feedItem(community, proxy).post.featured, feedItem(site, proxy).post.featured]).toEqual([true, false]);
+  expect([community, site].map((view) => feedItem(view, proxy, view.featuredLocal).post.featured)).toEqual([false, true]);
+});

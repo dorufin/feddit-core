@@ -41,11 +41,17 @@ export const loadFeed = createServerFn({ method: 'GET' })
     const base = { feed: data.feed, signedIn: viewer !== null, now: new Date().toISOString(), n: want, noLocalPosts: false };
     if (!viewer && (feed === 'subscribed' || feed === 'moderating')) return { ...base, signIn: true, items: [] as FeedItem[], next: null };
 
-    const page = await readFeedSnapshot({ feed, sort: data.sort, period: data.period, cursor: data.cursor, limit: want }, viewer);
+    // A first page leads with Home's or Local's pins (readFeedRows `pinned`); the rows after leave them out.
+    const page = await readFeedSnapshot(
+      { feed, sort: data.sort, period: data.period, cursor: data.cursor, limit: want, pinned: true },
+      viewer,
+    );
     // Remote pictures reach the viewer only through the signed proxy (decision 5): own-origin
     // URLs pass, remote ones are signed, anything else is null. An image post shows its image.
     const renderer = await createMarkdownRenderer();
-    const items = page.items.map((post) => feedItem(post, renderer.image));
+    // Home and Local show Pinned for their own pins, a site admin's; Subscribed and Moderating a community's, as before.
+    const sitePins = feed === 'all' || feed === 'local';
+    const items = page.items.map((post) => feedItem(post, renderer.image, sitePins ? post.featuredLocal : post.featured));
     return { ...base, signIn: false, items, next: page.next, noLocalPosts: await noLocalPosts(data, feed, items.length, viewer) };
   });
 

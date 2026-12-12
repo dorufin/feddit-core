@@ -14,7 +14,7 @@ export const operation = defineOperation({
   path: '/communities/{id}/posts',
   scope: 'read',
   summary:
-    "A community's posts as its page lists them, in the feeds' sorts. A flagged community, or post, only with nsfw=true and the account's 16+ declaration.",
+    "A community's posts as its page lists them, in the feeds' sorts. A flagged community, or post, only with nsfw=true and the account's 16+ declaration. The first page starts with up to 5 posts its moderators pinned, beyond the limit; later pages leave them out.",
   params: type({ '+': 'reject', id: Id }),
   query: FeedQuery,
   response: Page(Post),
@@ -29,6 +29,7 @@ export const operation = defineOperation({
         period: query.period ?? defaultPeriod,
         cursor: coreCursor(query.cursor),
         limit: pageLimit(query),
+        pinned: true,
         scope: { communityId: params.id },
         nsfw,
       },

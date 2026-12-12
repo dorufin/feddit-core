@@ -155,7 +155,12 @@ function pinForm(
     panel: `${kind}:${postId}`,
     id: `mod-${kind}-${postId}`,
     label: t('modlog', `panel.${intent}.label`),
-    title: kind === 'pin' ? <BidiText text={t('modlog', `panel.${intent}.title`, names)} /> : t('modlog', `panel.${intent}.label`),
+    title:
+      intent === 'pin' || intent === 'unpin' ? (
+        <BidiText text={t('modlog', `panel.${intent}.title`, names)} />
+      ) : (
+        t('modlog', `panel.${intent}.label`)
+      ),
     intent,
     // No reason to keep out of sight, so the entry is in the public modlog as a lock or a restore without one is.
     fields: { id: postId, public: 'on' },

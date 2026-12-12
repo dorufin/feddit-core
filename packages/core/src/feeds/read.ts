@@ -41,6 +41,12 @@ export type FeedRequest = {
    * so every post it lists can be opened with the same choice.
    */
   nsfw?: NsfwChoice;
+  /**
+   * Lead the first page (no cursor) with the list's pinned posts (readPinned), and leave those out of every page's
+   * rows, so each post shows once: Home and Local take a site admin's pins, a community's scope its moderators'.
+   * Other lists (Subscribed, Moderating, a profile) have none. Lemmy does the same with its first sort key.
+   */
+  pinned?: boolean;
 };
 
 export type FeedScope = { communityId: Uuid } | { authorId: Uuid };
@@ -166,13 +172,16 @@ type Reading = {
   /** Subscribed only: followedCommunities(viewer). */
   followed?: readonly Uuid[] | undefined;
   nsfw?: NsfwChoice | undefined;
+  /** The pinned posts that lead the list, which its rows leave out. */
+  without?: readonly Uuid[] | undefined;
 };
 
-/** `visible` for one key query, narrowed by the request's Hide NSFW choice when it gave one. */
-function listed({ feed, viewer, asOf, scope, followed, nsfw }: Reading): SQL[] {
+/** `visible` for one key query, narrowed by the request's Hide NSFW choice when it gave one, less the pins that lead it. */
+function listed({ feed, viewer, asOf, scope, followed, nsfw, without }: Reading): SQL[] {
   const conditions = visible(feed, viewer, asOf, scope, followed);
   const chosen = nsfw && shownByChoice(nsfw);
   if (chosen) conditions.push(chosen);
+  if (without?.length) conditions.push(sql`${posts.id} <> all(${sql.param(without)}::uuid[])`);
   return conditions;
 }
 
@@ -303,14 +312,26 @@ export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Quer
   if (followed?.length === 0) return { items: [], next: null };
 
   const asOf = cursor?.asOf ?? Date.now();
-  const keys = await readKeys(
-    { q, feed: request.feed, sort: request.sort, period, viewer, asOf, cursor, scope: request.scope, followed, nsfw: request.nsfw },
-    limit + 1,
-  );
+  const reading: Reading = {
+    q,
+    feed: request.feed,
+    sort: request.sort,
+    period,
+    viewer,
+    asOf,
+    cursor,
+    scope: request.scope,
+    followed,
+    nsfw: request.nsfw,
+  };
+  // Every page reads the pins again, at its first page's clock, to leave the same ones out of its rows.
+  const pins = request.pinned ? await readPinned(reading) : [];
+  const lead = cursor ? [] : pins;
+  const keys = await readKeys({ ...reading, without: pins.map(({ id }) => id) }, limit + 1);
   const page = keys.slice(0, limit);
   const last = page.at(-1);
   const next = keys.length > limit && last ? encodeCursor(cursorAfter(last, request.sort, period, asOf)) : null;
-  if (page.length === 0) return { items: [], next: null };
+  if (page.length === 0) return { items: lead, next: null };
 
   const rows = await q
     .select()
@@ -322,7 +343,7 @@ export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Quer
       ),
     );
   const byId = new Map<string, PostRow>(rows.map((row) => [row.id, row]));
-  return { items: page.flatMap(({ id }) => byId.get(id) ?? []), next };
+  return { items: [...lead, ...page.flatMap(({ id }) => byId.get(id) ?? [])], next };
 }
 
 /**
@@ -331,28 +352,25 @@ export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Quer
  */
 export const maxPinned = 5;
 
-/** Where pins lead: Home (the All feed) and Local take a site admin's pins, a community's page its moderators'. */
-export type PinnedPlace = { feed: 'all' | 'local' } | { communityId: Uuid };
-
 /**
- * The pinned posts that lead a first page, newest post first, at most `maxPinned`, as views: on Home and Local a
- * site admin's pins (featured_local), on a community's page its own (featured_community). Each passes the feed's
- * own conditions (`visible`), so a removed or deleted post, one past a block,
- * a gate or a closed community stays out, and Local keeps only the pins Local would list. No sort or period
- * applies: a pin leads every sort. The caller asks only on a first page (no cursor).
+ * A list's pinned posts, newest post first, at most `maxPinned`: on Home and Local a site admin's pins
+ * (featured_local), on a community's scope its own (featured_community); none for any other list. Each passes the
+ * list's own conditions (`listed`, at its clock), so a removed or deleted post, one past a block, a gate, the API's
+ * NSFW choice or a closed community stays out, and Local keeps only the pins Local would list. No sort or period
+ * applies: a pin leads every sort.
  */
-export async function readPinned(place: PinnedPlace, viewer: Viewer, q: Queryable = db()): Promise<PostView[]> {
-  const conditions =
-    'feed' in place
-      ? [...visible(place.feed, viewer, Date.now()), eq(posts.featuredLocal, true)]
-      : [...visible('all', viewer, Date.now(), { communityId: place.communityId }), eq(posts.featuredCommunity, true)];
-  const rows = await q
+async function readPinned(reading: Reading): Promise<PostRow[]> {
+  const { feed, scope } = reading;
+  const pin = scope
+    ? 'communityId' in scope && eq(posts.featuredCommunity, true)
+    : (feed === 'all' || feed === 'local') && eq(posts.featuredLocal, true);
+  if (!pin) return [];
+  return reading.q
     .select()
     .from(posts)
-    .where(and(...conditions))
+    .where(and(...listed(reading), pin))
     .orderBy(newestFirst, desc(posts.id))
     .limit(maxPinned);
-  return rows.length === 0 ? [] : postViews(rows, viewer, q);
 }
 
 /**
