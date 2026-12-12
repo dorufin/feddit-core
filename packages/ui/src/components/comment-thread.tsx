@@ -1,12 +1,23 @@
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  Fragment,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { useFold, setFold } from './comment-folds.ts';
 import { buildCommentTree, type CommentNode } from './comment-tree.ts';
 import { Handle } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
-import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon } from './icons.tsx';
+import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon, ShieldIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { Menu } from './menu.tsx';
 import { NameCard } from './name-card.tsx';
@@ -33,7 +44,9 @@ export interface CommentThreadLabels {
   continueThread: string;
   /** "5 more replies" beside the continue link. */
   moreReplies: (replies: number) => string;
+  /** A removed comment's tombstone: "Removed by moderators", after a shield. */
   removed: string;
+  /** A deleted comment's tombstone: "Deleted by its author". */
   deleted: string;
   /** The note in place of a comment by someone the viewer blocks: "Hidden: you blocked this person." */
   blocked: string;
@@ -62,18 +75,27 @@ export interface CommentTreeLabels extends CommentThreadLabels {
   inReplyTo?: string;
   /** The mark on a comment that arrived since the viewer's last visit (CommentView.isNew): "New". */
   isNew?: string;
-  /** The title over the page's own items in a comment's menu (`moreItems`): "Mod tools". */
-  moreSection?: string;
+  /** The viewer's own deleted comment's tombstone (CommentView.mine): "Deleted by you". */
+  deletedMine?: string;
+  /** The note under a removed comment for those told why (CommentView.removalReason): "Reason: Rule 3". */
+  removalReason?: (reason: string | null) => string;
 }
 
-/** What a comment's menu is called: its button, the menu itself, and the title over the page's items. */
-export type CommentMenuLabels = Pick<CommentTreeLabels, 'more' | 'menu' | 'moreSection'>;
+/** What a comment's menu is called: its button and the menu itself. */
+export type CommentMenuLabels = Pick<CommentTreeLabels, 'more' | 'menu'>;
 
-/** An item a page adds to a comment's menu (a moderator's Remove comment), after Copy link and Share. */
+/** An item a page adds to a comment's menu (the author's Edit, a moderator's Remove comment), after Copy link and Share. */
 export interface CommentMenuItem {
   id: string;
   label: string;
   onAction: () => void;
+}
+
+/** A titled group of a page's items in a comment's menu: "Your comment", "Mod tools". */
+export interface CommentMenuSection {
+  id: string;
+  title: string;
+  items: readonly CommentMenuItem[];
 }
 
 export interface CommentThreadProps {
@@ -102,10 +124,15 @@ export interface CommentThreadProps {
   /** More actions after the built-in ones, per comment: the page's report, block and moderate slots. */
   renderActions?: (comment: CommentView) => ReactNode;
   /**
-   * Items for a comment's menu after Copy link and Share, apart under `labels.moreSection`. A comment with any has
-   * a More actions button, a removed, deleted or blocked one too (whose menu then holds only these).
+   * Sections of items for a comment's menu after Copy link and Share, each apart under its title. A comment with any
+   * item has a More actions button, a removed, deleted or blocked one too (whose menu then holds only these).
    */
-  moreItems?: (comment: CommentView) => readonly CommentMenuItem[];
+  moreItems?: (comment: CommentView) => readonly CommentMenuSection[];
+  /**
+   * The comment being edited, and what its row draws in place of its text and action row (the page's editor). Its
+   * replies stay. Every row re-renders when this changes, so the page keeps it while the editor is open.
+   */
+  editing?: { id: string; editor: ReactNode } | null;
   /** The comment a permalink page starts from: it always opens unfolded, whatever its score or an earlier fold. */
   focusId?: string | null;
   /** Levels drawn before the thread continues on its own page. */
@@ -116,6 +143,9 @@ export interface CommentThreadProps {
 }
 
 const scoreOf = (comment: CommentView) => comment.counts.upvotes - comment.counts.downvotes;
+
+const itemCount = (sections: readonly CommentMenuSection[] | undefined) =>
+  sections?.reduce((sum, section) => sum + section.items.length, 0) ?? 0;
 
 /** Replies the list does not hold under a comment, at any depth. */
 const missingBelow = ({ comment, descendants }: CommentNode) => Math.max(0, comment.counts.comments - descendants);
@@ -175,6 +205,7 @@ interface RowContext {
   voteDisabled: boolean | undefined;
   renderActions: CommentThreadProps['renderActions'];
   moreItems: CommentThreadProps['moreItems'];
+  editing: CommentThreadProps['editing'];
   focusId: string | null;
   maxDepth: number;
   lowScoreThreshold: number;
@@ -267,8 +298,8 @@ function useCommentMenu<T>() {
 
 /**
  * A comment's menu, open beside `anchor` until it closes (`onClose`, with what to do once it has). The comment's own items
- * (`own`: the thread's Copy link and Share) sit under `head`, its exact date and time; the page's `items` follow,
- * apart, under `labels.moreSection`.
+ * (`own`: the thread's Copy link and Share) sit under `head`, its exact date and time; the page's `sections` follow,
+ * each apart under its title.
  */
 function CommentMenu({
   anchor,
@@ -276,31 +307,34 @@ function CommentMenu({
   labels,
   head,
   own,
-  items,
+  sections,
 }: {
   anchor: { readonly current: HTMLElement | null };
   onClose: (after?: () => void) => void;
   labels: CommentMenuLabels;
   head?: ReactNode;
   own?: ReactNode;
-  items: readonly CommentMenuItem[];
+  sections: readonly CommentMenuSection[];
 }) {
+  const shown = sections.filter((section) => section.items.length > 0);
   return (
     <Menu.Root open onOpenChange={(open) => !open && onClose()}>
       <Menu.Popup anchorRef={anchor} placement="bottom-end">
         <Menu.List aria-label={labels.menu ?? labels.more}>
           {own && <Menu.Section title={head}>{own}</Menu.Section>}
-          {own && items.length > 0 && <Menu.Separator />}
-          {items.length > 0 && (
-            <Menu.Section title={labels.moreSection}>
-              {items.map((item) => (
-                // Once the menu has closed and focus is back on its button, so a dialog the item opens gives it back there.
-                <Menu.Item key={item.id} id={item.id} onAction={() => onClose(item.onAction)}>
-                  {item.label}
-                </Menu.Item>
-              ))}
-            </Menu.Section>
-          )}
+          {shown.map((section, index) => (
+            <Fragment key={section.id}>
+              {(own || index > 0) && <Menu.Separator />}
+              <Menu.Section title={section.title}>
+                {section.items.map((item) => (
+                  // Once the menu has closed and focus is back on its button, so a dialog the item opens gives it back there.
+                  <Menu.Item key={item.id} id={item.id} onAction={() => onClose(item.onAction)}>
+                    {item.label}
+                  </Menu.Item>
+                ))}
+              </Menu.Section>
+            </Fragment>
+          ))}
         </Menu.List>
       </Menu.Popup>
     </Menu.Root>
@@ -309,15 +343,15 @@ function CommentMenu({
 
 /**
  * A comment's More actions button and menu on their own, for a list that is not a thread (a profile's comments):
- * the thread's button, and its menu with the page's `items` alone. Nothing without items or the `more` label.
+ * the thread's button, and its menu with the page's `sections` alone. Nothing without an item or the `more` label.
  */
-export function CommentMoreMenu({ labels, items }: { labels: CommentMenuLabels; items: readonly CommentMenuItem[] }) {
+export function CommentMoreMenu({ labels, sections }: { labels: CommentMenuLabels; sections: readonly CommentMenuSection[] }) {
   const menu = useCommentMenu<null>();
-  if (!labels.more || items.length === 0) return null;
+  if (!labels.more || itemCount(sections) === 0) return null;
   return (
     <>
       <MoreButton label={labels.more} onOpen={(button) => menu.show(null, button)} />
-      {menu.open && <CommentMenu anchor={menu.anchor} labels={labels} items={items} onClose={menu.close} />}
+      {menu.open && <CommentMenu anchor={menu.anchor} labels={labels} sections={sections} onClose={menu.close} />}
     </>
   );
 }
@@ -353,14 +387,31 @@ const CommentRow = memo(function CommentRow({
   const quiet = isQuiet(comment);
   const lowScore = !quiet && !focus && scoreOf(comment) < ctx.lowScoreThreshold;
   // The menu: its own items on a comment shown, the page's on any (a moderator restores a removed one from it).
-  const menu = (ctx.hasMenu && !quiet) || (ctx.moreItems?.(comment).length ?? 0) > 0;
+  const menu = (ctx.hasMenu && !quiet) || itemCount(ctx.moreItems?.(comment)) > 0;
+  // The page's editor in place of the text and the action row (never on a tombstone, which has no text to edit).
+  const editor = !gone && ctx.editing?.id === comment.id ? ctx.editing.editor : null;
   const isFolded = toggled ?? lowScore;
   // Folded for its score and never toggled: drawn all the same and hidden by the stylesheet while scripts
   // run, so a browser without them, whose fold button cannot open it, still reads it.
   const softFolded = isFolded && toggled === undefined;
   const toggle = () => (focus ? setFocusFold(!isFolded) : setFold(comment.id, !isFolded));
-  // Both flags show one label, removed.
-  const tombstone = comment.removed ? labels.removed : labels.deleted;
+  // Both flags show one label, removed: a shield and the words, in the label weight. A deleted one is a quiet line,
+  // which tells the viewer when it is their own.
+  const tombstone = comment.removed ? (
+    <>
+      <ShieldIcon className="pb-comment__shield" />
+      <Text size="sm" variant="label" color="default">
+        {labels.removed}
+      </Text>
+    </>
+  ) : comment.mine && labels.deletedMine ? (
+    labels.deletedMine
+  ) : (
+    labels.deleted
+  );
+  // Why it was removed, for those the page was given the reason for (its author, the moderators).
+  const reason =
+    comment.removed && comment.removalReason !== undefined && labels.removalReason ? labels.removalReason(comment.removalReason) : null;
   const replies = node.descendants;
   // Past our own cap the replies the list holds are not drawn; above it, only the ones it leaves out count.
   const capped = level >= ctx.maxDepth - 1;
@@ -388,6 +439,7 @@ const CommentRow = memo(function CommentRow({
       data-tombstone={gone || undefined}
       data-focus={focus || undefined}
       data-new={(comment.isNew && !gone) || undefined}
+      data-editing={editor ? true : undefined}
     >
       <div className="pb-comment__head">
         <IconButton
@@ -400,7 +452,7 @@ const CommentRow = memo(function CommentRow({
           {isFolded ? <ChevronRight /> : <ChevronDown />}
         </IconButton>
         {gone ? (
-          // A tombstone keeps its place and its replies, and says what it was: nothing of its author.
+          // A tombstone keeps its place and its replies, and says what it was: nothing of its author (to the author, that it is theirs).
           <Text size="sm" color="muted" className="pb-comment__tombstone">
             {tombstone}
           </Text>
@@ -452,31 +504,39 @@ const CommentRow = memo(function CommentRow({
             <Text as="p" color="muted" className="pb-comment__note">
               {labels.blocked}
             </Text>
+          ) : reason ? (
+            <Text as="p" size="sm" color="muted" className="pb-comment__note">
+              {reason}
+            </Text>
           ) : (
-            !gone && comment.contentHtml !== null && <Prose html={comment.contentHtml} className="pb-comment__text" />
+            !editor && !gone && comment.contentHtml !== null && <Prose html={comment.contentHtml} className="pb-comment__text" />
           )}
-          <div className="pb-comment__actions">
-            {!quiet && (
-              <VoteControl
-                orientation="horizontal"
-                score={scoreOf(comment)}
-                myVote={comment.myVote}
-                onVote={ctx.canVote ? (value) => ctx.events.current.onVote?.(comment, value) : undefined}
-                disabled={ctx.voteDisabled}
-                labels={labels.vote}
-                locale={ctx.locale}
-              />
-            )}
-            {ctx.canReply && !quiet && (
-              <Button variant="ghost" size="sm" className="pb-comment__reply" onActivate={() => ctx.events.current.onReply?.(comment)}>
-                <CommentsIcon />
-                {labels.reply}
-              </Button>
-            )}
-            {menu && labels.more && <MoreButton label={labels.more} onOpen={(opener) => ctx.openMenu(comment, opener)} />}
-            {ctx.renderActions?.(comment)}
-            {ctx.hasMenu && !quiet && <RowNote id={comment.id} notes={ctx.notes} />}
-          </div>
+          {editor ? (
+            <div className="pb-comment__editor">{editor}</div>
+          ) : (
+            <div className="pb-comment__actions">
+              {!quiet && (
+                <VoteControl
+                  orientation="horizontal"
+                  score={scoreOf(comment)}
+                  myVote={comment.myVote}
+                  onVote={ctx.canVote ? (value) => ctx.events.current.onVote?.(comment, value) : undefined}
+                  disabled={ctx.voteDisabled}
+                  labels={labels.vote}
+                  locale={ctx.locale}
+                />
+              )}
+              {ctx.canReply && !quiet && (
+                <Button variant="ghost" size="sm" className="pb-comment__reply" onActivate={() => ctx.events.current.onReply?.(comment)}>
+                  <CommentsIcon />
+                  {labels.reply}
+                </Button>
+              )}
+              {menu && labels.more && <MoreButton label={labels.more} onOpen={(opener) => ctx.openMenu(comment, opener)} />}
+              {ctx.renderActions?.(comment)}
+              {ctx.hasMenu && !quiet && <RowNote id={comment.id} notes={ctx.notes} />}
+            </div>
+          )}
           {kids && (
             <div className="pb-comment__kids">
               <ul className="pb-comment__list">
@@ -507,12 +567,14 @@ const CommentRow = memo(function CommentRow({
  * The comment tree (Commons), from Mux UI parts: indented levels with a thread line in Mux tokens, a fold
  * IconButton per comment that stays where it is folded or open (its target runs down that line, so a click
  * on the line folds: comment-thread.css), low-score comments folded, removed and deleted comments as a
- * tombstone (their label, never their author or text, one label for a comment that is both: removed), a
+ * tombstone (their label, never their author or text, one label for a comment that is both: removed, with the reason
+ * for those the page was given it), a
  * comment by someone the viewer blocks as a note under its author line (its replies stay), past the third
  * level the name each reply answers, and a "Continue this thread" link wherever the list leaves replies
  * out, because the depth cap cuts the branch or the server cut a branch it only partly sent. Each comment
  * shown has its vote, Reply and a More actions button for the thread's one menu (Copy link, Share, then the
- * page's `moreItems`, which a tombstone's menu holds alone). It fetches nothing: the page passes the list and
+ * page's `moreItems` sections, which a tombstone's menu holds alone), and the comment being `editing` the page's
+ * editor in place of its text and actions. It fetches nothing: the page passes the list and
  * the callbacks.
  *
  * Pass `now` (the server's clock, sent with the data) so the server and the browser print the same ages.
@@ -534,6 +596,7 @@ export const CommentThread = memo(function CommentThread({
   linkOf,
   renderActions,
   moreItems,
+  editing = null,
   focusId = null,
   maxDepth = 6,
   lowScoreThreshold = -5,
@@ -567,6 +630,7 @@ export const CommentThread = memo(function CommentThread({
       voteDisabled,
       renderActions,
       moreItems,
+      editing,
       focusId,
       maxDepth,
       lowScoreThreshold,
@@ -587,6 +651,7 @@ export const CommentThread = memo(function CommentThread({
       voteDisabled,
       renderActions,
       moreItems,
+      editing,
       focusId,
       maxDepth,
       lowScoreThreshold,
@@ -637,7 +702,7 @@ export const CommentThread = memo(function CommentThread({
         <CommentMenu
           anchor={anchor}
           labels={labels}
-          items={moreItems?.(menu.value) ?? []}
+          sections={moreItems?.(menu.value) ?? []}
           onClose={closeMenu}
           // The comment's exact date and time at the menu's head: the row shows its age, whose title only a
           // pointer reaches, and the menu is already one stop per comment, by keyboard and by touch.

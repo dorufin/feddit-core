@@ -70,7 +70,7 @@ test('the moderator bans the author from the community and removes their content
   await expect(page.getByText(/Removed\. Only moderators/)).toBeVisible();
   const stranger = await page.context().browser()!.newContext();
   const html = await (await stranger.request.get(`/post/${world.posts.spam}`)).text();
-  expect(html).toContain('Removed by a moderator');
+  expect(html).toContain('Removed by moderators');
   expect(html).not.toContain(`Spam post ${world.suffix}`);
   await stranger.close();
 });

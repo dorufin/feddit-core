@@ -79,7 +79,7 @@ test('the modlog reason (text area): after the fix is typed, one press removes t
   expect(sent()).toBe(0);
   await slowPress(page, remove);
   await expect(dialog).toHaveCount(0);
-  await expect(commentRow(page, world.comments.spam)).toContainText('removed');
+  await expect(commentRow(page, world.comments.spam)).toContainText('Removed by moderators');
   expect(sent()).toBe(1);
   await page.context().close();
 });

@@ -54,7 +54,7 @@ test('the admin bans a peer’s person by handle, sees it listed and in the publ
   // The public log carries it, with the reason.
   const visitor = await freshPage(browser);
   const html = await (await visitor.request.get(`/post/${world.posts.remote}`)).text();
-  expect(html).toContain('Removed by a moderator');
+  expect(html).toContain('Removed by moderators');
   expect(html).not.toContain(`Remote post ${world.suffix}`);
   await gotoHydrated(visitor, '/modlog');
   const entry = visitor.getByTestId('modlog-entry').filter({ hasText: world.peer.person });

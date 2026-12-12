@@ -12,6 +12,7 @@ export const commentErrors = [
   'post.locked',
   'comment.depth_exceeded',
   'comment.author_required',
+  'comment.not_deleted',
   'community.banned',
   'community.removed',
   'community.deleted',

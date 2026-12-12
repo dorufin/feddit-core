@@ -1,4 +1,4 @@
-import type { CommentMenuItem, CommentMenuLabels } from '@feddit-core/ui/components/comment-thread';
+import type { CommentMenuLabels, CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
@@ -6,7 +6,7 @@ import { contentModForms, ModDialogs, type ModDialogState } from '../../../../mo
 
 /**
  * A moderator's tools for a list of comment rows (a thread, a profile's comments): each row's Remove or Restore
- * comment and Ban author as items of its More actions menu (`itemsOf`), each opening its form in a centred dialog
+ * comment and Ban author as its More actions menu's "Mod tools" section (`sectionOf`), each opening its form in a centred dialog
  * (`dialogs`, rendered once for the list with the open row's slot props). Without scripts the rows keep the
  * forms in place (actions/moderate.tsx). No address opens these: a person card's Ban goes to the comment's own
  * page, whose aside has the tools (permalink-page.tsx).
@@ -16,23 +16,26 @@ export function useRowMod() {
   // Which row's form is open (or closing): the form as it was when opened, as useModDialog keeps it.
   const [shown, setShown] = useState<(ModDialogState & { target: string }) | null>(null);
   // The rows call this while they render, so it keeps its identity while the locale does (their memo holds).
-  const itemsOf = useCallback(
-    (props: ContentActionProps): CommentMenuItem[] =>
-      contentModForms(t, 'comment', props).map((form) => ({
+  const sectionOf = useCallback(
+    (props: ContentActionProps): CommentMenuSection => ({
+      id: 'mod',
+      title: t('modlog', 'tools.menu'),
+      items: contentModForms(t, 'comment', props).map((form) => ({
         id: form.id,
         label: form.label,
         onAction: () => setShown({ form, open: true, target: props.target.id }),
       })),
+    }),
     // oxlint-disable-next-line react/exhaustive-deps
     [locale],
   );
   const labels = useMemo<CommentMenuLabels>(
-    () => ({ more: t('comments', 'action.more'), menu: t('comments', 'action.menu'), moreSection: t('modlog', 'tools.menu') }),
+    () => ({ more: t('comments', 'action.more'), menu: t('comments', 'action.menu') }),
     // oxlint-disable-next-line react/exhaustive-deps
     [locale],
   );
   return {
-    itemsOf,
+    sectionOf,
     labels,
     /** The comment whose form is open or closing, for the caller to find its slot props. */
     target: shown?.target ?? null,

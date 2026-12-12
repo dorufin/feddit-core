@@ -486,7 +486,7 @@ test.describe('signed out', () => {
       if (change === 'removed') removePost(seed.posts.seen);
       else makeSensitive(seed.posts.seen);
       await show(tab);
-      if (change === 'removed') await expect(tab.getByRole('heading', { level: 1, name: 'Removed by a moderator' })).toBeVisible();
+      if (change === 'removed') await expect(tab.getByRole('heading', { level: 1, name: 'Removed by moderators' })).toBeVisible();
       else await expect(tab.getByText('This post is NSFW')).toBeVisible();
       await expect(tab.locator('#comments .pb-comment')).toHaveCount(0);
       await settled(tab);
