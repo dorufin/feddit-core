@@ -8,7 +8,7 @@ import { type } from 'arktype';
 // once hydrated the form posts by fetch with Accept: application/json and reads { ok } or { error }.
 
 export const Body = type({
-  intent: "'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban'",
+  intent: "'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban' | 'pin' | 'unpin' | 'site_pin' | 'site_unpin'",
   'kind?': "'post' | 'comment'",
   'id?': 'string.uuid',
   'community?': 'string.uuid',
@@ -51,6 +51,16 @@ export function readReason(raw: string | undefined): string | null | undefined {
   const reason = raw?.trim() ?? '';
   if (reason.length > 10_000 || !storable.allows(reason)) return undefined;
   return reason === '' ? null : reason;
+}
+
+/**
+ * The panel a form's answer opens again (`?modFor`). Remove and restore share one, as do a pin and its removal: after
+ * a stale click the page comes back showing the other one, and the message belongs there.
+ */
+export function panelOf({ intent, id, person }: Pick<Body, 'intent' | 'id' | 'person'>): string {
+  if (intent === 'pin' || intent === 'unpin') return `pin:${id ?? ''}`;
+  if (intent === 'site_pin' || intent === 'site_unpin') return `site_pin:${id ?? ''}`;
+  return id ? `content:${id}` : `${intent}:${person ?? ''}`;
 }
 
 /** The page to go back to, with the form's error (or none) in its query: modFor names the panel to open again. */

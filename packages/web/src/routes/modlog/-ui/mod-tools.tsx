@@ -77,9 +77,12 @@ const isLink = (item: ModItem): item is ModLink => 'href' in item;
 
 type Translate = ReturnType<typeof useTranslate>['t'];
 
-/** Remove (or restore) a post or comment, and ban its author from the community: what a moderator or admin may do to it. */
+/**
+ * Remove (or restore) a post or comment, pin a post in its community or (an admin) to Home, and ban its author from
+ * the community: what a moderator or admin may do to it.
+ */
 export function contentModForms(t: Translate, kind: 'post' | 'comment', props: ContentActionProps): ModForm[] {
-  const { target, author, community, removed, deleted, viewer, back } = props;
+  const { target, author, community, removed, deleted, viewer, back, pins } = props;
   if (!viewer.moderator && !viewer.admin) return [];
   // Handles from other servers, isolated in the sentences that name them.
   const names = { author: `@${author.handle}`, community: `!${community.handle}` };
@@ -106,6 +109,12 @@ export function contentModForms(t: Translate, kind: 'post' | 'comment', props: C
       ),
     });
   }
+  // A removed or deleted post takes no pin, nor takes one off (actions/moderation.ts); only the server hosting a
+  // community pins in it (bans/service.ts); the site's own Home is an admin's.
+  if (kind === 'post' && pins && !removed && !deleted) {
+    if (community.local) forms.push(pinForm(t, 'pin', pins.community, target.id, names, back));
+    if (viewer.admin) forms.push(pinForm(t, 'site_pin', pins.home, target.id, names, back));
+  }
   if (author.id !== viewer.actorId && author.kind === 'Person')
     forms.push({
       panel: `ban:${author.id}`,
@@ -130,6 +139,33 @@ export function contentModForms(t: Translate, kind: 'post' | 'comment', props: C
       ),
     });
   return forms;
+}
+
+/** Pin a post in its community (`pin`) or to Home (`site_pin`), or take the pin off: one panel each, keyed as /modlog/act answers. */
+function pinForm(
+  t: Translate,
+  kind: 'pin' | 'site_pin',
+  pinned: boolean,
+  postId: string,
+  names: { community: string },
+  back: string,
+): ModForm {
+  const intent = pinned ? (kind === 'pin' ? 'unpin' : 'site_unpin') : kind;
+  return {
+    panel: `${kind}:${postId}`,
+    id: `mod-${kind}-${postId}`,
+    label: t('modlog', `panel.${intent}.label`),
+    title: kind === 'pin' ? <BidiText text={t('modlog', `panel.${intent}.title`, names)} /> : t('modlog', `panel.${intent}.label`),
+    intent,
+    fields: { id: postId },
+    back,
+    submit: t('modlog', `panel.submit.${intent}`),
+    body: (
+      <Text as="p" size="sm" color="muted" className="mod-note">
+        {kind === 'pin' ? withNames(t('modlog', `panel.${intent}.note`, placeholders(names)), names) : t('modlog', `panel.${intent}.note`)}
+      </Text>
+    ),
+  };
 }
 
 /**

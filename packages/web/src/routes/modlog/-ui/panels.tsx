@@ -43,6 +43,9 @@ const errors = new Set<string>([
   'target.not_banned',
   'target.site_banned',
   'target.not_site_banned',
+  'target.pinned',
+  'target.not_pinned',
+  'community.not_local',
   'ban.origin_mismatch',
   'ban.not_remote',
   'form.invalid',
@@ -93,11 +96,11 @@ const PanelError = createContext<{ error: string | undefined; settle: (code: str
   settle: () => undefined,
 });
 
-export type Intent = 'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban';
+export type Intent = 'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban' | 'pin' | 'unpin' | 'site_pin' | 'site_unpin';
 
 /** What a panel posts and how it is named, the same in a disclosure and in a dialog. */
 type PanelForm = {
-  /** Identifies the panel in the address: `content:<id>` for remove and restore, `<intent>:<person id>` otherwise. */
+  /** Identifies the panel in the address: `content:<id>` for remove and restore, `pin:<id>` and `site_pin:<id>` for a pin and its removal, `<intent>:<person id>` otherwise. */
   panel: string;
   intent: Intent;
   /** The target, as hidden fields. */
@@ -107,7 +110,7 @@ type PanelForm = {
   children: ReactNode;
 };
 
-const submitVariant = (intent: Intent) => (intent.endsWith('unban') || intent === 'restore' ? 'neutral' : 'primary');
+const submitVariant = (intent: Intent) => (/(^|_)un/.test(intent) || intent === 'restore' ? 'neutral' : 'primary');
 
 /**
  * A panel form's state: the refusal it shows (at first the address's, when it names the panel) and whether a

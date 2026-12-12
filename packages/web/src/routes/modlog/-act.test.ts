@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { answer, backTo, banEnd, readReason } from './-act.ts';
+import { answer, backTo, banEnd, panelOf, readReason } from './-act.ts';
 
 const now = Date.parse('2026-11-09T10:00:00.000Z');
 
@@ -42,4 +42,12 @@ test('the answer is JSON for a fetch and a 303 for a form post', async () => {
   expect([json.status, await json.json()]).toEqual([400, { error: 'target.removed' }]);
   const form = answer(new Request('http://x/modlog/act'), ['a=b'], { ok: true }, '/p', 'k');
   expect([form.status, form.headers.get('location'), form.headers.get('set-cookie')]).toEqual([303, '/p', 'a=b']);
+});
+
+test('an answer opens the panel the form came from: a pin and its removal share one, as remove and restore do', () => {
+  const id = '019a0000-0000-7000-8000-0000000000f1';
+  expect([panelOf({ intent: 'pin', id }), panelOf({ intent: 'unpin', id })]).toEqual([`pin:${id}`, `pin:${id}`]);
+  expect([panelOf({ intent: 'site_pin', id }), panelOf({ intent: 'site_unpin', id })]).toEqual([`site_pin:${id}`, `site_pin:${id}`]);
+  expect(panelOf({ intent: 'restore', id })).toBe(`content:${id}`);
+  expect(panelOf({ intent: 'site_ban', person: id })).toBe(`site_ban:${id}`);
 });
