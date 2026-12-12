@@ -105,6 +105,7 @@ test('the admin signs in with a TOTP code and creates an invite', async ({ page 
     'Media',
     'Registration and invites',
     'Sign-in',
+    'Custom code',
   ]);
   await expect(tabs.getByRole('link', { name: 'Registration and invites' })).toHaveAttribute('aria-current', 'page');
   // Each link may carry a count: the lane database keeps notices and open reports from other specs.
