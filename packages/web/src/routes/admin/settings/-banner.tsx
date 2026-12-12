@@ -1,11 +1,10 @@
 import { bannerIcons, bannerTones, type SiteBanner } from '@feddit-core/schema/banner';
-import { siteWidths, type SiteWidth } from '@feddit-core/schema/site-settings';
 import { Button } from '@feddit-core/ui/components/button';
 import { ColorField } from '@feddit-core/ui/components/color-field';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { Select } from '@feddit-core/ui/components/select';
-import { BannerPreviews, WidthPreview } from '@feddit-core/ui/components/site-settings-previews';
+import { BannerPreviews } from '@feddit-core/ui/components/site-settings-previews';
 import { Switch } from '@feddit-core/ui/components/switch';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
@@ -18,9 +17,9 @@ import { showBannerAgain, useBannerDismissed } from '../../../shell/banner.tsx';
 import { bannerPatch, type BannerField } from './-form.ts';
 import { AreaField, SectionTitle } from './-ui.tsx';
 
-// The Site banner and Layout sections of /admin/settings (Commons, the mock's Admin view): each a plain
-// form of its own (intent `banner`, intent `width`) that answers 303 to ?saved=<intent> at its section, or
-// back with ?error=settings.invalid&field=<name>. Hydrated, the banner form checks itself before it posts,
+// The Site banner section of /admin/settings (Commons, the mock's Admin view): a plain form of its own
+// (intent `banner`) that answers 303 to ?saved=banner at its section, or back with
+// ?error=settings.invalid&field=<name>. Hydrated, the banner form checks itself before it posts,
 // marks and focuses the field it refuses, and posts once.
 
 const root = getRouteApi('__root__');
@@ -320,50 +319,4 @@ function errorKind(name: BannerField): 'message' | 'title' | 'colour' | 'label' 
     default:
       return 'choice';
   }
-}
-
-export function WidthSection({
-  width,
-  saved,
-  failed,
-  unreadable,
-}: {
-  width: SiteWidth;
-  saved: boolean;
-  failed: boolean;
-  unreadable: boolean;
-}) {
-  const { t } = useTranslate();
-  const [draft, setDraft] = useState(width);
-  const { sending, onSubmit } = useSendOnce();
-  return (
-    <section className="adm-section" aria-labelledby="settings-layout" id="layout">
-      <SectionTitle id="settings-layout">{t('admin', 'settings.layout')}</SectionTitle>
-      <Answer
-        saved={saved}
-        failed={failed}
-        savedText={t('admin', 'settings.saved')}
-        unreadable={unreadable ? t('admin', 'settings.width.unreadable') : undefined}
-      />
-      <form className="adm-form" method="post" action={path} aria-labelledby="settings-layout" onSubmit={onSubmit}>
-        <RadioGroup
-          label={t('admin', 'settings.width')}
-          name="site.width"
-          defaultValue={width}
-          onChange={(value) => setDraft(siteWidths.find((preset) => preset === value) ?? 'default')}
-          options={siteWidths.map((preset) => ({ value: preset, label: t('admin', `settings.width.${preset}`) }))}
-        />
-        <Text as="p" color="muted" size="sm">
-          {t('admin', 'settings.width.hint')}
-        </Text>
-        <WidthPreview width={draft} />
-        <div className="adm-actions">
-          {/* The intent on the button, as Publish has it; Enter on a preset saves through it, the form's one button. */}
-          <Button type="submit" name="intent" value="width" variant="primary" pending={sending}>
-            {t('admin', 'settings.width.save')}
-          </Button>
-        </div>
-      </form>
-    </section>
-  );
 }

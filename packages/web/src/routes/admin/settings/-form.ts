@@ -1,6 +1,6 @@
 import type { SettingsPatch } from '@feddit-core/core/settings/write';
 import { customBannerContrast, customBannerMinimum, defaultBanner, SiteBanner, type BannerAction } from '@feddit-core/schema/banner';
-import { killSwitches, SiteWidth } from '@feddit-core/schema/site-settings';
+import { killSwitches } from '@feddit-core/schema/site-settings';
 import { type } from 'arktype';
 
 // The admin settings forms as patches for updateSettingsAs. Nothing is checked here: the
@@ -122,10 +122,4 @@ export function bannerPatch(form: Record<string, string>): { patch: SettingsPatc
     return { field: isBannerField(field) ? field : 'banner.message' };
   }
   return { patch: { 'site.banner': checked } };
-}
-
-/** The width form's preset, else null. */
-export function widthPatch(form: Record<string, string>): SettingsPatch | null {
-  const width = SiteWidth(form['site.width']);
-  return width instanceof type.errors ? null : { 'site.width': width };
 }

@@ -7,11 +7,6 @@ export const brandPacks = ['feddit'] as const;
 export const SiteBrand = type.enumerated('', ...brandPacks);
 export type SiteBrand = typeof SiteBrand.infer;
 
-/** `site.width`: the centre column's preset. */
-export const siteWidths = ['narrow', 'default', 'wide'] as const;
-export const SiteWidth = type.enumerated(...siteWidths);
-export type SiteWidth = typeof SiteWidth.infer;
-
 // The site settings key contract. Anyone may read; only lane ADM's admin settings service
 // writes (c/settings). A missing row means the default below.
 const definitions = {
@@ -50,8 +45,6 @@ const definitions = {
   'remote_nsfw.accepted': { schema: type('boolean'), default: false },
   /** The instance's brand pack: its colours, mark, wordmark and icons. None renders the site as before. */
   'site.brand': { schema: SiteBrand, default: '' as const },
-  /** The width preset of the centre column. */
-  'site.width': { schema: SiteWidth, default: 'default' as const },
   /** The site banner (banner.ts); off until an admin publishes one. */
   'site.banner': { schema: SiteBanner, default: defaultBanner },
   /** The token-authenticated JSON API (/api/v1): off until an admin turns it on, so deploying it exposes nothing. */

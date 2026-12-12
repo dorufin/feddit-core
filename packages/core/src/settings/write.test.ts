@@ -278,14 +278,6 @@ describe('the banner', () => {
     expect(entry?.details).toMatchObject({ changes: { 'site.banner': { before: { ...banner, revision: 1 } } } });
   });
 
-  test('a width stored as an unknown preset is replaced, and logged as unreadable', async () => {
-    const { admin } = await world();
-    await writer().insert(siteSettings).values({ key: 'site.width', value: 'full' });
-    expect(await updateSettingsAs(admin, { 'site.width': 'wide' })).toMatchObject({ ok: true, changed: ['site.width'] });
-    const [entry] = await db().select({ details: modlog.details }).from(modlog);
-    expect(entry?.details).toMatchObject({ changes: { 'site.width': { before: { unreadable: true }, after: 'wide' } } });
-  });
-
   test('an outside address, a long message or an unknown tone is settings.invalid, and nothing is written', async () => {
     const { admin } = await world();
     for (const bad of [
@@ -301,7 +293,7 @@ describe('the banner', () => {
 
   test('a member who is no admin is refused', async () => {
     const { people } = await world();
-    expect(await updateSettingsAs(person(people.user.id), { 'site.banner': banner, 'site.width': 'wide' })).toEqual({
+    expect(await updateSettingsAs(person(people.user.id), { 'site.banner': banner })).toEqual({
       ok: false,
       reason: 'auth.admin_required',
     });

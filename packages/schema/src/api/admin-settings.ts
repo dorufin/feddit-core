@@ -44,7 +44,6 @@ const shapes = {
   'delivery.enabled': siteSettings['delivery.enabled'].schema,
   'remote_nsfw.accepted': siteSettings['remote_nsfw.accepted'].schema,
   'site.brand': siteSettings['site.brand'].schema,
-  'site.width': siteSettings['site.width'].schema,
   'site.banner': ApiBanner,
   'api.enabled': siteSettings['api.enabled'].schema,
 } satisfies Record<SiteSettingKey, unknown>;

@@ -3,7 +3,7 @@ import { closePools } from '../../packages/core/src/db/pools.ts';
 import { readSetting } from '../../packages/core/src/settings/read.ts';
 import { seedSetting } from '../../packages/core/src/testing/seed-a.ts';
 import { defaultBanner, type SiteBanner } from '../../packages/schema/src/banner.ts';
-import type { SiteBrand, SiteWidth } from '../../packages/schema/src/site-settings.ts';
+import type { SiteBrand } from '../../packages/schema/src/site-settings.ts';
 import type { Admin } from '../auth/support.ts';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
 import { seedReports } from '../reports/support.ts';
@@ -11,9 +11,9 @@ import { colours } from '../support/contrast.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { seedAdm, signInAdmin } from './support.ts';
 
-// The site banner and the layout width (Commons): the admin form publishes them through the audited settings
-// writer, the shell shows the banner on every page and applies the width to the frame. It saves settings every
-// page reads, so it is a serial spec, and it puts them back after.
+// The site banner (Commons): the admin form publishes it through the audited settings writer and the shell shows it
+// on every page; and an admin page's frame is every page's. It saves settings every page reads, so it is a serial
+// spec, and it puts them back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -21,14 +21,13 @@ test.use({ viewport: { width: 1440, height: 900 } });
 let admin: Admin;
 let member: { name: string; password: string };
 let page: Page;
-let saved: { banner: SiteBanner; width: SiteWidth; brand: SiteBrand } | undefined;
+let saved: { banner: SiteBanner; brand: SiteBrand } | undefined;
 
 test.beforeAll(async ({ browser }) => {
-  saved = { banner: await readSetting('site.banner'), width: await readSetting('site.width'), brand: await readSetting('site.brand') };
+  saved = { banner: await readSetting('site.banner'), brand: await readSetting('site.brand') };
   await seedSetting('site.banner', defaultBanner);
-  await seedSetting('site.width', 'default');
   ({ admin, member } = seedAdm('e2e') as { admin: Admin; member: { name: string; password: string } });
-  // Open reports, so the admin queue lists their communities in its rail, as the width test measures it beside one.
+  // Open reports, so the admin queue lists their communities in its rail, as the frame test measures it beside one.
   seedReports();
   page = await (await browser.newContext()).newPage();
   await signInAdmin(page, admin);
@@ -37,7 +36,6 @@ test.afterAll(async () => {
   await page.context().close();
   if (saved) {
     await seedSetting('site.banner', saved.banner);
-    await seedSetting('site.width', saved.width);
     await seedSetting('site.brand', saved.brand);
   }
   await closePools();
@@ -58,24 +56,18 @@ async function fillBanner(
   for (const [label, value] of Object.entries(fields)) await form(page).getByLabel(label, { exact: true }).fill(value);
 }
 
-test('a malformed stored banner or width leaves every page up, the admin page says so, and a save replaces it', async () => {
+test('a malformed stored banner leaves every page up, the admin page says so, and a save replaces it', async () => {
   await seedSetting('site.banner', { ...defaultBanner, enabled: true, message: 'Typo.', icon: 'typo' });
-  await seedSetting('site.width', 'full');
   for (const path of ['/', '/communities', '/admin/settings']) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(200);
     await expect(shellBanner(page), path).toHaveCount(0);
-    await expect(page.locator('.pb-app'), path).toHaveAttribute('data-width', 'default');
   }
   await gotoHydrated(page, '/admin/settings');
   await expect(page.locator('#banner').getByRole('alert')).toHaveText(/The saved banner could not be read/);
-  await expect(page.locator('#layout').getByRole('alert')).toHaveText(/The saved width could not be read/);
-  await page.getByRole('button', { name: 'Save width' }).click();
-  await page.waitForURL(/saved=width/);
   await form(page).getByRole('button', { name: 'Publish banner' }).click();
   await page.waitForURL(/saved=banner/);
   await expect(page.getByRole('alert').filter({ hasText: 'could not be read' })).toHaveCount(0);
-  expect(await readSetting('site.width')).toBe('default');
   expect(await readSetting('site.banner')).toEqual({ ...defaultBanner, colour: '#007BA7', revision: 1 });
   // Put back to no banner at all, as the cases below expect.
   await seedSetting('site.banner', defaultBanner);
@@ -306,12 +298,6 @@ test('with scripts off the banner shows with its message and link, its script-on
     await plain.waitForURL(/saved=banner/);
     expect((await readSetting('site.banner')).revision, key).toBe(published);
   }
-  await plain.goto('/admin/settings');
-  await choose(plain.locator('body'), 'Wide, 1112 px');
-  await plain.getByRole('button', { name: 'Save width' }).click();
-  await plain.waitForURL(/saved=width#layout$/);
-  expect(await readSetting('site.width')).toBe('wide');
-  await expect(plain.locator('.pb-app')).toHaveAttribute('data-width', 'wide');
   await context.close();
 });
 
@@ -330,40 +316,16 @@ async function frame(browser: Browser, path: string, width: number, { selector =
   return measured;
 }
 
-test("each width saved through the form is the frame's preset, and a staff table's page takes it as every page does", async ({
-  browser,
-}) => {
-  // The widths themselves are measured in e2e/shell/banner-width.serial.spec.ts.
-  const staff: Partial<Record<SiteWidth, number>> = {};
-  const feed: Partial<Record<SiteWidth, number>> = {};
-  const composer: Partial<Record<SiteWidth, number>> = {};
-  for (const width of ['narrow', 'default', 'wide'] as const) {
-    await gotoHydrated(page, '/admin/settings');
-    await choose(page.locator('form').filter({ has: page.getByRole('button', { name: 'Save width' }) }), labelOf(width));
-    await page.getByRole('button', { name: 'Save width' }).click();
-    await page.waitForURL(/saved=width#layout$/);
-    await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
-    expect(await readSetting('site.width')).toBe(width);
-    await expect(page.locator('.pb-app')).toHaveAttribute('data-width', width);
-    // Audited as the banner is, unless the preset was already the one saved.
-    const last = settingsLog().at(-1)!;
-    if (width !== 'default')
-      expect(last).toEqual({ public: false, changes: { 'site.width': { before: expect.anything(), after: width } } });
-    // The queue and the feed both have a rail at 1440 with the sidebar folded.
-    staff[width] = await frame(browser, '/admin/reports', 1440, { rail: true });
-    feed[width] = await frame(browser, '/', 1440, { rail: true });
-    composer[width] = await frame(browser, '/submit', 1440, { selector: '.cmp--page' });
-  }
-  expect(staff).toEqual(feed);
-  expect(new Set(Object.values(staff)).size).toBe(3);
-  // The full-page composer fills the column, as post text does: wider at Wide, narrower at Narrow.
-  expect(composer.wide).toBeGreaterThan(composer.default!);
-  expect(composer.narrow).toBeLessThan(composer.default!);
+test("a staff table's page takes the frame every page does, and the full-page composer fills its column", async ({ browser }) => {
+  // The widths themselves are measured in e2e/shell/banner-width.serial.spec.ts. The queue and the feed both have a
+  // rail at 1440 with the sidebar folded.
+  expect(await frame(browser, '/admin/reports', 1440, { rail: true })).toBe(await frame(browser, '/', 1440, { rail: true }));
+  // The composer fills the 968px centre column, its two 19.8px gutters aside, as post text does.
+  expect(await frame(browser, '/submit', 1440, { selector: '#pb-main > :not(.pb-rail)' })).toBe(968);
+  expect(await frame(browser, '/submit', 1440, { selector: '.cmp--page' })).toBe(928);
 });
 
-const labelOf = (width: SiteWidth) => ({ narrow: 'Narrow, 872 px', default: 'Default, 952 px', wide: 'Wide, 1112 px' })[width];
-
-test('a member who is no admin sees no banner form and cannot write the banner or the width', async ({ browser }) => {
+test('a member who is no admin sees no banner form and cannot write the banner', async ({ browser }) => {
   const context = await browser.newContext();
   const visitor = await context.newPage();
   await visitor.goto('/auth/sign-in');
@@ -372,19 +334,14 @@ test('a member who is no admin sees no banner form and cannot write the banner o
   await visitor.goto('/admin/settings');
   await expect(visitor.getByRole('alert')).toHaveText('Only site admins can use this page.');
   await expect(visitor.getByRole('heading', { name: 'Site banner' })).toHaveCount(0);
-  const before = { banner: await readSetting('site.banner'), width: await readSetting('site.width') };
-  const bodies: Record<string, string>[] = [
-    { intent: 'banner', 'banner.enabled': 'on', 'banner.message': 'Not from an admin', 'banner.tone': 'danger' },
-    { intent: 'width', 'site.width': 'narrow' },
-  ];
-  for (const body of bodies) {
-    // Posted from the page, with its cookies, as the form would.
-    const landedAt = await visitor.evaluate(
-      async (fields) => (await fetch('/admin/settings', { method: 'POST', body: new URLSearchParams(fields) })).url,
-      body,
-    );
-    expect(landedAt).toMatch(/\/admin\/settings\?error=auth\.admin_required$/);
-  }
-  expect({ banner: await readSetting('site.banner'), width: await readSetting('site.width') }).toEqual(before);
+  const before = await readSetting('site.banner');
+  const body = { intent: 'banner', 'banner.enabled': 'on', 'banner.message': 'Not from an admin', 'banner.tone': 'danger' };
+  // Posted from the page, with its cookies, as the form would.
+  const landedAt = await visitor.evaluate(
+    async (fields) => (await fetch('/admin/settings', { method: 'POST', body: new URLSearchParams(fields) })).url,
+    body,
+  );
+  expect(landedAt).toMatch(/\/admin\/settings\?error=auth\.admin_required$/);
+  expect(await readSetting('site.banner')).toEqual(before);
   await context.close();
 });

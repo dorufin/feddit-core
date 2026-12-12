@@ -18,8 +18,8 @@ import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin 
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { SearchText } from '../../auth/-route.ts';
 import { accessOf } from './-access.ts';
-import { BannerSection, WidthSection } from './-banner-width.tsx';
-import { bannerPatch, savePatch, switchPatch, widthPatch } from './-form.ts';
+import { BannerSection } from './-banner.tsx';
+import { bannerPatch, savePatch, switchPatch } from './-form.ts';
 import { adminHead } from './-head.ts';
 import { AdminPage, ownHeader } from '../-page.tsx';
 import { adminPending } from '../-pending.tsx';
@@ -27,20 +27,19 @@ import { AccessNotice, AreaField, SectionTitle } from './-ui.tsx';
 
 // /admin/settings (R2 pick admin-tabs, its Site tab): identity, the operator's details that fill
 // the legal pages, the registration cap, whether members create communities and the federation
-// settings in one form, then the site banner
-// and the layout width, each its own form (-banner-width.tsx), then one kill switch per row with its own
-// POST (an emergency needs no form edit). The switches sit below the
+// settings in one form, then the site banner in its own form (-banner.tsx), then one kill switch per row
+// with its own POST (an emergency needs no form edit). The switches sit below the
 // form because a form cannot hold another and Mux's fields take no `form` attribute. Plain
 // forms: 303 to ?saved=1, or back with ?error=settings.invalid&field=<key> naming the field to mark.
 
 const Search = type({ 'saved?': SearchText, 'error?': SearchText, 'field?': SearchText });
 const path = '/admin/settings';
-const Intent = type({ intent: "'save' | 'switch' | 'banner' | 'width'" });
+const Intent = type({ intent: "'save' | 'switch' | 'banner'" });
 
 /** Where each form's answer lands: its own section, so the admin stays where they were. */
-const anchors = { save: '', switch: '', banner: '#banner', width: '#layout' } as const;
+const anchors = { save: '', switch: '', banner: '#banner' } as const;
 /** The form a refused field belongs to, which says so beside it rather than at the top. */
-const sectionOf = (field: string | undefined) => (field?.startsWith('banner.') ? 'banner' : field === 'site.width' ? 'width' : null);
+const sectionOf = (field: string | undefined) => (field?.startsWith('banner.') ? 'banner' : null);
 
 const loadSettings = createServerFn({ method: 'GET' }).handler(async () => {
   const session = await pageSession();
@@ -79,7 +78,7 @@ export const Route = createFileRoute('/admin/settings/')({
         if (intent instanceof type.errors) return reply({ redirect: `${path}?error=settings.invalid` });
         const refused = (field: string | null, reason = 'settings.invalid') =>
           reply({ redirect: `${path}?${new URLSearchParams({ error: reason, ...(field && { field }) })}${anchors[intent.intent]}` });
-        // The banner's and the width's own checks name a field; only an admin learns them, as updateSettingsAs
+        // The banner's own checks name a field; only an admin learns them, as updateSettingsAs
         // decides for the others. An empty patch asks the policy alone, with its exact reason.
         if (accessOf(session) !== 'ok') {
           const denied = await updateSettingsAs(principalOf(session.view), {});
@@ -90,9 +89,6 @@ export const Route = createFileRoute('/admin/settings/')({
           const checked = bannerPatch(form);
           if ('field' in checked) return refused(checked.field);
           patch = checked.patch;
-        } else if (intent.intent === 'width') {
-          patch = widthPatch(form);
-          if (!patch) return refused('site.width');
         } else patch = intent.intent === 'save' ? savePatch(form) : switchPatch(form);
         if (!patch) return refused(null);
         const result = await updateSettingsAs(principalOf(session.view), patch);
@@ -242,12 +238,6 @@ function Settings() {
         invalid={section === 'banner' ? invalid : undefined}
         unreadable={unreadable.includes('site.banner')}
         failed={Boolean(search.error) && section === 'banner'}
-      />
-      <WidthSection
-        width={values['site.width']}
-        saved={search.saved === 'width'}
-        failed={Boolean(search.error) && section === 'width'}
-        unreadable={unreadable.includes('site.width')}
       />
       <section className="adm-section" aria-labelledby="switches">
         <SectionTitle id="switches">{t('admin', 'settings.switches')}</SectionTitle>

@@ -9,8 +9,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
  * The window width from which the open sidebar still leaves the right rail its room, so the sidebar folds
  * before the rail gives way (shell.css): the page beside the sidebar keeps the rail while it is 62rem
  * (992px) wide inside its two gutters (Mux's inset large, 19.8px), and the open sidebar is 16rem and its
- * 1px edge, so 257 + 2 × 19.8 + 992 = 1288.6px. The same at every width preset (`data-width` moves the
- * centre, not the rail's query). With classic always-on scrollbars the media query counts the scrollbar and
+ * 1px edge, so 257 + 2 × 19.8 + 992 = 1288.6px. Beside the rail the centre is then 992 − 312 = 680px, the
+ * narrowest it gets there (its widest is 968px, shell.css). With classic always-on scrollbars the media query counts the scrollbar and
  * the container query does not, so there the rail goes a scrollbar's width before the sidebar folds.
  */
 export const WIDE_AT = 1289;

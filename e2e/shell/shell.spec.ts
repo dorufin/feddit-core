@@ -88,8 +88,9 @@ test('the centre column sits in the middle of the window, and the sign-in card i
   const centre = (await page.locator('#pb-main').boundingBox())!;
   const card = (await form.boundingBox())!;
   const middle = (box: { x: number; width: number }) => box.x + box.width / 2;
-  // The default width: a 40rem column, with no side rules.
-  expect(Math.round(centre.width)).toBe(640);
+  // The column the open sidebar leaves beside a rail at 1440 (1440 - 257 - 2 x 19.8 - 312), on a page without one
+  // too, with no side rules.
+  expect(Math.round(centre.width)).toBe(831);
   expect(Math.abs(middle(centre) - 1440 / 2)).toBeLessThan(2);
   expect(Math.abs(middle(card) - middle(centre))).toBeLessThan(2);
 });
@@ -97,9 +98,10 @@ test('the centre column sits in the middle of the window, and the sign-in card i
 test("the centre column and the header's finder share the window's centre line, the sidebar open or folded, beside a rail or not", async ({
   page,
 }) => {
-  // The fold is instant, so each measure is of the settled frame.
+  // The fold is instant, so each measure is of the settled frame. A window this wide fits the 968px centre on its
+  // centre line with the 312px rail beside it; a narrower one slides a rail's frame left only as far as it must.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 900 });
   /** The window's, the finder's and the centre column's middles (a rail's left out). */
   const middles = () =>
     page.evaluate(() => {
@@ -379,9 +381,9 @@ test('the right rail a route puts beside its main sits beside the centre, and gi
     await withRail();
     await expect(drawn, `${width}px`).toHaveCount(1);
     await expect(drawn, `${width}px`).toBeHidden();
-    expect(Math.round((await main.boundingBox())!.width)).toBeLessThanOrEqual(640);
+    expect(Math.round((await main.boundingBox())!.width)).toBeLessThanOrEqual(968);
     const beside = await gaps();
-    expect(beside.start, `${width}px`).toBeGreaterThan(100);
+    expect(beside.start, `${width}px`).toBeGreaterThanOrEqual(19);
     expect(Math.abs(beside.start - beside.end), `${width}px`).toBeLessThanOrEqual(1);
     await gotoHydrated(page, '/about');
     await expect(page.locator('#pb-main > .pb-rail')).toHaveCount(0);

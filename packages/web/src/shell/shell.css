@@ -12,6 +12,14 @@
     initial-value: 0px;
   }
 
+  /* The centre column's width on this page (.pb-frame, below), registered for the same reason: its `100cqi` reads
+     the page, and the frame's own rules get the length. */
+  @property --pb-centre-w {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+
   /* The frame's bands, on the root, where the document's scroll padding and the portals (the drawer,
      the menus) see them too. */
   :root {
@@ -29,11 +37,12 @@
 
   .pb-app {
     --pb-rule: var(--muxui-semantic-border-faint);
-    /* Column widths, the Default width preset (Mux has no content-width scale): a 40rem centre beside a
-       19.5rem rail. The admin's other presets move the centre (`data-width`, below). */
-    --pb-centre-w: 40rem;
+    /* Column widths (Mux has no content-width scale): the centre and the rail together at most 80rem (1280px),
+       a 60.5rem centre beside a 19.5rem rail, the page's gutters outside them. In a narrower page the centre gives
+       way first, down to 42.5rem where the rail goes (.pb-frame, below). */
+    --pb-centre-max: 60.5rem;
     --pb-rail-w: 19.5rem;
-    --pb-page-max: calc(var(--pb-centre-w) + var(--pb-rail-w));
+    --pb-page-max: calc(var(--pb-centre-max) + var(--pb-rail-w));
     --pb-gutter: var(--muxui-semantic-layout-inset-large);
     display: grid;
     grid-template-areas:
@@ -49,21 +58,9 @@
     container: app / inline-size;
   }
 
-  /* The admin's width preset (site.width, shell.tsx): the centre beside the rail's own 19.5rem, 35rem at
-     Narrow and 50rem at Wide (872 and 1112px with the rail, Default's 952 between them), on every page alike
-     (a staff table wider than the centre scrolls inside its card), and a phone's frame is edge to edge at all. */
-  .pb-app[data-width='narrow'] {
-    --pb-centre-w: 35rem;
-  }
-
-  .pb-app[data-width='wide'] {
-    --pb-centre-w: 50rem;
-  }
-
-  /* At Wide, post and comment text fills the column, as media and rows do: Prose's own 75ch (prose.css), which
-     a narrower centre never reaches, would stop it a few pixels short. Outside the frame (the composer sheet's
-     preview) it keeps that measure. */
-  .pb-app[data-width='wide'] .pb-frame .pb-prose {
+  /* Post and comment text fills the column, as media and rows do: Prose's own 75ch (prose.css) would stop it short
+     of a wide centre. Outside the frame (the composer sheet's preview) it keeps that measure. */
+  .pb-frame .pb-prose {
     max-inline-size: none;
   }
 
@@ -501,9 +498,14 @@
   /* The centre column sits on the window's centre line, under the header's finder, whether the sidebar is open
      or folded (narrower than a rail's breakpoint, in the middle of the page instead: below). The frame moves in
      the page, the page (the rail's query box) keeps its width. --pb-frame-w is the frame's width at its widest,
-     a rail's included. The column draws no side rules: the page's ground runs up to it. */
+     a rail's included. The column draws no side rules: the page's ground runs up to it.
+     While the rail is shown the centre leaves it its room on every page, a rail's or not, so the column is one
+     width throughout: its 60.5rem, or what the page leaves beside a rail. The frame sets the page's width too,
+     past tokens.css's 940px page column. */
   .pb-frame {
+    --pb-centre-w: min(var(--pb-centre-max), 100cqi - var(--pb-rail-w));
     --pb-frame-w: var(--pb-centre-w);
+    --pb-page-width: none;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -597,15 +599,16 @@
     display: none;
   }
 
-  /* Too narrow for the centre and the rail side by side: the rail gives way, before the phone layout
-     does, and the centre keeps the width it had beside it. Every page's column, a rail's or not, then sits
-     in the middle of the page beside the sidebar rather than on the window's centre line, so a navigation
-     between them never moves it. It gives way where the page is narrower than 62rem, and in a window
-     narrower than the open sidebar's (the media block below), so folding the sidebar there never brings
-     it back. The routes that fill in for the rail there (community, modlog, submit and profile CSS) repeat both
-     queries, or take .pb-without-rail (above). */
+  /* Too narrow for the centre and the rail side by side (the centre would go under 42.5rem, 680px): the rail
+     gives way, before the phone layout does, and the centre takes the page's width up to its 60.5rem. Every
+     page's column, a rail's or not, then sits in the middle of the page beside the sidebar rather than on the
+     window's centre line, so a navigation between them never moves it. It gives way where the page is
+     narrower than 62rem, and in a window narrower than the open sidebar's (the media block below), so folding
+     the sidebar there never brings it back. The routes that fill in for the rail there (community, modlog,
+     submit and profile CSS) repeat both queries, or take .pb-without-rail (above). */
   @container page (width < 62rem) {
     .pb-frame {
+      --pb-centre-w: var(--pb-centre-max);
       margin-inline: auto;
     }
 
@@ -628,6 +631,7 @@
   /* The same rules below WIDE_AT (side-state.ts, 1289px), where the sidebar folds by default: keep the two equal. */
   @media (width < 1289px) {
     .pb-frame {
+      --pb-centre-w: var(--pb-centre-max);
       margin-inline: auto;
     }
 

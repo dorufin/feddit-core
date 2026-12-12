@@ -4,8 +4,8 @@ import { seedWorld, signedInAdmin } from '../modlog/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The site pages table, populated, at the widths e2e/admin-safety/narrow.spec.ts holds the other staff
-// tables to: wider than the column on a phone and on a computer, it scrolls inside its card, a named region
-// and a keyboard stop, and the page never scrolls sideways. Serial, after pages.serial.spec.ts: adding
+// tables to: wider than the column on a phone, it scrolls inside its card, a named region and a keyboard stop;
+// on a computer the card is a stop exactly while the table is wider than it; and the page never scrolls sideways. Serial, after pages.serial.spec.ts: adding
 // the shipped drafts is a site-wide change, and that spec starts from a fresh instance with no pages.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial', timeout: 90_000 });
@@ -45,7 +45,9 @@ for (const width of [375, 320]) {
   });
 }
 
-test('on a computer the site pages table scrolls inside its named card, and the page never sideways', async ({ browser }) => {
+test('on a computer the site pages card is a stop exactly while its table overflows it, and the page never scrolls sideways', async ({
+  browser,
+}) => {
   const page = await (await browser.newContext({ storageState: session, viewport: { width: 1440, height: 900 } })).newPage();
   const fold = async () => (await page.context().cookies()).find((cookie) => cookie.name === 'feddit_core_side')?.value ?? '';
   for (const width of [1440, 1280, 1100]) {
@@ -60,8 +62,9 @@ test('on a computer the site pages table scrolls inside its named card, and the 
       return { page: document.scrollingElement!.scrollWidth - window.innerWidth, card: table.scrollWidth - table.clientWidth };
     });
     expect(geometry.page, `at ${width}px`).toBe(0);
-    expect(geometry.card, `at ${width}px`).toBeGreaterThan(0);
-    await expect(card, `at ${width}px`).toHaveAttribute('tabindex', '0');
+    // The column is wide enough for the table at some widths (shell.css); where it is not, the table scrolls in the card.
+    if (geometry.card > 0) await expect(card, `at ${width}px`).toHaveAttribute('tabindex', '0');
+    else await expect(card, `at ${width}px`).not.toHaveAttribute('tabindex');
   }
   await page.context().close();
 });
