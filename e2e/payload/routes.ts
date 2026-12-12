@@ -243,7 +243,8 @@ export const routes: readonly PayloadRoute[] = [
     admin: true,
   },
   // The gallery (behind FEDDIT_CORE_UI_KIT=1, a 404 in production) loads every component at once,
-  // so it is no visitor's first visit.
+  // so it is no visitor's first visit. Its figure is main's (CI, 2026-12-12); the batch's gallery (avatars on its
+  // sample posts, another Mux build) is re-measured at the batch's production build.
   { route: '/kit/', path: '/kit', js: { budget: 256.2, measured: 244.0, on: '2026-12-12' }, fonts: true },
 ];
 
