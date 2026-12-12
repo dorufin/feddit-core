@@ -69,7 +69,7 @@ test('“Also remove their content” for one person does not carry over to the 
   const visitor = await freshPage(browser);
   const html = await (await visitor.request.get(`/post/${world.posts.author}`)).text();
   expect(html).toContain('Author post');
-  expect(html).not.toContain('Removed by a moderator');
+  expect(html).not.toContain('Removed by moderators');
   await visitor.context().close();
 });
 

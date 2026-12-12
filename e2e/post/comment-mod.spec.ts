@@ -52,7 +52,7 @@ test('a thread row’s menu has Copy link, then Mod tools: Remove comment opens 
   await dialog.getByRole('textbox', { name: 'Reason' }).fill('Spam, affiliate links');
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(row).toContainText('[removed by a moderator]');
+  await expect(row).toContainText('Removed by moderators');
   // The removed row is quiet (no vote, no Copy link), and its menu holds the tools alone.
   await more(page).click();
   await expect(page.getByRole('menuitem')).toHaveText(['Restore comment', 'Ban author']);
