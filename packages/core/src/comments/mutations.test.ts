@@ -347,7 +347,9 @@ describe('restoreComment', () => {
     expect((await outboxEvents()).at(-1)).toMatchObject({ type: 'comment.restored', commentId: id });
 
     // Removed, and deleted as well (as a peer's Delete can leave it): the removal wins, and the author has nothing to restore.
-    await removeContent(await grantFor('mod.remove', localUser(w.people.moderator.id), { target: { kind: 'comment', id } }), { reason: 'Rule 1' });
+    await removeContent(await grantFor('mod.remove', localUser(w.people.moderator.id), { target: { kind: 'comment', id } }), {
+      reason: 'Rule 1',
+    });
     expect(await restoreCommentAs(reader, id)).toEqual({ ok: false, reason: 'target.removed' });
     await writer().update(comments).set({ deletedAt: new Date() }).where(eq(comments.id, id));
     expect(await restoreCommentAs(reader, id)).toEqual({ ok: false, reason: 'target.removed' });

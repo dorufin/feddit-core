@@ -1,4 +1,4 @@
-import { createCommentAs, deleteCommentAs, updateCommentAs } from '@feddit-core/core/comments/actions';
+import { createCommentAs, deleteCommentAs, restoreCommentAs, updateCommentAs } from '@feddit-core/core/comments/actions';
 import { NewComment } from '@feddit-core/core/comments/input';
 import { attempt } from '@feddit-core/core/identity/throttle';
 import type { RefusalReason } from '@feddit-core/schema/refusal';
@@ -13,7 +13,7 @@ import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../..
 // fetch with Accept: application/json and reads { ok } or { error }.
 //
 // intent reply: body, and parent (a comment id; empty replies to the post);
-// intent edit: comment and body; intent delete: comment.
+// intent edit: comment and body; intent delete and intent restore (the author's undo of a delete): comment.
 // focus (a comment id) names the permalink page the form came from, where the answer goes back to.
 // Any field may also come in the query string of the form's address; a field in the body wins.
 // Each form post is counted against the account's `comment` budget (30 in ten minutes) before
@@ -21,7 +21,7 @@ import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../..
 
 const Form = type({ intent: "'reply'", body: 'string', 'parent?': 'string', 'focus?': 'string' })
   .or({ intent: "'edit'", comment: 'string', body: 'string', 'focus?': 'string' })
-  .or({ intent: "'delete'", comment: 'string', 'focus?': 'string' });
+  .or({ intent: "'delete' | 'restore'", comment: 'string', 'focus?': 'string' });
 
 type Reason = RefusalReason | 'invalid' | 'rate.limited';
 type Outcome = { ok: true; id?: string } | { ok: false; reason: Reason };
@@ -79,6 +79,9 @@ export async function handleCommentPost(request: Request, postId: string): Promi
     }
     case 'delete':
       outcome = await deleteCommentAs(principal, comment);
+      break;
+    case 'restore':
+      outcome = await restoreCommentAs(principal, comment);
       break;
   }
   return answer(request, cookies, outcome, back);
