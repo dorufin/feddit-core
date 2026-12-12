@@ -43,7 +43,7 @@ test('after a refused blank reason, a corrected one removes the comment on the n
   await expect(dialog.getByText('Give a reason.')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(commentRow(page, world.comments.spam)).toContainText('removed');
+  await expect(commentRow(page, world.comments.spam)).toContainText('Removed by moderators');
   expect(sent).toHaveLength(2);
 });
 
