@@ -162,6 +162,8 @@ test("the owner's moderator changes reach the public modlog and federation", asy
   expect(await setModeratorAs(localUser(w.owner.id), { ...subject, role: null })).toMatchObject({ ok: true });
   const shown = await readModlogPage({ communityId: w.community.id }, { viewer: null });
   expect(shown.entries.map((entry) => entry.action)).toEqual(['community.set_moderator', 'community.set_moderator']);
+  // The role is logged, so the modlog tells the removal (newest first) from the appointment.
+  expect(shown.entries.map((entry) => entry.details.role)).toEqual([null, 'moderator']);
   expect((await events()).map((event) => [event.type, event.local, event.role])).toEqual([
     ['mod.role', true, 'moderator'],
     ['mod.role', true, null],
