@@ -225,7 +225,7 @@
   @media (pointer: coarse) {
     .post .pb-post__meta .muxui-link {
       min-block-size: var(--pb-touch);
-      margin-block: calc((var(--pb-touch) - 24px) / -2);
+      margin-block: calc((var(--pb-touch) - 24px) / -2); /* layout */
     }
   }
 }
