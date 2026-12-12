@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { absoluteHtml, atomXml, xmlText, type AtomEntry } from './atom.ts';
-import { matches } from './answer.ts';
+import { absoluteHtml, atomXml, matches, xmlText, type AtomEntry } from './atom.ts';
 
 // The Atom serialiser: what XML 1.0 cannot hold is dropped and the rest escaped, so a remote row
 // with a NUL, a control character or a lone surrogate leaves the document well formed; and every
@@ -42,6 +41,16 @@ describe('absoluteHtml', () => {
 
   test('leaves text that looks like an attribute alone', () => {
     expect(absoluteHtml('<p>write href="/x" here</p>', base)).toBe('<p>write href="/x" here</p>');
+  });
+
+  test('reads each attribute whole, so a title or alt that spells out an attribute is left as it is', () => {
+    expect(absoluteHtml('<a href="https://example.com/" title="see href=" rel="nofollow">x</a>', base)).toBe(
+      '<a href="https://example.com/" title="see href=" rel="nofollow">x</a>',
+    );
+    expect(absoluteHtml('<img alt="a src=&quot;/x&quot; b" src="/media/1.png" title=" href=">', base)).toBe(
+      '<img alt="a src=&quot;/x&quot; b" src="https://feddit.test/media/1.png" title=" href=">',
+    );
+    expect(absoluteHtml('<a title="src="  href="#fn1">1</a>', base)).toBe(`<a title="src="  href="${base}#fn1">1</a>`);
   });
 
   test('no address in the output is relative', () => {

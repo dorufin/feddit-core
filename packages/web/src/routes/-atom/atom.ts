@@ -29,7 +29,7 @@ export type AtomFeed = {
 };
 
 /** Anything outside XML 1.0's Char production: C0 controls but tab, newline and return, lone surrogates, U+FFFE and U+FFFF. */
-const notXml = /[^\t\n\r -퟿-�\u{10000}-\u{10FFFF}]/gu;
+const notXml = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
 
 const escapes: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' };
 
@@ -45,18 +45,30 @@ const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
  * `html` with every href and src made absolute against `base` (the post's page): the renderer writes
  * root-relative image addresses (the media proxy, this instance's media) and same-page footnote links,
  * which a feed reader would resolve against the feed's own address or not at all. Only tags are read
- * (text is escaped, and an escaped attribute value holds no `>`); the sanitiser writes double-quoted,
- * escaped values only. A value that does not parse as a URL is left out.
+ * (text is escaped, and an escaped attribute value holds no `>`), and in each tag the attributes are
+ * walked from the start, one whole `name="value"` at a time, so text inside a value (a title that says
+ * `href=`) is never taken for an attribute. The sanitiser writes double-quoted, escaped values only.
+ * A value that does not parse as a URL is left out.
  */
 export function absoluteHtml(html: string, base: string): string {
   return html.replace(/<[a-z][^>]*>/gi, (tag) =>
-    tag.replace(/\s(href|src)="([^"]*)"/g, (_match, name: string, value: string) => {
-      const raw = value.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_entity, key: string) => entities[key] ?? '');
+    tag.replace(/\s([^\s"'>/=]+)="([^"]*)"/g, (attribute, name: string, value: string) => {
+      const key = name.toLowerCase();
+      if (key !== 'href' && key !== 'src') return attribute;
+      const raw = value.replace(/&(amp|lt|gt|quot|apos|#39);/g, (_entity, entity: string) => entities[entity] ?? '');
       const url = URL.parse(raw, base);
-      return url ? ` ${name}="${htmlText(url.href)}"` : '';
+      return url ? ` ${key}="${htmlText(url.href)}"` : '';
     }),
   );
 }
+
+/** Whether an If-None-Match header names `etag`, compared weakly (RFC 9110 13.1.2), or is `*`. */
+export const matches = (header: string | null, etag: string): boolean =>
+  header !== null &&
+  header.split(',').some((tag) => {
+    const candidate = tag.trim();
+    return candidate === '*' || candidate.replace(/^W\//, '') === etag.replace(/^W\//, '');
+  });
 
 /** The newest of the entries' times, or the epoch for an empty feed: never the clock, so the same rows give the same bytes. */
 const newest = (entries: readonly AtomEntry[]) =>
