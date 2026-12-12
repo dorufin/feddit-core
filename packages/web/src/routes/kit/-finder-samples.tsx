@@ -24,9 +24,9 @@ function Finder({ status = 'ready', query = 'tide', rows = true, lookup = null }
   const { t } = useTranslate();
   const [text, setText] = useState(query);
   return (
-    <CommandPalette.Root className="pb-finder-sample">
+    <CommandPalette.Root>
       <link rel="stylesheet" href={finderCss} />
-      <Card.Root variant="outlined" padding="sm">
+      <Card.Root variant="outlined" padding="sm" className="pb-finder-sample">
         <FinderPanel
           query={text}
           onQueryChange={setText}
