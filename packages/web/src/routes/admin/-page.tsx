@@ -20,6 +20,7 @@ const tabs = [
   { key: 'peers', href: adminPaths.peers },
   { key: 'media', href: adminPaths.media },
   { key: 'registration', href: adminPaths.registration },
+  { key: 'sign-in', href: adminPaths.signIn },
 ] as const;
 
 /**

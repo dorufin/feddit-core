@@ -9,7 +9,7 @@ import { writer } from '../db/write.ts';
 import { pageRevisions, pages } from '../pages/tables.ts';
 import { PASSWORD, seedAccount, seedTwoFactor } from './seed-a.ts';
 
-// Lane ADM's seed, a CLI for the e2e run (`node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches`).
+// Lane ADM's seed, a CLI for the e2e run (`node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google`).
 // Test code only.
 
 /** The settings the Settings spec saves, and those the Pages spec fills: back to their contract defaults (a missing row is the default). */
@@ -88,8 +88,18 @@ if (import.meta.main) {
       );
     } else if (command === 'e2e-switches') {
       console.log(JSON.stringify({ admin: await seedAdmin('adm_switch_admin', 'feddit-core-e2e-adm-switch-secret-01') }));
+    } else if (command === 'e2e-google') {
+      // Google sign-in as a fresh instance has it: not set up (identity/google-config.ts keeps it in this one row).
+      await resetSettings(['google.sign_in']);
+      console.log(JSON.stringify({ admin: await seedAdmin('adm_google_admin', 'feddit-core-e2e-adm-google-secret-01') }));
+    } else if (command === 'google-reset') {
+      await resetSettings(['google.sign_in']);
+      console.log('{}');
     } else if (command === 'settings-log') console.log(JSON.stringify(await settingsLog()));
-    else throw new Error('usage: node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | settings-log');
+    else
+      throw new Error(
+        'usage: node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google | google-reset | settings-log',
+      );
   } finally {
     await closePools();
   }

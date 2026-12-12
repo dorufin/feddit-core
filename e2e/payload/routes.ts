@@ -181,6 +181,9 @@ export const routes: readonly PayloadRoute[] = [
   { route: '/notifications/', path: '/notifications', js: { budget: 209.1, measured: 199.1, on: '2026-11-23' }, admin: true },
   { route: '/saved/', path: '/saved', js: { budget: 211.0, measured: 200.9, on: '2026-11-23' }, admin: true },
   { route: '/admin/registration/', path: '/admin/registration', js: { budget: 227.5, measured: 216.6, on: '2026-11-23' }, admin: true },
+  { route: '/admin/sign-in/', path: '/admin/sign-in', js: { budget: 214.0, measured: 203.8, on: '2026-12-12' }, admin: true },
+  // The Offer Google sign-in switch brings Mux UI's form fields chunk (PAYLOAD.md), as on /admin/settings.
+  { route: '/admin/sign-in/google/', path: '/admin/sign-in/google', js: { budget: 247.1, measured: 235.3, on: '2026-12-12' }, admin: true },
   { route: '/c/$handle/', path: '/c/<handle>', js: { budget: 211.3, measured: 201.2, on: '2026-11-23' }, target: () => seededCommunity() },
   { route: '/c/new', path: '/c/new', js: { budget: 211.5, measured: 201.4, on: '2026-11-23' }, admin: true },
   {

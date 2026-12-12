@@ -20,7 +20,7 @@ const Body = type({ 'redirect?': 'string', 'invite?': 'string' });
 
 /** Whether Google is on, and whether someone is signed in (a link trip from settings goes back there). */
 const loadGoogleOutcome = createServerFn({ method: 'GET' }).handler(async () => ({
-  google: googleEnabled(),
+  google: await googleEnabled(),
   signedIn: (await pageSession()) !== null,
 }));
 
