@@ -5,7 +5,7 @@ import { openReportCount } from '@feddit-core/core/reports/count';
 import { readSetting } from '@feddit-core/core/settings/read';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { SiteBanner } from '@feddit-core/schema/banner';
-import type { SiteBrand, SiteWidth } from '@feddit-core/schema/site-settings';
+import type { SiteBrand } from '@feddit-core/schema/site-settings';
 import type { ShellCommunity } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { communityLabel } from './community-label.ts';
@@ -28,8 +28,6 @@ export interface ShellData {
    * null while it is off, so none of an unpublished draft reaches a page or its hydration data.
    */
   banner: SiteBanner | null;
-  /** The centre column's width preset (site setting site.width), the frame's `data-width`. */
-  width: SiteWidth;
   local: SidebarCommunity[];
   remote: SidebarCommunity[];
   /** The viewer's avatar initial, from their display name else their name ('' signed out): the account menu, the phone's You tab and the You page draw it. */
@@ -57,11 +55,10 @@ const host = () => URL.parse(publicOrigin() ?? '')?.host ?? '';
  */
 export async function loadShellData(session: SessionView | null): Promise<ShellData> {
   const viewerId = session?.actorId ?? null;
-  const [name, brand, banner, width, communities, unread] = await Promise.all([
+  const [name, brand, banner, communities, unread] = await Promise.all([
     readSetting('site.name'),
     readSetting('site.brand'),
     readSetting('site.banner'),
-    readSetting('site.width'),
     sidebarCommunities(viewerId),
     unreadCount(viewerId),
   ]);
@@ -75,7 +72,6 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
     siteName: name || host(),
     brand,
     banner: banner.enabled ? banner : null,
-    width,
     ...communities,
     local: communities.local.map(withInitial),
     remote: communities.remote.map(withInitial),

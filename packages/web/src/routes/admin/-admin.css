@@ -288,7 +288,7 @@
     display: none;
   }
 
-  /* Settings: the site banner and the layout width (-banner-width.tsx). The banner's section follows the
+  /* Settings: the site banner (-banner.tsx). The banner's section follows the
      main form, so it takes the rule between sections itself. */
   .adm-form + .adm-banner {
     padding-block-start: var(--muxui-semantic-layout-section-gap);

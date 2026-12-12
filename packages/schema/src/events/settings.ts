@@ -3,7 +3,9 @@ import { Uuid } from '../ids.ts';
 import { siteSettings } from '../site-settings.ts';
 
 // Owned by lane ADM (wave 3).
-const SiteSettingKey = type.enumerated(...(Object.keys(siteSettings) as (keyof typeof siteSettings)[]));
+/** Keys taken out of the contract that events already in the outbox may still name: `site.width`, the old width preset. */
+const retiredKeys = ['site.width'] as const;
+const SiteSettingKey = type.enumerated(...(Object.keys(siteSettings) as (keyof typeof siteSettings)[]), ...retiredKeys);
 
 export const events = {
   /** One or more site settings changed value; the modlog row (public: false) holds each key's before and after. */

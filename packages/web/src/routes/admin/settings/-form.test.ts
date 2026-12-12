@@ -1,6 +1,6 @@
 import { siteSettings } from '@feddit-core/schema/site-settings';
 import { expect, test } from 'vitest';
-import { bannerPatch, savePatch, switchPatch, widthPatch } from './-form.ts';
+import { bannerPatch, savePatch, switchPatch } from './-form.ts';
 
 test('the save form becomes a patch of known keys, with lines split, CRLF folded and a bad cap left for the contract to refuse', () => {
   const patch = savePatch({
@@ -102,10 +102,4 @@ test('a banner post that carries a banner field the form does not have is refuse
   expect(bannerPatch({ ...banner, 'banner.extra': 'x' })).toEqual({ field: null });
   // Fields of the page's other forms are no banner fields.
   expect(bannerPatch({ ...banner, intent: 'banner', 'site.name': 'x' })).toHaveProperty('patch');
-});
-
-test('the width form names one of the three presets', () => {
-  expect(widthPatch({ 'site.width': 'wide' })).toEqual({ 'site.width': 'wide' });
-  expect(widthPatch({ 'site.width': 'full' })).toBeNull();
-  expect(widthPatch({})).toBeNull();
 });

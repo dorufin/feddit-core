@@ -15,7 +15,7 @@ const values = Object.fromEntries(Object.entries(siteSettings).map(([key, settin
 beforeEach(() => {
   vi.resetAllMocks();
   core.overview.mockImplementation(
-    refusedUnlessAdmin({ values: { ...values, 'api.enabled': true }, unreadable: ['site.width'], accounts: 3, host: 'feddit.test' }),
+    refusedUnlessAdmin({ values: { ...values, 'api.enabled': true }, unreadable: ['site.banner'], accounts: 3, host: 'feddit.test' }),
   );
   core.update.mockImplementation(refusedUnlessAdmin({ changed: [], modlogId: null }));
 });
@@ -28,7 +28,7 @@ test('every setting with its value and its default', async () => {
   const answer = await callOperation(getSettings, { caller: adminCaller() });
   expect(answer).toMatchObject({
     status: 200,
-    body: { values: { 'api.enabled': true }, defaults: { 'api.enabled': false, 'registration.cap': 25 }, unreadable: ['site.width'] },
+    body: { values: { 'api.enabled': true }, defaults: { 'api.enabled': false, 'registration.cap': 25 }, unreadable: ['site.banner'] },
   });
 });
 

@@ -186,8 +186,8 @@ export function Shell({ children }: { children: ReactNode }) {
   useTapAgainForTop();
   const fold = useSideFold(side);
   const pack = servedBrandPack(shell.brand);
-  // The banner and the width, rechecked when a tab comes back after a while (site-look.ts).
-  const look = useSiteLook(useMemo(() => ({ banner: shell.banner, width: shell.width }), [shell.banner, shell.width]));
+  // The banner, rechecked when a tab comes back after a while (site-look.ts).
+  const look = useSiteLook(useMemo(() => ({ banner: shell.banner }), [shell.banner]));
   const parts = {
     brand: <Brand siteName={shell.siteName} pack={pack} className="pb-bar-brand" />,
     drawer: <Drawer session={session} shell={shell} pathname={pathname} />,
@@ -197,7 +197,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <Sidebar.Provider collapsed={fold.collapsed} onCollapsedChange={fold.setCollapsed}>
       <FrameContext value={parts}>
-        <div className="pb-app" data-width={look.width}>
+        <div className="pb-app">
           <Link className="pb-skip pb-link-quiet" href="#pb-main">
             {t('shell', 'skip')}
           </Link>
