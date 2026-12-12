@@ -268,6 +268,10 @@ export const notPages: Readonly<Record<string, string>> = {
   '/api/$': 'the JSON API under /api/v1; every answer is JSON, never a page',
   '/all/': "All's old address, now a permanent redirect to Home (`/`)",
   '/popular/': "Popular's old address, now a permanent redirect to Home (`/`)",
+  '/feed.atom': "Home's Atom feed, an XML document for feed readers, not a page",
+  '/local/feed.atom': "Local's Atom feed, an XML document for feed readers, not a page",
+  '/c/$handle/feed.atom': "a community's Atom feed, an XML document for feed readers, not a page",
+  '/u/$handle/feed.atom': "a person's Atom feed, an XML document for feed readers, not a page",
 };
 
 /** File routes that are neither budgeted nor listed as having no payload. */
