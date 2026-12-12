@@ -39,6 +39,15 @@ test('a moderator pins the post in the community and takes the pin off; Pin to H
   await expect(moderation(page).getByRole('button', { name: 'Pin in community' })).toBeVisible();
 });
 
+test('a visitor reads the pins in the community’s public modlog', async ({ browser }) => {
+  const visitor = await (await browser.newContext()).newPage();
+  await gotoHydrated(visitor, `/modlog?community=${world.community.handle}`);
+  const entries = visitor.getByTestId('modlog-entry');
+  await expect(entries.filter({ hasText: /Pinned post/ })).toHaveCount(1);
+  await expect(entries.filter({ hasText: 'Unpinned post' })).toHaveCount(1);
+  await visitor.context().close();
+});
+
 test('a site admin pins the post to Home and takes it off', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedInAdmin(page, world);

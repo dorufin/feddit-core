@@ -325,7 +325,10 @@ export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Quer
   return { items: page.flatMap(({ id }) => byId.get(id) ?? []), next };
 }
 
-/** At most this many pinned posts lead a feed: Reddit keeps a handful of stickies, Lemmy none at all. */
+/**
+ * At most this many pinned posts lead a feed. Lemmy sets no cap: its pins are the first key of the list's own
+ * order, so they take the first page's places and each post shows once.
+ */
 export const maxPinned = 5;
 
 /** Where pins lead: Home (the All feed) and Local take a site admin's pins, a community's page its moderators'. */
