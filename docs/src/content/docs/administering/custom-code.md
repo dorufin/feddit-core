@@ -33,7 +33,7 @@ Each field holds up to 256 KB and has its own form:
 2. Check the size under the field, such as "2.4 KB of 256 KB".
 3. Press **Save**.
 
-"Saved." means the field was stored, and pages load it from the next page view. Code larger than 256 KB is refused with "This is larger than 256 KB. Nothing was saved." To remove code, empty the field and press **Save**.
+"Saved." means the field was stored. Every page loaded after that gets it. Code larger than 256 KB is refused with "This is larger than 256 KB. Nothing was saved." To remove code, empty the field and press **Save**.
 
 Under each field, "Last changed by" names the admin who saved it last, with the date and time in UTC, and links to the modlog.
 

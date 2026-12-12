@@ -104,7 +104,7 @@ Post and comment text keep a readable line length at every width. Phones ignore 
 This arrives in the next release of feddit-core.
 :::
 
-The **Layout** section and its **Main container width** setting are removed. Every site has the same frame: the center column and the right rail together are at most 1280 px wide, and on a smaller window the center column narrows first. Post and comment text fill the column. A width you chose before is no longer used, and nothing else changes when you upgrade.
+The **Layout** section and its **Main container width** setting are removed. Every site has the same frame: the center column and the right rail together are at most 1280 px wide, and on a smaller window the center column narrows first. A site that used **Narrow** or **Default** gets wider. Post and comment text fill the column instead of keeping the shorter line length. A width you chose before is no longer used.
 
 ## Kill switches
 

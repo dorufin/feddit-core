@@ -188,8 +188,8 @@ Each of these answers `409`: the thing is already in the state the request asks 
 | `target.not_removed`       | The thing is not removed, so there is nothing to restore.              |
 | `target.locked`            | The post is already locked.                                            |
 | `target.not_locked`        | The post is not locked.                                                |
-| `target.pinned`            | The post is already featured in its community.                         |
-| `target.not_pinned`        | The post is not featured in its community.                             |
+| `target.pinned`            | The post is already pinned there: in its community, or to Home.        |
+| `target.not_pinned`        | The post is not pinned there: in its community, or to Home.            |
 | `post.not_deleted`         | The post is not deleted, so there is nothing to restore.               |
 | `report.duplicate`         | The account already has an open report about this.                     |
 | `pin.not_followed`         | Only a community the account follows, or asked to join, can be pinned. |
