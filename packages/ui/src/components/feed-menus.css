@@ -24,6 +24,11 @@
     padding-inline: var(--muxui-semantic-layout-inset-tight);
   }
 
+  /* A trigger that is its glyph alone (the view menu) shows no chevron, as every trigger does on a phone. */
+  .pb-feed-menu[data-icon-only] .pb-feed-menu__chevron {
+    display: none;
+  }
+
   .pb-feed-menu:is(:hover, [aria-expanded='true']):not(:disabled) {
     background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 8%, transparent);
   }
