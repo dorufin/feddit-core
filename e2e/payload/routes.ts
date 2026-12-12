@@ -197,6 +197,8 @@ export const routes: readonly PayloadRoute[] = [
   { route: '/admin/peers/', path: '/admin/peers', js: { budget: 228.9, measured: 218.0, on: '2026-11-23' }, admin: true },
   { route: '/modlog/', path: '/modlog', js: { budget: 200.4, measured: 190.8, on: '2026-11-22' } },
   { route: '/admin/reports/', path: '/admin/reports', js: { budget: 228.0, measured: 217.1, on: '2026-11-23' }, admin: true },
+  // 2026-12-12: `/admin/custom-code/` (the Custom code tab) and the API token pages `/settings/api-tokens/` and
+  // `/settings/api-tokens/new` are new pages that, like `/subscribed/`, wait for their figures from the batch's production build.
   { route: '/admin/settings/', path: '/admin/settings', js: { budget: 280.2, measured: 266.8, on: '2026-11-23' }, admin: true },
   { route: '/admin/pages/', path: '/admin/pages', js: { budget: 228.0, measured: 217.1, on: '2026-11-23' }, admin: true },
   {
@@ -243,8 +245,9 @@ export const routes: readonly PayloadRoute[] = [
     admin: true,
   },
   // The gallery (behind FEDDIT_CORE_UI_KIT=1, a 404 in production) loads every component at once,
-  // so it is no visitor's first visit.
-  { route: '/kit/', path: '/kit', js: { budget: 225.2, measured: 214.4, on: '2026-11-23' }, fonts: true },
+  // so it is no visitor's first visit. Its figure is main's (CI, 2026-12-12); the batch's gallery (avatars on its
+  // sample posts, another Mux build) is re-measured at the batch's production build.
+  { route: '/kit/', path: '/kit', js: { budget: 256.2, measured: 244.0, on: '2026-12-12' }, fonts: true },
 ];
 
 /** File routes that send no page, so there is no payload to budget; each says why. */
