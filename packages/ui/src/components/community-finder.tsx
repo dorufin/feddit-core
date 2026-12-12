@@ -1,6 +1,5 @@
 import { CommandPalette } from '@muxui/react';
 import { Button } from './button.tsx';
-import { FinderSkeleton } from './community-finder-pending.tsx';
 import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
 import { SearchIcon } from './icons.tsx';
 import { Text } from './text.tsx';
@@ -53,8 +52,8 @@ export interface FinderPanelProps {
   lookup: FinderLookup | null;
   onLookup: () => void;
   /**
-   * `loading`: the answer for the current text is on its way; with nothing to show yet the list stands in skeleton
-   * rows, otherwise the rows shown stay until it lands. `error`: it failed, with Retry.
+   * `loading`: the answer for the current text is on its way; with nothing to show yet the panel says so, otherwise the
+   * rows shown stay until it lands. `error`: it failed, with Retry.
    */
   status: 'ready' | 'loading' | 'error';
   onRetry: () => void;
@@ -67,12 +66,7 @@ export interface FinderPanelProps {
 
 function Row({ row }: { row: FinderRow }) {
   return (
-    <CommandPalette.Item
-      id={row.id}
-      textValue={neutraliseBidi(`${row.title} !${row.handle}`, '')}
-      href={row.href}
-      className="pb-finder__row"
-    >
+    <CommandPalette.Item id={row.id} textValue={neutraliseBidi(`${row.title} !${row.handle}`, '')} href={row.href}>
       <CommandPalette.ItemContent>
         <CommandPalette.ItemTitle>
           <BidiText text={row.title} />
@@ -87,11 +81,11 @@ function Row({ row }: { row: FinderRow }) {
 }
 
 /**
- * The finder's contents (Commons): Mux CommandPalette's search row, then the results in named groups, Joined, More
- * communities and, last, the typed handle to find. The arrows run through every group as one list and Enter opens the
- * row; Escape empties the field, then closes the popup. The results sit in a block of one height whatever they are
- * (skeleton, rows, nothing, an error), so nothing below or around it moves when they arrive. Renders inside
- * `CommandPalette.Root`: in the popup (CommunityFinder), or inline on a gallery page.
+ * The finder's contents: Mux CommandPalette as it ships, with no styling of Feddit's. Its search row, then the results
+ * in named groups, Joined, More communities and, last, the typed handle to find; loading, nothing found and a failure
+ * are each Mux's Empty. The arrows run through every group as one list and Enter opens the row; Escape empties the
+ * field, then closes the popup. Renders inside `CommandPalette.Root`: in the popup (CommunityFinder), or inline on a
+ * gallery page.
  */
 export function FinderPanel({
   query,
@@ -109,9 +103,8 @@ export function FinderPanel({
   const empty = joined.length === 0 && others.length === 0 && lookup === null;
   const busy = status === 'loading';
   return (
-    <CommandPalette.Content autoFocusFirst className="pb-finder">
-      <CommandPalette.SearchField aria-label={labels.field} className="pb-finder__field">
-        <SearchIcon className="pb-finder__field-icon" />
+    <CommandPalette.Content autoFocusFirst>
+      <CommandPalette.SearchField aria-label={labels.field}>
         <CommandPalette.Input
           aria-label={labels.field}
           placeholder={labels.placeholder}
@@ -126,72 +119,72 @@ export function FinderPanel({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          className="pb-finder__input"
         />
         <CommandPalette.ClearButton aria-label={labels.clear} onClick={() => onQueryChange('')} />
       </CommandPalette.SearchField>
-      <div className="pb-finder__results" aria-busy={busy}>
-        {!empty && (
-          <CommandPalette.ListBox aria-label={labels.results}>
-            {joined.length > 0 && (
-              <CommandPalette.Section id="pb-finder-joined">
-                <CommandPalette.SectionHeader>{labels.joined}</CommandPalette.SectionHeader>
-                {joined.map((row) => (
-                  <Row key={row.id} row={row} />
-                ))}
-              </CommandPalette.Section>
-            )}
-            {others.length > 0 && (
-              <CommandPalette.Section id="pb-finder-others">
-                <CommandPalette.SectionHeader>{labels.others}</CommandPalette.SectionHeader>
-                {others.map((row) => (
-                  <Row key={row.id} row={row} />
-                ))}
-              </CommandPalette.Section>
-            )}
-            {lookup && (
-              <CommandPalette.Section id="pb-finder-lookup">
-                <CommandPalette.SectionHeader>{labels.lookup}</CommandPalette.SectionHeader>
-                <CommandPalette.Item
-                  // Ids are one namespace across sections and rows: a section and a row sharing one hangs the list.
-                  id="pb-finder-lookup-row"
-                  textValue={lookup.title}
-                  href={lookup.href}
-                  closeOnSelect={lookup.href !== undefined}
-                  disabled={lookup.pending}
-                  onActivate={lookup.href ? undefined : onLookup}
-                  className="pb-finder__row"
-                >
-                  <CommandPalette.ItemIcon>
-                    <SearchIcon />
-                  </CommandPalette.ItemIcon>
-                  <CommandPalette.ItemContent>
-                    <CommandPalette.ItemTitle>{lookup.title}</CommandPalette.ItemTitle>
-                    <CommandPalette.ItemDescription>{lookup.description}</CommandPalette.ItemDescription>
-                  </CommandPalette.ItemContent>
-                </CommandPalette.Item>
-              </CommandPalette.Section>
-            )}
-          </CommandPalette.ListBox>
-        )}
-        {empty && busy && <FinderSkeleton />}
-        {empty && status === 'ready' && (
-          <CommandPalette.Empty className="pb-finder__state">
-            <Text variant="label">{labels.noneTitle}</Text>
-            <Text size="sm" color="muted">
-              {labels.noneBody}
-            </Text>
-          </CommandPalette.Empty>
-        )}
-        {status === 'error' && (
-          <div className="pb-finder__state pb-finder__error">
-            <Text size="sm">{labels.error}</Text>
-            <Button variant="neutral" size="sm" onActivate={onRetry}>
-              {labels.retry}
-            </Button>
-          </div>
-        )}
-      </div>
+      {!empty && (
+        <CommandPalette.ListBox aria-label={labels.results}>
+          {joined.length > 0 && (
+            <CommandPalette.Section id="pb-finder-joined">
+              <CommandPalette.SectionHeader>{labels.joined}</CommandPalette.SectionHeader>
+              {joined.map((row) => (
+                <Row key={row.id} row={row} />
+              ))}
+            </CommandPalette.Section>
+          )}
+          {others.length > 0 && (
+            <CommandPalette.Section id="pb-finder-others">
+              <CommandPalette.SectionHeader>{labels.others}</CommandPalette.SectionHeader>
+              {others.map((row) => (
+                <Row key={row.id} row={row} />
+              ))}
+            </CommandPalette.Section>
+          )}
+          {lookup && (
+            <CommandPalette.Section id="pb-finder-lookup">
+              <CommandPalette.SectionHeader>{labels.lookup}</CommandPalette.SectionHeader>
+              <CommandPalette.Item
+                // Ids are one namespace across sections and rows: a section and a row sharing one hangs the list.
+                id="pb-finder-lookup-row"
+                textValue={lookup.title}
+                href={lookup.href}
+                closeOnSelect={lookup.href !== undefined}
+                disabled={lookup.pending}
+                onActivate={lookup.href ? undefined : onLookup}
+              >
+                <CommandPalette.ItemIcon>
+                  <SearchIcon />
+                </CommandPalette.ItemIcon>
+                <CommandPalette.ItemContent>
+                  <CommandPalette.ItemTitle>{lookup.title}</CommandPalette.ItemTitle>
+                  <CommandPalette.ItemDescription>{lookup.description}</CommandPalette.ItemDescription>
+                </CommandPalette.ItemContent>
+              </CommandPalette.Item>
+            </CommandPalette.Section>
+          )}
+        </CommandPalette.ListBox>
+      )}
+      {empty && busy && <CommandPalette.Empty>{labels.loading}</CommandPalette.Empty>}
+      {empty && status === 'ready' && (
+        <CommandPalette.Empty>
+          <Text as="div" variant="label">
+            {labels.noneTitle}
+          </Text>
+          <Text as="div" size="sm" color="muted">
+            {labels.noneBody}
+          </Text>
+        </CommandPalette.Empty>
+      )}
+      {status === 'error' && (
+        <CommandPalette.Empty>
+          <Text as="div" size="sm">
+            {labels.error}
+          </Text>
+          <Button variant="neutral" size="sm" onActivate={onRetry}>
+            {labels.retry}
+          </Button>
+        </CommandPalette.Empty>
+      )}
       {/* One polite status for the whole panel: the loading line, then how many it shows. */}
       <Text role="status" className="pb-sr">
         {busy && empty ? labels.loading : announcement}
@@ -200,39 +193,21 @@ export function FinderPanel({
   );
 }
 
-declare module 'react' {
-  interface CSSProperties {
-    /** Where the phone's top bar ends, in CSS pixels: the finder's top there (community-finder.css). */
-    '--pb-finder-top'?: number;
-  }
-}
-
 export interface CommunityFinderProps extends FinderPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The popup's id, which its trigger names in `aria-controls`. */
   id?: string;
-  /** Where the phone's top bar ends (its bottom, read from the frame as it opens); the popup starts there on a phone. */
-  top?: number;
-  /** Opens with no motion, as when it takes the place of its loading stand-in (community-finder-pending). */
-  instant?: boolean;
 }
 
 /**
- * The header's finder as a popup: Mux CommandPalette's opaque popup over a page it leaves undimmed, opening with Mux's
- * modal motion. No trigger part: the shell's link opens it, and the palette's modal returns focus to that link when it
- * closes.
+ * The header's finder as a popup: Mux CommandPalette's Backdrop and Popup with their defaults. No trigger part: the
+ * shell's link opens it, and the palette's modal returns focus to that link when it closes.
  */
-export function CommunityFinder({ open, onOpenChange, id, top, instant = false, ...panel }: CommunityFinderProps) {
+export function CommunityFinder({ open, onOpenChange, id, ...panel }: CommunityFinderProps) {
   return (
-    <CommandPalette.Root open={open} onOpenChange={onOpenChange} className="pb-finder-root">
-      {/* The bar's end is set on the backdrop, whose child the popup is (Popup's own props reach its dialog inside). */}
-      <CommandPalette.Backdrop
-        // Mux's reduced-motion scope: the popup lands at full strength where the stand-in stood, with no fade.
-        data-muxui-motion={instant ? 'reduced' : undefined}
-        className="pb-finder-backdrop"
-        style={top === undefined ? undefined : { '--pb-finder-top': top }}
-      >
+    <CommandPalette.Root open={open} onOpenChange={onOpenChange}>
+      <CommandPalette.Backdrop>
         <CommandPalette.Popup id={id} aria-label={panel.labels.field}>
           <FinderPanel {...panel} />
         </CommandPalette.Popup>
