@@ -132,7 +132,10 @@ function GooglePage() {
       )}
       {state === 'broken' && <Notice tone="danger">{t('admin', 'google.broken')}</Notice>}
       {state === 'none' ? (
-        <Text as="p">{t('admin', 'google.intro')}</Text>
+        <>
+          <Text as="p">{t('admin', 'google.intro')}</Text>
+          {google.linked > 0 && <MembersLine google={google} state={state} />}
+        </>
       ) : (
         <div className="adm-line">
           <GoogleBadge state={state} />

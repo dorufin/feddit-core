@@ -71,7 +71,10 @@ function SignIn() {
           status={<GoogleBadge state={state} />}
           details={
             state === 'none'
-              ? []
+              ? // Links outlive removed credentials: say how many members still have one.
+                google.linked > 0
+                ? [translatePlural(locale, 'admin', 'signin.linked', google.linked)]
+                : []
               : [
                   google.clientId ? (
                     <Whole key="id" full={google.clientId}>

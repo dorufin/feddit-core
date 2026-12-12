@@ -219,6 +219,9 @@ export const changeGoogle = defineMutation({
   emits: ['settings.google_changed'],
   recheck: true,
   async run(t, grant, input: GoogleChange): Promise<{ invalid: GoogleField[]; changed: boolean }> {
+    // The target comes from the grant: a settings.update grant for any other keys does not reach this row.
+    if (grant.subject.keys.length !== 1 || grant.subject.keys[0] !== ROW)
+      throw new TypeError(`changeGoogle needs a grant for ${ROW} alone`);
     await t.db.execute(sql`select pg_advisory_xact_lock(hashtext(${ROW}))`);
     const stored = await readStored(t.db);
     let next: Stored | null;

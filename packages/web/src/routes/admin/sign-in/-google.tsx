@@ -67,7 +67,9 @@ export function MembersLine({ google, state }: { google: GoogleAdminView; state:
   if (google.linked === 0) return <Text size="sm">{t('admin', 'google.linked.none')}</Text>;
   const linked = translatePlural(locale, 'admin', 'google.linked', google.linked);
   const after =
-    state === 'off' ? t('admin', 'google.offLine') : translatePlural(locale, 'admin', 'google.noPassword', google.withoutPassword);
+    state === 'off' || state === 'none'
+      ? t('admin', 'google.offLine')
+      : translatePlural(locale, 'admin', 'google.noPassword', google.withoutPassword);
   return <Text size="sm">{`${linked} ${after}`}</Text>;
 }
 
