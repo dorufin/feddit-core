@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
+import { seedWorld, signedIn, type World } from '../modlog/support.ts';
 
 // A post's pins, among a moderator's tools (mod-tools.tsx): Pin in community for the community's moderators (and
-// admins), Pin to Home for a site admin, each a dialog like the others, turning into its Unpin once set. On the
+// admins), each a dialog like the others, turning into its Unpin once set. Pin to Home changes every Home, so its
+// spec is serial (feeds/pins.serial.spec.ts). On the
 // modlog world (seed-modf.ts), on the author's post, so mod-tools.spec.ts's spam post is left alone.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial', timeout: 60_000 });
@@ -46,15 +47,6 @@ test('a visitor reads the pins in the community’s public modlog', async ({ bro
   await expect(entries.filter({ hasText: /Pinned post/ })).toHaveCount(1);
   await expect(entries.filter({ hasText: 'Unpinned post' })).toHaveCount(1);
   await visitor.context().close();
-});
-
-test('a site admin pins the post to Home and takes it off', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await signedInAdmin(page, world);
-  await gotoHydrated(page, post());
-  await act(page, 'Pin to Home', 'Pin to Home', 'Pin');
-  await act(page, 'Unpin from Home', 'Unpin from Home', 'Unpin');
-  await expect(moderation(page).getByRole('button', { name: 'Pin to Home' })).toBeVisible();
 });
 
 test('where the rail gives way, Mod tools has Pin in community among the rest', async ({ page }) => {
