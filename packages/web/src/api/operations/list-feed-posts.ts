@@ -12,7 +12,7 @@ export const operation = defineOperation({
   path: '/feeds/{feed}',
   scope: 'read',
   summary:
-    "A feed's posts as the website lists them to the account: subscribed (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration.",
+    "A feed's posts as the website lists them to the account: subscribed (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration. The first page of all and local starts with up to 5 posts a site admin pinned, beyond the limit; later pages leave them out.",
   params: FeedParams,
   query: FeedQuery,
   response: Page(Post),
@@ -24,6 +24,7 @@ export const operation = defineOperation({
         period: query.period ?? defaultPeriod,
         cursor: coreCursor(query.cursor),
         limit: pageLimit(query),
+        pinned: true,
         nsfw: nsfwOf(query),
       },
       viewerOf(caller),

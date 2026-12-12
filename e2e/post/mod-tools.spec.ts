@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { seedWorld, signedIn, type World } from '../modlog/support.ts';
 
-// A moderator's tools for a post sit in the page's aside, as the Moderation panel's Remove post (or Restore post) and
-// Ban author; where the rail gives way, the action row's Mod tools menu has the same two. Each opens its form in a
+// A moderator's tools for a post sit in the page's aside, as the Moderation panel's Remove post (or Restore post), Pin
+// in community (pins.spec.ts) and Ban author; where the rail gives way, the action row's Mod tools menu has the same. Each opens its form in a
 // dialog, which a person card's Ban (?modFor=ban:<person>#mod-ban-<post>) opens too. Without scripts the post keeps
 // its own panels. On the modlog world (seed-modf.ts): the spammer's post is removed, restored and its author banned.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -21,14 +21,17 @@ const modTools = (page: Page) => page.getByRole('button', { name: 'Mod tools' })
 const banDialog = (page: Page) => page.getByRole('dialog', { name: `Ban @${world.spammer.name} from !${world.community.handle}` });
 const banLink = () => `${post()}?${new URLSearchParams({ modFor: `ban:${world.spammer.actorId}` })}#mod-ban-${world.posts.spam}`;
 
-test('at 1440 the aside opens with Moderation: its two buttons side by side remove and restore the post in a dialog', async ({ page }) => {
+test('at 1440 the aside opens with Moderation: its buttons side by side, wrapping, remove and restore the post in a dialog', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedIn(page, world, world.moderator.name);
   await gotoHydrated(page, post());
   await expect(rail(page).getByRole('heading').first()).toHaveText('Moderation');
   const remove = moderation(page).getByRole('button', { name: 'Remove post' });
-  const ban = moderation(page).getByRole('button', { name: 'Ban author' });
-  expect((await remove.boundingBox())!.y).toBe((await ban.boundingBox())!.y);
+  const pin = moderation(page).getByRole('button', { name: 'Pin in community' });
+  await expect(moderation(page).getByRole('button', { name: 'Ban author' })).toBeVisible();
+  expect((await remove.boundingBox())!.y).toBe((await pin.boundingBox())!.y);
   await expect(modTools(page)).toBeHidden();
   await expect(page.getByTestId('post-moderate')).toHaveCount(0);
 
@@ -62,7 +65,7 @@ test('a person card’s ban link opens the ban dialog, beside the rail and on a 
   }
 });
 
-test('where the rail gives way (1000, and a phone at 390) Mod tools in the action row has the same two, and bans', async ({ page }) => {
+test('where the rail gives way (1000, and a phone at 390) Mod tools in the action row has the same tools, and bans', async ({ page }) => {
   await signedIn(page, world, world.moderator.name);
   for (const size of [
     { width: 1000, height: 800 },
@@ -72,7 +75,7 @@ test('where the rail gives way (1000, and a phone at 390) Mod tools in the actio
     await gotoHydrated(page, post());
     await expect(rail(page)).toBeHidden();
     await modTools(page).click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Ban author']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Pin in community', 'Ban author']);
     await page.getByRole('menuitem', { name: 'Ban author' }).click();
     await expect(banDialog(page)).toBeVisible();
     await banDialog(page).getByRole('button', { name: 'Cancel' }).click();

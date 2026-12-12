@@ -62,7 +62,10 @@ export const PostView = type({
   sensitive: 'boolean',
   nsfl: 'boolean',
   locked: 'boolean',
+  /** Pinned in its community. */
   featured: 'boolean',
+  /** Pinned to the site's Home and Local by an admin. */
+  featuredLocal: 'boolean',
   deleted: 'boolean',
   removed: 'boolean',
   counts: Counts,

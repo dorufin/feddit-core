@@ -155,6 +155,13 @@
       "when": 1796972574406,
       "tag": "0021_api_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797061048939,
+      "tag": "0022_featured_posts",
+      "breakpoints": true
     }
   ]
 }

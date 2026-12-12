@@ -61,6 +61,13 @@ export const posts = pgTable(
     index('posts_community_published').on(t.communityId, t.publishedAt.desc()),
     index('posts_author_published').on(t.authorId, t.publishedAt.desc()),
     index('posts_published').on(t.publishedAt.desc()),
+    // The few pinned posts that lead a first page (feeds/read.ts readPinned): Home and Local's, and a community's.
+    index('posts_featured_local')
+      .on(t.publishedAt.desc())
+      .where(sql`${t.featuredLocal}`),
+    index('posts_featured_community')
+      .on(t.communityId, t.publishedAt.desc())
+      .where(sql`${t.featuredCommunity}`),
     // The score sort (Top) walks this in order; the feeds' ORDER BY repeats the expression and null order.
     index('posts_score').on(sql`(${t.upvotes} - ${t.downvotes}) desc nulls last`, sql`${t.id} desc nulls last`),
   ],

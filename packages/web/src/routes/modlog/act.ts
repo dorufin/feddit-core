@@ -1,11 +1,22 @@
-import { banAs, removeAs, restoreAs, siteBanAs, siteUnbanAs, unbanAs } from '@feddit-core/core/bans/service';
+import {
+  banAs,
+  pinAs,
+  removeAs,
+  restoreAs,
+  siteBanAs,
+  sitePinAs,
+  siteUnbanAs,
+  siteUnpinAs,
+  unbanAs,
+  unpinAs,
+} from '@feddit-core/core/bans/service';
 import { createFileRoute } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { forbidden, formSession, privateResponses, principalOf, readForm, safeRedirect, sameOrigin } from '../../server/auth.ts';
-import { answer, Body, banEnd, readReason, type Outcome } from './-act.ts';
+import { answer, Body, banEnd, panelOf, readReason, type Outcome } from './-act.ts';
 
 // POST /modlog/act: every moderator form (the panels under a post, a comment or a profile, and the
-// Bans tab) posts here with an `intent` and its target. The author is always told by the
+// Bans tab; a post's pins among them) posts here with an `intent` and its target. The author is always told by the
 // notification lane; there is no "notify" switch.
 export const Route = createFileRoute('/modlog/act')({
   server: {
@@ -19,8 +30,7 @@ export const Route = createFileRoute('/modlog/act')({
         const origin = new URL(request.url).origin;
         const back = safeRedirect(parsed instanceof type.errors ? undefined : parsed.back, origin);
         if (parsed instanceof type.errors) return answer(request, cookies, { ok: false, reason: 'form.invalid' }, back, 'form');
-        // Remove and restore share one panel key: after a stale click the page comes back showing the other one, and the message belongs there.
-        const panel = parsed.id ? `content:${parsed.id}` : `${parsed.intent}:${parsed.person ?? ''}`;
+        const panel = panelOf(parsed);
         const respond = (outcome: Outcome) => answer(request, cookies, outcome, back, panel);
         if (!session) return respond({ ok: false, reason: 'auth.required' });
         const reason = readReason(parsed.reason);
@@ -57,6 +67,14 @@ export const Route = createFileRoute('/modlog/act')({
             case 'site_unban':
               if (!person) return null;
               return siteUnbanAs(principal, person, input);
+            case 'pin':
+            case 'unpin':
+            case 'site_pin':
+            case 'site_unpin': {
+              if (!id) return null;
+              const act = { pin: pinAs, unpin: unpinAs, site_pin: sitePinAs, site_unpin: siteUnpinAs }[parsed.intent];
+              return act(principal, id, input);
+            }
           }
         })();
         if (result === null) return respond({ ok: false, reason: 'form.invalid' });

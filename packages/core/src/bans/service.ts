@@ -7,7 +7,7 @@ import { db } from '../db/read.ts';
 import { refusedAsResult, type Result } from '../identity/result.ts';
 import { banFromCommunity, unbanFromCommunity } from '../moderation/ban.ts';
 import { lockPost, unlockPost } from '../moderation/lock.ts';
-import { pinPost, unpinPost } from '../moderation/pin.ts';
+import { pinPost, pinToHome, unpinFromHome, unpinPost } from '../moderation/pin.ts';
 import { removeContent, restoreContent } from '../moderation/remove.ts';
 import { banFromSite, unbanFromSite } from './site.ts';
 
@@ -90,7 +90,7 @@ export async function unlockAs(principal: Principal, postId: Uuid, input: ModInp
   return (await notHostedHere(postId)) ?? refusedAsResult(() => unlockPost(decision.grant, input));
 }
 
-/** Pins (features) a post in its community; the site's front-page feature is an admin action of its own. */
+/** Pins (features) a post in its community; the site's pin to Home is sitePinAs. */
 export async function pinAs(principal: Principal, postId: Uuid, input: ModInput = {}): Promise<Done> {
   const decision = await authorize('mod.pin', principal, { postId });
   if (!decision.ok) return decision;
@@ -101,4 +101,20 @@ export async function unpinAs(principal: Principal, postId: Uuid, input: ModInpu
   const decision = await authorize('mod.unpin', principal, { postId });
   if (!decision.ok) return decision;
   return (await notHostedHere(postId)) ?? refusedAsResult(() => unpinPost(decision.grant, input));
+}
+
+/**
+ * Pins a post to the top of Home and Local, or takes the pin off: a site admin's, on any post this
+ * server shows, its own or a peer's. It stays on this server, so it needs no hosting check.
+ */
+export async function sitePinAs(principal: Principal, postId: Uuid, input: ModInput = {}): Promise<Done> {
+  const decision = await authorize('mod.site_pin', principal, { postId });
+  if (!decision.ok) return decision;
+  return refusedAsResult(() => pinToHome(decision.grant, input));
+}
+
+export async function siteUnpinAs(principal: Principal, postId: Uuid, input: ModInput = {}): Promise<Done> {
+  const decision = await authorize('mod.site_unpin', principal, { postId });
+  if (!decision.ok) return decision;
+  return refusedAsResult(() => unpinFromHome(decision.grant, input));
 }

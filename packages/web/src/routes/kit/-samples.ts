@@ -91,6 +91,7 @@ const base = (title: string, over: Partial<PostView>): PostView => ({
   nsfl: false,
   locked: false,
   featured: false,
+  featuredLocal: false,
   deleted: false,
   removed: false,
   counts: { upvotes: 860, downvotes: 18, comments: 148 },

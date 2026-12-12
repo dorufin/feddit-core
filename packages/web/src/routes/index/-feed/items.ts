@@ -36,10 +36,14 @@ function originOf(url: string): string | null {
  * the name the profile page uses (avatar-initial.ts says why not in the browser). The avatars are
  * asked for with the avatar mark, so the proxy serves a small copy or refuses a large picture
  * (the row then shows the initial); the thumbnail never is.
+ *
+ * `pinned` is whether the row shows Pinned, as `featured` in the page's copy: where the list itself pins (Home and
+ * Local a site pin). Left out, it is the post's pin in its community, as a community page and every other list show.
  */
 export function feedItem(
   post: PostView,
   image: (url: string | null, content: ImageContent, options?: ProxyOptions) => string | null,
+  pinned = post.featured,
 ): FeedItem {
   const isImage = isImageContentType(post.urlContentType);
   const { author, community } = post;
@@ -50,6 +54,7 @@ export function feedItem(
       authorIconUrl: null,
       communityIconUrl: null,
       url: isImage && post.url ? originOf(post.url) : post.url,
+      featured: pinned,
     },
     thumbnailSrc: image(post.thumbnailUrl ?? (isImage ? post.url : null), { kind: 'post', id: post.id, apId: post.apId }),
     authorAvatarSrc: image(post.authorIconUrl, { kind: 'actor', id: author.id, apId: author.apId }, { avatar: true }),

@@ -38,7 +38,7 @@ import { isWithheld } from '../-withheld.ts';
 
 // The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
 // the author's own actions and the action slots: Save, report for REP, block for E1, moderate for MODF, for
-// a signed-in viewer), the thread, and the rail. Left out on purpose: lock and pin authoring, hide,
+// a signed-in viewer; a moderator's tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide,
 // crosspost and post series. Follow thread is the view header's bell (follow-thread.tsx). The NSFW gate
 // replaces the post (GateNotice, from the loader's `kind: 'gate'`), and tombstone states withhold their
 // content in core (readPost); this only lays out what it was given.
@@ -137,6 +137,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           deleted: post.deleted,
           viewer: { actorId: viewerId, moderator, admin: viewerAdmin },
           back,
+          pins: { community: post.featured, home: post.featuredLocal },
         }
       : null;
   // A moderator's tools, in the aside and (where it gives way) the action row, opening dialogs (modlog/-ui/mod-tools.tsx).
@@ -161,9 +162,9 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
         <Text as="h1" variant="heading" size="sm" id="post-title" className="post-title">
           <BidiText text={post.title} />
         </Text>
-        {(post.locked || post.featured || post.sensitive || post.nsfl || data.spoiler) && (
+        {(post.locked || post.featured || post.featuredLocal || post.sensitive || post.nsfl || data.spoiler) && (
           <div className="post-flags">
-            {post.featured && <Badge kind="pinned">{t('posts', 'flag.pinned')}</Badge>}
+            {(post.featured || post.featuredLocal) && <Badge kind="pinned">{t('posts', 'flag.pinned')}</Badge>}
             {post.locked && <Badge kind="locked">{t('posts', 'flag.locked')}</Badge>}
             {post.nsfl ? (
               <Badge kind="nsfl">{t('posts', 'flag.nsfl')}</Badge>

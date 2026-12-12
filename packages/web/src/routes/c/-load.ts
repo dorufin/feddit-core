@@ -54,7 +54,16 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
     const { actor } = page;
     const remote = !actor.local;
     const feed = await readFeed(
-      { feed: 'all', sort: data.sort, period: data.period, cursor: data.cursor, limit: defaultPageSize, scope: { communityId: id } },
+      // A first page leads with the community's pins; the rows after leave them out.
+      {
+        feed: 'all',
+        sort: data.sort,
+        period: data.period,
+        cursor: data.cursor,
+        limit: defaultPageSize,
+        scope: { communityId: id },
+        pinned: true,
+      },
       viewer,
     );
     const sidebar = page.summaryMd

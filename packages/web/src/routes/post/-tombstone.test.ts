@@ -50,6 +50,7 @@ const postView = (extra: Partial<PostView>): PostView => ({
   nsfl: false,
   locked: false,
   featured: false,
+  featuredLocal: false,
   deleted: true,
   removed: false,
   counts: { upvotes: 3, downvotes: 0, comments: 3 },

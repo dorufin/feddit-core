@@ -67,6 +67,7 @@ function pageOf(extra: Partial<PostView>, moderator = false): PostPage {
     nsfl: false,
     locked: false,
     featured: false,
+    featuredLocal: false,
     deleted: false,
     removed: false,
     counts: { upvotes: 0, downvotes: 0, comments: 2 },

@@ -11,7 +11,7 @@ import { seedFeedPost, seedFeedWorld, seedFollow } from '../testing/seed-c1.ts';
 import { hideNsfw, showNsfw } from '../communities/gate.ts';
 import { decodeCursor } from './cursor.ts';
 import { periods, sorts, type Period, type Sort } from './input.ts';
-import { feedHasPosts, readFeed, readFeedSnapshot, readPostsById, type FeedRequest } from './read.ts';
+import { feedHasPosts, maxPinned, readFeed, readFeedSnapshot, readPostsById, type FeedRequest } from './read.ts';
 
 // The feed read model against a real database: who sees what in each feed, the order of each
 // sort, and that a page boundary never repeats or skips a post, even when a post is added
@@ -448,5 +448,102 @@ describe("posts by id (a browser's recently viewed posts)", () => {
     // A moderator of the community does not get the removed post back: it leaves this list for everyone.
     expect(await readPostsById([removed], viewerOf(people.viewer))).toEqual([]);
     expect(await readPostsById([], null)).toEqual([]);
+  });
+});
+
+describe('pinned posts', () => {
+  type Viewer = ReturnType<typeof viewerOf> | null;
+  const first = async (request: Omit<FeedRequest, 'sort'> & { sort?: Sort }, viewer: Viewer = null) =>
+    (await readFeed({ sort: 'new', pinned: true, ...request }, viewer)).items.map((item) => item.title);
+
+  test('Home leads with the site pins, Local with its own, a community page with its pins; the rest of the list leaves them out', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const post = (community: { id: string }, title: string, ago: number, extra = {}) =>
+      seedFeedPost(instances.local, community, people.author, { title, ago, ...extra });
+    await post(communities.news, 'site pin, local', 3_000_000, { featuredLocal: true });
+    await post(communities.remoteTech, 'site pin, remote', 2_000_000, { featuredLocal: true });
+    await post(communities.news, 'community pin', 1_000_000, { featuredCommunity: true });
+    await post(communities.news, 'plain', 500_000);
+
+    expect(await first({ feed: 'all' })).toEqual(['site pin, remote', 'site pin, local', 'plain', 'community pin']);
+    expect(await first({ feed: 'local' })).toEqual(['site pin, local', 'plain', 'community pin']);
+    expect(await first({ feed: 'all', scope: { communityId: communities.news.id } })).toEqual([
+      'community pin',
+      'plain',
+      'site pin, local',
+    ]);
+    // Without asking, and on the lists that have no pins, the order is the sort's own.
+    expect(await first({ feed: 'all', pinned: false })).toEqual(['plain', 'community pin', 'site pin, remote', 'site pin, local']);
+    expect(await first({ feed: 'subscribed' }, viewerOf(people.viewer))).toEqual([
+      'plain',
+      'community pin',
+      'site pin, remote',
+      'site pin, local',
+    ]);
+    expect(await first({ feed: 'all', scope: { authorId: people.author.id } })).toHaveLength(4);
+  });
+
+  test('pins lead every sort and Top period; past the cap they stay among the rows, and no page repeats or skips a post', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const pins: string[] = [];
+    for (let i = 0; i < maxPinned + 2; i += 1)
+      pins.push(
+        (
+          await seedFeedPost(instances.local, communities.news, people.author, {
+            title: `pin ${i}`,
+            ago: 400_000_000 + i * 1_000,
+            featuredLocal: true,
+          })
+        ).id,
+      );
+    for (let i = 0; i < 12; i += 1)
+      await seedFeedPost(instances.local, communities.news, people.author, { title: `post ${i}`, ago: 60_000 + i * 1_000, up: i });
+    const shown = pins.slice(0, maxPinned);
+
+    for (const sort of sorts) {
+      const request = { feed: 'all', sort, period: 'day', pinned: true } as const;
+      const page = await readFeed({ ...request, limit: 5 }, null);
+      expect(
+        page.items.slice(0, maxPinned).map((item) => item.id),
+        sort,
+      ).toEqual(shown);
+      expect(
+        page.items.slice(maxPinned).every((item) => !shown.includes(item.id)),
+        sort,
+      ).toBe(true);
+      // Page by page: the pins once, at the head of the first, each post once in all.
+      const ids = await walk(request, null, 5);
+      expect(ids.slice(0, maxPinned), sort).toEqual(shown);
+      expect(new Set(ids).size, sort).toBe(ids.length);
+      const second = await readFeed({ ...request, limit: 5, cursor: page.next ?? undefined }, null);
+      expect(
+        second.items.some((item) => shown.includes(item.id)),
+        sort,
+      ).toBe(false);
+      // The two past the cap are rows like any other: within Top's day they are not, being older.
+      const total = sort === 'top' ? maxPinned + 12 : maxPinned + 14;
+      expect(ids, sort).toHaveLength(total);
+    }
+  });
+
+  test("a pin passes the viewer's visibility: removed, deleted, blocked, gated and closed pins stay out", async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const pin = (community: { id: string }, title: string, extra = {}) =>
+      seedFeedPost(instances.local, community, people.author, { title, featuredLocal: true, ...extra });
+    await pin(communities.news, 'shown');
+    await pin(communities.news, 'removed', { removedAt: new Date() });
+    await pin(communities.news, 'deleted', { deletedAt: new Date() });
+    await pin(communities.gone, 'in a removed community');
+    await pin(communities.news, 'flagged', { sensitive: true });
+    await pin(communities.adult, 'in a sensitive community');
+    await pin(communities.art, 'in a blocked community');
+
+    expect(new Set(await first({ feed: 'all' }))).toEqual(new Set(['shown', 'in a blocked community']));
+    // The viewer declared 16+ (seedFeedWorld): the flagged pins come in; their block takes art out; the API's Hide NSFW narrows.
+    await seedBlock(people.viewer, { ...communities.art, kind: 'Group' });
+    expect(new Set(await first({ feed: 'all' }, viewerOf(people.viewer)))).toEqual(
+      new Set(['shown', 'flagged', 'in a sensitive community']),
+    );
+    expect(await first({ feed: 'all', nsfw: hideNsfw }, viewerOf(people.viewer))).toEqual(['shown']);
   });
 });

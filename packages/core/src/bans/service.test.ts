@@ -7,7 +7,7 @@ import { readModlogPage } from '../modlog/page.ts';
 import { truncateAll } from '../testing/db.ts';
 import { admin, outboxEvents, seedAdmin, seedModerator, seedPost, writeCounts } from '../testing/seed-az.ts';
 import { localUser, seedActor, seedInstance } from '../testing/seed.ts';
-import { banAs, lockAs, pinAs, removeAs, restoreAs, siteBanAs, unbanAs, unlockAs, unpinAs } from './service.ts';
+import { banAs, lockAs, pinAs, removeAs, restoreAs, siteBanAs, sitePinAs, siteUnpinAs, unbanAs, unlockAs, unpinAs } from './service.ts';
 
 beforeEach(truncateAll);
 
@@ -73,6 +73,56 @@ test('lock, unlock, pin and unpin for a local moderator: refused to others, logg
   ]);
   const shown = await readModlogPage({ communityId: w.community.id }, { viewer: null });
   expect(shown.entries.map((entry) => entry.action)).toEqual(['mod.unlock', 'mod.pin', 'mod.lock']);
+});
+
+test("a community's pin is its own moderators': another community's moderator is refused", async () => {
+  const w = await world();
+  const other = await seedActor(w.local, 'Group', 'garten');
+  const elsewhere = await seedActor(w.local, 'Person', 'gardener');
+  await seedModerator(other, elsewhere);
+  const before = await writeCounts();
+  expect(await pinAs(localUser(elsewhere.id), w.post.id)).toEqual({ ok: false, reason: 'mod.moderator_required' });
+  expect(await writeCounts()).toEqual(before);
+});
+
+test('a site admin pins a post to Home and takes it off; moderators and members are refused, and nothing federates', async () => {
+  const w = await world();
+  const before = await writeCounts();
+  for (const act of [sitePinAs, siteUnpinAs]) {
+    for (const who of [w.mod, localUser(w.owner.id), localUser(w.author.id)])
+      expect(await act(who, w.post.id)).toEqual({ ok: false, reason: 'auth.admin_required' });
+    expect(await act({ kind: 'anonymous' }, w.post.id)).toEqual({ ok: false, reason: 'auth.required' });
+  }
+  expect(await writeCounts()).toEqual(before);
+
+  const boss = admin(w.boss.id);
+  expect(await siteUnpinAs(boss, w.post.id)).toEqual({ ok: false, reason: 'target.not_pinned' });
+  expect(await sitePinAs(boss, w.post.id)).toMatchObject({ ok: true });
+  expect(await sitePinAs(boss, w.post.id)).toEqual({ ok: false, reason: 'target.pinned' });
+  // The two pins are apart: a site pin leaves the community's alone.
+  expect(await postRow(w.post.id)).toMatchObject({ featuredLocal: true, featuredCommunity: false });
+  expect(await siteUnpinAs(boss, w.post.id)).toMatchObject({ ok: true });
+  expect(await postRow(w.post.id)).toMatchObject({ featuredLocal: false });
+
+  // scope 'local' is the event federation's relay leaves alone (relay.test.ts).
+  expect((await events()).map((event) => [event.type, event.scope, event.featured])).toEqual([
+    ['mod.feature', 'local', true],
+    ['mod.feature', 'local', false],
+  ]);
+  const shown = await readModlogPage({ communityId: w.community.id }, { viewer: null });
+  expect(shown.entries.map((entry) => entry.action)).toEqual(['mod.site_unpin', 'mod.site_pin']);
+});
+
+test("a site pin goes on a peer's post too, but never on a removed one", async () => {
+  const w = await world();
+  const peer = await seedInstance('peer.test', false);
+  const hosted = await seedActor(peer, 'Group', 'elsewhere');
+  const author = await seedActor(peer, 'Person', 'writer');
+  const post = await seedPost(peer, hosted, author);
+  const boss = admin(w.boss.id);
+  expect(await sitePinAs(boss, post.id)).toMatchObject({ ok: true });
+  expect(await removeAs(boss, { kind: 'post', id: w.post.id }, { reason: 'Spam' })).toMatchObject({ ok: true });
+  expect(await sitePinAs(boss, w.post.id)).toEqual({ ok: false, reason: 'target.removed' });
 });
 
 test('lock and feature act only where this server hosts the community', async () => {
