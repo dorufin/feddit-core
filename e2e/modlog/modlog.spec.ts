@@ -61,7 +61,7 @@ test('the moderator bans the author from the community and removes their content
   const dialog = await rowTool(page, world.comments.spam, 'Ban author', /^Ban @/);
   await dialog.getByLabel('Length').selectOption('7');
   await tick(dialog.getByRole('checkbox', { name: /^Also remove their content/ }));
-  await tick(dialog.getByRole('checkbox', { name: 'Show the reason in the public modlog' }), false);
+  await tick(dialog.getByRole('checkbox', { name: 'Show in the public modlog' }), false);
   await dialog.getByRole('textbox', { name: 'Reason' }).fill('Rule 1: spam in three threads');
   await dialog.getByRole('button', { name: 'Ban', exact: true }).click();
   await expect(dialog).toHaveCount(0);

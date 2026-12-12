@@ -5,7 +5,7 @@ import { type } from 'arktype';
 // The Peers tab's form: one POST with an `intent` per button (a row's buttons share its reason box).
 
 export const Body = type({
-  intent: "'approve' | 'quarantine' | 'purge' | 'pause' | 'resume' | 'block' | 'unblock'",
+  intent: "'approve' | 'quarantine' | 'pause' | 'resume' | 'block' | 'unblock'",
   domain: 'string',
   'reason?': 'string',
 });
@@ -25,7 +25,6 @@ export function readBody(raw: unknown): Body | 'target.not_found' | 'form.invali
 export const changes = {
   approve: { media: 'approved' },
   quarantine: { media: 'quarantined' },
-  purge: { purge: true },
   pause: { inboxPaused: true },
   resume: { inboxPaused: false },
   block: { blocked: true },

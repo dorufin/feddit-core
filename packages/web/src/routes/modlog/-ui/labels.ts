@@ -3,8 +3,8 @@ import { catalogues } from '../../../registry/i18n.gen.ts';
 import type { MessageKey } from '../../../i18n/translate.ts';
 
 // Which message names a modlog row's action. Most actions have one of their own; a few depend on
-// whether the target is a post or a comment; an action a later lane adds (settings.*, page.*)
-// falls back to its family's label, and anything else to "Action".
+// whether the target is a post or a comment; an action a later lane adds (settings.*, page.*,
+// media.*) falls back to its family's label, and anything else to "Action".
 
 const known = new Set(Object.keys(catalogues.modlog.en));
 const has = (key: string): key is MessageKey<'modlog'> => known.has(key);

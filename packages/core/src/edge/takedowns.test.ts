@@ -133,7 +133,7 @@ test('a local account deleted, and a remote one deleted with its content', async
   expect(tags).toEqual(expect.arrayContaining([actorTag(remote.id), postTag(theirs.id)]));
 });
 
-test("a peer's media quarantined, purged or the peer blocked owes its domain's tag; approving owes nothing", async () => {
+test("a peer's media quarantined or the peer blocked owes its domain's tag; approving owes nothing", async () => {
   const w = await world();
   const peer = await seedInstance('lemmy.test', false);
   await writer().insert(peerControls).values({ instanceId: peer.id, media: 'approved' });
@@ -144,7 +144,7 @@ test("a peer's media quarantined, purged or the peer blocked owes its domain's t
   await expectOwed([]);
   expect(await updatePeerAs(w.admin, 'lemmy.test', { blocked: true })).toMatchObject({ ok: true });
   await expectOwed([hostTag('lemmy.test')]);
-  expect(await updatePeerAs(w.admin, 'lemmy.test', { blocked: false, purge: true })).toMatchObject({ ok: true });
+  expect(await updatePeerAs(w.admin, 'lemmy.test', { blocked: false, media: 'quarantined' })).toMatchObject({ ok: true });
   await expectOwed([hostTag('lemmy.test')]);
 });
 

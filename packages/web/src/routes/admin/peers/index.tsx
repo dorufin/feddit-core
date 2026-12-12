@@ -33,10 +33,11 @@ import { AdminRow, AdminRows } from '../-rows.tsx';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
 
 // /admin/peers: the Peers tab (R2 pick admin-tabs). Every instance we know of, with what this
-// server does about it: its media (shown, quarantined until approved again, purged), its inbox
+// server does about it: its media (shown, or quarantined until approved again), its inbox
 // (paused: the peer retries), blocked (everything stops). A new peer's media is shown, as on
-// most fediverse servers, until an admin quarantines or purges it. Trusted-for-modlog is the
-// settings tab's.
+// most fediverse servers, until an admin quarantines it. A peer purged before Purge was removed
+// shows "media purged" and is offered Approve media like a quarantined one. Trusted-for-modlog
+// is the settings tab's.
 //
 // The list only reads (two-line rows, ../-rows.tsx); a peer's controls (a reason box and one
 // button per change) open below it for the peer chosen with ?peer=<host>, from the row's Controls
@@ -95,7 +96,7 @@ function PeerForm({
   const router = useRouter();
   const [error, setError] = useState(initialError);
   const [busy, setBusy] = useState(false);
-  // From a press until its answer and the reload are in, a second press posts nothing (Purge twice).
+  // From a press until its answer and the reload are in, a second press posts nothing (Block twice).
   const sending = useRef(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -188,9 +189,6 @@ function PeerControls({ peer }: { peer: PeerRow }) {
                 {t('peers', 'approve')}
               </Button>
             )}
-            <Button type="submit" name="intent" value="purge" variant="neutral" size="sm" disabled={peer.media === 'denied'}>
-              {t('peers', 'purge')}
-            </Button>
             <Button type="submit" name="intent" value={peer.inboxPaused ? 'resume' : 'pause'} variant="neutral" size="sm">
               {t('peers', peer.inboxPaused ? 'resume' : 'pause')}
             </Button>

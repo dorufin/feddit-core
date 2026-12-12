@@ -11,7 +11,7 @@ export const operation = defineOperation({
   method: 'POST',
   path: '/admin/peers/{domain}/{action}',
   scope: 'admin:peers',
-  summary: "Approve or quarantine a peer's media, purge it, pause or resume its inbox, or block or unblock it, with an optional reason.",
+  summary: "Approve or quarantine a peer's media, pause or resume its inbox, or block or unblock it, with an optional reason.",
   params: PeerActionParams,
   body: PeerActionBody,
   response: Peer,

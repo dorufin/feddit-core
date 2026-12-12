@@ -13,6 +13,10 @@ test('an action is named by its own message, by its target kind, by its family, 
   expect(actionKey('settings.something_new', null)).toBe('action.settings');
   expect(actionKey('page.publish', null)).toBe('action.page.publish');
   expect(actionKey('mod.invented', null)).toBe('action.mod');
+  expect(actionKey('report.resolve', null)).toBe('action.report');
+  expect(actionKey('media.review', null)).toBe('action.media.review');
+  expect(actionKey('media.blocklist', null)).toBe('action.media.blocklist');
+  expect(actionKey('media.scan', null)).toBe('action.media');
   expect(actionKey('unheard.of', null)).toBe('action.other');
 });
 

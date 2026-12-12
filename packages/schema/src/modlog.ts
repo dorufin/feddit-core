@@ -65,6 +65,8 @@ export const ModlogDetails = type({
   'fields?': 'string[]',
   /** settings.update: each changed key with its value before and after. */
   'changes?': type.Record('string', { before: 'unknown', after: 'unknown' }),
+  /** report.resolve: how the group of reports was closed. */
+  'resolution?': "'resolved' | 'dismissed' | 'removed'",
   /** page.publish: the page and the revision that went live. */
   'page?': { slug: 'string', language: 'string', revision: Uuid },
 });

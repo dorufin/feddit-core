@@ -7,8 +7,10 @@ import { defineMutation } from '../tx/mutation.ts';
 import { peerControls } from './tables.ts';
 
 // Lane MODF (M18). The admin changes what this server does about one peer: quarantine its
-// media or approve it again (shown, every peer's default), purge it (deny plus a timestamp),
-// pause its inbox, block it. A host never seen is added to the instances first, so an admin can
+// media or approve it again (shown, every peer's default), pause its inbox, block it. A purge
+// (media denied, purged_at set) is no longer offered: it hid no more than a quarantine and one
+// Approve undid it. A peer purged before then keeps its row until an admin approves or
+// quarantines it. A host never seen is added to the instances first, so an admin can
 // block one in advance. The change is a non-public modlog row (peer.update) and a peer.updated
 // event.
 
@@ -16,8 +18,6 @@ export const PeerInput = type({
   'media?': "'approved' | 'quarantined'",
   'inboxPaused?': 'boolean',
   'blocked?': 'boolean',
-  /** Deny the peer's media for good and record when. */
-  'purge?': 'boolean',
   /** No NUL (storable.ts): callers refuse one first. */
   'reason?': storable.and('string <= 10000').or('null'),
 });
@@ -40,25 +40,25 @@ export const updatePeer = defineMutation({
     const was = { media: before.media, inboxPaused: before.inboxPaused, blocked: before.blocked };
     const now = new Date();
     const next = {
-      media: valid.purge ? ('denied' as const) : (valid.media ?? was.media),
+      media: valid.media ?? was.media,
       inboxPaused: valid.inboxPaused ?? was.inboxPaused,
       blocked: valid.blocked ?? was.blocked,
     };
-    const reason = valid.reason?.trim() ? valid.reason.trim() : null;
-    const row = { ...next, reason, purgedAt: valid.purge ? now : before.purgedAt, changedBy: grant.actorId, updatedAt: now };
+    // A blank or missing reason keeps the one stored; the modlog row records only what this change gave.
+    const reason = valid.reason?.trim() || null;
+    const row = { ...next, reason: reason ?? before.reason, changedBy: grant.actorId, updatedAt: now };
     await t.db.update(peerControls).set(row).where(eq(peerControls.instanceId, instanceId));
     const changes: Record<string, { before: unknown; after: unknown }> = {};
     for (const key of ['media', 'inboxPaused', 'blocked'] as const) {
       if (was[key] !== next[key]) changes[key] = { before: was[key], after: next[key] };
     }
-    if (valid.purge) changes.purged = { before: before.purgedAt?.toISOString() ?? null, after: now.toISOString() };
     const modlogId = await writeModlog(t.db, grant, {
       community: null,
       target: { apId: origin },
       reason,
       details: { public: false, changes },
     });
-    await t.emit({ type: 'peer.updated', v: 1, instanceId, domain, ...next, purged: valid.purge === true, modlogId });
+    await t.emit({ type: 'peer.updated', v: 1, instanceId, domain, ...next, modlogId });
     return { instanceId, modlogId };
   },
 });

@@ -78,6 +78,9 @@ describe('report.create', () => {
     const user = localUser(world.people.user.id);
     expect(await reason(user, post(world), 'under_16')).toBe('report.category_invalid');
     expect(await reason(user, { kind: 'actor', id: world.people.author.id }, 'sexual_content')).toBe('report.category_invalid');
+    // Under 16 fits a person, never a community.
+    expect(await reason(user, { kind: 'actor', id: world.communities.local.live.id }, 'under_16')).toBe('report.category_invalid');
+    expect(await reason(user, { kind: 'actor', id: world.people.author.id }, 'under_16')).toBe('ok');
     expect(await reason(user, post(world), 'other')).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'x'.repeat(2001))).toBe('report.reason_required');
     expect(await reason(user, post(world), 'other', false, 'Wrong\u0000community')).toBe('report.reason_required');
@@ -209,8 +212,19 @@ describe('resolve, dismiss and route', () => {
       rows.every((row) => row.status === 'dismissed' && row.resolution === 'dismissed' && row.resolvedBy === people.moderator.id),
     ).toBe(true);
     expect(rows.every((row) => row.resolutionNote === 'Not a slur' && row.resolvedAt !== null)).toBe(true);
-    // no modlog row for a dismissal; the event carries every report
-    expect((await writeCounts())?.modlog).toBe(before?.modlog);
+    // one private modlog row for the group, naming the community and the post by ap_id only; the event carries every report
+    expect((await writeCounts())?.modlog).toBe((before?.modlog ?? 0) + 1);
+    const [handled] = await readModlog({ action: 'report.resolve' }, { audience: 'staff' });
+    const [reported] = await db().select({ apId: posts.apId }).from(posts).where(eq(posts.id, world.subjects.local.normal.postId));
+    expect(handled).toMatchObject({
+      actorId: people.moderator.id,
+      communityId: world.communities.local.live.id,
+      targetPostId: null,
+      targetApId: reported?.apId,
+      reason: null,
+      public: false,
+    });
+    expect(await readModlog({ action: 'report.resolve' }, { audience: 'public' })).toEqual([]);
     const event = (await outboxEvents()).at(-1);
     expect(event).toMatchObject({
       type: 'report.resolved',
@@ -244,6 +258,9 @@ describe('resolve, dismiss and route', () => {
     const admins = { target: person, audience: 'admins' as const };
     expect(await resolveReportsAs(world.mod, admins, { resolution: 'resolved' })).toEqual({ ok: false, reason: 'auth.admin_required' });
     expect(await resolveReportsAs(world.boss, admins, { resolution: 'resolved' })).toEqual({ ok: true, count: 1 });
+    // an admins' group's row names no community, so its moderators never see it
+    const [handled] = await readModlog({ action: 'report.resolve' }, { audience: 'staff' });
+    expect(handled).toMatchObject({ actorId: people.admin.id, communityId: null, targetActorId: null, targetApId: people.author.apId });
   });
 
   test('a moderator escalates, an admin sends it back, and admin-only reports cannot be sent back', async () => {
@@ -385,13 +402,14 @@ describe('removal from a report', () => {
     expect(staff[0]?.public).toBe(false);
   });
 
-  test('content a moderator already removed counts as done, with no second modlog row', async () => {
+  test('content a moderator already removed counts as done, with no second removal row', async () => {
     const world = await queueWorld();
     const target = { kind: 'post' as const, id: world.subjects.local.normal.postId };
     await removeContent(await grantFor('mod.remove', world.mod, { target }), { reason: 'By hand' });
     const before = await writeCounts();
     expect(await removeFromReportAs(world.mod, world.key, removeInput)).toEqual({ ok: true, count: 2 });
-    expect((await writeCounts())?.modlog).toBe(before?.modlog);
+    // only the report.resolve row
+    expect((await writeCounts())?.modlog).toBe((before?.modlog ?? 0) + 1);
     expect((await db().select().from(reports)).every((row) => row.resolution === 'removed' && row.modlogId === null)).toBe(true);
   });
 
