@@ -3,7 +3,6 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
-import { FileTrigger } from '@feddit-core/ui/components/file-trigger';
 import { Group } from '@feddit-core/ui/components/group';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import { ArrowDown, ArrowUp, CloseIcon } from '@feddit-core/ui/components/icons';
@@ -27,7 +26,7 @@ import { communityRulesMax, formLanguages, problemsOf, readFormValues, type Fiel
 import { PageHeader } from '../../../shell/view-header.tsx';
 
 // The community form after the R2 mock community-form-page, in Mux UI: one page with a section
-// index, each section an outlined Card, and a sticky save bar, for a new community (admins) and
+// index, each section an outlined Card, and a sticky save bar, for a new community (admins, and members while core lets them) and
 // the edit page (owner, moderator, admin). It posts to its own address and works without
 // JavaScript; hydrated, it checks the fields with the function the server uses, posts by fetch
 // and keeps what was typed when something is refused.
@@ -36,8 +35,8 @@ export interface CommunityFormProps {
   /** A new community, with a name to choose; else an edit of `handle`, whose name is fixed. */
   handle: string | null;
   initial: FormValues;
-  /** Icon and banner uploads are off (`uploads.enabled`): their rows are shown disabled. */
-  uploadsOff: boolean;
+  /** Only site admins may create a community now (`communities.member_create` is off): the save bar says so. */
+  adminOnly: boolean;
   /** A refusal the last post came back with (?error=). */
   error: string | undefined;
 }
@@ -45,7 +44,8 @@ export interface CommunityFormProps {
 let nextKey = 0;
 type Row = { key: number; title: string; body: string };
 
-const sections = ['basics', 'rules', 'images', 'content', 'visibility'] as const;
+// No icon and banner section: nothing can store a local community's images yet, so the form offers no picker.
+const sections = ['basics', 'rules', 'content', 'visibility'] as const;
 type Section = (typeof sections)[number];
 
 /** One part of the form: a named section holding an outlined Card with its heading. `describedBy` names a message about the whole section. */
@@ -64,7 +64,7 @@ function FormSection({ id, title, describedBy, children }: { id: Section; title:
   );
 }
 
-export function CommunityForm({ handle, initial, uploadsOff, error }: CommunityFormProps) {
+export function CommunityForm({ handle, initial, adminOnly, error }: CommunityFormProps) {
   const { t } = useTranslate();
   useRouteHydrated();
   const router = useRouter();
@@ -276,29 +276,6 @@ export function CommunityForm({ handle, initial, uploadsOff, error }: CommunityF
             </Button>
           </FormSection>
 
-          <FormSection id="images" title={message('form.section.images')}>
-            {(['icon', 'banner'] as const).map((kind) => (
-              <div key={kind} className="cm-image-row">
-                <span className="cm-image-pick">
-                  <FileTrigger acceptedFileTypes={['image/*']} disabled>
-                    <Button variant="neutral" disabled>
-                      {message(`form.images.${kind}`)}
-                    </Button>
-                  </FileTrigger>
-                  {uploadsOff && <Badge>{message('form.images.off')}</Badge>}
-                </span>
-                <Text as="p" size="sm" color="muted">
-                  {message(`form.images.${kind}Hint`)}
-                </Text>
-              </div>
-            ))}
-            {uploadsOff && (
-              <Text as="p" size="sm" color="muted">
-                {message('form.images.note')}
-              </Text>
-            )}
-          </FormSection>
-
           <FormSection id="content" title={message('form.section.content')}>
             <Checkbox name="sensitive" checked={nsfw || nsfl} disabled={nsfl} onChange={setNsfw} description={message('form.nsfw.hint')}>
               {message('form.nsfw.label')}
@@ -355,7 +332,7 @@ export function CommunityForm({ handle, initial, uploadsOff, error }: CommunityF
               {message(creating ? 'form.create' : 'form.save')}
             </Button>
             <Link href={creating ? '/' : communityPath({ handle })}>{message('form.cancel')}</Link>
-            {creating && <Badge>{message('form.adminOnly')}</Badge>}
+            {creating && adminOnly && <Badge>{message('form.adminOnly')}</Badge>}
             <Text size="sm" color="muted" role="status">
               {dirty ? message('form.dirty') : ''}
             </Text>

@@ -86,6 +86,8 @@ test('with the setting on, a member with two-factor follows the link and creates
   await maker.waitForURL('**/c/new');
   await maker.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
   await expect(maker.getByRole('heading', { level: 1 })).toHaveText('New community');
+  // Members may create now, so the form does not say "Admin only".
+  await expect(maker.getByText('Admin only')).toHaveCount(0);
   await expectAccessible(maker);
   const name = `garden_${seed.suffix}`;
   await maker.getByLabel('Name', { exact: true }).fill(name);

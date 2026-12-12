@@ -581,11 +581,11 @@ test.describe('the community form', () => {
     await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText([
       'Basics',
       'Rules',
-      'Icon and banner',
       'Content and posting',
       'Visibility',
     ]);
-    await expect(page.getByText('uploads off')).toHaveCount(2);
+    // Members may not create communities in this world (communities.member_create is off), so the save bar says so.
+    await expect(page.locator('.cm-savebar').getByText('Admin only')).toBeVisible();
     await expectAccessible(page);
 
     await page.getByLabel('Name', { exact: true }).fill('bad name');

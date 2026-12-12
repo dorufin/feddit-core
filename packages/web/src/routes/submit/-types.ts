@@ -82,6 +82,8 @@ export type ComposerData =
       panel: CommunityPanel | null;
       /** uploads.enabled: the Image type is offered only while it is on. */
       uploads: boolean;
+      /** remote_media.enabled: while it is off a link post goes out without a preview, and the URL field says so. */
+      previews: boolean;
       edit: EditTarget | null;
       /** What the form had when it was refused without JavaScript; it wins over the saved post and the empty form. */
       kept: Kept | null;
@@ -108,7 +110,10 @@ export const composerErrors = [
   'target.deleted',
   'target.removed',
   'post.author_required',
+  // Posting is paused for the site (posting.enabled off): the policy's refusal of the post.
   'site.disabled',
+  // The web's own: uploads are switched off (uploads.enabled), core's site.disabled for the upload.
+  'upload.disabled',
   'rate.limited',
   'media.unsupported_type',
   'media.invalid_image',
@@ -116,6 +121,8 @@ export const composerErrors = [
   // Lane SAFE's scan of an upload: the image matched (the uploader is not told why), or no scanner answered.
   'media.rejected',
   'media.scan_unavailable',
+  // The web's own: text the database cannot store (a NUL, core's storable), refused before anything is fetched or stored.
+  'text.nul',
   'generic',
   'network',
 ] as const;
@@ -151,6 +158,7 @@ export function errorField(code: ComposerError): 'community' | 'title' | 'url' |
     case 'media.too_large':
     case 'media.rejected':
     case 'media.scan_unavailable':
+    case 'upload.disabled':
       return 'image';
     default:
       return null;
@@ -168,7 +176,7 @@ export function errorMessageKey(
     case 'media.rejected':
     case 'media.scan_unavailable':
       return { area: 'media', key: `error.${code}` };
-    case 'site.disabled':
+    case 'upload.disabled':
       return { area: 'media', key: 'error.upload.disabled' };
     default:
       return { area: 'composer', key: `error.${code}` };

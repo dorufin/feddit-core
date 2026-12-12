@@ -346,17 +346,6 @@
     display: inline-flex;
     gap: var(--muxui-semantic-layout-micro-gap);
   }
-  .cm-image-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--muxui-semantic-layout-micro-gap);
-  }
-  .cm-image-pick {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-control-gap);
-  }
   .cm-savebar {
     position: sticky;
     inset-block-end: 0;

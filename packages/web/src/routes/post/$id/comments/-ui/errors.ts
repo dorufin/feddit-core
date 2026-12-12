@@ -15,6 +15,8 @@ export const commentErrors = [
   'community.banned',
   'community.removed',
   'community.deleted',
+  // Posting and commenting are paused for the site (posting.enabled off).
+  'site.disabled',
   'invalid',
   'rate.limited',
   'generic',

@@ -1,7 +1,7 @@
 import { authorize } from '@feddit-core/core/authz/authorize';
 import { communityCreateAccess } from '@feddit-core/core/communities/create';
 import { findCommunityId, readCommunity } from '@feddit-core/core/communities/read';
-import { readSetting } from '@feddit-core/core/settings/read';
+import { membersCanCreateCommunities } from '@feddit-core/core/communities/member-create';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -16,7 +16,13 @@ export type FormData =
   | { status: 'signed-out' }
   | { status: 'refused'; reason: string }
   | { status: 'missing' }
-  | { status: 'ok'; handle: string | null; initial: FormValues; uploadsOff: boolean };
+  | {
+      status: 'ok';
+      handle: string | null;
+      initial: FormValues;
+      /** A new community that only site admins may create now (`communities.member_create` off); false for an edit. */
+      adminOnly: boolean;
+    };
 
 const refused = (reason: string): FormData => {
   setResponseStatus(403);
@@ -29,7 +35,7 @@ export const loadNewCommunity = createServerFn({ method: 'GET' }).handler(async 
   if (!session) return { status: 'signed-out' };
   const access = await communityCreateAccess(principalOf(session.view), session.sessionId);
   if (!access.ok) return refused(access.reason);
-  return { status: 'ok', handle: null, initial: emptyValues, uploadsOff: !(await readSetting('uploads.enabled')) };
+  return { status: 'ok', handle: null, initial: emptyValues, adminOnly: !(await membersCanCreateCommunities()) };
 });
 
 /** /c/<handle>/edit: the owner, a moderator or a site admin of a community of this server. */
@@ -47,7 +53,7 @@ export const loadEditCommunity = createServerFn({ method: 'GET' })
     return {
       status: 'ok',
       handle: data.handle,
-      uploadsOff: !(await readSetting('uploads.enabled')),
+      adminOnly: false,
       initial: {
         name: community.actor.name,
         displayName: community.actor.displayName ?? '',
