@@ -55,8 +55,10 @@ test('the admin works through a peer’s controls', async ({ page, browser }) =>
   expect((await visitor.request.get(`/post/${world.posts.remote}`)).status()).toBe(200);
   await visitor.close();
 
+  // Unblocking with the reason box empty keeps the reason given before.
   await controls.getByRole('button', { name: 'Unblock' }).click();
   await expect(row).not.toContainText('blocked');
+  await expect(row).toContainText('Spam waves');
 
   // The changes are in the modlog for the admin and never in the public log.
   await gotoHydrated(page, '/modlog?action=site');

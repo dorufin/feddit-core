@@ -44,8 +44,9 @@ export const updatePeer = defineMutation({
       inboxPaused: valid.inboxPaused ?? was.inboxPaused,
       blocked: valid.blocked ?? was.blocked,
     };
-    const reason = valid.reason?.trim() ? valid.reason.trim() : null;
-    const row = { ...next, reason, changedBy: grant.actorId, updatedAt: now };
+    // A blank or missing reason keeps the one stored; the modlog row records only what this change gave.
+    const reason = valid.reason?.trim() || null;
+    const row = { ...next, reason: reason ?? before.reason, changedBy: grant.actorId, updatedAt: now };
     await t.db.update(peerControls).set(row).where(eq(peerControls.instanceId, instanceId));
     const changes: Record<string, { before: unknown; after: unknown }> = {};
     for (const key of ['media', 'inboxPaused', 'blocked'] as const) {

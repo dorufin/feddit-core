@@ -85,11 +85,20 @@ test('an unseen host is added, controls are upserted, and one non-public modlog 
   expect(row?.instances).toMatchObject({ local: false, origin: 'https://lemmy.test' });
 
   const pause = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), { inboxPaused: true });
-  const block = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), { blocked: true });
-  expect((await controls('lemmy.test'))?.peer_controls).toMatchObject({ media: 'quarantined', inboxPaused: true, blocked: true, purgedAt: null });
+  const block = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), { blocked: true, reason: ' ' });
+  // A change with no reason (or a blank one) keeps the reason stored before.
+  expect((await controls('lemmy.test'))?.peer_controls).toMatchObject({
+    media: 'quarantined',
+    inboxPaused: true,
+    blocked: true,
+    purgedAt: null,
+    reason: 'no moderation contact',
+  });
 
   const log = await readModlog({}, { audience: 'staff' });
   expect(log.map((entry) => entry.id)).toEqual([block.modlogId, pause.modlogId, quarantine.modlogId]);
+  // Each row records only the reason its own change gave.
+  expect(log.map((entry) => entry.reason)).toEqual([null, null, 'no moderation contact']);
   expect(log[2]).toMatchObject({
     action: 'peer.update',
     public: false,
