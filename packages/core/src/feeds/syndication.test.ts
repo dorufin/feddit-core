@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { siteBans } from '../bans/tables.ts';
+import { actors } from '../db/tables/actors.ts';
+import { writer } from '../db/write.ts';
+import { eq } from 'drizzle-orm';
+import { truncateAll } from '../testing/db.ts';
+import { seedComment } from '../testing/seed-az.ts';
+import { seedFeedPost, seedFeedWorld } from '../testing/seed-c1.ts';
+import { personHasFeed, readSyndication, syndicationSize, type SyndicationSubject } from './syndication.ts';
+
+// What a feed's Atom document lists, against a real database: what a signed-out visitor sees of
+// Home, Local, a community and a person, whoever asks (the read takes no viewer), flagged posts
+// left out rather than covered, and no feed at all where the page would answer 404 or a gate.
+
+beforeEach(truncateAll);
+
+const titles = async (subject: SyndicationSubject) => (await readSyndication(subject))?.posts.map(({ view }) => view.title);
+
+describe('what a feed lists', () => {
+  test('Home: the newest live posts of open communities, without flagged, removed or deleted ones, each with its body', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const post = (community: { id: string }, title: string, ago: number, extra = {}) =>
+      seedFeedPost(instances.local, community, people.author, { title, ago, ...extra });
+    await post(communities.news, 'older', 2_000, { bodyMd: 'The *body*.' });
+    await post(communities.remoteTech, 'newer', 1_000);
+    await post(communities.news, 'flagged', 500, { sensitive: true });
+    await post(communities.adult, 'in a sensitive community', 500);
+    await post(communities.news, 'removed', 500, { removedAt: new Date() });
+    await post(communities.news, 'deleted', 500, { deletedAt: new Date() });
+    await post(communities.gone, 'in a removed community', 500);
+    await post(communities.deleted, 'in a deleted community', 500);
+
+    const home = await readSyndication({ kind: 'home' });
+    expect(home?.actor).toBeNull();
+    expect(home?.posts.map(({ view }) => view.title)).toEqual(['newer', 'older']);
+    expect(home?.posts[1]?.body).toEqual({ kind: 'markdown', source: 'The *body*.' });
+    expect(home?.posts.every(({ view }) => view.permalink !== undefined)).toBe(true);
+  });
+
+  test(`a fixed ${syndicationSize} entries, newest first`, async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    for (let i = 0; i < syndicationSize + 5; i += 1)
+      await seedFeedPost(instances.local, communities.news, people.author, { title: `post ${i}`, ago: (i + 1) * 1_000 });
+    const listed = await titles({ kind: 'home' });
+    expect(listed).toHaveLength(syndicationSize);
+    expect(listed?.[0]).toBe('post 0');
+    expect(listed?.at(-1)).toBe(`post ${syndicationSize - 1}`);
+  });
+
+  test('Local: the posts of local communities only', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'here' });
+    await seedFeedPost(instances.local, communities.remoteTech, people.author, { title: 'there' });
+    expect(await titles({ kind: 'local' })).toEqual(['here']);
+  });
+
+  test('a community: its own posts, by its local or full handle; none for an unknown, removed, deleted or flagged one', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'in news' });
+    await seedFeedPost(instances.local, communities.art, people.author, { title: 'in art' });
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'flagged in news', sensitive: true });
+    await seedFeedPost(instances.local, communities.remoteTech, people.author, { title: 'in technology' });
+
+    const news = await readSyndication({ kind: 'community', handle: 'news' });
+    expect(news?.actor?.handle).toBe('news');
+    expect(news?.posts.map(({ view }) => view.title)).toEqual(['in news']);
+    expect(await titles({ kind: 'community', handle: 'technology@lemmy.test' })).toEqual(['in technology']);
+    for (const handle of ['nobody', 'gone@lemmy.test', 'deleted@lemmy.test', 'adult'])
+      expect(await readSyndication({ kind: 'community', handle }), handle).toBeNull();
+  });
+
+  test('a person: their posts, not their comments; none for an unknown, deleted or site-banned person', async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const mine = await seedFeedPost(instances.local, communities.news, people.author, { title: 'by author' });
+    await seedFeedPost(instances.local, communities.news, people.remoteAuthor, { title: 'by someone else' });
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'flagged by author', sensitive: true });
+    await seedComment(instances.local, mine, people.author);
+
+    const author = await readSyndication({ kind: 'person', handle: 'author' });
+    expect(author?.actor?.handle).toBe('author');
+    expect(author?.posts.map(({ view }) => view.title)).toEqual(['by author']);
+    expect(await readSyndication({ kind: 'person', handle: 'nobody' })).toBeNull();
+
+    // A ban that has run out is no ban.
+    await writer()
+      .insert(siteBans)
+      .values({ actorId: people.author.id, source: 'local', expiresAt: new Date(Date.now() - 1_000) });
+    expect(await personHasFeed(people.author.id)).toBe(true);
+    await writer().update(siteBans).set({ expiresAt: null }).where(eq(siteBans.actorId, people.author.id));
+    expect(await personHasFeed(people.author.id)).toBe(false);
+    expect(await readSyndication({ kind: 'person', handle: 'author' })).toBeNull();
+
+    await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, people.remoteAuthor.id));
+    expect(await readSyndication({ kind: 'person', handle: 'remote_author@lemmy.test' })).toBeNull();
+  });
+});
