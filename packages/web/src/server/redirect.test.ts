@@ -20,7 +20,10 @@ vi.mock('@feddit-core/core/identity/handles', () => ({
   localHandles: async () => ({ origin }),
   loginEmail: async () => 'mira@example.test',
 }));
-vi.mock('@feddit-core/core/identity/throttle', () => ({ attempt: async () => ({ allowed: true, refund: async () => {} }) }));
+vi.mock('@feddit-core/core/identity/throttle', () => ({
+  attempt: async () => ({ allowed: true, refund: async () => {} }),
+  addressKey: (ip: string) => ip,
+}));
 vi.mock('@feddit-core/core/communities/read', () => ({ findCommunityId: async () => '019a0000-0000-7000-8000-000000000001' }));
 const follow = vi.hoisted(() => vi.fn());
 vi.mock('@feddit-core/core/follows/service', () => ({ followAs: follow, unfollowAs: follow }));
