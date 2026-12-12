@@ -82,6 +82,8 @@ export type ComposerData =
       panel: CommunityPanel | null;
       /** uploads.enabled: the Image type is offered only while it is on. */
       uploads: boolean;
+      /** remote_media.enabled: while it is off a link post goes out without a preview, and the URL field says so. */
+      previews: boolean;
       edit: EditTarget | null;
       /** What the form had when it was refused without JavaScript; it wins over the saved post and the empty form. */
       kept: Kept | null;

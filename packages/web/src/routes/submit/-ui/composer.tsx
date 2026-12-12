@@ -432,7 +432,7 @@ export function Composer({ data, error: initialError, onDone, onDiscard, keepOnC
             placeholder="https://"
             value={form.url}
             onChange={(url) => change({ url })}
-            description={t('composer', 'url.hint')}
+            description={data.previews ? t('composer', 'url.hint') : t('media', 'error.preview.disabled')}
             invalid={problem('url') !== undefined}
             error={fieldError('url')}
             className="cmp__field"

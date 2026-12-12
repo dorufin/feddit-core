@@ -103,9 +103,10 @@ export const loadComposer = createServerFn({ method: 'GET' })
       edit: target ? target.community : null,
       wanted: [kept?.community, data.community],
     });
-    const [handles, uploads, panel] = await Promise.all([
+    const [handles, uploads, previews, panel] = await Promise.all([
       localHandles(),
       readSetting('uploads.enabled'),
+      readSetting('remote_media.enabled'),
       selected ? panelFor(selected, view, renderer) : null,
     ]);
     return {
@@ -117,6 +118,7 @@ export const loadComposer = createServerFn({ method: 'GET' })
       selected,
       panel,
       uploads,
+      previews,
       edit: target,
       kept,
     };
