@@ -67,6 +67,8 @@ export default defineConfig({
           // Uploads are scanned against the local hash list only; no scanning provider is called
           // (deploy/README.md). Unset, an upload fails closed with media.scan_unavailable.
           MEDIASCAN_LOCAL_ONLY: '1',
+          // Atom feeds are read just after a spec seeds them, and a signed-in read must be made, not remembered.
+          FEDDIT_CORE_FEED_CACHE_SECONDS: '0',
         },
         reuseExistingServer: !process.env.CI,
         timeout: 30_000,

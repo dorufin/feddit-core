@@ -6,15 +6,16 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // The Atom feeds of Home, Local, a community and a person: each address answers a well-formed Atom
 // document that may be cached for five minutes, a repeat with its validator answers 304, a signed-in
-// request gets the very same document, the pages link to their feed in the head, and an unknown
-// community or person has none. Invented people and communities (seed-cards.ts), a fresh world per run.
+// 16+ request with Show always gets the very same document (no flagged post), the pages link to their
+// feed in the head, and an unknown community or person has none. Invented people and communities
+// (seed-cards.ts), a fresh world per run. The server keeps no document itself here (playwright.config.ts).
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
 type Seed = {
   password: string;
   people: { viewer: string; juniper: string };
   communities: { nighttrains: string; tidepools: string };
-  posts: { vienna: string };
+  posts: { vienna: string; flagged: string; flaggedCommunity: string };
 };
 
 let seed: Seed;
@@ -101,21 +102,34 @@ test('a repeat with the validator answers 304, and is never indexed', async ({ r
   }
 });
 
-test('a signed-in request with the Show NSFW choice gets the same document as a signed-out one', async ({ page, request }) => {
+test('a signed-in, 16+ request with Show always gets the signed-out document, without the flagged posts', async ({ page, request }) => {
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.people.viewer}`, seed.password);
   await landed(page, '/');
-  // The page's own request context carries the session cookie, and the Hide NSFW one says show.
-  await page.context().addCookies([{ name: 'feddit_core_nsfw', value: '1', url: page.url() }]);
+  // The browser's cookies sent as they are (the session's is Secure, which an API request over http leaves
+  // out): the session (the seeded viewer declared 16+) and Hide NSFW at Show always, so a page would list
+  // both flagged posts to this reader.
+  await page.context().addCookies([{ name: 'feddit_core_nsfw', value: 'show', url: page.url() }]);
+  const cookies = await page.context().cookies();
+  expect(cookies.map(({ name }) => name)).toContain('feddit_core_nsfw');
+  const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
+  // The header signs a request in: a signed-out one is sent to sign in.
+  expect((await request.get('/settings/account', { headers: { cookie }, maxRedirects: 0 })).status()).toBe(200);
+  const flagged = [seed.posts.flagged, seed.posts.flaggedCommunity].map((id) => `/post/${id}`);
   for (const { feed } of feeds()) {
     // Signed out on either side of the signed-in read: Home and Local may gain a post from another spec, so a
     // pair that differs is read again.
     await expect(async () => {
       const before = (await fetchFeed(request, feed)).body;
-      const signedIn = await page.request.get(feed);
+      const signedIn = await request.get(feed, { headers: { cookie } });
       const after = (await fetchFeed(request, feed)).body;
       expect(before, `${feed} did not change while it was read`).toBe(after);
       expect(signedIn.status(), feed).toBe(200);
+      const links = (await parsed(page, await signedIn.text())).entries.map((entry) => new URL(entry.link).pathname);
+      expect(
+        links.filter((link) => flagged.includes(link)),
+        `${feed} lists no flagged post`,
+      ).toEqual([]);
       expect(await signedIn.text(), feed).toBe(before);
     }).toPass({ timeout: 15_000 });
   }
@@ -133,8 +147,10 @@ test('Home, Local, a community and a person link to their feed in the head; a pa
   await expect(page.locator('head link[type="application/atom+xml"]')).toHaveCount(0);
 });
 
-test('an unknown community or person has no feed', async ({ request }) => {
+test('an unknown community or person has no feed, which may be cached for a minute', async ({ request }) => {
   for (const path of ['/c/no_such_community_here/feed.atom', '/u/no_such_person_here/feed.atom']) {
-    expect((await request.get(path)).status(), path).toBe(404);
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(404);
+    expect(response.headers()['cache-control'], path).toBe('public, max-age=60');
   }
 });
