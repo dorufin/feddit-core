@@ -87,15 +87,18 @@ const changed = (rest: Pair | undefined, focused: Pair | undefined) =>
 
 /**
  * For a button of a Mux ToggleButtonGroup, the ring the group draws keyboard focus with: an inset ring on an overlay
- * cropped to the focused button, which Mux marks focus-visible while it shows (0 while it does not). Undefined for
- * any other target.
+ * cropped to the focused button, which Mux marks focus-visible while it shows (0 while it is unmarked or unpainted).
+ * Undefined for any other target.
  */
 async function groupRing(target: Locator): Promise<number | undefined> {
   const overlay = target
     .locator('xpath=ancestor::*[contains(concat(" ", normalize-space(@class), " "), " muxui-toggle-button-group ")][1]')
     .locator(':scope > .muxui-toggle-button-group__focus');
   if (!(await overlay.count())) return undefined;
-  const shown = await overlay.evaluate((node) => node.hasAttribute('data-muxui-toggle-focus-visible'));
+  const shown = await overlay.evaluate(
+    (node) =>
+      node.hasAttribute('data-muxui-toggle-focus-visible') && node.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+  );
   return shown ? ((await colours(overlay)).border?.ratio ?? 0) : 0;
 }
 
