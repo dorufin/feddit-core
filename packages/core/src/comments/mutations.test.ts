@@ -14,7 +14,7 @@ import { seedPostWorld } from '../testing/seed-b1.ts';
 import { localUser } from '../testing/seed.ts';
 import { Refused } from '../tx/refused.ts';
 import { tx } from '../tx/tx.ts';
-import { createCommentAs, deleteCommentAs, updateCommentAs } from './actions.ts';
+import { createCommentAs, deleteCommentAs, restoreCommentAs, updateCommentAs } from './actions.ts';
 import { createComment } from './create.ts';
 import { deleteComment, restoreComment } from './delete.ts';
 import { updateComment } from './edit.ts';
@@ -332,6 +332,26 @@ describe('restoreComment', () => {
     const moderator = localUser(w.people.moderator.id);
     await removeContent(await grantFor('mod.remove', moderator, { target: { kind: 'comment', id } }), { reason: 'Rule 1' });
     expect(await refusal()).toBe('target.removed');
+  });
+
+  test('restoreCommentAs: the author restores their deleted comment; nobody else does, nor anyone a removed one', async () => {
+    const { w, reader, postId } = await world();
+    const { id } = ok(await createCommentAs(reader, { postId, parentId: null }, { bodyMd: 'mine' }));
+    ok(await deleteCommentAs(reader, id));
+    // Another member, and the community's moderator, who restores through mod.restore instead.
+    expect(await restoreCommentAs(localUser(w.people.author.id), id)).toEqual({ ok: false, reason: 'comment.author_required' });
+    expect(await restoreCommentAs(localUser(w.people.moderator.id), id)).toEqual({ ok: false, reason: 'comment.author_required' });
+    expect((await commentRow(id)).deletedAt).toBeInstanceOf(Date);
+    expect(await restoreCommentAs(reader, id)).toEqual({ ok: true });
+    expect((await commentRow(id)).deletedAt).toBeNull();
+    expect((await outboxEvents()).at(-1)).toMatchObject({ type: 'comment.restored', commentId: id });
+
+    // Removed, and deleted as well (as a peer's Delete can leave it): the removal wins, and the author has nothing to restore.
+    await removeContent(await grantFor('mod.remove', localUser(w.people.moderator.id), { target: { kind: 'comment', id } }), { reason: 'Rule 1' });
+    expect(await restoreCommentAs(reader, id)).toEqual({ ok: false, reason: 'target.removed' });
+    await writer().update(comments).set({ deletedAt: new Date() }).where(eq(comments.id, id));
+    expect(await restoreCommentAs(reader, id)).toEqual({ ok: false, reason: 'target.removed' });
+    expect((await commentRow(id)).deletedAt).toBeInstanceOf(Date);
   });
 
   test('a grant that is used twice is refused the second time, and writes nothing', async () => {
