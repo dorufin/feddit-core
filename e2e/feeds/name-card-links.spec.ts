@@ -27,7 +27,8 @@ test.beforeAll(() => {
   seed = JSON.parse(out) as Seed;
 });
 
-const feed = '/all?sort=new';
+// Local holds the seed's rows too, with no welcome above them (Home's, signed out) to move them under the pointer's path.
+const feed = '/local?sort=new';
 const row = (page: Page, post = seed.posts.vienna) => page.locator(`.feed-list > li[data-post="${post}"]`);
 const communityName = (page: Page) => row(page).locator('.pb-post__community');
 const authorName = (page: Page, post?: string) => row(page, post).locator('.pb-post__author');

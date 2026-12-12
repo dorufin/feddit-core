@@ -56,7 +56,7 @@ test('paused: the reasons, Browse communities and Sign in, and a real local comm
   const section = welcome(page);
   await expect(section.getByRole('heading', { level: 2, name: 'Communities on the fediverse' })).toBeVisible();
   // The page's own heading is still the feed's.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Local');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
   await expect(section.getByRole('listitem')).toHaveText([
     /^Talk in communities/,
     /^One account, many servers/,
@@ -110,9 +110,9 @@ test('open: Sign up with an invite first, then Browse communities, and Sign in i
   await expectAccessible(page);
 });
 
-test('only on the home page: not on Local or All', async ({ page }) => {
+test('only on the home page: not on Local or Subscribed', async ({ page }) => {
   await paused();
-  for (const path of ['/local', '/all']) {
+  for (const path of ['/local', '/subscribed']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(welcome(page)).toHaveCount(0);

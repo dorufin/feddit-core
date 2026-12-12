@@ -64,7 +64,7 @@ test('the header holds the brand, the finder, Sign in and Sign up; the sidebar t
 
   // Every row draws its icon, so Mux adds no letter mark: a link's text is its label alone.
   const nav = navigation(page);
-  for (const name of ['Local', 'All', 'Popular', 'Browse all communities', 'About', 'Code of conduct', 'Privacy', 'Terms']) {
+  for (const name of ['Home', 'Local', 'Browse all communities', 'About', 'Code of conduct', 'Privacy', 'Terms']) {
     const link = nav.getByRole('link', { name, exact: true });
     await expect(link).toBeVisible();
     expect(await link.textContent()).toBe(name);
@@ -134,12 +134,12 @@ test('the keyboard reaches the skip link, the header, the fold and the sidebar i
   // Not the home page: a Mux Link's same-page # once resolved against the site root.
   await gotoHydrated(page, '/communities');
   const stops: string[] = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
     stops.push(await focusedName(page));
   }
   const site = await siteName(page);
-  expect(stops).toEqual(['Skip to content', site, 'Find a community', 'Sign in', 'Sign up', 'Sidebar', 'Local', 'All', 'Popular']);
+  expect(stops).toEqual(['Skip to content', site, 'Find a community', 'Sign in', 'Sign up', 'Sidebar', 'Home', 'Local']);
 
   // The skip link moves focus past all of that, and stays on the page.
   await gotoHydrated(page, '/communities');
@@ -440,7 +440,9 @@ test('signed in, the header has Create post, the inbox with its unread count sai
   const inbox = banner.getByRole('link', { name: /^Inbox/ });
   await expect(inbox).toHaveAccessibleName('Inbox 2 unread');
   await expect(inbox).toHaveAttribute('href', '/notifications');
-  await expect(navigation(page).getByRole('link', { name: 'Subscribed' })).toHaveAttribute('aria-current', 'page');
+  // Home is the front page signed in too, first in the sidebar, with Subscribed under it.
+  await expect(navigation(page).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+  await expect(navigation(page).getByRole('link', { name: 'Subscribed' })).toHaveAttribute('href', '/subscribed');
 
   await banner.getByRole('button', { name: `Account: ${people[0]}` }).click();
   const menu = page.getByRole('menu', { name: 'Account' });

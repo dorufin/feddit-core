@@ -107,7 +107,7 @@ test("a feed's heading in the phone's bar stays whole at 320 and 360 px: the sit
   const long = 'A community site with a very long name indeed';
   for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 700 });
-    for (const path of ['/all', '/popular']) {
+    for (const path of ['/', '/moderating']) {
       await gotoHydrated(page, path);
       const name = page.locator('.pb-frame-vh .pb-bar-brand > .muxui-text');
       test.skip((await name.count()) === 0, 'a brand pack shows its mark, not the name, on the phone');
@@ -133,7 +133,7 @@ test('on a long page the header stays at the top and the sidebar under it, and t
   page,
 }) => {
   await page.setViewportSize({ width: 1300, height: 800 });
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   // However many posts the lane database holds, the page is several screens long.
   await page.locator('#pb-main main').evaluate((main) => {
     const spacer = document.createElement('div');

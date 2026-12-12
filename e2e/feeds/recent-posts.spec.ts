@@ -67,10 +67,10 @@ async function signedIn(page: Page, name: string) {
 
 test('posts opened show newest first on every feed, with fresh counts; a feed link only hovered records nothing', async ({ page }) => {
   const seen = reads(page);
-  await gotoHydrated(page, '/all');
-  await expect(rail(page).getByRole('heading', { name: 'All' })).toBeVisible();
+  await gotoHydrated(page, '/');
+  await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
   await expect(tileIn(rail(page))).toHaveCount(0);
-  // The community's own page lists the seeded posts whatever other specs add to All meanwhile.
+  // The community's own page lists the seeded posts whatever other specs add to Home meanwhile.
   await gotoHydrated(page, `/c/${seed.community}`);
 
   // The router fetches a hovered post's page ahead; that is not opening it.
@@ -89,7 +89,7 @@ test('posts opened show newest first on every feed, with fresh counts; a feed li
   // Kept under other specs' top posts, so their Top order stays theirs.
   run('score', seed.posts[0]!, '77');
   seen.length = 0;
-  for (const path of ['/all', '/']) {
+  for (const path of ['/', '/local']) {
     await gotoHydrated(page, path);
     await expect(rows(rail(page))).toHaveText([title(1), title(0)].map((name) => new RegExp(name)));
     await expect(rows(rail(page)).nth(1)).toContainText('77 points');
@@ -106,7 +106,7 @@ test('posts opened show newest first on every feed, with fresh counts; a feed li
 
 test('five rows, then Show more for the rest and Show fewer to fold them', async ({ page }) => {
   for (let n = 0; n < 7; n += 1) await open(page, n);
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   const tile = tileIn(rail(page));
   await expect(rows(rail(page))).toHaveCount(5);
   await expect(rows(rail(page)).first().getByRole('link')).toHaveAccessibleName(title(6));
@@ -128,7 +128,7 @@ test('five rows, then Show more for the rest and Show fewer to fold them', async
   await expect.poll(async () => JSON.parse((await stored(page)) ?? '{}').posts?.[0]?.id).toBe(seed.posts[2]);
   run('score', seed.posts[2]!, '66');
   await page.goBack();
-  await page.waitForURL('**/all');
+  await page.waitForURL((url) => url.pathname === '/' && url.search === '');
   await expect(rows(rail(page)).first().getByRole('link')).toHaveAccessibleName(title(2));
   await expect(rows(rail(page)).first()).toContainText('66 points');
 });
@@ -136,7 +136,7 @@ test('five rows, then Show more for the rest and Show fewer to fold them', async
 test('a comment’s own page records its post too', async ({ page }) => {
   await gotoHydrated(page, `/post/${seed.posts[0]}/comments/${seed.comment}`);
   await expect.poll(async () => (await stored(page)) ?? '').toContain(seed.posts[0]!);
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   await expect(rows(rail(page))).toHaveText([new RegExp(title(0))]);
 });
 
@@ -147,7 +147,7 @@ test('the info panel shows the same tile without asking again, and its Clear emp
   await open(page, 2);
   await page.setViewportSize({ width: 1000, height: 800 });
   const seen = reads(page);
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   await expect.poll(() => seen.length).toBe(1);
   await page.getByRole('button', { name: 'About this feed', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'About this feed', exact: true });
@@ -162,12 +162,12 @@ test('the info panel shows the same tile without asking again, and its Clear emp
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'About this feed', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(rail(page).getByRole('heading', { name: 'All' })).toBeVisible();
+  await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
   await expect(tileIn(rail(page))).toHaveCount(0);
 
   // In the rail, Clear hands focus to the feed tile's Browse communities.
   await open(page, 3);
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   await tileIn(rail(page)).getByRole('button', { name: 'Clear' }).focus();
   await page.keyboard.press('Enter');
   await expect(tileIn(rail(page))).toHaveCount(0);
@@ -191,7 +191,7 @@ test('signing out clears the list, and another account in the same browser never
   await signedIn(page, second);
   await page.evaluate((list) => localStorage.setItem('pb-recent-posts', list!), firsts);
   await gotoHydrated(page, '/');
-  await expect(rail(page).getByRole('heading', { name: 'Subscribed' })).toBeVisible();
+  await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
   await expect(tileIn(rail(page))).toHaveCount(0);
   await expect.poll(() => stored(page)).toBeNull();
 });
@@ -201,7 +201,7 @@ test('a post removed since it was opened drops out of the tile and of the list',
   await open(page, 5);
   await open(page, 6);
   run('remove', seed.posts[5]!);
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   await expect(rows(rail(page))).toHaveText([new RegExp(title(6)), new RegExp(title(4))]);
   await expect.poll(async () => (await stored(page)) ?? '').not.toContain(seed.posts[5]!);
   expect(await stored(page)).toContain(seed.posts[4]!);
@@ -243,7 +243,7 @@ test('a long handle breaks at its @ in the tile, each part on one line, a host t
     await gotoHydrated(page, `/post/${seed.far[n]}`);
     await expect.poll(async () => (await stored(page)) ?? '').toContain(seed.far[n]);
   }
-  await gotoHydrated(page, '/all');
+  await gotoHydrated(page, '/');
   const row = (name: string) => rows(rail(page)).filter({ hasText: name });
   const [fits, tooLong] = [`!${seed.handles[0]}`, `!${seed.handles[1]}`];
 
@@ -302,8 +302,8 @@ test.describe('without scripts', () => {
   test.use({ javaScriptEnabled: false });
 
   test('there is no tile', async ({ page }) => {
-    await page.goto('/all');
-    await expect(rail(page).getByRole('heading', { name: 'All' })).toBeVisible();
+    await page.goto('/');
+    await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
     await expect(page.getByText('Recent posts')).toHaveCount(0);
   });
 });

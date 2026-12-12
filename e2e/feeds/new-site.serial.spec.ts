@@ -10,7 +10,7 @@ import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The empty feeds' ways on, as links drawn as buttons: an empty Subscribed feed's Browse communities and
-// See what is on All, and an empty Local on a server with no local posts yet, which points to All. A
+// See what is on Home, and an empty Local on a server with no local posts yet, which points to Home. A
 // Local that is empty only for its window (Top of the day) keeps the plain line. It hides every local
 // post while it runs, which every feed reads, so it is a serial spec, and it puts them back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to hide the local posts (DATABASE_URL)');
@@ -40,36 +40,37 @@ test.afterAll(async () => {
   await closePools();
 });
 
-/** The empty state's way to All, as the page draws it. */
-const toAll = (page: Page) => page.locator('.pb-empty-state').getByRole('link', { name: 'See what is on All' });
+/** The empty state's way to Home, as the page draws it. */
+const toHome = (page: Page) => page.locator('.pb-empty-state').getByRole('link', { name: 'See what is on Home' });
 
-test('with no local posts, Local and a visitor’s home point to All with a button link, in every sort and window', async ({ page }) => {
-  for (const path of ['/local', '/', '/local?sort=new', '/local?sort=top&period=day']) {
+test('with no local posts, Local points to Home with a button link, in every sort and window', async ({ page }) => {
+  for (const path of ['/local', '/local?sort=new', '/local?sort=top&period=day']) {
     await gotoHydrated(page, path);
     await expect(page.locator('.pb-empty-state')).toContainText(
-      'No one on this server has posted yet. Posts from other servers are on All.',
+      'No one on this server has posted yet. Posts from other servers are on Home.',
     );
-    await expect(toAll(page)).toHaveAttribute('href', '/all');
-    await expect(toAll(page)).toHaveClass(/muxui-button/);
-    await expect(toAll(page)).toHaveAttribute('data-muxui-variant', 'neutral');
+    await expect(toHome(page)).toHaveAttribute('href', '/');
+    await expect(toHome(page)).toHaveClass(/muxui-button/);
+    await expect(toHome(page)).toHaveAttribute('data-muxui-variant', 'neutral');
   }
 });
 
-test('an empty home feed offers Browse communities and See what is on All as button links', async ({ page }) => {
+test('an empty Subscribed feed offers Browse communities and See what is on Home as button links', async ({ page }) => {
   const person = await seedAccount(`newsite_${suffix}`);
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${person.name}`, PASSWORD);
   await landed(page, '/');
+  await gotoHydrated(page, '/subscribed');
   const empty = page.locator('.pb-empty-state');
-  await expect(empty.getByRole('heading', { name: 'Your home feed is empty' })).toBeVisible();
+  await expect(empty.getByRole('heading', { name: 'Your Subscribed feed is empty' })).toBeVisible();
   const browse = empty.getByRole('link', { name: 'Browse communities' });
   await expect(browse).toHaveClass(/muxui-button/);
   await expect(browse).toHaveAttribute('data-muxui-variant', 'primary');
-  await expect(toAll(page)).toHaveAttribute('data-muxui-variant', 'neutral');
-  await expect(toAll(page)).toHaveAttribute('href', '/all');
+  await expect(toHome(page)).toHaveAttribute('data-muxui-variant', 'neutral');
+  await expect(toHome(page)).toHaveAttribute('href', '/');
 });
 
-test('with a local post older than the day, Top of the day on Local is empty without the way to All', async ({ page }) => {
+test('with a local post older than the day, Top of the day on Local is empty without the way to Home', async ({ page }) => {
   const instance = await localInstance(db());
   const local = { id: instance.id, domain: new URL(instance.origin).host, local: true };
   const community = await seedActor(local, 'Group', `newsite_group_${suffix}`);
@@ -78,7 +79,7 @@ test('with a local post older than the day, Top of the day on Local is empty wit
   added = [post.id];
   await gotoHydrated(page, '/local?sort=top&period=day');
   await expect(page.locator('.pb-empty-state')).toContainText('New posts show up as people write them and as other servers send them.');
-  await expect(toAll(page)).toHaveCount(0);
+  await expect(toHome(page)).toHaveCount(0);
   await gotoHydrated(page, '/local');
   await expect(page.locator('.feed-list')).toContainText(`Older local ${suffix}`);
 });

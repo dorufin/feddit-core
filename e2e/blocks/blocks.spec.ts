@@ -62,7 +62,7 @@ const blocked = (page: Page, kind: string) =>
 async function walkAll(page: Page, { present, absent = [] }: { present: string[]; absent?: string[] }) {
   const watched = [...present, ...absent];
   const seen = new Set<string>();
-  let href: string | null = '/all?sort=new';
+  let href: string | null = '/?sort=new';
   let more = 1;
   for (let pages = 0; href && pages < 12; pages += 1) {
     await page.goto(href);
