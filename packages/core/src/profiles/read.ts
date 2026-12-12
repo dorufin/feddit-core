@@ -1,6 +1,6 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef, CommentView, Page, PostView } from '@feddit-core/schema/views';
-import { and, count, eq, getTableColumns, gt, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, getTableColumns, gt, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { freshModerator } from '../authz/roles.ts';
 import { hideNsfw, type NsfwChoice } from '../communities/gate.ts';
 import { actorBlockedBy, blockOf } from '../blocks/predicate.ts';
@@ -174,7 +174,10 @@ const personNamed = (parsed: { name: string; host: string | null }) =>
     parsed.host === null ? eq(instances.local, true) : eq(instances.domain, parsed.host),
   );
 
-/** Of personNamed's rows, the one spelled exactly as asked, else the first: two remote names may differ only in case. */
+/**
+ * Of personNamed's rows (ordered as findCommunityId orders, oldest first), the one spelled exactly as
+ * asked, else the first: two remote names may differ only in case.
+ */
 const exactFirst = <Row extends { name: string }>(found: Row[], name: string): Row | undefined =>
   found.find((candidate) => candidate.name === name) ?? found[0];
 
@@ -198,7 +201,8 @@ export async function findPerson(handle: string, q: Queryable = db()): Promise<{
     })
     .from(actors)
     .innerJoin(instances, eq(instances.id, actors.instanceId))
-    .where(personNamed(parsed));
+    .where(personNamed(parsed))
+    .orderBy(asc(actors.createdAt), asc(actors.id));
   const row = exactFirst(found, parsed.name);
   return row ? { actor: refOf(row), deleted: row.deletedAt !== null } : null;
 }
@@ -227,7 +231,8 @@ export async function readProfile(
     .from(actors)
     .innerJoin(instances, eq(instances.id, actors.instanceId))
     .leftJoin(authUser, eq(authUser.id, actors.userId))
-    .where(personNamed(parsed));
+    .where(personNamed(parsed))
+    .orderBy(asc(actors.createdAt), asc(actors.id));
   const row = exactFirst(found, parsed.name);
   if (!row) return null;
 
