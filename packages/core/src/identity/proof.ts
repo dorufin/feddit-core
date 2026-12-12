@@ -105,14 +105,15 @@ export async function requestEmailProof(
 }
 
 /**
- * The mail for a challenge, by what the address is now: sign in, create an account, or sign-up paused (no code).
+ * The mail for a challenge, by what the address is now: sign in, or create an account. A new address while sign-up
+ * is off gets no mail (2026-12-13); the reply was already the same, so nothing tells the two apart.
  * Past the address's wrong-code budget (proof-wrong) it carries only the link, since no code would be taken.
  */
 async function mailProof(email: string, code: string, token: string): Promise<void> {
   const { origin, host } = await localHandles();
   const link = new URL(`${emailLinkPath}?token=${encodeURIComponent(token)}`, origin).href;
   const member = (await userByEmail(db(), email)) !== null;
-  const open = member || (await registrationSettings(db())).enabled;
+  if (!member && !(await registrationSettings(db())).enabled) return;
   const orCode = (await spent('proof-wrong', email))
     ? 'Too many wrong codes were entered for this address today, so use the link: a code would not be taken.'
     : `Or enter this code where you asked for it:\n${code}`;
@@ -121,15 +122,10 @@ async function mailProof(email: string, code: string, token: string): Promise<vo
         subject: `Sign in to ${host}`,
         text: `Sign in to ${host} with this link. It works once, for 15 minutes:\n${link}\n\n${orCode}\n\nIf you did not ask, ignore this email. Nobody can sign in without the link or the code.\n`,
       }
-    : open
-      ? {
-          subject: `Create your ${host} account`,
-          text: `Confirm this address to create your ${host} account. The link works once, for 15 minutes:\n${link}\n\n${orCode}\n\nNext you choose your @handle.\n\nIf you did not ask, ignore this email. No account is made.\n`,
-        }
-      : {
-          subject: `Signing in to ${host}`,
-          text: `Someone asked to sign in to ${host} with this address. No account uses it, and sign-up is paused for now.\n\nIf you did not ask, ignore this email.\n`,
-        };
+    : {
+        subject: `Create your ${host} account`,
+        text: `Confirm this address to create your ${host} account. The link works once, for 15 minutes:\n${link}\n\n${orCode}\n\nNext you choose your @handle.\n\nIf you did not ask, ignore this email. No account is made.\n`,
+      };
   await sendMail({ to: email, ...message }, host);
 }
 

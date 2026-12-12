@@ -143,11 +143,13 @@ test('a new address with sign-up on is kept for the Finish step, with the invite
   });
 });
 
-test('a new address with sign-up off gets the paused mail, without a code or link', async () => {
+test('a new address with sign-up off gets no mail at all, and the same reply', async () => {
   await seedSetting('registration.enabled', false);
-  const { sent, code, token } = await ask('new@example.test');
-  expect(sent?.subject).toBe('Signing in to a.feddit-core.test');
-  expect([code, token]).toEqual([null, null]);
+  const before = mail.sent.length;
+  expect(await requestEmailProof({ input: 'new@example.test', ip, purpose: 'sign-in' })).toMatchObject({ ok: true });
+  // The mail goes out detached: give it the time a sent one takes, then make sure none came.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(mail.sent).toHaveLength(before);
 });
 
 test('sign-up takes an address only', async () => {
