@@ -336,7 +336,6 @@ function RemoveDialog({
       title={<BidiText text={t('communities', 'mods.remove.title', { person })} />}
       open={row !== null}
       onOpenChange={change}
-      panelClassName="mod-dialog"
       actions={
         <>
           <Button variant="neutral" disabled={busy} onActivate={() => change(false)}>

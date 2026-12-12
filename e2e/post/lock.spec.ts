@@ -102,7 +102,7 @@ test('the lock is in the public modlog without a reason, and a member has no Loc
   const visitor = await freshPage(browser);
   await gotoHydrated(visitor, `/modlog?community=${world.community.handle}`);
   const entries = visitor.getByTestId('modlog-entry');
-  await expect(entries.filter({ hasText: 'Locked post' }).first()).toBeVisible();
+  await expect(entries.filter({ hasText: /Locked post/ }).first()).toBeVisible();
   await expect(entries.filter({ hasText: 'Unlocked post' }).first()).toBeVisible();
   await visitor.context().close();
 
