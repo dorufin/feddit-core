@@ -27,6 +27,7 @@ const core = vi.hoisted(() => ({
   addPassword: vi.fn(),
   startGoogle: vi.fn(),
   unlinkGoogle: vi.fn(),
+  lastUsableAdmin: vi.fn(),
 }));
 /** The page's own password throttle (wrong passwords count; core throttles emailed codes itself). */
 const throttle = vi.hoisted(() => ({ attempt: vi.fn() }));
@@ -44,6 +45,7 @@ vi.mock('@feddit-core/core/identity/two-factor', () => ({
   takeRecoveryCodes: async () => null,
 }));
 vi.mock('@feddit-core/core/identity/throttle', () => ({ attempt: throttle.attempt }));
+vi.mock('@feddit-core/core/identity/last-admin', () => ({ lastUsableAdmin: core.lastUsableAdmin }));
 vi.mock('@feddit-core/core/identity/action-code', () => ({ requestActionCode: core.requestActionCode }));
 vi.mock('@feddit-core/core/identity/sign-in-methods', () => ({
   addPassword: core.addPassword,
@@ -70,6 +72,7 @@ if (typeof handlePost !== 'function') throw new Error('the security route has no
 const handle = handlePost;
 
 beforeEach(() => {
+  core.lastUsableAdmin.mockReset().mockResolvedValue(false);
   sessions.clear();
   for (const id of [current, laptop, phone]) sessions.set(id, mine.userId);
   sessions.set(stranger, theirs.userId);
@@ -359,4 +362,44 @@ test('Unlink removes the signed-in account’s Google login', async () => {
     '/settings/security?saved=google-unlinked',
   ]);
   expect(core.unlinkGoogle.mock.calls).toEqual([[mine.userId]]);
+});
+
+test('the last usable admin is told to make another admin first, before a password attempt is counted', async () => {
+  core.lastUsableAdmin.mockResolvedValueOnce(true);
+  throttle.attempt.mockClear();
+  expect(where(await post({}, { intent: 'totp-off', password: 'right' }))).toEqual([
+    303,
+    '/settings/security?error=admin.last&form=totp-off',
+  ]);
+  expect(core.lastUsableAdmin).toHaveBeenCalledWith(mine.userId);
+  expect(throttle.attempt).not.toHaveBeenCalled();
+  expect(core.turnOffTwoFactor).not.toHaveBeenCalled();
+  // Core's refusals under its lock come back on the same form: the last admin after all, or the lock busy.
+  core.turnOffTwoFactor.mockRejectedValueOnce(new Error('auth:admin.last'));
+  expect(where(await post({}, { intent: 'totp-off', password: 'right' }))).toEqual([
+    303,
+    '/settings/security?error=admin.last&form=totp-off',
+  ]);
+  core.turnOffTwoFactor.mockRejectedValueOnce(new Error('auth:admin.busy'));
+  expect(where(await post({}, { intent: 'totp-off', password: 'right' }))).toEqual([
+    303,
+    '/settings/security?error=admin.busy&form=totp-off',
+  ]);
+});
+
+test('a password found right but refused under core’s admins lock is given back to the throttle', async () => {
+  const refund = vi.fn(async () => {});
+  throttle.attempt.mockResolvedValue({ allowed: true, refund });
+  for (const code of ['admin.last', 'admin.busy']) {
+    core.turnOffTwoFactor.mockRejectedValueOnce(new Error(`auth:${code}`));
+    expect(where(await post({}, { intent: 'totp-off', password: 'right' }))).toEqual([
+      303,
+      `/settings/security?error=${code}&form=totp-off`,
+    ]);
+  }
+  expect(refund).toHaveBeenCalledTimes(2);
+  // A wrong password keeps its count.
+  core.turnOffTwoFactor.mockRejectedValueOnce(new Error('auth:INVALID_PASSWORD'));
+  await post({}, { intent: 'totp-off', password: 'wrong' });
+  expect(refund).toHaveBeenCalledTimes(2);
 });

@@ -6,10 +6,10 @@ import { Id, listQuery, Timestamp } from './wire.ts';
 // nothing more. A key is left out where the page shows nothing (posts.ts states the rule).
 
 export const NotificationKind = type(
-  "'reply' | 'mention' | 'mod_remove' | 'mod_restore' | 'ban' | 'unban' | 'follow_accept' | 'thread_reply'",
+  "'reply' | 'mention' | 'mod_remove' | 'mod_restore' | 'ban' | 'unban' | 'follow_accept' | 'thread_reply' | 'admin_grant' | 'admin_revoke'",
 );
 
-/** The inbox's filters: all, unread, replies (and followed threads), mentions, content (removals and restores), account (bans and accepted follows). */
+/** The inbox's filters: all, unread, replies (and followed threads), mentions, content (removals and restores), account (bans, accepted follows and the admin role). */
 export const NotificationFilter = type("'all' | 'unread' | 'replies' | 'mentions' | 'content' | 'account'");
 
 export const NotificationQuery = type({ '+': 'reject', ...listQuery, 'filter?': NotificationFilter });

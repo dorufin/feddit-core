@@ -10,6 +10,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import { Time } from '@feddit-core/ui/components/time';
 import { ListSkeleton, RailSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { createFileRoute, notFound } from '@tanstack/react-router';
+import { Fragment } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
 import { Rail } from '../../shell/rail.tsx';
@@ -248,12 +249,37 @@ function Facets({
   );
 }
 
+/**
+ * The admin role's rows name their person inside the words ("Made @maple an admin"); a step-down,
+ * the actor removing themselves, names nobody else. Null for any other action.
+ */
+function adminRoleLabel(t: ReturnType<typeof useTranslate>['t'], line: LineView): React.ReactNode {
+  const { entry, target } = line;
+  if (entry.action !== 'admin.grant' && entry.action !== 'admin.revoke') return null;
+  const person = target?.kind === 'person' ? target.person : null;
+  if (entry.action === 'admin.revoke' && person?.id && line.moderator?.id === person.id) return t('modlog', 'action.admin.step_down');
+  const handle = person ? (
+    person.id ? (
+      <Link href={userPath(person)}>
+        <Handle prefix="@" handle={person.handle} />
+      </Link>
+    ) : (
+      <Handle prefix="@" handle={person.handle} />
+    )
+  ) : (
+    t('modlog', 'target.gone')
+  );
+  const message = t('modlog', entry.action === 'admin.grant' ? 'action.admin.grant' : 'action.admin.revoke', { handle: '{handle}' });
+  return message.split(/(\{handle\})/).map((piece, index) => (piece === '{handle}' ? <Fragment key={index}>{handle}</Fragment> : piece));
+}
+
 function Entry({ line }: { line: LineView }) {
   const { t, locale } = useTranslate();
   const { entry } = line;
   const length = banLength(line);
   const moderator = line.moderator;
   const host = new URL(entry.actorApId).host;
+  const adminRole = adminRoleLabel(t, line);
   return (
     <article className="modlog-entry" data-testid="modlog-entry" data-action={entry.action}>
       <div className="modlog-l1">
@@ -264,7 +290,7 @@ function Entry({ line }: { line: LineView }) {
           {!entry.public && <Marker>{t('modlog', 'marker.private')} </Marker>}
           {line.customCode
             ? t('modlog', `action.settings.custom.${line.customCode.field}`)
-            : t('modlog', actionKey(entry.action, line.target, entry.details))}
+            : (adminRole ?? t('modlog', actionKey(entry.action, line.target, entry.details)))}
           {length && (
             <>
               ,{' '}
@@ -282,7 +308,7 @@ function Entry({ line }: { line: LineView }) {
             </>
           )}
         </Text>
-        <Target line={line} />
+        {!adminRole && <Target line={line} />}
       </div>
       <div className="modlog-l2">
         {moderator && (!line.relayed || line.staff) ? (

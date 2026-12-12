@@ -12,6 +12,7 @@ import { googleSetup, googleReturnPath } from './google-config.ts';
 import { googleOwner, hasGoogle, linkGoogle, lockGoogleLinks } from './google-links.ts';
 import { idTokenClaims } from './google-token.ts';
 import { localHandles } from './handles.ts';
+import { AdminsBusy } from './last-admin.ts';
 import { settleProof, type Proven } from './proven.ts';
 import { attempt } from './throttle.ts';
 
@@ -80,7 +81,13 @@ export async function startGoogle(
 }
 
 export type GoogleRefusal =
-  'google.cancelled' | 'google.failed' | 'google.unverified' | 'google.linked_elsewhere' | 'google.session_changed';
+  | 'google.cancelled'
+  | 'google.failed'
+  | 'google.unverified'
+  | 'google.linked_elsewhere'
+  | 'google.session_changed'
+  /** Claiming an unverified admin's address waited too long for the admins lock (pre-claim.ts): start again. */
+  | 'admin.busy';
 
 export type GoogleOutcome =
   | Proven
@@ -150,7 +157,7 @@ export async function finishGoogle({
     return linked ? { kind: 'linked', redirect: stored.redirect, cookies } : refused('google.linked_elsewhere');
   }
 
-  const proven = await writer().transaction(async (tx): Promise<Proven> => {
+  const settling = writer().transaction(async (tx): Promise<Proven> => {
     await lockGoogleLinks(tx);
     // A linked Google account signs its member in; it proves that account, not the address, so no pre-claim wipe.
     const owner = await googleOwner(tx, google.sub);
@@ -168,6 +175,11 @@ export async function finishGoogle({
       await linkGoogle(tx, settled.userId, google);
     return settled;
   });
+  const proven = await settling.catch((error: unknown) => {
+    if (error instanceof AdminsBusy) return null;
+    throw error;
+  });
+  if (!proven) return refused('admin.busy');
   return { ...proven, cookies: [...cookies, ...proven.cookies] };
 }
 

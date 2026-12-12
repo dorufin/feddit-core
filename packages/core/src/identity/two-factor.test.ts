@@ -5,11 +5,16 @@ import { db } from '../db/read.ts';
 import { authSession, authTwoFactor, authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
-import { seedAccount, seedLocalInstance, seedTwoFactor, totpCode } from '../testing/seed-a.ts';
+import { seedAccount, seedLocalInstance, seedPasswordless, seedTwoFactor, totpCode } from '../testing/seed-a.ts';
+import { cookieJar } from '../testing/cookie-jar.ts';
+import { completeSignIn } from './sign-in.ts';
+import { sql } from 'drizzle-orm';
+import { PASSWORD_MAX } from '@feddit-core/schema/identity';
 import { auth, authErrorCode } from './auth.ts';
 import { createToken, principalFromToken } from './api-tokens.ts';
 import { currentSession } from './session.ts';
 import { markSession } from './session-two-factor.ts';
+import { revokeAdminAs } from '../admins/service.ts';
 import { apiTokens } from './tables.ts';
 import { changePasswordAs, confirmTotpSetup, resetPasswordWithToken, startTotpSetup, turnOffTwoFactor } from './two-factor.ts';
 
@@ -97,8 +102,8 @@ test('recovery codes are stored sealed with the auth secret, at setup and after 
 });
 
 /** An admin with two-factor on, signed in through the code: the cookies and the session, which passed two-factor. */
-async function signedInWithCode(name: string) {
-  const person = await seedAccount(name, { role: 'admin' });
+async function signedInWithCode(name: string, role: 'admin' | 'user' = 'admin') {
+  const person = await seedAccount(name, { role });
   const { secret } = await seedTwoFactor(person.userId);
   const { headers } = await (
     await auth()
@@ -307,4 +312,106 @@ test('a token made while the password changes or resets, before the old sessions
     changing.mockRestore();
     resetting.mockRestore();
   }
+});
+
+test('the last usable admin cannot turn two-factor off; with another usable admin they can', async () => {
+  const mira = await signedInWithCode('mira');
+  // An admin with two-factor off cannot use the admin pages, so does not count.
+  await seedAccount('idle', { role: 'admin' });
+  expect(await refusal(turnOffTwoFactor(mira.userId, mira.cookies, mira.password))).toBe('admin.last');
+  // Refused before the password is looked at: a wrong one says the same.
+  expect(await refusal(turnOffTwoFactor(mira.userId, mira.cookies, 'not the password'))).toBe('admin.last');
+  expect((await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, mira.userId)))[0]?.on).toBe(true);
+
+  await signedInWithCode('theo');
+  await turnOffTwoFactor(mira.userId, mira.cookies, mira.password);
+  expect((await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, mira.userId)))[0]?.on).toBe(false);
+});
+
+test('a step-down and two-factor going off at the same moment leave one usable admin', async () => {
+  const mira = await signedInWithCode('mira');
+  const theo = await signedInWithCode('theo');
+  const [off, stepped] = await Promise.all([
+    refusal(turnOffTwoFactor(mira.userId, mira.cookies, mira.password)),
+    revokeAdminAs({ kind: 'local', actorId: theo.actorId, siteRole: 'admin' }, theo.actorId, { code: nextCode(theo.secret), reason: null }),
+  ]);
+  // Whichever went first, the other found itself the last usable admin.
+  expect([off === 'accepted', stepped.ok].filter(Boolean)).toHaveLength(1);
+  expect(off === 'admin.last' || (!stepped.ok && stepped.reason === 'admin.last')).toBe(true);
+});
+
+test('more turn-offs at once than the write pool holds all finish: wrong codes, and an admin’s own', async () => {
+  // A member without a password, signed in, then two-factor on: wrong emailed codes, three times the pool.
+  const ana = await seedPasswordless('ana');
+  const signed = await completeSignIn(ana.userId, new Headers());
+  if (!signed.ok) throw new Error(signed.reason);
+  const anaCookies = cookieJar(signed.cookies).headers();
+  await seedTwoFactor(ana.userId);
+  const wrong = Array.from({ length: 30 }, () => refusal(turnOffTwoFactor(ana.userId, anaCookies, { code: '000000', ip: '203.0.113.7' })));
+  // An admin beside another usable one, with the right password, a dozen times at once: each takes the admins lock in turn.
+  const mira = await signedInWithCode('mira');
+  await signedInWithCode('theo');
+  const own = Array.from({ length: 12 }, () => refusal(turnOffTwoFactor(mira.userId, mira.cookies, mira.password)));
+  let stuck: ReturnType<typeof setTimeout> | undefined;
+  const settled = await Promise.race([
+    Promise.all([...wrong, ...own]),
+    new Promise<never>((_, reject) => (stuck = setTimeout(() => reject(new Error('turn-offs did not finish: the pool is stuck')), 30_000))),
+  ]);
+  clearTimeout(stuck);
+  expect(settled.slice(0, 30).includes('accepted')).toBe(false);
+  expect(settled.slice(30)).toContain('accepted');
+  const on = async (userId: string) =>
+    (await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, userId)))[0]?.on;
+  expect(await on(ana.userId)).toBe(true);
+  expect(await on(mira.userId)).toBe(false);
+});
+
+/** Waits until some statement in this database waits on a lock: the call under test reached its row lock. */
+async function untilSomeoneWaits() {
+  for (let i = 0; i < 200; i++) {
+    const [row] = await db().execute<{ n: number }>(
+      sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    if ((row?.n ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error('nothing waited on a lock');
+}
+
+test('a member made an admin while turning two-factor off is refused as busy, not left an admin without it', async () => {
+  const rosa = await signedInWithCode('rosa');
+  const mira = await signedInWithCode('mira', 'user');
+  // Another transaction holds Mira's login row, as a grant deciding about her does, then makes her an admin.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let taken = () => {};
+  const locked = new Promise<void>((resolve) => (taken = resolve));
+  const grant = writer().transaction(async (t) => {
+    await t.select({ id: authUser.id }).from(authUser).where(eq(authUser.id, mira.userId)).for('no key update');
+    taken();
+    await held;
+    await t.update(authUser).set({ role: 'admin' }).where(eq(authUser.id, mira.userId));
+  });
+  await locked;
+  // She read role user and took no admins lock; her write waits on the row, then finds an admin.
+  const off = refusal(turnOffTwoFactor(mira.userId, mira.cookies, mira.password));
+  await untilSomeoneWaits();
+  release();
+  await grant;
+  expect(await off).toBe('admin.busy');
+  expect((await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, mira.userId)))[0]?.on).toBe(true);
+  // Tried again, she takes the locked path: Rosa remains, so she may.
+  await turnOffTwoFactor(mira.userId, mira.cookies, mira.password);
+  expect((await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, mira.userId)))[0]?.on).toBe(false);
+  void rosa;
+});
+
+test('a password longer than any password can be is refused before it is hashed', async () => {
+  const mira = await signedInWithCode('mira');
+  await signedInWithCode('theo');
+  const long = 'x'.repeat(PASSWORD_MAX + 1);
+  expect(await refusal(turnOffTwoFactor(mira.userId, mira.cookies, long))).toBe('INVALID_PASSWORD');
+  expect(await refusal(changePasswordAs(mira.sessionId, mira.cookies, { current: long, next: 'a new password here' }))).toBe(
+    'INVALID_PASSWORD',
+  );
 });

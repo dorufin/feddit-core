@@ -1,5 +1,6 @@
 import { confirmAction, hasPassword, requestActionCode } from '@feddit-core/core/identity/action-code';
 import { deleteAccountAs } from '@feddit-core/core/identity/delete';
+import { lastUsableAdmin } from '@feddit-core/core/identity/last-admin';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { Button } from '@feddit-core/ui/components/button';
 import { Link } from '@feddit-core/ui/components/link';
@@ -80,6 +81,8 @@ export const Route = createFileRoute('/settings/account/')({
         const keep = { keep: { sent: 'code' in body ? 'delete' : undefined } };
         // Checked first, so a typo spends no code.
         if (body.confirm.trim() !== session.view.name) return reply({ error: 'confirm.mismatch', ...back, ...keep });
+        // The last usable admin may not go: said before a password or code is spent (core decides again under its lock).
+        if (await lastUsableAdmin(session.view.userId)) return reply({ error: 'admin.last', ...back, ...keep });
         // Wrong passwords and codes count against the account and the address (core), a right password is refunded.
         const confirmed = await confirmAction({
           ...asked,

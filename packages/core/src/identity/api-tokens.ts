@@ -8,7 +8,7 @@ import { siteBanned } from '../authz/roles.ts';
 import { db } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
 import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
-import { writer } from '../db/write.ts';
+import { writer, type WriteTx } from '../db/write.ts';
 import { storable } from '../storable.ts';
 import { derivedKey } from './auth.ts';
 import { checkCurrentCode } from './current-code.ts';
@@ -261,11 +261,13 @@ export async function revokeAllTokens(userId: Uuid): Promise<number> {
 
 /**
  * Revokes every live token of the account made in a session that passed two-factor: when two-factor is
- * turned off and before a new setup is confirmed (two-factor.ts). principalFromToken also holds such a token
- * to the two-factor it was made under (madeUnderTwoFactor), so one these miss still gains no admin power.
+ * turned off and before a new setup is confirmed (two-factor.ts), and when the account is made an admin or
+ * stops being one (admins/mutations.ts), through `q`, the transaction that changes it. Such a token is a
+ * staff principal while its owner is an admin, so none outlives a change of role. principalFromToken also
+ * holds it to the two-factor it was made under (madeUnderTwoFactor), so one these miss still gains no admin power.
  */
-export async function revokeElevatedTokens(userId: Uuid): Promise<number> {
-  const rows = await writer()
+export async function revokeElevatedTokens(userId: Uuid, q: WriteTx | ReturnType<typeof writer> = writer()): Promise<number> {
+  const rows = await q
     .update(apiTokens)
     .set({ revokedAt: sql`now()` })
     .where(and(eq(apiTokens.userId, userId), eq(apiTokens.elevated, true), isNull(apiTokens.revokedAt)))

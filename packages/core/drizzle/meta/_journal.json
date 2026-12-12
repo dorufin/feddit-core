@@ -162,6 +162,13 @@
       "when": 1797061048939,
       "tag": "0022_featured_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797078187392,
+      "tag": "0023_admin_notice_kinds",
+      "breakpoints": true
     }
   ]
 }
