@@ -25,9 +25,14 @@ export function compact(fields: Record<string, Json | undefined>): JsonObject {
 }
 
 /** `value` with every NUL left out of its strings and keys, for a peer's document stored as JSON (jsonb refuses one). */
-export function jsonWithoutNul(value: Json): Json {
+export function jsonWithoutNul(value: Json): Json;
+export function jsonWithoutNul(value: unknown): unknown;
+export function jsonWithoutNul(value: unknown): unknown {
   if (typeof value === 'string') return withoutNul(value);
-  if (Array.isArray(value)) return value.map(jsonWithoutNul);
+  if (Array.isArray(value)) return value.map((member: unknown) => jsonWithoutNul(member));
   if (value === null || typeof value !== 'object') return value;
   return Object.fromEntries(Object.entries(value).map(([key, member]) => [withoutNul(key), jsonWithoutNul(member)]));
 }
+
+/** A peer's optional text without its NULs, or null when absent: what the database stores as it came. */
+export const textWithoutNul = (text: string | null | undefined): string | null => (typeof text === 'string' ? withoutNul(text) : null);

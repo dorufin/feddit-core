@@ -70,8 +70,10 @@ export type ProxyDeps = {
    * (core media/reference.ts contentShown, with the viewer's session and NSFW choice).
    */
   contentShown: (content: MediaContent) => Promise<boolean>;
-  /** The viewer's request signal: a request that gives up while queued for a turn is dropped. */
+  /** The viewer's request signal: a request that gives up while it waits is dropped, and its fetch, once started, is stopped. */
   signal?: AbortSignal;
+  /** The viewer's address as a key (core identity/throttle.ts addressKey), so one viewer waits behind its own requests (core media/proxy.ts); null when unknown. */
+  client?: string | null;
   /** `avatar` is passed, as true, only for a URL signed with the avatar mark. */
   fetchImage?: (url: string, signal?: AbortSignal, avatar?: true) => Promise<ProxyResult>;
   /** Whether the image's host, and each host it redirects to, may be proxied (peers/gate.ts: shown until an admin quarantines or purges a peer's media). */
@@ -130,7 +132,9 @@ export async function proxyResponse(signature: string, target: string, deps: Pro
   };
   const fetch = gatedFetch(deps.fetch ?? safeFetch, visit, () => (denied = true));
   const fetchImage =
-    deps.fetchImage ?? ((target: string, signal?: AbortSignal, avatar?: true) => fetchProxiedImage(target, { signal, fetch, avatar }));
+    deps.fetchImage ??
+    ((target: string, signal?: AbortSignal, avatar?: true) =>
+      fetchProxiedImage(target, { signal, fetch, avatar, client: deps.client ?? null }));
   const result = await (avatar ? fetchImage(url, deps.signal, avatar) : fetchImage(url, deps.signal));
   if (denied) return plain(404, 'not found');
   if (!result.ok) {

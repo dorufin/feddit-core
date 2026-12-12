@@ -1,11 +1,12 @@
 import { edgeConfig } from '@feddit-core/core/edge/config';
+import { addressKey } from '@feddit-core/core/identity/throttle';
 import { publicAnswerTags } from '@feddit-core/core/edge/public';
 import { mediaProxyKey, type MediaContent } from '@feddit-core/core/media/proxy-url';
 import { contentShown } from '@feddit-core/core/media/reference';
 import type { Viewer } from '@feddit-core/core/posts/read';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { createFileRoute } from '@tanstack/react-router';
-import { formSession } from '../../../../server/auth.ts';
+import { clientIp, formSession } from '../../../../server/auth.ts';
 import { proxyResponse } from '../-handler.ts';
 
 // GET /media/proxy/<signature>/<target>: a remote image, fetched on the viewer's behalf. The
@@ -28,11 +29,13 @@ export const Route = createFileRoute('/media/proxy/$signature/$target')({
           return contentShown(content, viewer);
         };
         const config = edgeConfig();
+        const ip = clientIp(request);
         return proxyResponse(params.signature, params.target, {
           key: await mediaProxyKey(),
           enabled: await readSetting('remote_media.enabled'),
           contentShown: shown,
           signal: request.signal,
+          client: ip === null ? null : addressKey(ip),
           edge: request.method === 'GET' && config ? { publicTags: (check) => publicAnswerTags(check, config.zoneId) } : null,
         });
       },

@@ -29,6 +29,10 @@ Besides a wrong shape, it refuses:
 A moderation or report reason (the `summary` of a Delete, Block or Flag) is mapped without its
 NUL characters, which the database cannot store and core's validators refuse, so the action is
 still applied (`activityFromWire()`); the Flag kept with a report leaves them out too (`jsonWithoutNul()`).
+So do a post's title, alt text and body, a comment's body, an actor's display name, summary and
+posting warning, and the `raw` copy of each (`postFromPage()`, `commentFromNote()`,
+`actorFromWire()`). An actor's icon or banner address or a community's language code with one
+is left out; an id, an address or an account name with one is refused (`Iri`, `WireActor`).
 
 feddit-core speaks the Lemmy 0.19 dialect to every peer, because every threadiverse server reads
 it. The round-trip tests (`../test/roundtrip.test.ts`) map each captured document in

@@ -1,5 +1,5 @@
 import { BlockedDestinationError, FetchTimeoutError, safeFetch, type SafeFetchInit, type SafeResponse } from '../net/fetch.ts';
-import { createSlots, type Slots } from './slots.ts';
+import { createClientSlots, createSlots, type ClientSlots, type Slots } from './slots.ts';
 import { smallRendition } from './small.ts';
 import { sniffRaster, type RasterType } from './sniff.ts';
 
@@ -18,13 +18,23 @@ export const proxyLimits = {
    * Upstream fetches at once in this process, and how many more may wait for a turn. The signed
    * URL of a page's image is public, so anyone can ask for it again and again: each fetch holds up
    * to `bytes` in memory (32 of them: 320 MiB at the very worst, a few MiB in practice), and
-   * past the queue the answer is a 503. A per-address limiter is a later item (it needs a throttle scope).
+   * past the queue the answer is a 503.
    */
   concurrent: 32,
   queued: 64,
+  /**
+   * Places in the slots and queue above that one client (by address) may hold at once; the rest
+   * of its requests wait in a line of their own, up to `perClientQueued`, and are refused with 503
+   * past it. Six is what a browser opens to one host over HTTP/1.1, so a page loads as it would
+   * there, and one client holds at most a sixteenth of all places. The line is long enough for
+   * every image a page asks for at once (they load lazily).
+   */
+  perClient: 6,
+  perClientQueued: 64,
 };
 
 const upstream = createSlots(proxyLimits.concurrent, proxyLimits.queued);
+const upstreamByClient = createClientSlots(proxyLimits.perClient, proxyLimits.perClientQueued);
 
 export type ProxyResult =
   | { ok: true; type: RasterType; body: Uint8Array }
@@ -42,9 +52,10 @@ type Fetcher = (url: string, init: SafeFetchInit) => Promise<SafeResponse>;
  * and not by the type the remote host claims (SVG, HTML and everything else are refused with
  * 415), so the type the proxy answers with is its own. At most `proxyLimits.concurrent` fetches
  * run at once; a request waits for a turn behind up to `proxyLimits.queued` others and is
- * refused with 503 beyond that, or when `signal` (the viewer's request) aborts while it waits;
- * a fetch already running is not cancelled, it ends within `timeoutMs`. `fetch` is safeFetch
- * unless a test brings a stub.
+ * refused with 503 beyond that, or when `signal` (the viewer's request) aborts while it waits.
+ * Before that, a request with a `client` key (the viewer's address, the route's addressKey) waits
+ * its turn in that client's own line (`proxyLimits.perClient`). When `signal` aborts during the
+ * fetch, the fetch is stopped and its slot freed. `fetch` is safeFetch unless a test brings a stub.
  *
  * `avatar` (a URL signed with the avatar mark) asks for the small copy first when the address
  * has a known form (small.ts), and for the original once if the remote host answers that with
@@ -56,24 +67,41 @@ export async function fetchProxiedImage(
   {
     fetch = safeFetch,
     slots = upstream,
+    clients = upstreamByClient,
+    client = null,
     signal,
     avatar = false,
-  }: { fetch?: Fetcher; slots?: Slots; signal?: AbortSignal; avatar?: boolean } = {},
+  }: { fetch?: Fetcher; slots?: Slots; clients?: ClientSlots; client?: string | null; signal?: AbortSignal; avatar?: boolean } = {},
 ): Promise<ProxyResult> {
-  const release = await slots.acquire(signal);
-  if (!release) return { ok: false, status: 503, why: 'busy' };
+  const busy = { ok: false, status: 503, why: 'busy' } as const;
+  // Without an address (none known) there is no line to wait in; the shared bound still holds.
+  const releaseClient = client === null ? () => {} : await clients.acquire(client, signal);
+  if (!releaseClient) return busy;
   try {
-    if (!avatar) return (await fetchImage(url, fetch, proxyLimits.bytes, proxyLimits.timeoutMs)).result;
-    const deadline = Date.now() + proxyLimits.timeoutMs;
-    const small = smallRendition(url);
-    if (small) {
-      const first = await fetchImage(small, fetch, proxyLimits.avatarBytes, proxyLimits.timeoutMs);
-      if (!first.fallBack) return first.result;
+    const release = await slots.acquire(signal);
+    if (!release) return busy;
+    try {
+      const result = await fetchFor(url, fetch, avatar, signal);
+      // A viewer who left gets nothing; the fetch was stopped on the way (whatever it ended with).
+      return signal?.aborted ? busy : result;
+    } finally {
+      release();
     }
-    return (await fetchImage(url, fetch, proxyLimits.avatarBytes, Math.max(1, deadline - Date.now()))).result;
   } finally {
-    release();
+    releaseClient();
   }
+}
+
+/** The image, or for an avatar its small copy first (see fetchProxiedImage); one `timeoutMs` in all. */
+async function fetchFor(url: string, fetch: Fetcher, avatar: boolean, signal: AbortSignal | undefined): Promise<ProxyResult> {
+  if (!avatar) return (await fetchImage(url, fetch, proxyLimits.bytes, proxyLimits.timeoutMs, signal)).result;
+  const deadline = Date.now() + proxyLimits.timeoutMs;
+  const small = smallRendition(url);
+  if (small) {
+    const first = await fetchImage(small, fetch, proxyLimits.avatarBytes, proxyLimits.timeoutMs, signal);
+    if (!first.fallBack) return first.result;
+  }
+  return (await fetchImage(url, fetch, proxyLimits.avatarBytes, Math.max(1, deadline - Date.now()), signal)).result;
 }
 
 /** Remote answers to a small copy that the original may not share: a size the host refuses, a copy it cannot find or make. */
@@ -85,6 +113,7 @@ async function fetchImage(
   fetch: Fetcher,
   maxBytes: number,
   timeoutMs: number,
+  signal: AbortSignal | undefined,
 ): Promise<{ result: ProxyResult; fallBack: boolean }> {
   const fail = (status: Refusal['status'], why: Refusal['why'], fallBack = false) => ({
     result: { ok: false as const, status, why },
@@ -97,6 +126,7 @@ async function fetchImage(
       maxRedirects: proxyLimits.redirects,
       maxBytes,
       timeoutMs,
+      signal,
       headers: { accept: 'image/avif,image/webp,image/*', 'user-agent': 'feddit-core-media-proxy/1' },
     });
   } catch (error) {

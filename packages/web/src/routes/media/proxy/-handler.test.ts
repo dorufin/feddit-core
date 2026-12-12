@@ -2,6 +2,8 @@ import { proxyUrlBuilder } from '@feddit-core/core/media/proxy-url';
 import { EDGE_MAX_AGE_SECONDS } from '@feddit-core/core/edge/config';
 import { PUBLIC_BODY_MS } from '@feddit-core/core/edge/timing';
 import { imageSha256 } from '@feddit-core/core/media/blocked';
+import { proxyLimits } from '@feddit-core/core/media/proxy';
+import type { SafeFetchInit, SafeResponse } from '@feddit-core/core/net/fetch';
 import { describe, expect, test, vi } from 'vitest';
 // The peer gate reads the database; these tests are about the handler, so every peer is approved unless a test says otherwise.
 vi.mock('@feddit-core/core/peers/gate', () => ({ mediaAllowed: async () => true, supplierMediaAllowed: async () => true }));
@@ -35,6 +37,24 @@ test('a signed URL is fetched and answered with the sniffed type, a private, sho
     'referrer-policy': 'no-referrer',
   });
   expect(PROXY_MAX_AGE_SECONDS).toBeLessThanOrEqual(3600);
+});
+
+test("the viewer's address and request signal reach the fetch: one viewer runs only its share at once", async () => {
+  const calls: { init: SafeFetchInit; answer: () => void }[] = [];
+  const fetch = (url: string, init: SafeFetchInit) =>
+    new Promise<SafeResponse>((resolve) => {
+      calls.push({ init, answer: () => resolve({ status: 200, headers: new Headers(), body: png, url }) });
+    });
+  const { signal } = new AbortController();
+  const ask = () => proxyResponse(signature, target, { key, enabled: true, contentShown, fetch, signal, client: '192.0.2.1' });
+  const responses = Array.from({ length: proxyLimits.perClient + 1 }, ask);
+  await vi.waitFor(() => expect(calls).toHaveLength(proxyLimits.perClient));
+  expect(calls.every(({ init }) => init.signal !== undefined)).toBe(true);
+  // The last one waits in the viewer's line until one of the first finishes.
+  calls[0]?.answer();
+  await vi.waitFor(() => expect(calls).toHaveLength(proxyLimits.perClient + 1));
+  for (const call of calls.slice(1)) call.answer();
+  expect((await Promise.all(responses)).map((response) => response.status)).toEqual(responses.map(() => 200));
 });
 
 test('an unsigned, altered or foreign URL is a 404 and fetches nothing', async () => {
