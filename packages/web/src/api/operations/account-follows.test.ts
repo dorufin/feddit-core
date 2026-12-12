@@ -8,12 +8,10 @@ const core = vi.hoisted(() => ({
   moderatingPage: vi.fn(),
   joinCommunityAs: vi.fn(),
   leaveCommunityAs: vi.fn(),
-  readCommunity: vi.fn(),
 }));
 vi.mock('@feddit-core/core/follows/read', () => ({ followsPage: core.followsPage }));
 vi.mock('@feddit-core/core/profiles/own', () => ({ moderatingPage: core.moderatingPage }));
 vi.mock('@feddit-core/core/directory/follow', () => ({ joinCommunityAs: core.joinCommunityAs, leaveCommunityAs: core.leaveCommunityAs }));
-vi.mock('@feddit-core/core/communities/read', () => ({ readCommunity: core.readCommunity }));
 vi.mock('@feddit-core/core/identity/handles', async () => (await import('./_read-testing.ts')).handles);
 
 const list = (await import('./account-list-follows.ts')).operation;
@@ -83,11 +81,11 @@ test("joining answers the follow's state; a ban from the community is core's ref
   expect((await callOperation(follow, { caller: writer, params: { id: 'tea' } })).status).toBe(422);
 });
 
-test('leaving a community not joined is done; leaving one that is not there is not found', async () => {
-  core.leaveCommunityAs.mockResolvedValue({ ok: false, reason: 'target.not_found' });
-  core.readCommunity.mockResolvedValueOnce({ actor: tea });
+test("leaving answers 204, and core's refusals as problems", async () => {
+  core.leaveCommunityAs.mockResolvedValue({ ok: true });
   expect((await callOperation(unfollow, { caller: writer, params: { id: tea.id } })).status).toBe(204);
-  core.readCommunity.mockResolvedValueOnce(null);
+  expect(core.leaveCommunityAs).toHaveBeenCalledWith(writer.principal, tea.id);
+  core.leaveCommunityAs.mockResolvedValue({ ok: false, reason: 'target.not_found' });
   expect((await callOperation(unfollow, { caller: writer, params: { id: tea.id } })).status).toBe(404);
   core.leaveCommunityAs.mockResolvedValue({ ok: false, reason: 'auth.site_banned' });
   expect((await callOperation(unfollow, { caller: writer, params: { id: tea.id } })).status).toBe(403);
