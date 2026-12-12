@@ -287,6 +287,12 @@ function cursorAfter(key: Key, sort: Sort, period: Period, asOf: number): Cursor
  * follow the ones already read, except for the score of a post still ahead of the cursor.
  */
 export async function readFeed(request: FeedRequest, viewer: Viewer, q: Queryable = db()): Promise<Page<PostView>> {
+  const { items, next } = await readFeedRows(request, viewer, q);
+  return { items: items.length === 0 ? [] : await postViews(items, viewer, q), next };
+}
+
+/** readFeed's rows before they become views, in the page's order: for a reader that describes them another way (postPages). */
+export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Queryable = db()): Promise<Page<PostRow>> {
   const limit = Math.min(Math.max(Math.trunc(request.limit ?? defaultPageSize), 1), maxDepth);
   const period = request.sort === 'top' ? (request.period ?? defaultPeriod) : 'all';
   const decoded = decodeCursor(request.cursor);
@@ -316,8 +322,7 @@ export async function readFeed(request: FeedRequest, viewer: Viewer, q: Queryabl
       ),
     );
   const byId = new Map<string, PostRow>(rows.map((row) => [row.id, row]));
-  const ordered = page.flatMap(({ id }) => byId.get(id) ?? []);
-  return { items: await postViews(ordered, viewer, q), next };
+  return { items: page.flatMap(({ id }) => byId.get(id) ?? []), next };
 }
 
 /**

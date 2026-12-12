@@ -106,6 +106,28 @@ async function world(suffix: string) {
     'Drawn between midnight and the border, mostly by the light of the corridor.',
     9 * second,
   );
+  // Flagged posts for the Atom feed spec, older than the rest so no feed's first rows change: one
+  // flagged itself, one in a flagged community. A signed-out reader, and so every feed, never lists them.
+  const flagged = await seedPost(
+    local,
+    nighttrains,
+    { id: juniper!.actorId },
+    {
+      title: 'Flagged: the couchette photos nobody asked for',
+      sensitive: true,
+      publishedAt: new Date(Date.now() - 20 * second),
+    },
+  );
+  const latenight = await seedActor(local, 'Group', name('latenight'), { displayName: 'Late Night', sensitive: true });
+  const flaggedCommunity = await seedPost(
+    local,
+    latenight,
+    { id: juniper!.actorId },
+    {
+      title: 'A post in a flagged community',
+      publishedAt: new Date(Date.now() - 25 * second),
+    },
+  );
   const said = (text: string) => ({ bodyMd: text, contentHtml: `<p>${text}</p>` });
   const depot = await seedReply(
     local,
@@ -126,8 +148,8 @@ async function world(suffix: string) {
     password: PASSWORD,
     suffix,
     people: { viewer: viewer!.name, moderator: moderator!.name, juniper: juniper!.name, wren: wren!.name, pell: `pell@${quay.domain}` },
-    communities: { nighttrains: nighttrains.name, tidepools: `tidepools@${shore.domain}` },
-    posts: { vienna: vienna.id, pool: pool.id, couchette: couchette.id },
+    communities: { nighttrains: nighttrains.name, tidepools: `tidepools@${shore.domain}`, latenight: latenight.name },
+    posts: { vienna: vienna.id, pool: pool.id, couchette: couchette.id, flagged: flagged.id, flaggedCommunity: flaggedCommunity.id },
     comments: { depot: depot.id, lamp: lamp.id },
   };
 }

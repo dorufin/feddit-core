@@ -27,8 +27,8 @@ test.beforeAll(() => {
   seed = JSON.parse(out) as Seed;
 });
 
-// Local holds the seed's rows too, with no welcome above them (Home's, signed out) to move them under the pointer's path.
-const feed = '/local?sort=new';
+// Home, newest first: the seed's rows are the newest posts there.
+const feed = '/?sort=new';
 const row = (page: Page, post = seed.posts.vienna) => page.locator(`.feed-list > li[data-post="${post}"]`);
 const communityName = (page: Page) => row(page).locator('.pb-post__community');
 const authorName = (page: Page, post?: string) => row(page, post).locator('.pb-post__author');
@@ -47,6 +47,25 @@ async function rest(page: Page, name: Locator) {
 async function onto(page: Page, target: Locator) {
   const box = (await target.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+}
+
+/**
+ * An author name the pointer can reach while a community's card is open: the first one on screen whose centre is
+ * the name itself, not the card above it (on Home, with the welcome above the rows, that is often the first row's
+ * own author; the rows below sit under the card). With its handle, from its /u/<handle> link, which names its card.
+ */
+async function uncoveredAuthor(page: Page) {
+  const names = page.locator('.feed-list .pb-post__author');
+  const index = await names.evaluateAll((all) =>
+    all.findIndex((name) => {
+      const box = name.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return box.width > 0 && box.top >= 0 && box.bottom <= window.innerHeight && hit !== null && name.contains(hit);
+    }),
+  );
+  expect(index, 'an author name outside the open card').toBeGreaterThanOrEqual(0);
+  const name = names.nth(index);
+  return { name, handle: decodeURIComponent((await name.getAttribute('href'))!.replace(/^\/u\//, '')) };
 }
 
 /** Focuses `name` from the element before it, by keyboard: React Aria opens a preview for keyboard focus only. */
@@ -212,8 +231,9 @@ test('the pointer leaving a moderator’s picture closes the card, and another n
   await rest(page, communityName(page));
   await onto(page, moderators(dialog).first());
   await expect(page.getByRole('tooltip')).toBeVisible();
-  await authorName(page, seed.posts.couchette).hover();
-  await expect(page.getByRole('dialog', { name: /^About @wren_/ })).toBeVisible();
+  const other = await uncoveredAuthor(page);
+  await other.name.hover();
+  await expect(page.getByRole('dialog', { name: `About @${other.handle}` })).toBeVisible();
   await expect(card(page)).toHaveCount(1);
 });
 
@@ -261,8 +281,9 @@ test('with keyboard focus on a moderator, another name’s card replaces this on
   await page.keyboard.press('Tab');
   await expect(moderators(dialog).first()).toBeFocused();
   await expect(page.getByRole('tooltip')).toBeVisible();
-  await rest(page, authorName(page, seed.posts.couchette));
-  await expect(page.getByRole('dialog', { name: /^About @wren_/ })).toBeVisible();
+  const other = await uncoveredAuthor(page);
+  await rest(page, other.name);
+  await expect(page.getByRole('dialog', { name: `About @${other.handle}` })).toBeVisible();
   await expect(card(page)).toHaveCount(1);
 });
 

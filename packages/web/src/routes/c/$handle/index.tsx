@@ -5,7 +5,8 @@ import { DEFAULT_LOCALE } from '../../../i18n/negotiate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { headTitle, ownTitle, rootTitleData } from '../../../shell/title.ts';
-import { directoryPaths } from '../../../shell/paths.ts';
+import { communityPath, directoryPaths } from '../../../shell/paths.ts';
+import { atomLink } from '../../-atom/link.ts';
 import { parseFeedSearch, resolveFeedSearch } from '../../index/-feed/search.ts';
 import feedCss from '../../index/-feed/feed.css?url';
 import { loadCommunityPage } from '../-load.ts';
@@ -54,12 +55,16 @@ export const Route = createFileRoute('/c/$handle/')({
         : shown?.kind === 'gate'
           ? headTitle(context, 'communities', gateTitle(shown))
           : headTitle(context, 'communities', 'page.notFound.title', { on: 'notFound' });
+    // The Atom feed is what a signed-out visitor sees, so a community behind the NSFW gate has none.
+    const atom =
+      shown?.kind === 'page' && !shown.nsfw && !shown.nsfl ? [atomLink(`${shown.title} · ${site}`, communityPath(shown.actor))] : [];
     return {
       meta: [...title, ...robots],
       links: [
         { rel: 'stylesheet', href: feedCss },
         { rel: 'stylesheet', href: communityCss },
         { rel: 'stylesheet', href: gateCss },
+        ...atom,
       ],
     };
   },

@@ -50,6 +50,8 @@ export type ProfileData = {
   /** A remote person's home software from its NodeInfo, null when unknown; always null for a local person. */
   homeSoftware: string | null;
   indexable: boolean;
+  /** The person has an Atom feed (core's readSyndication), so the page's head links to it: any live account, as the feed answers whenever this page lists posts. */
+  hasFeed: boolean;
   /** The signed-in person, or null. */
   viewer: { actorId: Uuid; admin: boolean } | null;
   tab: (typeof profileTabs)[number];
@@ -147,6 +149,7 @@ async function buildProfile(
       moderatesMore: moderates.more,
       homeSoftware,
       indexable: profile.indexable,
+      hasFeed: profile.state === 'live',
       viewer: viewer && { actorId: viewer.actorId, admin: viewer.siteRole === 'admin' },
       tab: data.tab,
       sort: data.sort,

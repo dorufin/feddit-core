@@ -15,6 +15,12 @@ export const userPath = ({ handle }: Pick<ActorRef, 'handle'>) => `/u/${handlePa
 /** The feeds in the sidebar, by their page (routes/index/-feed/names.ts). Home is `/`, for everyone. */
 export const feedPaths = { home: '/', subscribed: '/subscribed', local: '/local', moderating: '/moderating' } as const;
 
+/**
+ * A page's Atom feed (routes/-atom): `/feed.atom` below the page's own path, so a handle with a dot or an
+ * @host keeps its segment. Home, Local, a community and a person have one.
+ */
+export const atomPath = (pagePath: string) => `${pagePath === '/' ? '' : pagePath}/feed.atom`;
+
 /** The directory and the resolver (lane DISC). */
 export const directoryPaths = { browse: '/communities', find: '/resolve' } as const;
 
