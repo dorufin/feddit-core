@@ -5,6 +5,10 @@ sidebar:
   order: 9
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 Changes to the API, newest first.
 
 ## Not yet released

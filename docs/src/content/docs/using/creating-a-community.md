@@ -7,6 +7,10 @@ sidebar:
 
 You can start a community on the site when the site allows members to. Site admins can always create one.
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 ## What you need
 
 When member communities are switched on in the site settings, the directory shows **New community**. To use it you need:

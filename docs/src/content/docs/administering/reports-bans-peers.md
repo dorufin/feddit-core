@@ -125,6 +125,10 @@ Each row shows the person, **permanent** or **until** a date, who banned them, w
 
 ## Peers
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 The **Peers** tab (`/admin/peers`) lists every instance your server knows, and lets you decide what your server does about each one. A new instance is treated like any other until you act: its text and images show.
 
 ### The list

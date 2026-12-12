@@ -103,6 +103,10 @@ Areas register their pieces by adding a file whose path matches a pattern, so no
 
 `pnpm gen` also writes the web app's route tree. A page is a route file under `packages/web/src/routes/`.
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 An API operation is one file per method and path, named after them (`get-post.ts`, `create-comment.ts`), exporting `operation = defineOperation({...})`. Its request and response shapes go in `@feddit-core/schema/api/<area>.ts`. `packages/web/src/api/README.md` has the rules every operation follows: its scope, its refusals, the action budgets it spends and how to test it with `callOperation`. The [API](/api/getting-started/) section documents the API for its users.
 
 ## Tables and migrations

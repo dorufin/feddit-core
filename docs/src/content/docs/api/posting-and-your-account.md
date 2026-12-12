@@ -5,6 +5,10 @@ sidebar:
   order: 7
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 Besides reading, a member's token can do through a script much of what the member does on the website: post, comment, vote, report, and look after its own account. Each operation follows the same rules as the website's forms, so the account can do no more through the API than it can there. This page explains how these operations behave; the [API reference](/api/reference/) has each one, with its fields.
 
 Each kind of write needs its own scope, chosen when the token is made. See [Tokens and scopes](/api/tokens-and-scopes/#scopes).

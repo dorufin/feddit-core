@@ -5,6 +5,10 @@ sidebar:
   order: 6
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 Most operations that return a list answer one page at a time: each one that does takes `cursor` and answers `nextCursor`. The [API reference](/api/reference/) shows which operations do.
 
 ## The query

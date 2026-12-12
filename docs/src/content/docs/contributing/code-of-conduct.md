@@ -1,5 +1,7 @@
 ---
 title: Code of conduct
+# Left out of the published site until the project names a contact for reports.
+draft: true
 description: The standards of behaviour for everyone taking part in the project.
 sidebar:
   order: 8

@@ -22,8 +22,8 @@ Counted in Postgres, so every web process shares them. Each limit is a fixed win
 | Comments (reply, edit or delete)                                                                               |                    | 30 per account               | 10 minutes |
 | Looking up a remote handle or address                                                                          | 20                 | 10 per account               | 10 minutes |
 | Reports                                                                                                        | 60                 | 30 per account               | 10 minutes |
-| Creating a community, for members who are not site admins                                                      |                    | 10 per account               | 1 hour     |
-| Creating an API token (every press of **Create token**, refused or not)                                        |                    | 10 per account               | 1 hour     |
+| Creating a community, for members who are not site admins (next release)                                       |                    | 10 per account               | 1 hour     |
+| Creating an API token (every press of **Create token**, refused or not) (next release)                         |                    | 10 per account               | 1 hour     |
 
 Expired windows are deleted after a day by the worker.
 
@@ -41,6 +41,10 @@ Counted in memory, per web process, in one-minute windows:
 Over the request, key lookup, waiting or stored-bytes limits, the inbox answers `429` with `Retry-After: 300`, and the sending server retries later. These counts are per process: a restart resets them.
 
 ## API limits
+
+:::note
+This arrives in the next release of feddit-core.
+:::
 
 The [API](/api/getting-started/) is off until an admin turns it on. Its limits apply per account, so every token of one account shares them.
 

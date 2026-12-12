@@ -5,6 +5,10 @@ sidebar:
   order: 5
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 What holds for every operation. The [API reference](/api/reference/) gives each operation's own fields.
 
 ## Requests

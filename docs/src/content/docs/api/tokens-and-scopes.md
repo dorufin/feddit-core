@@ -5,6 +5,10 @@ sidebar:
   order: 2
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 ## What a token is
 
 A token is a secret that lets a script, bot or tool use the API as you. It acts as its owner and never with more than the owner may do: on every request feddit-core checks the owner's role, bans and what they may see, exactly as on the website. A token's scopes only narrow that further.

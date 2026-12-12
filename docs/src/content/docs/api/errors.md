@@ -5,6 +5,10 @@ sidebar:
   order: 4
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 ## The shape
 
 Every error is a problem document ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) with the content type `application/problem+json`:

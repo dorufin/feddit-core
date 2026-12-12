@@ -5,6 +5,10 @@ sidebar:
   order: 3
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 The API limits how often a client may call it, how often an account may write, how many of its requests are in flight at once and how long a request body may take to arrive. Limits are per account, not per token: every token of one account shares them. Every answer says where its budget stands.
 
 ## Request budgets

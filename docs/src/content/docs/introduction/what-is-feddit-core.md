@@ -22,7 +22,7 @@ feddit-core is open-source, Reddit-style community software that federates over 
 - **Federation.** feddit-core serves its people and communities as ActivityPub actors, with WebFinger and NodeInfo, signs what it delivers and checks the signatures of what it receives. Its inbox handles `Create`, `Update`, `Delete`, `Undo`, `Like`, `Dislike`, `Announce`, `Lock`, `Add`, `Remove`, `Block`, `Follow`, `Accept`, `Reject` and `Flag`. A public, top-level microblog post (a `Note` that replies to nothing) addressed to a community on the instance becomes a post in that community. Its federation is tested against Lemmy, PieFed and Mbin in a local lab. The [Federation](/federation/overview/) section has the details.
 - **Two languages.** The interface ships in English (en-US) and German (de-DE), chosen from the browser's language preferences.
 - **Pages that work without JavaScript.** Every page renders on the server and is readable without scripts; forms post as plain HTML forms, and scripts add interactivity on top.
-- **An API.** A token-authenticated JSON API under `/api/v1`, for scripts, bots and tools. It is off by default, until an admin turns it on. The [API](/api/getting-started/) section describes it.
+- **An API, from the next release.** A token-authenticated JSON API under `/api/v1`, for scripts, bots and tools. It is off by default, until an admin turns it on. The [API](/api/getting-started/) section describes it.
 
 ## What it does not do
 

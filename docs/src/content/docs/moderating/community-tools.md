@@ -17,6 +17,10 @@ A community's **Moderators** are listed on its page, under About. Each one is an
 
 Owners and moderators have the same tools on the website. A moderator who is banned from the site, or from the community, loses their tools until the ban ends.
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 The owner of a community on this server can add or remove its moderators through the API. The website has no page for this yet, and an owner's role cannot be changed.
 
 Moderators can also use these tools from a script or bot, through the API with a token that has the `mod:read` and `mod:write` scopes. See [Moderation and admin](/api/moderation-and-admin/).
@@ -69,6 +73,10 @@ You cannot ban yourself, a site admin, or another moderator of the community.
 
 ## Lift a ban
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 On the person's profile, choose **Lift ban in** the community, add a reason if you want, and press **Lift ban**. They can post, comment and vote there again, and they are told.
 
 ## Edit the community
@@ -80,5 +88,9 @@ Each edit is logged in the modlog with your handle and the fields you changed.
 You can only edit a community that lives on this server. A community on another server is edited there.
 
 ## Locked and pinned posts
+
+:::note
+This arrives in the next release of feddit-core.
+:::
 
 On this server, moderators lock, unlock, pin and unpin posts through the API only; the website has no button for it. When a community's home server locks or pins one of its posts, the post shows **Locked** or **Pinned** here too. Either way, the modlog lists it under **Locks and pins**. A locked post takes no new comments, from anyone, moderators and site admins included.

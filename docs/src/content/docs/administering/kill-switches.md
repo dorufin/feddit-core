@@ -19,7 +19,7 @@ Each switch shows its state, **On** or **Paused**, a line saying what it does no
 | **Remote media**         | On      | The image proxy and link previews fetching images from other instances. Posts show a link instead. | Text from other instances.                                                                  |
 | **Inbox**                | On      | Accepting activities from other instances. The inbox answers 503 with Retry-After.                 | Other instances keep their activities and try again later, so nothing is lost.              |
 | **Sending and fetching** | On      | Every request to other instances: nothing is sent and nothing is fetched.                          | Deliveries wait and go out when you resume. Incoming activities that need a fetch wait too. |
-| **API**                  | Off     | Every API request, and creating API tokens.                                                        | Tokens are kept and work again when you turn it on. Members can still revoke theirs.        |
+| **API** (next release)   | Off     | Every API request, and creating API tokens.                                                        | Tokens are kept and work again when you turn it on. Members can still revoke theirs.        |
 
 The button names follow the switch: **Pause registration** and **Resume registration**, **Pause posting**, **Turn uploads off** and **Turn uploads on**, **Pause remote media**, **Pause inbox**, **Pause sending and fetching**, and their **Resume** counterparts, and **Turn the API off** and **Turn the API on**.
 
@@ -36,6 +36,10 @@ The button names follow the switch: **Pause registration** and **Resume registra
 **Inbox.** Pause it to stop taking in activities while keeping other instances' copies safe, for example during maintenance or an inbound flood. They retry later.
 
 **Sending and fetching.** Pause it to stop all outgoing traffic, for example while you fix a delivery problem. Deliveries queue up and go out when you resume.
+
+:::note
+This arrives in the next release of feddit-core.
+:::
 
 **API.** This switch starts off: the [API](/api/getting-started/) exposes nothing until you turn it on. Turn it off to stop every app and script at once, for example when a token is being misused and you cannot reach its owner. Within a few seconds every API request is refused with `404` and the code `api.disabled`, and members cannot create tokens. Tokens are not revoked: they work again when you turn the API back on. While it is off, the **API tokens** tab still shows for members who have tokens, so they can revoke them.
 

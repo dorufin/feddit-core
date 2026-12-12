@@ -5,6 +5,10 @@ sidebar:
   order: 8
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 Besides reading, the API lets moderators and site admins do through a script what they do on the website. The operations follow the same rules as the website's tools and write the same modlog entries. This page explains how they are organised; the [API reference](/api/reference/) has each operation.
 
 ## Moderation, under `/mod`

@@ -44,6 +44,10 @@ More posts load as you scroll down. If they do not, use **Next page** at the end
 
 ## Recent posts
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 Beside the feed, **Recent posts** lists the last posts you opened in this browser, up to 10. Use **Show more** and **Show fewer** to see all of them, and **Clear** to empty the list.
 
 The list is kept in this browser only. Signing out clears it. A post you can no longer see drops out of it.

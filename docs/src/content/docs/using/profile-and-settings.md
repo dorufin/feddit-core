@@ -87,6 +87,10 @@ The **Sessions** list on the Security tab shows each browser or device signed in
 
 ## API tokens
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 An API token lets an app or script use the site as you, through the [API](/api/getting-started/). The **API tokens** tab lists your tokens, with what each can do, when it was created, last used and expires, and lets you make a new one or revoke one. It shows while the site's API is on, and whenever you have tokens, so you can always revoke them.
 
 To make a token you need a verified email address. You can have up to 20 live tokens, and make up to 10 an hour, counting every try. A token lasts up to 1 year, or up to 90 days when it has moderation or admin powers.

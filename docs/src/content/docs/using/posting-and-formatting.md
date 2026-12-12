@@ -34,6 +34,10 @@ Some communities ask for more:
 
 If the site has image uploads switched off, the Image type cannot be chosen. Post a link instead.
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 Posting, commenting and voting can also be automated through the [API](/api/posting-and-your-account/), with text and link posts only.
 
 ### Drafts

@@ -12,7 +12,7 @@ Run feddit-core behind a reverse proxy that terminates TLS and forwards the whol
 - **Forward the original `Host` header.** Other servers sign their deliveries, and the signature covers the host. A proxy that rewrites `Host` makes every delivery fail verification.
 - **Pass the path, the query string and the request body unchanged.** The signature covers the path with its query, and the body's digest is checked byte for byte.
 - **Let `POST /inbox` through.** Do not put a login, a challenge page or a firewall rule in front of the inbox or any actor's inbox. Other servers are not browsers and cannot pass them.
-- **Compress the built script and style files** if your proxy can. Web compresses the answers it builds itself (pages, JSON and other text of 1 KiB or more) with Brotli or gzip, as the client accepts, but serves the files from the build as they are.
+- **Compress the built script and style files** if your proxy can. From the next release, web compresses the answers it builds itself (pages, JSON and other text of 1 KiB or more) with Brotli or gzip, as the client accepts, but serves the files from the build as they are.
 - **Do not cache pages.** No cache rule on `/u`, `/c`, `/post` or any other page. The only path that may be cached is `/media/proxy/*`, and only as described in [Edge cache](/self-hosting/edge-cache/).
 - **Keep the host's clock in sync.** Signed requests carry a date, and feddit-core refuses one more than an hour away from its own clock.
 

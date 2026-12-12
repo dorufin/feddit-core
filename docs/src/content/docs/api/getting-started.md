@@ -5,6 +5,10 @@ sidebar:
   order: 1
 ---
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 feddit-core has a JSON API under `/api/v1` for scripts, bots and tools. Every request acts as the account that made the token it carries, and can do no more than that account can do on the website.
 
 ## Turn the API on
