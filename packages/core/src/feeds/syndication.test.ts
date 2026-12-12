@@ -7,11 +7,13 @@ import { eq } from 'drizzle-orm';
 import { truncateAll } from '../testing/db.ts';
 import { seedComment } from '../testing/seed-az.ts';
 import { seedFeedPost, seedFeedWorld } from '../testing/seed-c1.ts';
-import { readSyndication, syndicationSize, type SyndicationSubject } from './syndication.ts';
+import { posts } from '../db/tables/content.ts';
+import { readSyndication, readSyndicationHead, syndicationSize, type SyndicationSubject } from './syndication.ts';
 
 // What a feed's Atom document lists, against a real database: what a signed-out visitor sees of
 // Home, Local, a community and a person, whoever asks (the read takes no viewer), flagged posts
-// left out rather than covered, and no feed at all where the page would answer 404 or a gate.
+// left out rather than covered, and no feed at all where the page would answer 404 or a gate; and
+// its head's stamp, which follows every change the document shows.
 
 beforeEach(truncateAll);
 
@@ -93,5 +95,34 @@ describe('what a feed lists', () => {
 
     await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, people.author.id));
     expect(await readSyndication({ kind: 'person', handle: 'author' })).toBeNull();
+  });
+});
+
+describe("a feed's stamp", () => {
+  test("is the full read's, and changes with an edit, a removal, a new post and an author's new name", async () => {
+    const { instances, people, communities } = await seedFeedWorld();
+    const post = await seedFeedPost(instances.local, communities.news, people.author, { title: 'first', ago: 2_000 });
+    const subject = { kind: 'community', handle: 'news' } as const;
+    const stamp = async () => {
+      const [head, full] = await Promise.all([readSyndicationHead(subject), readSyndication(subject)]);
+      expect(head?.stamp).toBe(full?.stamp);
+      return head?.stamp;
+    };
+    const seen = [await stamp()];
+    const changed = async (what: string) => {
+      const now = await stamp();
+      expect(seen, what).not.toContain(now);
+      seen.push(now);
+    };
+    expect(await stamp(), 'the same rows').toBe(seen[0]);
+    // A remote Update may keep its time while its words change.
+    await writer().update(posts).set({ bodyMd: 'new words' }).where(eq(posts.id, post.id));
+    await changed('an edit');
+    await writer().update(actors).set({ displayName: 'Renamed' }).where(eq(actors.id, people.author.id));
+    await changed("the author's new name");
+    await seedFeedPost(instances.local, communities.news, people.author, { title: 'second', ago: 1_000 });
+    await changed('a new post');
+    await writer().update(posts).set({ removedAt: new Date() }).where(eq(posts.id, post.id));
+    await changed('a removal');
   });
 });

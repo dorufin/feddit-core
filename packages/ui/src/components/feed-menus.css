@@ -20,8 +20,29 @@
     transition: background-color var(--muxui-semantic-motion-state-transition-duration) var(--muxui-semantic-motion-state-transition-easing);
   }
 
+  /* Stopgap for a Mux gap: Menu.Trigger has no IconButton look, so a trigger that is its glyph alone
+     (data-icon-only) is drawn square here, as IconButton is: as wide as tall, the glyph centred. The side
+     is --pb-feed-menu-square: the medium control, the small one with pb-feed-menu--small (in a row of small
+     controls: a post's actions, a name card, a pinned community), the 44px target on a phone (below).
+     Remove this, the class and the variable once Mux styles Menu.Trigger. */
   .pb-feed-menu[data-icon-only] {
-    padding-inline: var(--muxui-semantic-layout-inset-tight);
+    --pb-feed-menu-square: var(--muxui-semantic-control-size-md);
+    flex: none;
+    justify-content: center;
+    inline-size: var(--pb-feed-menu-square);
+    block-size: var(--pb-feed-menu-square);
+    min-inline-size: var(--pb-feed-menu-square);
+    min-block-size: var(--pb-feed-menu-square);
+    padding: 0;
+  }
+
+  .pb-feed-menu--small[data-icon-only] {
+    --pb-feed-menu-square: var(--muxui-semantic-control-size-sm);
+  }
+
+  /* A trigger that is its glyph alone (the view menu) shows no chevron, as every trigger does on a phone. */
+  .pb-feed-menu[data-icon-only] .pb-feed-menu__chevron {
+    display: none;
   }
 
   .pb-feed-menu:is(:hover, [aria-expanded='true']):not(:disabled) {
@@ -110,6 +131,10 @@
       min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
       min-inline-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
       justify-content: center;
+    }
+
+    .pb-feed-menu[data-icon-only] {
+      --pb-feed-menu-square: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
     }
 
     .pb-feed-menu .pb-feed-menu__label,

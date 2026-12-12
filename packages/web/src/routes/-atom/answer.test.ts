@@ -3,11 +3,12 @@ import type { PostPage } from '@feddit-core/core/posts/read';
 import { describe, expect, test } from 'vitest';
 import { createMarkdownRenderer } from '../../server/markdown.ts';
 import { posts } from '../kit/-samples.ts';
-import { entryBodyMax, feedDocument } from './answer.ts';
+import { entryBodyMax, feedDocument, feedValidator } from './answer.ts';
 
 // An entry's HTML as feedDocument writes it from a post and its body, with no database: the
 // picture of an image post or the address of a link post above the body, only http(s) links,
-// and a body past entryBodyMax cut to its card excerpt and a link to the post.
+// and a body past entryBodyMax cut to its card excerpt and a link to the post; and the validator,
+// which changes with anything the document is made of.
 
 const origin = 'https://feddit.test';
 const site = { origin, remoteMedia: true, proxy: proxyUrlBuilder(Buffer.alloc(32, 7)) };
@@ -66,5 +67,25 @@ describe('an entry', () => {
     );
     // At the limit, the body itself.
     expect(await entryOf({ ...long, body: { kind: 'markdown', source: 'x'.repeat(entryBodyMax) } })).toContain('x'.repeat(entryBodyMax));
+  });
+});
+
+describe('the validator', () => {
+  test("changes with the feed's stamp, its kind, the site's name, origin and pictures, and only with them", () => {
+    const head = { actor: null, stamp: '[null,[]]' };
+    const media = { remoteMedia: true, deniedDomains: ['a.example', 'b.example'] };
+    const at = { origin, site: 'Feddit', media };
+    const validator = feedValidator('home', head, at);
+    expect(validator).toMatch(/^W\/"[\w-]+"$/);
+    expect(feedValidator('home', { ...head }, { ...at, media: { ...media, deniedDomains: ['b.example', 'a.example'] } })).toBe(validator);
+    for (const other of [
+      feedValidator('home', { ...head, stamp: '[null,[["a"]]]' }, at),
+      feedValidator('local', head, at),
+      feedValidator('home', head, { ...at, site: 'Feddit Two' }),
+      feedValidator('home', head, { ...at, origin: 'https://other.test' }),
+      feedValidator('home', head, { ...at, media: { ...media, remoteMedia: false } }),
+      feedValidator('home', head, { ...at, media: { ...media, deniedDomains: ['a.example'] } }),
+    ])
+      expect(other).not.toBe(validator);
   });
 });

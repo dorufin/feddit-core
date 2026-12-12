@@ -1,24 +1,34 @@
 import { createHash } from 'node:crypto';
 import { publicOrigin } from '@feddit-core/core/config';
-import { readSyndication, type Syndication, type SyndicationSubject } from '@feddit-core/core/feeds/syndication';
+import {
+  readSyndication,
+  readSyndicationHead,
+  type Syndication,
+  type SyndicationHead,
+  type SyndicationSubject,
+} from '@feddit-core/core/feeds/syndication';
 import type { PostPage } from '@feddit-core/core/posts/read';
 import { readSetting } from '@feddit-core/core/settings/read';
 import type { ActorRef } from '@feddit-core/schema/views';
 import { DEFAULT_LOCALE } from '../../i18n/negotiate.ts';
 import { translate } from '../../i18n/translate.ts';
-import { createMarkdownRenderer, type MarkdownRenderer } from '../../server/markdown.ts';
+import { createMarkdownRenderer, siteMarkdown, type MarkdownRenderer, type SiteMarkdown } from '../../server/markdown.ts';
 import { atomPath, communityPath, feedPaths, userPath } from '../../shell/paths.ts';
 import { pageTitle } from '../../shell/title.ts';
 import { postMedia } from '../post/-page-data.ts';
 import { profileTitle } from '../u/$handle/-head.ts';
 import { absoluteHtml, atomXml, htmlText, matches, type AtomEntry } from './atom.ts';
-import { feedCache, subjectKey } from './cache.ts';
+import { cacheSeconds, feedCache, subjectKey, type CachedFeed } from './cache.ts';
 
 // The answer of a feed's address (/feed.atom, /local/feed.atom, /c/<name>/feed.atom, /u/<name>/feed.atom):
 // the Atom document of core's readSyndication, the same for everyone. No session is read and nothing in
 // the answer depends on the request but its validator, so it may be cached anywhere for five minutes, and
-// this process keeps the finished document for a minute itself (cache.ts). The titles are in the site's
-// default language, as the request's own is not asked.
+// this process keeps the finished document for a minute itself (cache.ts). The validator comes from the
+// feed's head (its subject and a stamp of its rows, no words rendered), so a revalidation this process
+// holds nothing for costs that cheap read and no render while the feed is unchanged. A change of the
+// proxy's key, which changes the address of every proxied picture, is not in it: such a reader keeps
+// the old addresses until the feed changes or its cache drops the document. The titles are in
+// the site's default language, as the request's own is not asked.
 
 const atomType = 'application/atom+xml; charset=utf-8';
 const cacheControl = 'public, max-age=300';
@@ -36,9 +46,25 @@ export const entryBodyMax = 10_000;
  * off (the browser specs, which read a feed just after seeding it).
  */
 const documents = feedCache({
-  lifetimeMs: Number(process.env.FEDDIT_CORE_FEED_CACHE_SECONDS ?? 60) * 1000,
+  lifetimeMs: cacheSeconds(process.env.FEDDIT_CORE_FEED_CACHE_SECONDS) * 1000,
   maxCharacters: 4_000_000,
 });
+
+/**
+ * The document's form, in every validator: raise it with any change to what a document says for the
+ * same rows (its markup, an entry's fields, entryBodyMax), so a reader holding the old form is sent the new.
+ */
+const feedFormat = 1;
+
+/** What a feed's document is made of besides its head: the site's name and origin, and how its pictures are sent. */
+export type FeedSite = { origin: string; site: string; media: Pick<SiteMarkdown, 'remoteMedia' | 'deniedDomains'> };
+
+/** The validator of a feed's document, from its head and its site. */
+export function feedValidator(subject: SyndicationSubject['kind'], head: SyndicationHead, { origin, site, media }: FeedSite) {
+  const pictures = [media.remoteMedia, [...(media.deniedDomains ?? [])].sort()];
+  const hash = createHash('sha256').update(JSON.stringify([feedFormat, origin, site, pictures, subject, head.stamp]));
+  return `W/"${hash.digest('base64url').slice(0, 32)}"`;
+}
 
 /** The page a feed lists, as a path here. */
 const pagePath = (subject: SyndicationSubject, actor: ActorRef | null): string =>
@@ -99,7 +125,7 @@ function entryOf(page: PostPage, origin: string, renderer: MarkdownRenderer): At
 /** The document for a found feed, in the site's name and through its renderer (answer.test.ts gives its own). */
 export function feedDocument(
   subject: SyndicationSubject,
-  found: Syndication,
+  found: Pick<Syndication, 'actor' | 'posts'>,
   { origin, site, renderer }: { origin: string; site: string; renderer: MarkdownRenderer },
 ): string {
   const page = `${origin}${pagePath(subject, found.actor)}`;
@@ -112,27 +138,46 @@ export function feedDocument(
   });
 }
 
+/** The site as a feed's document and validator read it, once per request. */
+async function siteOf(origin: string): Promise<FeedSite & { media: SiteMarkdown }> {
+  const [name, media] = await Promise.all([readSetting('site.name'), siteMarkdown()]);
+  return { origin, site: name || new URL(origin).host, media };
+}
+
+/** The document of a feed and its validator, both from one read; null for a feed that is not found. */
+async function render(subject: SyndicationSubject, origin: string): Promise<CachedFeed | null> {
+  const [found, site] = await Promise.all([readSyndication(subject), siteOf(origin)]);
+  if (!found) return null;
+  const xml = feedDocument(subject, found, { origin, site: site.site, renderer: await createMarkdownRenderer(site.media) });
+  return { xml, etag: feedValidator(subject.kind, found, site) };
+}
+
+// Cached as briefly as the document is here, so a new community or person is not missing for long.
+const notFound = () =>
+  new Response('not found\n', {
+    status: 404,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=60' },
+  });
+
+// Never indexed: the pages it lists are, where their community or person allows it (their own noindex).
+const headersOf = (etag: string) => ({ 'cache-control': cacheControl, etag, 'x-robots-tag': 'noindex', vary: 'Accept-Encoding' });
+
 /** The answer of a feed's address: the document, a 304 for a request that already holds it, or a plain 404. */
 export async function answerFeed(request: Request, subject: SyndicationSubject): Promise<Response> {
   const origin = publicOrigin();
   if (!origin) throw new Error('PUBLIC_ORIGIN is not set; a feed needs absolute addresses');
   const key = subjectKey(subject, new URL(origin).host);
-  let feed = documents.get(key);
-  if (!feed) {
-    const found = await readSyndication(subject);
-    // Cached as briefly as the document is here, so a new community or person is not missing for long.
-    if (!found)
-      return new Response('not found\n', {
-        status: 404,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=60' },
-      });
-    const site = (await readSetting('site.name')) || new URL(origin).host;
-    const xml = feedDocument(subject, found, { origin, site, renderer: await createMarkdownRenderer() });
-    feed = { xml, etag: `W/"${createHash('sha256').update(xml).digest('base64url').slice(0, 32)}"` };
-    documents.set(key, feed);
+  const held = request.headers.get('if-none-match');
+  // A revalidation with nothing kept here reads the head alone, and renders only a feed that changed.
+  if (held && !documents.get(key)) {
+    const [head, site] = await Promise.all([readSyndicationHead(subject), siteOf(origin)]);
+    if (!head) return notFound();
+    const etag = feedValidator(subject.kind, head, site);
+    if (matches(held, etag)) return new Response(null, { status: 304, headers: headersOf(etag) });
   }
-  // Never indexed: the pages it lists are, where their community or person allows it (their own noindex).
-  const headers = { 'cache-control': cacheControl, etag: feed.etag, 'x-robots-tag': 'noindex', vary: 'Accept-Encoding' };
-  if (matches(request.headers.get('if-none-match'), feed.etag)) return new Response(null, { status: 304, headers });
+  const feed = await documents.load(key, () => render(subject, origin));
+  if (!feed) return notFound();
+  const headers = headersOf(feed.etag);
+  if (matches(held, feed.etag)) return new Response(null, { status: 304, headers });
   return new Response(request.method === 'HEAD' ? null : feed.xml, { headers: { ...headers, 'content-type': atomType } });
 }

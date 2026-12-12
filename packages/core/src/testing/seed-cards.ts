@@ -148,7 +148,7 @@ async function world(suffix: string) {
     password: PASSWORD,
     suffix,
     people: { viewer: viewer!.name, moderator: moderator!.name, juniper: juniper!.name, wren: wren!.name, pell: `pell@${quay.domain}` },
-    communities: { nighttrains: nighttrains.name, tidepools: `tidepools@${shore.domain}` },
+    communities: { nighttrains: nighttrains.name, tidepools: `tidepools@${shore.domain}`, latenight: latenight.name },
     posts: { vienna: vienna.id, pool: pool.id, couchette: couchette.id, flagged: flagged.id, flaggedCommunity: flaggedCommunity.id },
     comments: { depot: depot.id, lamp: lamp.id },
   };

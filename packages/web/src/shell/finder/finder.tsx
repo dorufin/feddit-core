@@ -27,8 +27,8 @@ function askedHost(text: string): string | null {
   return lookup.kind === 'handle' ? lookup.host : new URL(lookup.url).host;
 }
 
-/** `id`, `top` and `instant` go to the popup (CommunityFinder). */
-export default function Finder({ onClose, id, top, instant }: { onClose: () => void; id: string; top?: number; instant?: boolean }) {
+/** `id` goes to the popup (CommunityFinder). */
+export default function Finder({ onClose, id }: { onClose: () => void; id: string }) {
   const { t, locale } = useTranslate();
   const router = useRouter();
   const signedIn = root.useLoaderData({ select: ({ session }) => session !== null });
@@ -153,8 +153,6 @@ export default function Finder({ onClose, id, top, instant }: { onClose: () => v
   return (
     <CommunityFinder
       id={id}
-      top={top}
-      instant={instant}
       open
       onOpenChange={(open) => {
         if (!open) onClose();
