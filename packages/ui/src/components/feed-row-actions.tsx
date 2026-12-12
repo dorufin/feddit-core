@@ -64,7 +64,7 @@ export function FeedRowActions({
             type="submit"
             variant="ghost"
             size="sm"
-            className="pb-feed-menu pb-post__action"
+            className="pb-feed-menu pb-feed-menu--small pb-post__action"
             data-icon-only
             aria-label={form.label}
           >
@@ -74,7 +74,12 @@ export function FeedRowActions({
       )}
       {!form && (
         <Menu.Root>
-          <Menu.Trigger className="pb-feed-menu pb-post__action" data-icon-only aria-label={labels.more} disabled={disabled}>
+          <Menu.Trigger
+            className="pb-feed-menu pb-feed-menu--small pb-post__action"
+            data-icon-only
+            aria-label={labels.more}
+            disabled={disabled}
+          >
             <EllipsisIcon />
           </Menu.Trigger>
           <Menu.Popup placement="bottom-end">
