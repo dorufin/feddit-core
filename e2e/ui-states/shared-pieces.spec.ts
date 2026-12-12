@@ -126,24 +126,12 @@ test('the skeleton hosts are inert: no control, nothing named but the one status
   const sample = page.locator('[data-kit-state="pending"] [data-kit-sample]');
   await expect(sample.locator('a, button, input, [tabindex]')).toHaveCount(0);
   await expect(sample.getByRole('status')).toHaveText('Loading posts');
-  // Nothing in the skeleton moves, and nothing on the page loops. A first visit below 1289px folds the sidebar once
-  // hydrated (side-state.ts), a transition that ends, so the page's other animations are not counted.
-  const moving = await sample.evaluate((host) =>
-    document
-      .getAnimations()
-      .filter((animation) => {
-        const target = (animation.effect as KeyframeEffect | null)?.target;
-        return (target && host.contains(target)) || animation.effect?.getComputedTiming().iterations === Infinity;
-      })
-      .map((animation) =>
-        animation instanceof CSSAnimation
-          ? animation.animationName
-          : animation instanceof CSSTransition
-            ? animation.transitionProperty
-            : 'script',
-      ),
-  );
-  expect(moving).toEqual([]);
+  // Nothing in the skeleton moves, even for a moment.
+  expect(await sample.evaluate((host) => host.getAnimations({ subtree: true }).length)).toBe(0);
+  // Nor does anything else once a first visit's sidebar fold has ended: a visit below 1289px folds it once hydrated
+  // (side-state.ts), a transition that ends.
+  await settle(page);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
 test('a row keeps its links separate in every density: title, community, author and comments, none inside another', async ({ page }) => {
