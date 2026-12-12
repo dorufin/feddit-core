@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { closePools } from '../../packages/core/src/db/pools.ts';
 import { seedAccount, seedInvite, seedPasswordless, seedTwoFactor, seedUnverified } from '../../packages/core/src/testing/seed-a.ts';
+import { cookieHeader } from '../support/cookies.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { expectAccessible, freshTotp, landed, mailCount, mailedCode, mailedLink, seed, unique } from './support.ts';
 import { checkSubmit, toFinish } from './sign-up-support.ts';
@@ -88,11 +89,15 @@ test('the emailed link asks before it signs in, and works once', async ({ page, 
   await gotoHydrated(page, link);
   await expect(page.getByRole('heading', { name: /^Continue to / })).toBeVisible();
   await expectAccessible(page);
-  const settings = await page.request.get('/settings/account', { maxRedirects: 0 });
-  expect(settings.status()).toBe(307);
+  // The browser's cookies, the Secure session's among them were there one (cookieHeader): sent to sign in.
+  const settings = async () =>
+    (await page.request.get('/settings/account', { headers: { cookie: await cookieHeader(page.context()) }, maxRedirects: 0 })).status();
+  expect(await settings()).toBe(307);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await landed(page, '/');
   await expect(page.getByRole('banner').getByRole('button', { name: `Account: ${name}` })).toBeVisible();
+  // The same request once Continue has signed in: the page, so the check above could see a session.
+  expect(await settings()).toBe(200);
   // Spent: the same link again says so.
   await gotoHydrated(page, link);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();

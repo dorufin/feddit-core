@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
+import { cookieHeader } from '../support/cookies.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The Atom feeds of Home, Local, a community and a person: each address answers a well-formed Atom
@@ -14,7 +15,7 @@ test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (
 type Seed = {
   password: string;
   people: { viewer: string; juniper: string };
-  communities: { nighttrains: string; tidepools: string };
+  communities: { nighttrains: string; tidepools: string; latenight: string };
   posts: { vienna: string; flagged: string; flaggedCommunity: string };
 };
 
@@ -106,15 +107,19 @@ test('a signed-in, 16+ request with Show always gets the signed-out document, wi
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.people.viewer}`, seed.password);
   await landed(page, '/');
-  // The browser's cookies sent as they are (the session's is Secure, which an API request over http leaves
-  // out): the session (the seeded viewer declared 16+) and Hide NSFW at Show always, so a page would list
-  // both flagged posts to this reader.
+  // The browser's cookies sent as they are (cookieHeader, as the session's is Secure): the session (the seeded
+  // viewer declared 16+) and Hide NSFW at Show always, so a page would list both flagged posts to this reader.
   await page.context().addCookies([{ name: 'feddit_core_nsfw', value: 'show', url: page.url() }]);
-  const cookies = await page.context().cookies();
-  expect(cookies.map(({ name }) => name)).toContain('feddit_core_nsfw');
-  const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
+  const cookie = await cookieHeader(page.context());
+  expect(cookie).toContain('feddit_core_nsfw=show');
   // The header signs a request in: a signed-out one is sent to sign in.
   expect((await request.get('/settings/account', { headers: { cookie }, maxRedirects: 0 })).status()).toBe(200);
+  // And this reader is shown the flagged community's post, which a signed-out reader is not, so a feed that
+  // read the session would list it.
+  const flaggedPage = `/c/${seed.communities.latenight}`;
+  const signedOutPage = await request.get(flaggedPage);
+  expect(await signedOutPage.text()).not.toContain(`/post/${seed.posts.flaggedCommunity}`);
+  expect(await (await request.get(flaggedPage, { headers: { cookie } })).text()).toContain(`/post/${seed.posts.flaggedCommunity}`);
   const flagged = [seed.posts.flagged, seed.posts.flaggedCommunity].map((id) => `/post/${id}`);
   for (const { feed } of feeds()) {
     // Signed out on either side of the signed-in read: Home and Local may gain a post from another spec, so a
