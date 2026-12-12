@@ -10,6 +10,8 @@ export const adminsErrors = [
   'admin.not_admin',
   'admin.not_local',
   'admin.target_two_factor_off',
+  'admin.target_email_unverified',
+  'admin.busy',
   'target.site_banned',
   'target.not_found',
   'target.deleted',

@@ -7,7 +7,7 @@ import { authUser } from '../db/tables/auth.ts';
 import { deletionLedger } from '../db/tables/site.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { Refused } from '../tx/refused.ts';
-import { adminsLock, isLastUsableAdmin } from './last-admin.ts';
+import { isAdminAccount, isLastUsableAdmin, takeAdminsLock } from './last-admin.ts';
 import { deletePersonalData } from './personal.ts';
 import { refusedAsResult, type Result } from './result.ts';
 
@@ -71,10 +71,12 @@ export const deleteAccount = defineMutation({
   emits: ['actor.deleted'],
   async run(t, grant, input: { reason: string }) {
     if (grant.subject.actorId === grant.actorId) {
-      // The last usable admin may not go (last-admin.ts): decided under the admins lock, taken first.
-      await t.db.execute(adminsLock);
+      // The last usable admin may not go (last-admin.ts): an admin's deletion is decided under the admins lock, taken first.
       const [own] = await t.db.select({ userId: actors.userId }).from(actors).where(eq(actors.id, grant.actorId));
-      if (own?.userId && (await isLastUsableAdmin(t.db, own.userId))) throw new Refused('account.delete', 'admin.last');
+      if (own?.userId && (await isAdminAccount(t.db, own.userId))) {
+        if (!(await takeAdminsLock(t.db))) throw new Refused('account.delete', 'admin.busy');
+        if (await isLastUsableAdmin(t.db, own.userId)) throw new Refused('account.delete', 'admin.last');
+      }
       await t.db.select({ id: actors.id }).from(actors).where(eq(actors.id, grant.actorId)).for('no key update');
     }
     return deleteAccountRow.within(t, grant, input);

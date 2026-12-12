@@ -34,6 +34,7 @@ export const formErrors = [
   'auth.admin_required',
   'admin.two_factor_required',
   'admin.last',
+  'admin.busy',
   'target.not_found',
   'target.deleted',
   'target.protected',

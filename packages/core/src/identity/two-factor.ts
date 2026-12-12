@@ -3,11 +3,12 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import { APIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/read.ts';
-import { authSession } from '../db/tables/auth.ts';
+import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
+import { writer } from '../db/write.ts';
 import { checkActionCode, hasPassword, type ActionCodeAction } from './action-code.ts';
 import { revokeAllTokens, revokeElevatedTokens } from './api-tokens.ts';
 import { auth, type Auth } from './auth.ts';
-import { unlessLastAdmin } from './last-admin.ts';
+import { isAdminAccount, isLastUsableAdmin, lastUsableAdmin, takeAdminsLock } from './last-admin.ts';
 import { sessionPassedTwoFactor } from './second-factor.ts';
 import { markSession, sessionIdOf } from './session-two-factor.ts';
 import { ownedSetup, recordSetupOwner, revealKey } from './totp-setup.ts';
@@ -99,26 +100,62 @@ export async function takeRecoveryCodes(userId: Uuid, sessionId: Uuid): Promise<
   return backupCodes;
 }
 
+const refusal = (code: string, message: string) => new APIError('BAD_REQUEST', { code, message });
+
 /**
- * Turns two-factor off (better-auth's disableTwoFactor, which checks the password; or the action code,
- * TwoFactorConfirmation), then revokes every API token the account made in a session that passed
- * two-factor: a token keeps no admin power through two-factor going off and on again. Returns
- * better-auth's Set-Cookie values; throws its APIError for a wrong password or code, and then revokes nothing.
- * The last usable admin is refused (APIError code admin.last) before the password or code is looked at,
- * under the admins lock (last-admin.ts), so a step-down at the same moment cannot leave the site without one.
+ * The confirmation for turning two-factor off, checked before anything is written or locked: the
+ * password against its hash (an account without one is refused), or for an account without a password
+ * the session's emailed code, spent here (a code for an account with a password is refused, as
+ * better-auth's own check would). Returns what better-auth's disable is then given.
+ */
+async function confirmedForOff(
+  confirmation: TwoFactorConfirmation,
+  request: { userId: Uuid; sessionId: Uuid },
+): Promise<{ password?: string }> {
+  const context = await (await auth()).$context;
+  const account = await context.internalAdapter.findCredentialAccount(request.userId);
+  const wrongPassword = () => refusal('INVALID_PASSWORD', 'Invalid password');
+  if (typeof confirmation === 'string') {
+    if (!account?.password || !(await context.password.verify({ hash: account.password, password: confirmation }))) throw wrongPassword();
+    return { password: confirmation };
+  }
+  if (account?.password) throw wrongPassword();
+  const checked = await checkActionCode({ ...request, action: 'two-factor-off', code: confirmation.code, ip: confirmation.ip });
+  if (!checked.ok) throw refusal(checked.reason, 'The emailed code was refused');
+  return {};
+}
+
+/**
+ * Turns two-factor off, once the password or the action code (TwoFactorConfirmation) is checked, and
+ * revokes every API token the account made in a session that passed two-factor: a token keeps no admin
+ * power through two-factor going off and on again. Returns better-auth's Set-Cookie values; throws an
+ * APIError for a wrong password or code, and then changes nothing.
+ *
+ * The last usable admin is refused (APIError code admin.last; last-admin.ts), first by a plain read so no
+ * password or code is spent, then again under the admins lock, which an admin's change takes (its wait
+ * bounded: admin.busy). So that no connection is held while the lock is, the change is written here, in
+ * the lock's transaction, as better-auth's disable writes it (two_factor_enabled off, the two_factor row
+ * gone) with the tokens revoked; better-auth's disable runs after, outside the lock, finding it done, to
+ * replace the session and its cookie and forget a trusted device.
  */
 export async function turnOffTwoFactor(userId: Uuid, headers: Headers, confirmation: TwoFactorConfirmation): Promise<string[]> {
   const instance = await auth();
   const session = await instance.api.getSession({ headers });
   if (session?.user.id !== userId) throw new APIError('UNAUTHORIZED', { code: 'UNAUTHORIZED', message: 'Unauthorized' });
-  const done = await unlessLastAdmin(userId, async () => {
-    const proof = await confirmed(confirmation, { userId, sessionId: session.session.id, action: 'two-factor-off' });
-    const { headers: answer } = await instance.api.disableTwoFactor({ body: proof, headers, returnHeaders: true });
-    await revokeElevatedTokens(userId);
-    return answer.getSetCookie();
+  const lastAdmin = () => refusal('admin.last', 'The last usable admin cannot turn two-factor off');
+  if (await lastUsableAdmin(userId)) throw lastAdmin();
+  const proof = await confirmedForOff(confirmation, { userId, sessionId: session.session.id });
+  await writer().transaction(async (t) => {
+    if (await isAdminAccount(t, userId)) {
+      if (!(await takeAdminsLock(t))) throw refusal('admin.busy', 'Another admin change is under way');
+      if (await isLastUsableAdmin(t, userId)) throw lastAdmin();
+    }
+    await t.update(authUser).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(authUser.id, userId));
+    await t.delete(authTwoFactor).where(eq(authTwoFactor.userId, userId));
+    await revokeElevatedTokens(userId, t);
   });
-  if (done.last) throw new APIError('BAD_REQUEST', { code: 'admin.last', message: 'The last usable admin cannot turn two-factor off' });
-  return done.value;
+  const { headers: answer } = await instance.api.disableTwoFactor({ body: proof, headers, returnHeaders: true });
+  return answer.getSetCookie();
 }
 
 /** Whether better-auth will take `password` as a new one (its length bounds, auth.ts). */

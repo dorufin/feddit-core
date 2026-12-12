@@ -3,6 +3,7 @@ import { listTokens } from '@feddit-core/core/identity/api-tokens';
 import { auth, authErrorCode } from '@feddit-core/core/identity/auth';
 import { googleEnabled, startGoogle } from '@feddit-core/core/identity/google';
 import { localHandles } from '@feddit-core/core/identity/handles';
+import { lastUsableAdmin } from '@feddit-core/core/identity/last-admin';
 import { deviceSessions, revokeSession } from '@feddit-core/core/identity/session';
 import { addPassword, signInMethods, unlinkGoogle } from '@feddit-core/core/identity/sign-in-methods';
 import { attempt } from '@feddit-core/core/identity/throttle';
@@ -108,7 +109,7 @@ function pageError(code: string | undefined): FormError {
   // Core's refusals of an emailed action code (identity/two-factor.ts) carry the refusal itself.
   if (code === 'code.invalid' || code === 'code.expired' || code === 'rate.limited') return code;
   // The last usable admin may not turn two-factor off (core identity/last-admin.ts).
-  if (code === 'admin.last') return code;
+  if (code === 'admin.last' || code === 'admin.busy') return code;
   return 'generic';
 }
 
@@ -146,6 +147,9 @@ export const Route = createFileRoute('/settings/security/')({
         // The intents that take the password here: wrong ones count against the account and the
         // address (identity/throttle.ts), a right one is refunded. Core throttles emailed codes, and
         // Link Google's password (confirmAction), itself.
+        // The last usable admin may not turn two-factor off: said before a password attempt is spent (core decides again under its lock).
+        if (body.intent === 'totp-off' && (await lastUsableAdmin(userId)))
+          return reply({ error: 'admin.last', back: page, keep: { form: body.intent } });
         const counted =
           body.intent === 'password' || ((body.intent === 'totp-start' || body.intent === 'totp-off') && 'password' in body)
             ? await attempt('password', { ip, id: userId })

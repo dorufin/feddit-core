@@ -2,18 +2,25 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { authAccount, authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
 import type { WriteTx } from '../db/write.ts';
+import { isAdminAccount, isLastUsableAdmin, takeAdminsLock } from './last-admin.ts';
 import { apiTokens, totpSteps } from './tables.ts';
 
 /**
  * A pre-claimed address: an account whose address was never verified, now proven by its owner
  * (an emailed code or link, or Google). Whoever registered it may not be that owner, so every way
  * in they set up goes, inside the proof's transaction: every linked login (the password and any
- * Google link), every session (with its two-factor mark), every API token (revoked), two-factor
- * and its replay steps. The address then counts as verified. Our own code: better-auth's
+ * Google link), every session (with its two-factor mark), every API token (revoked, elevated ones
+ * included), two-factor and its replay steps, and the admin role. The address then counts as verified. Our own code: better-auth's
  * revokeUnprovenAccountAccess locks with an id that is not a uuid. Returns whether it wiped
  * anything (the page tells the member); false for a verified account, which it leaves alone.
  */
 export async function claimUnverified(tx: WriteTx, userId: Uuid): Promise<boolean> {
+  // An admin (made before grants needed a verified address, or by hand) is claimed under the admins lock,
+  // taken before the row lock as every admin change takes it, and never while it is the last usable admin.
+  if (await isAdminAccount(tx, userId)) {
+    if (!(await takeAdminsLock(tx))) throw new Error('pre-claim: the admins lock is busy; try again');
+    if (await isLastUsableAdmin(tx, userId)) return false;
+  }
   const [user] = await tx.select({ verified: authUser.emailVerified }).from(authUser).where(eq(authUser.id, userId)).for('update');
   if (!user || user.verified) return false;
   await tx.delete(authAccount).where(eq(authAccount.userId, userId));
@@ -24,6 +31,10 @@ export async function claimUnverified(tx: WriteTx, userId: Uuid): Promise<boolea
     .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)));
   await tx.delete(authTwoFactor).where(eq(authTwoFactor.userId, userId));
   await tx.delete(totpSteps).where(eq(totpSteps.userId, userId));
-  await tx.update(authUser).set({ emailVerified: true, twoFactorEnabled: false, updatedAt: new Date() }).where(eq(authUser.id, userId));
+  // The role goes too: whoever registered the address may have been made an admin.
+  await tx
+    .update(authUser)
+    .set({ emailVerified: true, twoFactorEnabled: false, role: 'user', updatedAt: new Date() })
+    .where(eq(authUser.id, userId));
   return true;
 }

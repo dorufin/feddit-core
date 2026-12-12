@@ -5,7 +5,9 @@ import { db } from '../db/read.ts';
 import { authSession, authTwoFactor, authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
-import { seedAccount, seedLocalInstance, seedTwoFactor, totpCode } from '../testing/seed-a.ts';
+import { seedAccount, seedLocalInstance, seedPasswordless, seedTwoFactor, totpCode } from '../testing/seed-a.ts';
+import { cookieJar } from '../testing/cookie-jar.ts';
+import { completeSignIn } from './sign-in.ts';
 import { auth, authErrorCode } from './auth.ts';
 import { createToken, principalFromToken } from './api-tokens.ts';
 import { currentSession } from './session.ts';
@@ -334,4 +336,30 @@ test('a step-down and two-factor going off at the same moment leave one usable a
   // Whichever went first, the other found itself the last usable admin.
   expect([off === 'accepted', stepped.ok].filter(Boolean)).toHaveLength(1);
   expect(off === 'admin.last' || (!stepped.ok && stepped.reason === 'admin.last')).toBe(true);
+});
+
+test('more turn-offs at once than the write pool holds all finish: wrong codes, and an admin’s own', async () => {
+  // A member without a password, signed in, then two-factor on: wrong emailed codes, three times the pool.
+  const ana = await seedPasswordless('ana');
+  const signed = await completeSignIn(ana.userId, new Headers());
+  if (!signed.ok) throw new Error(signed.reason);
+  const anaCookies = cookieJar(signed.cookies).headers();
+  await seedTwoFactor(ana.userId);
+  const wrong = Array.from({ length: 30 }, () => refusal(turnOffTwoFactor(ana.userId, anaCookies, { code: '000000', ip: '203.0.113.7' })));
+  // An admin beside another usable one, with the right password, a dozen times at once: each takes the admins lock in turn.
+  const mira = await signedInWithCode('mira');
+  await signedInWithCode('theo');
+  const own = Array.from({ length: 12 }, () => refusal(turnOffTwoFactor(mira.userId, mira.cookies, mira.password)));
+  let stuck: ReturnType<typeof setTimeout> | undefined;
+  const settled = await Promise.race([
+    Promise.all([...wrong, ...own]),
+    new Promise<never>((_, reject) => (stuck = setTimeout(() => reject(new Error('turn-offs did not finish: the pool is stuck')), 30_000))),
+  ]);
+  clearTimeout(stuck);
+  expect(settled.slice(0, 30).includes('accepted')).toBe(false);
+  expect(settled.slice(30)).toContain('accepted');
+  const on = async (userId: string) =>
+    (await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, userId)))[0]?.on;
+  expect(await on(ana.userId)).toBe(true);
+  expect(await on(mira.userId)).toBe(false);
 });

@@ -1,13 +1,4 @@
-import {
-  ApiScope,
-  adminScopes,
-  isAdminScope,
-  isOfferedScope,
-  isStaffScope,
-  tokenDays,
-  tokenLimit,
-  tokenNameMax,
-} from '@feddit-core/schema/api/scopes';
+import { ApiScope, isAdminScope, isOfferedScope, isStaffScope, tokenDays, tokenLimit, tokenNameMax } from '@feddit-core/schema/api/scopes';
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { and, count, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
@@ -270,37 +261,16 @@ export async function revokeAllTokens(userId: Uuid): Promise<number> {
 
 /**
  * Revokes every live token of the account made in a session that passed two-factor: when two-factor is
- * turned off and before a new setup is confirmed (two-factor.ts). principalFromToken also holds such a token
- * to the two-factor it was made under (madeUnderTwoFactor), so one these miss still gains no admin power.
+ * turned off and before a new setup is confirmed (two-factor.ts), and when the account is made an admin or
+ * stops being one (admins/mutations.ts), through `q`, the transaction that changes it. Such a token is a
+ * staff principal while its owner is an admin, so none outlives a change of role. principalFromToken also
+ * holds it to the two-factor it was made under (madeUnderTwoFactor), so one these miss still gains no admin power.
  */
-export async function revokeElevatedTokens(userId: Uuid): Promise<number> {
-  const rows = await writer()
-    .update(apiTokens)
-    .set({ revokedAt: sql`now()` })
-    .where(and(eq(apiTokens.userId, userId), eq(apiTokens.elevated, true), isNull(apiTokens.revokedAt)))
-    .returning({ id: apiTokens.id });
-  return rows.length;
-}
-
-/**
- * Revokes every live token of the account that holds an admin:* scope, through `q` (the transaction
- * that takes the account's admin role away, admins/mutations.ts). They stay revoked: should the account
- * be made an admin again, it makes new ones.
- */
-export async function revokeAdminTokens(q: WriteTx, userId: Uuid): Promise<number> {
+export async function revokeElevatedTokens(userId: Uuid, q: WriteTx | ReturnType<typeof writer> = writer()): Promise<number> {
   const rows = await q
     .update(apiTokens)
     .set({ revokedAt: sql`now()` })
-    .where(
-      and(
-        eq(apiTokens.userId, userId),
-        isNull(apiTokens.revokedAt),
-        sql`${apiTokens.scopes} && array[${sql.join(
-          adminScopes.map((scope) => sql`${scope}`),
-          sql`, `,
-        )}]::text[]`,
-      ),
-    )
+    .where(and(eq(apiTokens.userId, userId), eq(apiTokens.elevated, true), isNull(apiTokens.revokedAt)))
     .returning({ id: apiTokens.id });
   return rows.length;
 }

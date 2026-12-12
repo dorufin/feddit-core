@@ -257,7 +257,7 @@ function adminRoleLabel(t: ReturnType<typeof useTranslate>['t'], line: LineView)
   const { entry, target } = line;
   if (entry.action !== 'admin.grant' && entry.action !== 'admin.revoke') return null;
   const person = target?.kind === 'person' ? target.person : null;
-  if (entry.action === 'admin.revoke' && person && line.moderator?.handle === person.handle) return t('modlog', 'action.admin.step_down');
+  if (entry.action === 'admin.revoke' && person?.id && line.moderator?.id === person.id) return t('modlog', 'action.admin.step_down');
   const handle = person ? (
     person.id ? (
       <Link href={userPath(person)}>

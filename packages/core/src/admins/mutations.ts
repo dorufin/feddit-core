@@ -3,11 +3,12 @@ import { eq } from 'drizzle-orm';
 import type { Authorized } from '../authz/brand.ts';
 import { actors } from '../db/tables/actors.ts';
 import { authUser } from '../db/tables/auth.ts';
-import { revokeAdminTokens } from '../identity/api-tokens.ts';
+import { revokeElevatedTokens } from '../identity/api-tokens.ts';
 import { checkCurrentCode } from '../identity/current-code.ts';
-import { adminsLock } from '../identity/last-admin.ts';
+import { takeAdminsLock } from '../identity/last-admin.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { vanished } from '../moderation/shared.ts';
+import { Refused } from '../tx/refused.ts';
 import { defineMutation, type MutationTx } from '../tx/mutation.ts';
 
 // Making a site admin (admin.grant) and removing one or stepping down (admin.revoke). Each takes a
@@ -20,8 +21,11 @@ import { defineMutation, type MutationTx } from '../tx/mutation.ts';
 // the other's (40P01). Under the lock, the second waits whole, then its recheck sees the first.
 // Turning two-factor off and deleting your own account take the same lock (identity/last-admin.ts).
 //
-// Taking the role away also revokes the account's tokens with an admin:* scope, in this transaction;
-// a later grant does not bring them back.
+// The lock's wait is bounded: behind a stuck holder the change is refused as admin.busy.
+//
+// Giving or taking the role also revokes the account's elevated API tokens (made in a session that
+// passed two-factor), in this transaction: such a token acts as staff while its owner is an admin, so
+// a new admin starts with none and a removed one keeps none for a later grant to revive.
 
 export type AdminChange = {
   /** The acting admin's current authenticator code. */
@@ -49,7 +53,7 @@ async function apply(
     .update(authUser)
     .set({ role: admin ? 'admin' : 'user', updatedAt: new Date() })
     .where(eq(authUser.id, target.userId));
-  if (!admin) await revokeAdminTokens(t.db, target.userId);
+  await revokeElevatedTokens(target.userId, t.db);
   const modlogId = await writeModlog(t.db, grant, {
     community: null,
     target: { actorId: targetActorId, apId: target.apId },
@@ -79,7 +83,7 @@ export const grantAdmin = defineMutation({
   emits: ['admin.changed'],
   recheck: 'inner',
   async run(t, grant, input: AdminChange) {
-    await t.db.execute(adminsLock);
+    if (!(await takeAdminsLock(t.db))) throw new Refused('admin.grant', 'admin.busy');
     return grantRole.within(t, grant, input);
   },
 });
@@ -90,7 +94,7 @@ export const revokeAdmin = defineMutation({
   emits: ['admin.changed'],
   recheck: 'inner',
   async run(t, grant, input: AdminChange) {
-    await t.db.execute(adminsLock);
+    if (!(await takeAdminsLock(t.db))) throw new Refused('admin.revoke', 'admin.busy');
     return revokeRole.within(t, grant, input);
   },
 });

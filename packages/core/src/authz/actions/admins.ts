@@ -22,7 +22,7 @@ type Subject = { targetActorId: Uuid };
 /** The target's login, or the deny: a live local person with an account. */
 async function targetLogin(
   request: PolicyRequest<Subject>,
-): Promise<{ denied: PolicyResult } | { userId: Uuid; role: string; twoFactor: boolean }> {
+): Promise<{ denied: PolicyResult } | { userId: Uuid; role: string; twoFactor: boolean; emailVerified: boolean }> {
   const { db, lock, subject } = request;
   const [actor] = await forShare(
     db
@@ -36,11 +36,14 @@ async function targetLogin(
   if (actor.deletedAt) return { denied: deny('target.deleted') };
   if (!actor.userId) return { denied: deny('target.not_found') };
   const [login] = await forNoKeyUpdate(
-    db.select({ role: authUser.role, twoFactor: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, actor.userId)),
+    db
+      .select({ role: authUser.role, twoFactor: authUser.twoFactorEnabled, emailVerified: authUser.emailVerified })
+      .from(authUser)
+      .where(eq(authUser.id, actor.userId)),
     lock,
   );
   if (!login) return { denied: deny('target.not_found') };
-  return { userId: actor.userId, role: login.role, twoFactor: login.twoFactor === true };
+  return { userId: actor.userId, role: login.role, twoFactor: login.twoFactor === true, emailVerified: login.emailVerified };
 }
 
 /** How many usable admins there are besides the account `userId`. Read plain: the advisory lock serialises role changes. */
@@ -62,7 +65,7 @@ export async function otherUsableAdmins(db: Queryable, userId: Uuid): Promise<nu
 }
 
 export const policies = {
-  /** An admin with two-factor makes a local person with two-factor on, and no site ban, an admin. */
+  /** An admin with two-factor makes a local person with a verified email, two-factor on and no site ban an admin. */
   'admin.grant': async (request: PolicyRequest<Subject>) => {
     const { principal, db, lock } = request;
     const denied = await denyUnlessAdmin(principal, db, lock);
@@ -70,6 +73,8 @@ export const policies = {
     const target = await targetLogin(request);
     if ('denied' in target) return target.denied;
     if (target.role === 'admin') return deny('admin.already');
+    // An unverified address can still be claimed by its owner (identity/pre-claim.ts), who would take over the account.
+    if (!target.emailVerified) return deny('admin.target_email_unverified');
     if (!target.twoFactor) return deny('admin.target_two_factor_off');
     if (await siteBanned(db, request.subject.targetActorId)) return deny('target.site_banned');
     return allow({ kind: 'site-admin', actorId: principal.actorId });

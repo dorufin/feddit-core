@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { siteBans } from '../bans/tables.ts';
 import { apiTokens } from '../identity/tables.ts';
+import { takeAdminsLock } from '../identity/last-admin.ts';
 import { db } from '../db/read.ts';
 import { authUser } from '../db/tables/auth.ts';
 import { modlog } from '../db/tables/moderation.ts';
@@ -216,11 +217,11 @@ test('each change writes a public modlog row and tells the person, but not one w
   expect(listed.ok && listed.admins.map((row) => [row.person.handle, row.granted?.by?.handle ?? null])).toEqual([['maple', 'rosa']]);
 });
 
-test('removing an admin, or stepping down, revokes their admin-scoped API tokens for good; others stay', async () => {
+test('giving or taking the admin role revokes the account’s elevated API tokens for good; plain ones stay', async () => {
   const rosa = await person('rosa', { admin: true });
-  const maple = await person('maple', { admin: true });
-  const token = async (who: Person, name: string, scopes: string[]) => {
-    const [row] = await writer()
+  const maple = await person('maple', { twoFactor: true });
+  const token = async (who: Person, name: string, scopes: string[], elevated = true) => {
+    await writer()
       .insert(apiTokens)
       .values({
         userId: who.userId,
@@ -229,35 +230,88 @@ test('removing an admin, or stepping down, revokes their admin-scoped API tokens
         tokenHash: `hash-${who.name}-${name}`,
         tail: 'abcd',
         scopes,
-        elevated: true,
+        elevated,
         expiresAt: new Date(Date.now() + 86_400_000),
-      })
-      .returning({ id: apiTokens.id });
-    return row!.id;
+      });
   };
   const live = async (who: Person) =>
     (await db().select({ name: apiTokens.name, revokedAt: apiTokens.revokedAt }).from(apiTokens).where(eq(apiTokens.userId, who.userId)))
       .filter((row) => row.revokedAt === null)
       .map((row) => row.name)
       .sort();
-  await token(maple, 'moderate', ['read', 'admin:reports']);
-  await token(maple, 'read', ['read', 'write']);
-  await token(rosa, 'admin', ['admin:read']);
+  // Made before they were an admin: an elevated mod:write token would act as staff once they are one.
+  await token(maple, 'before', ['read', 'mod:write']);
+  await token(maple, 'plain', ['read', 'write'], false);
+  await token(rosa, 'rosa', ['admin:read']);
   // A wrong code changes nothing, tokens included.
-  expect(await revokeAdminAs(rosa.principal, maple.actorId, { code: await wrongCode(), reason: null })).toMatchObject({ ok: false });
-  expect(await live(maple)).toEqual(['moderate', 'read']);
+  expect(await grantAdminAs(rosa.principal, maple.actorId, { code: await wrongCode(), reason: null })).toMatchObject({ ok: false });
+  expect(await live(maple)).toEqual(['before', 'plain']);
+  expect(await grantAdminAs(rosa.principal, maple.actorId, { code: await code(), reason: null })).toMatchObject({ ok: true });
+  expect(await live(maple)).toEqual(['plain']);
 
-  expect(await revokeAdminAs(rosa.principal, maple.actorId, { code: await code(), reason: null })).toMatchObject({ ok: true });
-  expect(await live(maple)).toEqual(['read']);
-  expect(await live(rosa)).toEqual(['admin']);
-  // Made an admin again, the old token stays revoked.
-  expect(await grantAdminAs(rosa.principal, maple.actorId, { code: await code(1), reason: null })).toMatchObject({ ok: true });
-  expect(await live(maple)).toEqual(['read']);
+  // Removed: every elevated token goes, admin:* or not, and a later grant revives none.
+  await token(maple, 'admin', ['read', 'admin:reports']);
+  await token(maple, 'mod', ['mod:write']);
+  expect(await revokeAdminAs(rosa.principal, maple.actorId, { code: await code(1), reason: null })).toMatchObject({ ok: true });
+  expect(await live(maple)).toEqual(['plain']);
+  expect(await live(rosa)).toEqual(['rosa']);
+  const revoked = await db()
+    .select({ name: apiTokens.name, revokedAt: apiTokens.revokedAt })
+    .from(apiTokens)
+    .where(eq(apiTokens.userId, maple.userId));
+  expect(
+    revoked
+      .filter((row) => row.revokedAt !== null)
+      .map((row) => row.name)
+      .sort(),
+  ).toEqual(['admin', 'before', 'mod']);
 
   // Stepping down revokes them too: a token made since, by the admin who then steps down.
-  await token(maple, 'fresh', ['admin:read']);
-  const mapleAdmin = { ...maple.principal, siteRole: 'admin' as const };
-  expect(await revokeAdminAs(mapleAdmin, maple.actorId, { code: await code(), reason: null })).toMatchObject({ ok: true });
-  expect(await live(maple)).toEqual(['read']);
-  expect(await live(rosa)).toEqual(['admin']);
+  const juniper = await person('juniper', { admin: true });
+  await token(juniper, 'fresh', ['admin:read']);
+  const asJuniper = juniper.principal;
+  expect(await revokeAdminAs(asJuniper, juniper.actorId, { code: await code(), reason: null })).toMatchObject({ ok: true });
+  expect(await live(juniper)).toEqual([]);
+  expect(await live(rosa)).toEqual(['rosa']);
+});
+
+test('only someone with a verified email can be made an admin', async () => {
+  const rosa = await person('rosa', { admin: true });
+  const account = await seedAccount('unproven', { emailVerified: false });
+  await seedTwoFactor(account.userId, secret);
+  expect(await grantAdminAs(rosa.principal, account.actorId, { code: await code(), reason: null })).toEqual({
+    ok: false,
+    reason: 'admin.target_email_unverified',
+  });
+  expect(await adminCandidate(rosa.principal, '@unproven')).toMatchObject({
+    ok: true,
+    candidate: { refusal: 'admin.target_email_unverified' },
+  });
+  expect(await roleOf(account)).toBe('user');
+});
+
+test('behind a holder of the admins lock past its wait, a change is refused as busy and writes nothing', async () => {
+  const rosa = await person('rosa', { admin: true });
+  const maple = await person('maple', { twoFactor: true });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let taken = () => {};
+  const locked = new Promise<void>((resolve) => (taken = resolve));
+  const holder = writer().transaction(async (t) => {
+    await takeAdminsLock(t);
+    taken();
+    await held;
+  });
+  await locked;
+  const started = Date.now();
+  expect(await grantAdminAs(rosa.principal, maple.actorId, { code: await code(), reason: null })).toEqual({
+    ok: false,
+    reason: 'admin.busy',
+  });
+  expect(Date.now() - started).toBeLessThan(15_000);
+  release();
+  await holder;
+  expect(await roleOf(maple)).toBe('user');
+  // With the lock free, the same change goes through (the refused attempt spent no code).
+  expect(await grantAdminAs(rosa.principal, maple.actorId, { code: await code(), reason: null })).toMatchObject({ ok: true });
 });
