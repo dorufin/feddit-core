@@ -37,7 +37,7 @@ test.describe('the report form', () => {
     await page.getByRole('button', { name: 'Send report' }).click();
     await expect(page).toHaveURL(/\/report\/sent\?n=\d+/);
     await expect(page.getByRole('heading', { name: /^Report #\d+ sent$/ })).toBeVisible();
-    await expect(page.getByText(/you will get a message in your inbox/)).toBeVisible();
+    await expect(page.getByText('A moderator or admin will review it. The person you reported will not learn who you are.')).toBeVisible();
     await expect(page.getByRole('link', { name: `Block @${seed.author.name}` })).toHaveAttribute(
       'href',
       `/settings/blocks?person=${seed.author.name}`,
