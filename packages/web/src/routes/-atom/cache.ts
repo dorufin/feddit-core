@@ -1,10 +1,17 @@
 import type { SyndicationSubject } from '@feddit-core/core/feeds/syndication';
 
-// Finished feed documents in this process's memory for a short while, so a burst of readers and
-// their 304s costs one read and one render (answer.ts). Only found feeds are kept: an unknown
-// address is read again each time and never takes a place. Pure apart from the clock it is given.
+// Finished feed documents in this process's memory for a short while, so a burst of readers costs one
+// read and one render (answer.ts). A render in progress is kept too, so readers who miss at once share
+// it. Only found feeds stay: an unknown address is read again each time and never keeps a place. Pure
+// apart from the clock it is given.
 
 export type CachedFeed = { xml: string; etag: string };
+
+/**
+ * FEDDIT_CORE_FEED_CACHE_SECONDS as a lifetime: a whole number of seconds, 0 or more, else the default
+ * minute (so `60s` or `-1` is not a lifetime that keeps documents nobody is served).
+ */
+export const cacheSeconds = (raw: string | undefined): number => (raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : 60);
 
 /**
  * The subject a feed address names, as a key that needs no database: every spelling the reads
@@ -27,9 +34,11 @@ export function subjectKey(subject: SyndicationSubject, localHost: string): stri
   return `${subject.kind}:${local ? key : `${key}@${host}`}`;
 }
 
+type Entry = { feed: Promise<CachedFeed | null>; until: number; characters: number };
+
 /**
- * A map of documents that forgets each after `lifetimeMs` and, past `maxCharacters` in all, the
- * oldest first. A lifetime of 0 keeps nothing.
+ * A map of documents, each kept for `lifetimeMs` from the moment its read started and, past
+ * `maxCharacters` in all, the oldest first forgotten. A lifetime of 0 keeps nothing.
  */
 export function feedCache({
   lifetimeMs,
@@ -40,31 +49,52 @@ export function feedCache({
   maxCharacters: number;
   now?: () => number;
 }) {
-  const entries = new Map<string, CachedFeed & { until: number }>();
+  const entries = new Map<string, Entry>();
   let characters = 0;
-  const forget = (key: string) => {
+  const forget = (key: string, only?: Entry) => {
     const entry = entries.get(key);
-    if (!entry) return;
-    characters -= entry.xml.length;
+    if (!entry || (only && entry !== only)) return;
+    characters -= entry.characters;
     entries.delete(key);
   };
+  const fresh = (key: string): Entry | undefined => {
+    const entry = entries.get(key);
+    if (entry && entry.until > now()) return entry;
+    forget(key);
+    return undefined;
+  };
   return {
-    get(key: string): CachedFeed | undefined {
-      const entry = entries.get(key);
-      if (entry && entry.until > now()) return { xml: entry.xml, etag: entry.etag };
-      forget(key);
-      return undefined;
+    /** The document kept for `key`, or the render that will be it, while it is fresh. */
+    get(key: string): Promise<CachedFeed | null> | undefined {
+      return fresh(key)?.feed;
     },
-    set(key: string, feed: CachedFeed): void {
+    /**
+     * The fresh document for `key`, else `read`'s, kept from now. It settles into the entry only if the
+     * entry is still its own, so an older read that ends last never replaces a newer one; a feed not
+     * found, or a read that fails, leaves nothing.
+     */
+    load(key: string, read: () => Promise<CachedFeed | null>): Promise<CachedFeed | null> {
+      const held = fresh(key);
+      if (held) return held.feed;
+      const entry: Entry = { feed: read(), until: now() + lifetimeMs, characters: 0 };
+      if (lifetimeMs <= 0) return entry.feed;
       forget(key);
-      if (lifetimeMs <= 0 || feed.xml.length > maxCharacters) return;
-      entries.set(key, { ...feed, until: now() + lifetimeMs });
-      characters += feed.xml.length;
-      // A Map iterates in insertion order, so the first key is the oldest.
-      for (const oldest of entries.keys()) {
-        if (characters <= maxCharacters) break;
-        forget(oldest);
-      }
+      entries.set(key, entry);
+      entry.feed.then(
+        (feed) => {
+          if (entries.get(key) !== entry) return;
+          if (!feed || feed.xml.length > maxCharacters) return forget(key, entry);
+          entry.characters = feed.xml.length;
+          characters += entry.characters;
+          // A Map iterates in insertion order, so the first key is the oldest.
+          for (const [oldest] of entries) {
+            if (characters <= maxCharacters) break;
+            forget(oldest);
+          }
+        },
+        () => forget(key, entry),
+      );
+      return entry.feed;
     },
     get size() {
       return entries.size;
