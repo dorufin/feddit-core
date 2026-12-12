@@ -70,7 +70,7 @@ export const invalidSetting = (patch: SettingsPatch): string | null => {
 };
 
 /**
- * Changes site settings: the only writer of `site_settings`. The keys come from the grant's
+ * Changes site settings: the only writer of `site_settings` but for Google sign-in's own row (identity/google-config.ts). The keys come from the grant's
  * subject, in sorted order so two admins saving at once take their locks the same way round;
  * a key with no row first gets its default (on conflict do nothing), so there is always a row
  * to lock. Locking the row waits for a kill-switch reader that holds it FOR SHARE (a write in

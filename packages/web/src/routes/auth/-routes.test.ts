@@ -34,7 +34,7 @@ vi.mock('@feddit-core/core/identity/sign-in', () => ({ completeSignIn: core.comp
 vi.mock('@feddit-core/core/identity/google', () => ({
   startGoogle: core.startGoogle,
   finishGoogle: core.finishGoogle,
-  googleEnabled: () => true,
+  googleEnabled: async () => true,
 }));
 vi.mock('@feddit-core/core/registration/register', () => ({ registerPasswordless: core.registerPasswordless }));
 vi.mock('@feddit-core/core/identity/session', () => ({ currentSession: core.currentSession }));

@@ -8,6 +8,8 @@ const SiteSettingKey = type.enumerated(...(Object.keys(siteSettings) as (keyof t
 export const events = {
   /** One or more site settings changed value; the modlog row (public: false) holds each key's before and after. */
   'settings.updated': type({ type: "'settings.updated'", v: '1', keys: SiteSettingKey.array(), actorId: Uuid, modlogId: Uuid }),
+  /** Google sign-in's stored configuration changed (identity/google-config.ts); the modlog row (public: false) holds what changed, never the secret. */
+  'settings.google_changed': type({ type: "'settings.google_changed'", v: '1', actorId: Uuid, modlogId: Uuid }),
   /** A CMS page's draft was saved, or its live revision was published or withdrawn; revisionId is null unless published. */
   'page.changed': type({
     type: "'page.changed'",

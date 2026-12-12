@@ -67,11 +67,11 @@ async function roundTrip(
   return { started, jar, state, outcome };
 }
 
-test('off unless configured', () => {
+test('off unless configured', async () => {
   useGoogleProvider(null);
-  expect(googleEnabled()).toBe(false);
+  expect(await googleEnabled()).toBe(false);
   useGoogleProvider({ clientId, provider: stub });
-  expect(googleEnabled()).toBe(true);
+  expect(await googleEnabled()).toBe(true);
 });
 
 test('the round trip uses PKCE and our return URI; a member by address gets the Google account linked, then signs in by it', async () => {

@@ -50,7 +50,7 @@ vi.mock('@feddit-core/core/identity/sign-in-methods', () => ({
   unlinkGoogle: core.unlinkGoogle,
   signInMethods: async () => ({ email: 'mira@example.test', hasPassword: false, google: null }),
 }));
-vi.mock('@feddit-core/core/identity/google', () => ({ googleEnabled: () => true, startGoogle: core.startGoogle }));
+vi.mock('@feddit-core/core/identity/google', () => ({ googleEnabled: async () => true, startGoogle: core.startGoogle }));
 vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () => ({ host: 'disc.test' }) }));
 const signedIn = vi.hoisted(() => ({ session: null as CurrentSession | null }));
 vi.mock('../../../server/auth.ts', async (original) => {

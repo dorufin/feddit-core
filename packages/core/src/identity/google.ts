@@ -1,6 +1,5 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import { generateRandomString } from 'better-auth/crypto';
-import { google } from 'better-auth/social-providers';
 import { type } from 'arktype';
 import { eq } from 'drizzle-orm';
 import { authUser } from '../db/tables/auth.ts';
@@ -9,6 +8,7 @@ import { logLine } from '../log-line.ts';
 import { confirmAction, type Confirmation } from './action-code.ts';
 import { putRow, randomId, takeRow } from './codes.ts';
 import { clearOwnCookie, readOwnCookie, setOwnCookie } from './cookies.ts';
+import { googleSetup, googleReturnPath } from './google-config.ts';
 import { googleOwner, hasGoogle, linkGoogle, lockGoogleLinks } from './google-links.ts';
 import { idTokenClaims } from './google-token.ts';
 import { localHandles } from './handles.ts';
@@ -16,40 +16,16 @@ import { settleProof, type Proven } from './proven.ts';
 import { attempt } from './throttle.ts';
 
 // Continue with Google, from our own routes (better-auth's socialProviders would create users and
-// sessions past register's gates and two-factor). Off unless GOOGLE_CLIENT_ID and
-// GOOGLE_CLIENT_SECRET are both set. Our own state row (state, PKCE verifier, intent, invite,
-// redirect, and for a link the session) is bound to the browser by the signed google_state
-// cookie; the return exchanges the code (validateAuthorizationCode) and reads the claims of the
-// ID token that exchange returned: sub, email, email_verified, name. Linked accounts are
-// auth_account rows (google-links.ts).
+// sessions past register's gates and two-factor). Off unless configured (google-config.ts: the
+// server variables, or an admin's stored configuration). Our own state row (state, PKCE verifier,
+// intent, invite, redirect, and for a link the session) is bound to the browser by the signed
+// google_state cookie; the return exchanges the code (validateAuthorizationCode) and reads the
+// claims of the ID token that exchange returned: sub, email, email_verified, name. Linked accounts
+// are auth_account rows (google-links.ts).
 
-/** Google's return, under the instance origin: the redirect URI to register with Google. */
-export const googleReturnPath = '/auth/google/return';
+export { googleEnabled, googleReturnPath, useGoogleProvider, type GoogleProvider } from './google-config.ts';
 const STATE_SECONDS = 10 * 60;
 const ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
-
-export type GoogleProvider = Pick<ReturnType<typeof google>, 'createAuthorizationURL' | 'validateAuthorizationCode'>;
-type GoogleSetup = { clientId: string; provider: GoogleProvider };
-
-declare global {
-  // On globalThis like the mail transport: the web build carries two copies of this module.
-  var fedditCoreGoogle: GoogleSetup | null | undefined;
-}
-
-/** Replaces the provider (tests: a stub, so no test reaches Google); undefined goes back to the environment. */
-export function useGoogleProvider(setup: GoogleSetup | null | undefined): void {
-  globalThis.fedditCoreGoogle = setup;
-}
-
-function setup(): GoogleSetup | null {
-  if (globalThis.fedditCoreGoogle !== undefined) return globalThis.fedditCoreGoogle;
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  return (globalThis.fedditCoreGoogle = clientId && clientSecret ? { clientId, provider: google({ clientId, clientSecret }) } : null);
-}
-
-/** Whether the instance offers Google (both variables set): the pages show the button only then. */
-export const googleEnabled = () => setup() !== null;
 
 const State = type({
   verifier: 'string',
@@ -71,11 +47,11 @@ export type GoogleStart = { ip: string | null; redirect?: string | null } & (
 
 export type GoogleStartRefusal = 'google.failed' | 'rate.limited' | 'password.wrong' | 'code.invalid' | 'code.expired';
 
-/** Where to send the browser at Google, and the google_state cookie (10 minutes). google.failed: Google is off. */
+/** Where to send the browser at Google, and the google_state cookie (10 minutes). google.failed: Google is off (turned off since the page showed its button, too). */
 export async function startGoogle(
   start: GoogleStart,
 ): Promise<{ ok: true; url: string; cookies: string[] } | { ok: false; reason: GoogleStartRefusal }> {
-  const configured = setup();
+  const configured = await googleSetup();
   if (!configured) return { ok: false, reason: 'google.failed' };
   const link = start.intent === 'link' ? start : null;
   if (!(await attempt('google-start', { ip: start.ip, id: link?.userId })).allowed) return { ok: false, reason: 'rate.limited' };
@@ -133,7 +109,8 @@ export async function finishGoogle({
   const cookies = [await clearOwnCookie('google_state')];
   let trip: { redirect: string | null; invite: string | null } = { redirect: null, invite: null };
   const refused = (reason: GoogleRefusal): GoogleOutcome => ({ kind: 'refused', reason, ...trip, cookies });
-  const configured = setup();
+  // Turned off while the trip was at Google: refused here, before the code is exchanged.
+  const configured = await googleSetup();
   const state = await readOwnCookie(headers, 'google_state');
   if (!configured || !state || state !== query.state) return refused(query.error ? 'google.cancelled' : 'google.failed');
   const value = await writer().transaction((tx) => takeRow(tx, identifier(state)));

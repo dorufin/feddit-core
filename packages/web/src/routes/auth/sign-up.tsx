@@ -34,7 +34,7 @@ const loadSignUp = createServerFn({ method: 'GET' }).handler(async () => {
   // Registration switched off (admin Settings): said up front, before anyone types an address. Finish your
   // account still refuses on its own (register, site.disabled), for a sign-up already under way.
   if (!(await readSetting('registration.enabled'))) return { host, blocked: false, paused: true, google: false };
-  return { host, blocked: false, paused: false, google: googleEnabled() };
+  return { host, blocked: false, paused: false, google: await googleEnabled() };
 });
 
 // Sign up, B (email first): Continue with Google, or an address and Continue, which goes on to Check your email.
