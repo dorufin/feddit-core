@@ -156,6 +156,16 @@ test('a title, body or link the database cannot store is refused before any uplo
   }
 });
 
+test('posting paused is site.disabled, and uploads switched off is upload.disabled, so each gets its own message', async () => {
+  const image = parsed({ community, type: 'image', title: 'Pic' }, new Uint8Array([1]));
+  const paused = fakes({ precheck: async () => 'site.disabled' });
+  expect(await submit(who, image, paused.deps)).toEqual({ ok: false, error: 'site.disabled' });
+  expect(paused.calls).toEqual([]);
+  const uploadsOff = fakes({ upload: async () => ({ ok: false, reason: 'site.disabled' }) });
+  expect(await submit(who, image, uploadsOff.deps)).toEqual({ ok: false, error: 'upload.disabled' });
+  expect(uploadsOff.created).toEqual([]);
+});
+
 test("who may post is decided first: a refused person costs no preview fetch and no upload, and the reason is the policy's", async () => {
   const deny = (reason: string) => ({
     precheck: async (...asked: Parameters<Deps['precheck']>) => (asks.push(asked), reason),

@@ -108,7 +108,10 @@ export const composerErrors = [
   'target.deleted',
   'target.removed',
   'post.author_required',
+  // Posting is paused for the site (posting.enabled off): the policy's refusal of the post.
   'site.disabled',
+  // The web's own: uploads are switched off (uploads.enabled), core's site.disabled for the upload.
+  'upload.disabled',
   'rate.limited',
   'media.unsupported_type',
   'media.invalid_image',
@@ -153,6 +156,7 @@ export function errorField(code: ComposerError): 'community' | 'title' | 'url' |
     case 'media.too_large':
     case 'media.rejected':
     case 'media.scan_unavailable':
+    case 'upload.disabled':
       return 'image';
     default:
       return null;
@@ -170,7 +174,7 @@ export function errorMessageKey(
     case 'media.rejected':
     case 'media.scan_unavailable':
       return { area: 'media', key: `error.${code}` };
-    case 'site.disabled':
+    case 'upload.disabled':
       return { area: 'media', key: 'error.upload.disabled' };
     default:
       return { area: 'composer', key: `error.${code}` };

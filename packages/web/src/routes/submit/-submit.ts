@@ -200,7 +200,8 @@ async function create(who: Who, input: Submission, deps: Deps): Promise<Outcome>
   }
   if (input.type === 'image' && input.image) {
     const saved = await deps.upload(principal, { bytes: input.image, altText: input.alt || null });
-    if (!saved.ok) return refused(saved.reason);
+    // The precheck passed, so posting is on: an upload's site.disabled is the uploads switch.
+    if (!saved.ok) return saved.reason === 'site.disabled' ? { ok: false, error: 'upload.disabled' } : refused(saved.reason);
     image = { url: `${await deps.origin()}/media/${saved.id}`, contentType: saved.mimeType };
   }
 

@@ -85,7 +85,8 @@ test('while uploads are off the Image type is disabled, says why, and the server
     },
     [world.communities.open.id, png().toString('base64')],
   );
-  expect(answer).toEqual({ status: 400, body: { error: 'site.disabled' } });
+  // Uploads off is its own code; site.disabled means posting is paused.
+  expect(answer).toEqual({ status: 400, body: { error: 'upload.disabled' } });
   await page.close();
 });
 
