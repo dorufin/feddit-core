@@ -96,7 +96,16 @@ test('the admin signs in with a TOTP code and creates an invite', async ({ page 
   await gotoHydrated(page, '/admin/registration');
   // An admin sees every admin tab, the inbox and the queue, and the Admin entry in the account menu.
   const tabs = page.getByRole('navigation', { name: 'Admin sections' });
-  await expect(tabs.getByRole('link')).toHaveText(['Settings', 'Pages', 'Reports', 'Bans', 'Peers', 'Media', 'Registration and invites']);
+  await expect(tabs.getByRole('link')).toHaveText([
+    'Settings',
+    'Pages',
+    'Reports',
+    'Bans',
+    'Peers',
+    'Media',
+    'Registration and invites',
+    'Sign-in',
+  ]);
   await expect(tabs.getByRole('link', { name: 'Registration and invites' })).toHaveAttribute('aria-current', 'page');
   // Each link may carry a count: the lane database keeps notices and open reports from other specs.
   await expectViewerLinks(page, /^Inbox(\s+\d+\+?\s+unread)?$/, /^Moderation queue(\s+\d+\+?\s+open)?$/);
