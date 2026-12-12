@@ -7,7 +7,7 @@ export const actionGroups = {
   bans: ['mod.ban', 'mod.unban', 'mod.site_ban', 'mod.site_unban'],
   locks: ['mod.lock', 'mod.unlock', 'mod.pin', 'mod.unpin', 'mod.site_pin', 'mod.site_unpin'],
   community: ['community.*'],
-  site: ['settings.*', 'page.*', 'peer.update', 'report.*'],
+  site: ['settings.*', 'page.*', 'peer.update', 'report.*', 'admin.*'],
 } as const;
 
 export type ActionGroup = keyof typeof actionGroups;
