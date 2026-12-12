@@ -12,7 +12,7 @@ export const operation = defineOperation({
   path: '/feeds/{feed}',
   scope: 'read',
   summary:
-    "A feed's posts as the website lists them to the account: home (its followed communities), all, local or popular. Flagged posts only with nsfw=true and the account's 16+ declaration.",
+    "A feed's posts as the website lists them to the account: home (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration.",
   params: FeedParams,
   query: FeedQuery,
   response: Page(Post),
