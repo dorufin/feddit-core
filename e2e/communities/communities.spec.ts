@@ -294,6 +294,8 @@ test.describe('the community page', () => {
   test('a remote community: the strip, every moderator state and Pending, which a click cancels', async ({ page }) => {
     // Axe reads colours mid-transition otherwise, as the Join button changes state.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // The moderators are in the rail, which shows from 1289px (side-state.ts WIDE_AT); Playwright's default window is 1280.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await signedIn(page, seed.people.member);
     const { remote } = seed.communities;
     await gotoHydrated(page, community(remote.handle));

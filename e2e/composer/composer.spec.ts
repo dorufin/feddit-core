@@ -184,6 +184,8 @@ test('the toolbar inserts Markdown at the selection, with a shortcut, and Undo s
 
 test('editing: the author changes the post, and Preview already carries the published footnote ids', async () => {
   const page = await poster.newPage();
+  // The post's About panel is in the rail, which shows from 1289px (side-state.ts WIDE_AT); Playwright's default window is 1280.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await gotoHydrated(page, '/submit');
   await fill(page, world.communities.open.handle, 'Before the edit', 'First[^1] version.\n\n[^1]: The note.');
   await post(page).click();

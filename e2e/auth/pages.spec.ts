@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { settle } from '../support/states.ts';
 
 // The signed-out pages render in the request's locale, hydrate without a mismatch (dates and
 // month names come from Intl in UTC on both sides) and have no axe violations.
@@ -29,6 +30,8 @@ for (const locale of ['en-US', 'de-DE'] as const) {
       for (const path of pages) {
         await gotoHydrated(page, path);
         await expect(page.locator('html'), path).toHaveAttribute('lang', locale);
+        // A first visit below 1289px folds the sidebar once hydrated (side-state.ts): axe measures after the fold.
+        await settle(page);
         const results = await new AxeBuilder({ page })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
           .analyze();

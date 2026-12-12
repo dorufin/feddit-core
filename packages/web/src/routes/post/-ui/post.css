@@ -218,6 +218,16 @@
       display: none;
     }
   }
+
+  /* A touch screen: the byline's names (the feed row's meta line, which keeps 24px targets in a feed) are 44px
+     targets here, as every control on the page is. The negative block margins give the extra height back, so the
+     meta line keeps its height and look; the link's box reaches over the space around the line. */
+  @media (pointer: coarse) {
+    .post .pb-post__meta .muxui-link {
+      min-block-size: var(--pb-touch);
+      margin-block: calc((var(--pb-touch) - 24px) / -2); /* layout */
+    }
+  }
 }
 
 /* Follow thread (follow-thread.tsx, lane f-notify): the bell's form sits in the view header's row as
