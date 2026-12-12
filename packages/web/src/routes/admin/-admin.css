@@ -311,4 +311,25 @@
   .adm-banner:has(input[name='banner.tone'][value='custom']:checked) .adm-banner__colour {
     display: block;
   }
+
+  /* Sign-in, Google: the redirect URI (its label, the address with Copy, which wraps under it on a phone, then the way
+     to Google), the saved secret (its label, then Saved, the line and Replace), and a badge beside its line. */
+  .adm-uri,
+  .adm-secret {
+    display: grid;
+    gap: var(--muxui-semantic-layout-description-gap);
+  }
+
+  .adm-uri__row,
+  .adm-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-group-gap);
+  }
+
+  .adm-uri__value {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
 }

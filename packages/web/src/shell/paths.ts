@@ -56,4 +56,5 @@ export const adminPaths = {
   peers: '/admin/peers',
   media: '/admin/media',
   registration: '/admin/registration',
+  signIn: '/admin/sign-in',
 } as const;
