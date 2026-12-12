@@ -929,6 +929,23 @@ test('an admin:* operation refuses a demoted owner and a token that is not eleva
   expect(handle).toHaveBeenCalledTimes(1);
 });
 
+test('a site ban is 401 when the token lookup finds it, and 403 when it lands after the lookup', async () => {
+  tokens.lookup.mockImplementationOnce(async () => ({ ok: false, reason: 'auth.site_banned' }));
+  const atLookup = await call('/api/v1/token', bearer());
+  expect(await code(atLookup)).toEqual([401, 'auth.site_banned']);
+  expect(atLookup.headers.get('www-authenticate')).toBe('Bearer');
+  const banned = defineOperation({
+    method: 'POST',
+    path: '/banned',
+    scope: 'any',
+    summary: 'Banned in between.',
+    response: type({}),
+    handle: async () => refuse('auth.site_banned'),
+  });
+  const response = await handleApi(new Request('https://feddit.test/api/v1/banned', { ...bearer(), method: 'POST' }), [banned]);
+  expect(await code(response)).toEqual([403, 'auth.site_banned']);
+});
+
 test("a handler's refusal leaves through the dispatcher with its status and its own Retry-After", async () => {
   const limited = defineOperation({
     method: 'GET',

@@ -30,6 +30,9 @@ const titles: Record<ProblemStatus, string> = {
  * The status of each code. A code not listed is 422: a request the operation understood but
  * cannot act on. Core hides what a caller may not see as target.not_found, so that is 404 and
  * an operation passes core's reason on unchanged rather than checking visibility itself.
+ * The dispatcher answers every refusal of the token lookup 401 whatever its code, so a token
+ * whose owner is site-banned is 401 auth.site_banned; this table's 403 for that code is for a
+ * ban that lands after the lookup, which core's recheck refuses inside the operation.
  */
 const statusTable: [ProblemStatus, readonly ApiCode[]][] = [
   [400, ['api.malformed_json']],
