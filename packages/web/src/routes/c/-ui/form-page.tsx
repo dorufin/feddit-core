@@ -15,7 +15,7 @@ export function FormPage({ data, error, back }: { data: FormData; error: string 
   if (data.status === 'ok')
     return (
       // Keyed by the community, so the router reusing this component for another one starts its form afresh.
-      <CommunityForm key={data.handle ?? 'new'} handle={data.handle} initial={data.initial} uploadsOff={data.uploadsOff} error={error} />
+      <CommunityForm key={data.handle ?? 'new'} handle={data.handle} initial={data.initial} adminOnly={data.adminOnly} error={error} />
     );
   const reason = data.status === 'refused' ? data.reason : 'target.not_found';
   // Two-factor is the reason the viewer can fix in a minute, so it links to where they turn it
