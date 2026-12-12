@@ -138,6 +138,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           viewer: { actorId: viewerId, moderator, admin: viewerAdmin },
           back,
           pins: { community: post.featured, home: post.featuredLocal },
+          locked: post.locked,
         }
       : null;
   // A moderator's tools, in the aside and (where it gives way) the action row, opening dialogs (modlog/-ui/mod-tools.tsx).

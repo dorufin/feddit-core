@@ -4,7 +4,7 @@ import { actionGroups, isActionGroup, type ActionGroup } from '@feddit-core/core
 import { modlogFacets, readModlogPage, type ModlogFacets } from '@feddit-core/core/modlog/page';
 import { isStaff, modlogViewer } from '@feddit-core/core/modlog/viewer';
 import { Uuid } from '@feddit-core/schema/ids';
-import type { ModlogFilter } from '@feddit-core/schema/modlog';
+import type { ModlogDetails, ModlogFilter } from '@feddit-core/schema/modlog';
 import { createServerFn } from '@tanstack/react-start';
 import { type } from 'arktype';
 import { customCodeChange, type CustomCodeChange, type Reader } from './-custom-code.ts';
@@ -34,7 +34,13 @@ export type ModlogSearch = typeof ModlogSearch.infer;
 /** What the page draws of a row: the entry's plain fields and the few details it uses (the rest, such as settings changes, are not sent). */
 export type LineView = Omit<ModlogLine, 'entry'> & {
   entry: Pick<ModlogLine['entry'], 'id' | 'action' | 'createdAt' | 'public' | 'reason' | 'reasonWithheld' | 'actorApId'> & {
-    details: { expiresAt?: string | null; removeContent?: boolean; removedPosts?: number; removedComments?: number };
+    details: {
+      expiresAt?: string | null;
+      removeContent?: boolean;
+      removedPosts?: number;
+      removedComments?: number;
+      role?: ModlogDetails['role'];
+    };
   };
   customCode?: CustomCodeChange;
 };
@@ -58,6 +64,7 @@ export function lineView({ entry, ...rest }: ModlogLine, reader: Reader): LineVi
         ...(entry.details.removeContent !== undefined && { removeContent: entry.details.removeContent }),
         ...(entry.details.removedPosts !== undefined && { removedPosts: entry.details.removedPosts }),
         ...(entry.details.removedComments !== undefined && { removedComments: entry.details.removedComments }),
+        ...(entry.details.role !== undefined && { role: entry.details.role }),
       },
     },
   };

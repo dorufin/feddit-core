@@ -264,7 +264,7 @@ function Entry({ line }: { line: LineView }) {
           {!entry.public && <Marker>{t('modlog', 'marker.private')} </Marker>}
           {line.customCode
             ? t('modlog', `action.settings.custom.${line.customCode.field}`)
-            : t('modlog', actionKey(entry.action, line.target))}
+            : t('modlog', actionKey(entry.action, line.target, entry.details))}
           {length && (
             <>
               ,{' '}

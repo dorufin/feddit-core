@@ -357,6 +357,101 @@
     border-block-start: 1px solid var(--muxui-semantic-border-default);
     background: var(--muxui-semantic-surface-background);
   }
+  /* The Moderators page (mock C): Add above the list, in one column under the community's handle. */
+  .cm-modpage__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-group-gap);
+    max-inline-size: 720px;
+  }
+  /* Add: the handle field's parts on the form's grid, so the button sits on the input's line and the hint and
+     any refusal run under both. The field's root only groups them (its gap becomes the grid's). */
+  .cm-modadd {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--muxui-semantic-layout-control-gap);
+    align-items: center;
+  }
+  .cm-modadd > .muxui-input__root {
+    display: contents;
+  }
+  .cm-modadd :is(.muxui-input__label, .muxui-input__description, .muxui-input__error) {
+    grid-column: 1 / -1;
+  }
+  .cm-modadd > .muxui-button {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  /* The list: who, Owner and You, since when, and Remove at the end; on a phone the badges and date go under the handle. */
+  .cm-modlist {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cm-modrow {
+    display: grid;
+    grid-template-columns: minmax(0, auto) auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-group-gap);
+    min-block-size: var(--muxui-semantic-control-size-lg);
+    padding-block: var(--muxui-semantic-layout-tight-gap);
+    border-block-start: 1px solid var(--muxui-semantic-border-faint);
+    overflow-wrap: anywhere;
+  }
+  .cm-modrow__who {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+  }
+  .cm-modrow__badges {
+    display: inline-flex;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+  .cm-modrow__act {
+    justify-self: end;
+  }
+  .cm-modrow__confirm {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-group-gap);
+  }
+  .cm-modrow__confirm-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+  .cm-modremove {
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-content-gap);
+  }
+  @media (max-width: 600px) {
+    .cm-modrow {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .cm-modrow__badges,
+    .cm-modrow__note {
+      grid-column: 1;
+    }
+    .cm-modrow__act {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    /* A row with neither badge keeps no empty line. */
+    .cm-modrow__badges:empty {
+      display: none;
+    }
+    .cm-modadd > .muxui-button {
+      grid-column: 1 / -1;
+      grid-row: auto;
+      justify-self: start;
+    }
+  }
   @media (max-width: 800px) {
     .cm-form-layout {
       grid-template-columns: minmax(0, 1fr);

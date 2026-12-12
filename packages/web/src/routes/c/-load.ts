@@ -109,6 +109,12 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       banned: page.banned,
       canPost: page.canPost,
       canModerate: page.canModerate,
+      /** An owner or a site admin of a community this server hosts: the aside's moderator list links to Manage. */
+      canManageModerators:
+        actor.local &&
+        page.canModerate &&
+        viewer !== null &&
+        (viewer.siteRole === 'admin' || page.moderators.some((row) => row.actor.id === viewer.actorId && row.role === 'owner')),
       viewer: slotViewer,
       about: sidebar,
       rules: page.rules.map((rule) => ({

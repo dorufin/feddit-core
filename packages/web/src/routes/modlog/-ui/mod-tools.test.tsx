@@ -57,6 +57,38 @@ test('a post’s pins: in its community where this server hosts it, to Home for 
   expect(home).toMatchObject({ panel: 'site_pin:p1', id: 'mod-site_pin-p1', label: 'panel.site_pin.label', fields: { id: 'p1' } });
 });
 
+test('a post’s lock: beside the pins, where this server hosts its community, for a moderator or an admin, public and without a reason', () => {
+  const hosted = { ...actor('room', 'Group'), local: true };
+  const pins = { community: false, home: false };
+  expect(intents(content({ community: hosted, pins, locked: false }))).toEqual(['remove', 'lock', 'pin', 'ban']);
+  expect(intents(content({ community: hosted, pins, locked: true }, { moderator: false, admin: true }))).toEqual([
+    'remove',
+    'unlock',
+    'pin',
+    'site_pin',
+    'ban',
+  ]);
+  // A member sees none of it; a peer's community is locked on its own server; a removed or deleted post takes no lock; a comment never has one.
+  expect(intents(content({ community: hosted, locked: false }, { moderator: false }))).toEqual([]);
+  expect(intents(content({ locked: false }, { admin: true }))).toEqual(['remove', 'ban']);
+  expect(intents(content({ community: hosted, locked: true, removed: true }))).toEqual(['restore', 'ban']);
+  expect(intents(content({ community: hosted, locked: true, deleted: true }))).toEqual(['ban']);
+  expect(contentModForms(t, 'comment', content({ community: hosted, locked: false })).map((form) => form.intent)).toEqual([
+    'remove',
+    'ban',
+  ]);
+  const [, lock] = contentModForms(t, 'post', content({ community: hosted, locked: false }));
+  expect(lock).toMatchObject({
+    panel: 'lock:p1',
+    id: 'mod-lock-p1',
+    label: 'panel.lock.label',
+    title: 'panel.lock.label',
+    submit: 'panel.submit.lock',
+    fields: { id: 'p1', public: 'on' },
+  });
+  expect(renderToStaticMarkup(lock!.body)).toContain('panel.lock.note');
+});
+
 test('the address names a content form by its target and a ban by its person, each with the fragment of its target', () => {
   const [remove, ban] = contentModForms(t, 'comment', content({ target: { kind: 'comment', id: 'c1' } }));
   expect(remove).toMatchObject({

@@ -29,9 +29,9 @@ test('at 1440 the aside opens with Moderation: its buttons side by side, wrappin
   await gotoHydrated(page, post());
   await expect(rail(page).getByRole('heading').first()).toHaveText('Moderation');
   const remove = moderation(page).getByRole('button', { name: 'Remove post' });
-  const pin = moderation(page).getByRole('button', { name: 'Pin in community' });
+  const lock = moderation(page).getByRole('button', { name: 'Lock post' });
   await expect(moderation(page).getByRole('button', { name: 'Ban author' })).toBeVisible();
-  expect((await remove.boundingBox())!.y).toBe((await pin.boundingBox())!.y);
+  expect((await remove.boundingBox())!.y).toBe((await lock.boundingBox())!.y);
   await expect(modTools(page)).toBeHidden();
   await expect(page.getByTestId('post-moderate')).toHaveCount(0);
 
@@ -75,7 +75,7 @@ test('where the rail gives way (1000, and a phone at 390) Mod tools in the actio
     await gotoHydrated(page, post());
     await expect(rail(page)).toBeHidden();
     await modTools(page).click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Pin in community', 'Ban author']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Lock post', 'Pin in community', 'Ban author']);
     await page.getByRole('menuitem', { name: 'Ban author' }).click();
     await expect(banDialog(page)).toBeVisible();
     await banDialog(page).getByRole('button', { name: 'Cancel' }).click();
@@ -114,7 +114,7 @@ test('the info button’s panel has the post’s times and facts, not the Modera
   await expect(info.getByRole('heading', { name: 'Moderation' })).toHaveCount(0);
 });
 
-test('without scripts the post keeps its own panels, and the ban link lands on the open ban form; the aside’s and the menu are not drawn', async ({
+test('without scripts the post keeps its own panels, the ban link lands on the open ban form and Lock post locks; the aside’s and the menu are not drawn', async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
@@ -131,6 +131,7 @@ test('without scripts the post keeps its own panels, and the ban link lands on t
     await page.setViewportSize(size);
     await page.goto(post());
     await expect(page.getByTestId('post-moderate').getByRole('link', { name: 'Remove post', exact: true })).toBeVisible();
+    await expect(page.getByTestId('post-moderate').getByRole('link', { name: 'Lock post', exact: true })).toBeVisible();
     // Sent, and not drawn.
     for (const tools of [page.locator('.mod-rail'), page.locator('.mod-menu')]) {
       await expect(tools).toHaveCount(1);
@@ -141,6 +142,15 @@ test('without scripts the post keeps its own panels, and the ban link lands on t
   const panel = page.locator(`#mod-ban-${world.posts.spam}`);
   await expect(panel.getByRole('textbox', { name: 'Reason' })).toBeVisible();
   await expect(panel).toBeInViewport();
+
+  // Lock post is a plain form in place too: its link opens it, and the post answers 303 with Unlock post in its place.
+  await page.goto(post());
+  await page.getByTestId('post-moderate').getByRole('link', { name: 'Lock post', exact: true }).click();
+  await page.locator(`#mod-lock-${world.posts.spam}`).getByRole('button', { name: 'Lock', exact: true }).click();
+  await expect(page.locator('.post-flags').getByText('Locked', { exact: true })).toBeVisible();
+  await page.getByTestId('post-moderate').getByRole('link', { name: 'Unlock post', exact: true }).click();
+  await page.locator(`#mod-lock-${world.posts.spam}`).getByRole('button', { name: 'Unlock', exact: true }).click();
+  await expect(page.locator('.post-flags').getByText('Locked', { exact: true })).toHaveCount(0);
   await context.close();
 });
 

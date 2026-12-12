@@ -125,6 +125,16 @@ test("a site pin goes on a peer's post too, but never on a removed one", async (
   expect(await sitePinAs(boss, w.post.id)).toEqual({ ok: false, reason: 'target.removed' });
 });
 
+test('a site admin locks and unlocks a post in a community this server hosts; a member of it may not', async () => {
+  const w = await world();
+  expect(await lockAs(localUser(w.author.id), w.post.id)).toEqual({ ok: false, reason: 'mod.moderator_required' });
+  expect(await lockAs(admin(w.boss.id), w.post.id)).toMatchObject({ ok: true });
+  expect((await postRow(w.post.id)).locked).toBe(true);
+  expect(await unlockAs(localUser(w.author.id), w.post.id)).toEqual({ ok: false, reason: 'mod.moderator_required' });
+  expect(await unlockAs(admin(w.boss.id), w.post.id)).toMatchObject({ ok: true });
+  expect((await postRow(w.post.id)).locked).toBe(false);
+});
+
 test('lock and feature act only where this server hosts the community', async () => {
   const w = await world();
   const peer = await seedInstance('peer.test', false);
@@ -152,6 +162,8 @@ test("the owner's moderator changes reach the public modlog and federation", asy
   expect(await setModeratorAs(localUser(w.owner.id), { ...subject, role: null })).toMatchObject({ ok: true });
   const shown = await readModlogPage({ communityId: w.community.id }, { viewer: null });
   expect(shown.entries.map((entry) => entry.action)).toEqual(['community.set_moderator', 'community.set_moderator']);
+  // The role is logged, so the modlog tells the removal (newest first) from the appointment.
+  expect(shown.entries.map((entry) => entry.details.role)).toEqual([null, 'moderator']);
   expect((await events()).map((event) => [event.type, event.local, event.role])).toEqual([
     ['mod.role', true, 'moderator'],
     ['mod.role', true, null],

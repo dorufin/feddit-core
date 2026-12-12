@@ -23,7 +23,7 @@ import { placeholders, withNames } from './rich.tsx';
  *
  * A page:
  * 1. Builds its forms with `contentModForms(t, kind, props)` (a post or comment: remove or restore, ban the
- *    author from the community) or `profileModForms(t, props)` (ban from a community and lift a community ban,
+ *    author from the community; a post: lock, pin) or `profileModForms(t, props)` (ban from a community and lift a community ban,
  *    each with a picker when there are several, and an admin's instance ban). Either returns [] to a viewer who
  *    may do none of it. A page with plain links (a community's Reports, Edit, Modlog) passes ModLink items beside
  *    or instead of forms.
@@ -42,7 +42,7 @@ import { placeholders, withNames } from './rich.tsx';
  *
  * `useModDialog` keys forms by `id`, the page fragment, unique on the page (`mod-content-<target>`,
  * `mod-ban-<target>`, `mod-<intent>-<person>`). The address opens a form when `?modFor` equals its `panel`
- * (`content:<id>`, `ban:<person>`, `unban:<person>`, `site_ban:<person>`, as /modlog/act's refusals and a person
+ * (`content:<id>`, `lock:<id>`, `ban:<person>`, `unban:<person>`, `site_ban:<person>`, as /modlog/act's refusals and a person
  * card's Ban set it) and the fragment is empty or equals its `id`: the first such form, once per navigation.
  * Closing it takes `modFor` and `modError` out of the address.
  */
@@ -78,11 +78,11 @@ const isLink = (item: ModItem): item is ModLink => 'href' in item;
 type Translate = ReturnType<typeof useTranslate>['t'];
 
 /**
- * Remove (or restore) a post or comment, pin a post in its community or (an admin) to Home, and ban its author from
- * the community: what a moderator or admin may do to it.
+ * Remove (or restore) a post or comment, lock a post, pin it in its community or (an admin) to Home, and ban its author
+ * from the community: what a moderator or admin may do to it.
  */
 export function contentModForms(t: Translate, kind: 'post' | 'comment', props: ContentActionProps): ModForm[] {
-  const { target, author, community, removed, deleted, viewer, back, pins } = props;
+  const { target, author, community, removed, deleted, viewer, back, pins, locked } = props;
   if (!viewer.moderator && !viewer.admin) return [];
   // Handles from other servers, isolated in the sentences that name them.
   const names = { author: `@${author.handle}`, community: `!${community.handle}` };
@@ -109,8 +109,9 @@ export function contentModForms(t: Translate, kind: 'post' | 'comment', props: C
       ),
     });
   }
-  // A removed or deleted post takes no pin, nor takes one off (actions/moderation.ts); only the server hosting a
-  // community pins in it (bans/service.ts); the site's own Home is an admin's.
+  // A removed or deleted post takes no lock or pin, nor has one taken off (actions/moderation.ts); only the server
+  // hosting a community locks and pins in it (bans/service.ts); the site's own Home is an admin's.
+  if (kind === 'post' && locked !== undefined && community.local && !removed && !deleted) forms.push(lockForm(t, locked, target.id, back));
   if (kind === 'post' && pins && !removed && !deleted) {
     if (community.local) forms.push(pinForm(t, 'pin', pins.community, target.id, names, back));
     if (viewer.admin) forms.push(pinForm(t, 'site_pin', pins.home, target.id, names, back));
@@ -139,6 +140,26 @@ export function contentModForms(t: Translate, kind: 'post' | 'comment', props: C
       ),
     });
   return forms;
+}
+
+/** Lock a post, or take the lock off: one panel, keyed as /modlog/act answers, public and without a reason as a pin is. */
+function lockForm(t: Translate, isLocked: boolean, postId: string, back: string): ModForm {
+  const intent = isLocked ? 'unlock' : 'lock';
+  return {
+    panel: `lock:${postId}`,
+    id: `mod-lock-${postId}`,
+    label: t('modlog', `panel.${intent}.label`),
+    title: t('modlog', `panel.${intent}.label`),
+    intent,
+    fields: { id: postId, public: 'on' },
+    back,
+    submit: t('modlog', `panel.submit.${intent}`),
+    body: (
+      <Text as="p" size="sm" color="muted" className="mod-note">
+        {t('modlog', `panel.${intent}.note`)}
+      </Text>
+    ),
+  };
 }
 
 /** Pin a post in its community (`pin`) or to Home (`site_pin`), or take the pin off: one panel each, keyed as /modlog/act answers. */

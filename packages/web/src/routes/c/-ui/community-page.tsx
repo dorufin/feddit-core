@@ -17,7 +17,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
-import { communityPath, createPostPath, modlogPath, userPath } from '../../../shell/paths.ts';
+import { communityPath, createPostPath, moderatorsPath, modlogPath, userPath } from '../../../shell/paths.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import type { CommunityActionProps } from '../../-actions/props.ts';
 import { FeedCards, FeedToolbar } from '../../index/-feed/feed-page.tsx';
@@ -168,8 +168,8 @@ export function CommunityPage({
 
 /**
  * The community's charter (the mock's Charter): About with the facts this server holds and the
- * community's own text, its rules (always shown in full: they are content), its moderators, and the
- * modlog, unless the viewer's Moderation panel has it already. In the rail, which on a narrower page is the
+ * community's own text, its rules (always shown in full: they are content), its moderators (with Manage for an
+ * owner or a site admin), and the modlog, unless the viewer's Moderation panel has it already. In the rail, which on a narrower page is the
  * About tab's content.
  */
 function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean }) {
@@ -232,7 +232,10 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
           </ol>
         )}
       </RailPanel>
-      <RailPanel title={t('communities', 'page.moderators')}>
+      <RailPanel
+        title={t('communities', 'page.moderators')}
+        action={data.canManageModerators ? <Link href={moderatorsPath(data.handle)}>{t('communities', 'mods.manage')}</Link> : undefined}
+      >
         {data.moderators.length === 0 ? (
           <Text as="p" size="sm" color="muted">
             {t('communities', 'page.noModerators')}

@@ -44,10 +44,11 @@ test('the answer is JSON for a fetch and a 303 for a form post', async () => {
   expect([form.status, form.headers.get('location'), form.headers.get('set-cookie')]).toEqual([303, '/p', 'a=b']);
 });
 
-test('an answer opens the panel the form came from: a pin and its removal share one, as remove and restore do', () => {
+test('an answer opens the panel the form came from: a pin and its removal share one, as a lock and its removal and remove and restore do', () => {
   const id = '019a0000-0000-7000-8000-0000000000f1';
   expect([panelOf({ intent: 'pin', id }), panelOf({ intent: 'unpin', id })]).toEqual([`pin:${id}`, `pin:${id}`]);
   expect([panelOf({ intent: 'site_pin', id }), panelOf({ intent: 'site_unpin', id })]).toEqual([`site_pin:${id}`, `site_pin:${id}`]);
+  expect([panelOf({ intent: 'lock', id }), panelOf({ intent: 'unlock', id })]).toEqual([`lock:${id}`, `lock:${id}`]);
   expect(panelOf({ intent: 'restore', id })).toBe(`content:${id}`);
   expect(panelOf({ intent: 'site_ban', person: id })).toBe(`site_ban:${id}`);
 });

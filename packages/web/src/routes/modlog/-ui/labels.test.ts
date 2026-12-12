@@ -20,6 +20,14 @@ test('an action is named by its own message, by its target kind, by its family, 
   expect(actionKey('unheard.of', null)).toBe('action.other');
 });
 
+test('a moderator change is an addition or a removal by its role; a row without one stays a change', () => {
+  const person = { kind: 'person', person: { id: 'p', handle: 'kestrel', local: true, host: 'feddit.test' } } as const;
+  expect(actionKey('community.set_moderator', person, { role: 'moderator' })).toBe('action.community.set_moderator.added');
+  expect(actionKey('community.set_moderator', person, { role: null })).toBe('action.community.set_moderator.removed');
+  expect(actionKey('community.set_moderator', person, {})).toBe('action.community.set_moderator');
+  expect(actionKey('community.set_moderator', person)).toBe('action.community.set_moderator');
+});
+
 test('a ban is permanent, a number of days, or an end date under a day', () => {
   const line = (action: string, expiresAt?: string | null, createdAt = '2026-11-09T10:00:00.000Z') =>
     ({ entry: { action, createdAt, details: { expiresAt } } }) as unknown as LineView;
