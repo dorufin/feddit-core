@@ -30,7 +30,9 @@ Migrations run as a one-off before `web` and `worker` move to a new build: open 
 service console and run `FEDDIT_CORE_PROCESS=migrate feddit-core` (or run the image once with
 `FEDDIT_CORE_PROCESS=migrate`).
 It applies pending migrations and, on the first run, creates the local instance row from
-`PUBLIC_ORIGIN`. Run one replica of `web` and one of `worker` until a later lane adds
+`PUBLIC_ORIGIN`. Migration 0023 widens the notice kinds for the admin role's notices
+(`admin_grant`, `admin_revoke`): apply it before the new `web` and `worker` start, since a database
+without it refuses those notices. Run one replica of `web` and one of `worker` until a later lane adds
 leader election; consumers already lock their cursors, so a second worker is safe but
 idle. The composer keeps a refused no-JavaScript submission's typed words in a flash held in
 the web process's memory (10 minutes, a few per person); a second web replica, or a restart,
@@ -170,7 +172,8 @@ printf '%s' "$ADMIN_PASSWORD" | docker run -i --rm -e DATABASE_URL=... -e BETTER
 
 It refuses once an admin exists (`admin.exists`). It marks the email verified and records the
 16+ declaration. Then sign in and turn on two-factor at `/settings/security`: every admin
-action refuses an admin without it.
+action refuses an admin without it. Further admins are made on the Admins tab (`/admin/admins`), and
+the last admin with two-factor on cannot step down, turn two-factor off or delete their account.
 
 ## Staging
 

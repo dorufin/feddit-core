@@ -28,6 +28,10 @@ let world: World;
 test.beforeAll(() => {
   world = seed('e2e') as World;
 });
+// This spec's admins go back to members, so they do not pile up in the lane database (and e2e/global-setup.ts retires any a stopped run left).
+test.afterAll(() => {
+  seed('retire', world.admin.name, world.other.name, world.maple.name);
+});
 
 /** Signs `who` in with their password, and their authenticator code when they have one. */
 async function signedIn(page: Page, who: Person) {

@@ -8,7 +8,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // admin who cannot use the admin pages, and a post made anyway is refused; nor can they turn two-factor
 // off. The lane database holds every other spec's admins, so this spec makes them members for its run
 // and gives them back after: it is serial, so no other spec runs meanwhile. The world's second admin
-// stays one, with two-factor off.
+// stays one for the run, with two-factor off.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ timeout: 120_000 });
 
@@ -18,13 +18,14 @@ const seed = (...args: string[]) =>
 
 type Person = { name: string; actorId: string; totpSecret?: string };
 let world: { password: string; admin: Person; other: Person };
-let demoted: string[] = [];
 test.beforeAll(() => {
   world = seed('e2e');
-  demoted = seed('solo', world.admin.name, world.other.name);
+  seed('solo', world.admin.name, world.other.name);
 });
+// The admins made members come back, and this spec's own two go (a stopped run is mended by e2e/global-setup.ts).
 test.afterAll(() => {
-  seed('restore', JSON.stringify(demoted));
+  seed('restore');
+  seed('retire', world.admin.name, world.other.name);
 });
 
 test('the only admin is told to make another before stepping down, and a step-down post is refused', async ({ page }) => {
