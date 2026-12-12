@@ -23,6 +23,14 @@ A post's score is its upvotes minus its downvotes.
 
 If your Subscribed feed is empty, join a few communities. A community on another server starts to fill it once that server accepts your request to join.
 
+### Home
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+**Home** replaces All and Popular. It shows what All shows, every post this server holds, sorted by Hot unless you pick another sort. Home is the front page at `/` for everyone, signed in or not. Subscribed moves to `/subscribed` and is for signed-in members. Popular and its score filter are gone, and the old `/all` and `/popular` addresses lead to Home. The sidebar lists Home, Subscribed, Local, Moderating and Saved.
+
 ## Sort a feed
 
 Open the **Sort** menu above the posts and pick one:

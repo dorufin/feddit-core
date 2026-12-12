@@ -15,7 +15,7 @@ Every post and comment has an **Upvote** arrow and a **Downvote** arrow, with th
 
 You need to be signed in to vote. You cannot vote in a community that has banned you. You can still vote on a locked post.
 
-Votes decide where posts land in the Hot, Top and Popular feeds (see [Feeds and communities](/using/feeds-and-communities/)). Votes are sent on to other servers that take part in the community.
+Votes decide where posts land in the Hot and Top sorts, and which posts the Popular feed shows (Popular is gone in the next release; see [Feeds and communities](/using/feeds-and-communities/)). Votes are sent on to other servers that take part in the community.
 
 ## Save a post
 

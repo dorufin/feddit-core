@@ -15,7 +15,7 @@ feddit-core is open-source, Reddit-style community software that federates over 
 
 ## What it does today
 
-- **Communities and feeds.** Communities with their own moderators, and feeds of your subscriptions, everything on the instance, everything it knows of, what is popular and the communities you moderate.
+- **Communities and feeds.** Communities with their own moderators, and feeds of your subscriptions, everything on the instance, everything it knows of, what is popular and the communities you moderate. A Home feed of everything it knows of replaces the all and popular feeds (next release).
 - **Posts and comments.** Link, text and image posts, Markdown formatting, threaded comments, up and down votes, saved posts, mentions and notifications.
 - **Accounts.** Profiles, settings, two-factor sign-in and blocks.
 - **Moderation and administration.** Removing, restoring, locking and pinning, community and site bans, a moderation log, reports that reach the right moderators, site settings, registration and invites, peer instance controls, media scanning and the instance's legal pages.

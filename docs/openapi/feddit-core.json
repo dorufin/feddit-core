@@ -12747,7 +12747,7 @@
         "tags": [
           "feeds"
         ],
-        "summary": "A feed's posts as the website lists them to the account: home (its followed communities), all, local or popular. Flagged posts only with nsfw=true and the account's 16+ declaration.",
+        "summary": "A feed's posts as the website lists them to the account: subscribed (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration.",
         "x-feddit-core-scope": "read",
         "security": [
           {
@@ -12764,9 +12764,8 @@
             "schema": {
               "enum": [
                 "all",
-                "home",
                 "local",
-                "popular"
+                "subscribed"
               ]
             }
           },
