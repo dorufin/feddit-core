@@ -5,6 +5,7 @@ import { getServerFnById } from '#tanstack-start-server-fn-resolver';
 import { getRouter } from './router.tsx';
 import { withClientAborts } from './server/client-gone.ts';
 import { withCompression } from './server/compress.ts';
+import { withCustomCode } from './server/custom-code.ts';
 import { withRequestEndpoint } from './server/endpoint.ts';
 import { withFederation } from './server/federation.ts';
 import { withSecurityHeaders } from './server/headers.ts';
@@ -18,9 +19,10 @@ import { timedRender, withServerTiming } from './server/timing.ts';
 // Outside it all, each request runs with its endpoint (method and route template) known to the
 // log boundary, so every line it logs, Start's included, names the page without its path. Around the entry: each
 // request is timed (a Server-Timing header on pages and server functions, server/timing.ts, its render from the
-// stream handler's call) and its text answer compressed by what the request accepts (server/compress.ts).
+// stream handler's call) and its text answer compressed by what the request accepts (server/compress.ts). A page
+// the admin's custom code applies to gets it spliced in as it streams (server/custom-code.ts).
 const entry = createServerEntry({
-  fetch: withClientAborts(withSecurityHeaders(withFederation(createStartHandler(timedRender(defaultStreamHandler))))),
+  fetch: withClientAborts(withSecurityHeaders(withFederation(createStartHandler(timedRender(withCustomCode(defaultStreamHandler)))))),
 });
 
 /** The router, for matching a path to its route template only. */
