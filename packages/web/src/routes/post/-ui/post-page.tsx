@@ -149,7 +149,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
     body = (
       <Card.Root variant="filled" padding="md" className="post-notice" data-state={withheld}>
         <Text as="h1" variant="title" size="md" className="post-notice__title">
-          {t('posts', `${withheld}.title`)}
+          {t('posts', withheld === 'deleted' && isAuthor ? 'deleted.titleMine' : `${withheld}.title`)}
         </Text>
         <Text as="p" color="muted" className="post-notice__body">
           {t('posts', `${withheld}.body`)}

@@ -14,7 +14,8 @@ import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../..
 //
 // intent reply: body, and parent (a comment id; empty replies to the post);
 // intent edit: comment and body; intent delete and intent restore (the author's undo of a delete): comment.
-// focus (a comment id) names the permalink page the form came from, where the answer goes back to.
+// focus (a comment id) names the permalink page the form came from, where the answer goes back to, at the
+// comment the form was about (the new reply, or the one edited, deleted or restored).
 // Any field may also come in the query string of the form's address; a field in the body wins.
 // Each form post is counted against the account's `comment` budget (30 in ten minutes) before
 // it does anything; over it the answer is rate.limited (429 for the enhanced form).
@@ -84,5 +85,7 @@ export async function handleCommentPost(request: Request, postId: string): Promi
       outcome = await restoreCommentAs(principal, comment);
       break;
   }
+  // Back at the comment itself: a reply's id is the new comment's.
+  if (outcome.ok && form.intent !== 'reply') outcome = { ok: true, id: comment };
   return answer(request, cookies, outcome, back);
 }

@@ -49,6 +49,7 @@ function slotOf({ view, community }: Comment, data: ProfileData, path: string): 
 /**
  * A comment in the list: a flat row like the post rows beside it (PostRow), in every density. Reply, Report and
  * Block in its action row; a moderator's tools in its More actions menu, as a thread's row has them (row-mod.tsx).
+ * The author's own Edit and Delete are not here: they open in the thread, on the comment's page, where Reply leads.
  */
 function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileData; path: string; mod: ReturnType<typeof useRowMod> }) {
   const { t, locale } = useTranslate();
@@ -77,7 +78,7 @@ function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileD
             <>
               <CommentReport {...slot} />
               <CommentBlock {...slot} />
-              <CommentMoreMenu labels={mod.labels} items={mod.itemsOf(slot)} />
+              <CommentMoreMenu labels={mod.labels} sections={[mod.sectionOf(slot)]} />
               <CommentModerate {...slot} />
             </>
           )}

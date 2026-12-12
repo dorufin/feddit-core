@@ -116,7 +116,8 @@
 
   .pb-comment__text,
   .pb-comment__note,
-  .pb-comment__actions {
+  .pb-comment__actions,
+  .pb-comment__editor {
     margin-inline-start: calc(var(--pb-comment-rail) + var(--muxui-semantic-layout-tight-gap));
   }
 
@@ -259,7 +260,8 @@
 
     .pb-comment__text,
     .pb-comment__note,
-    .pb-comment__actions {
+    .pb-comment__actions,
+    .pb-comment__editor {
       margin-inline-start: calc(var(--pb-comment-rail) / 2 + var(--muxui-semantic-layout-tight-gap));
     }
 

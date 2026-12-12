@@ -511,7 +511,9 @@ const CommentRow = memo(function CommentRow({
           ) : (
             !editor && !gone && comment.contentHtml !== null && <Prose html={comment.contentHtml} className="pb-comment__text" />
           )}
-          {editor ?? (
+          {editor ? (
+            <div className="pb-comment__editor">{editor}</div>
+          ) : (
             <div className="pb-comment__actions">
               {!quiet && (
                 <VoteControl

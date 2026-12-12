@@ -55,17 +55,17 @@ function post(address: Record<string, string>, body: Record<string, string>, jso
 test('edit, delete and restore each call their action with the comment the address names', async () => {
   actions.updateCommentAs.mockResolvedValue({ ok: true, changed: true, postId });
   const edit = await post({ comment: commentId }, { intent: 'edit', body: 'Changed' });
-  expect([edit.status, edit.headers.get('location')]).toEqual([303, `/post/${postId}`]);
+  expect([edit.status, edit.headers.get('location')]).toEqual([303, `/post/${postId}#comment-${commentId}`]);
   expect(actions.updateCommentAs).toHaveBeenCalledWith(expect.objectContaining({ actorId: viewer.actorId }), commentId, {
     bodyMd: 'Changed',
   });
 
   const remove = await post({ comment: commentId, focus: commentId }, { intent: 'delete' });
-  expect([remove.status, remove.headers.get('location')]).toEqual([303, `/post/${postId}/comments/${commentId}`]);
+  expect([remove.status, remove.headers.get('location')]).toEqual([303, `/post/${postId}/comments/${commentId}#comment-${commentId}`]);
   expect(actions.deleteCommentAs).toHaveBeenCalledWith(expect.objectContaining({ actorId: viewer.actorId }), commentId);
 
   const restore = await post({ comment: commentId }, { intent: 'restore' }, true);
-  expect([restore.status, await restore.json()]).toEqual([200, { ok: true }]);
+  expect([restore.status, await restore.json()]).toEqual([200, { ok: true, id: commentId }]);
   expect(actions.restoreCommentAs).toHaveBeenCalledWith(expect.objectContaining({ actorId: viewer.actorId }), commentId);
   expect(actions.deleteCommentAs).toHaveBeenCalledTimes(1);
 });
@@ -79,7 +79,8 @@ test('a refused restore comes back as its reason: JSON once hydrated, ?commentEr
 });
 
 test('a restore that names no comment, or not an id, reaches no action', async () => {
-  for (const address of [{}, { comment: 'not-an-id' }]) {
+  const addresses: Record<string, string>[] = [{}, { comment: 'not-an-id' }];
+  for (const address of addresses) {
     const answer = await post(address, { intent: 'restore' }, true);
     expect(await answer.json()).toEqual({ error: 'target.not_found' });
   }

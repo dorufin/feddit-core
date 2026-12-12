@@ -34,6 +34,7 @@ import { replyTargetName } from '../../../-withheld.ts';
 import commentsCss from './comments.css?url';
 import { asCommentError, errorKey, type CommentError } from './errors.ts';
 import { NewSince } from './new-since.tsx';
+import { useOwnComments } from './own.tsx';
 import { useRowMod } from './row-mod.tsx';
 
 // The thread under a post, and the whole of a permalink page (Commons' Comments.tsx): the heading
@@ -45,10 +46,18 @@ import { useRowMod } from './row-mod.tsx';
 // pages are plain links, and the server renders the sort and page the document asks for. A
 // reply is a plain form post too, to /post/<id>/comments. "Removed by moderators" is a
 // LinkedDisclosure: without JavaScript it is a link to this page with ?removed=1, which the
-// server renders open.
+// server renders open. The viewer's own comments have Edit and Delete in their menu, and Restore
+// once deleted (own.tsx); ?edit= and ?delete= open them without JavaScript.
 
 const Answer = type({ 'ok?': 'boolean', 'error?': 'string' });
-const Search = type({ 'sort?': 'unknown', 'after?': 'unknown', 'commentError?': 'unknown', 'removed?': 'unknown' });
+const Search = type({
+  'sort?': 'unknown',
+  'after?': 'unknown',
+  'commentError?': 'unknown',
+  'removed?': 'unknown',
+  'edit?': 'unknown',
+  'delete?': 'unknown',
+});
 
 /** Plain text for the reply bar from a comment's rendered HTML; only displayed, and React escapes it. */
 function excerptOf(html: string | null): string {
@@ -76,7 +85,8 @@ export function useTreeLabels(): CommentTreeLabels {
     copyFailed: t('comments', 'share.failed'),
     inReplyTo: t('comments', 'inReplyTo'),
     isNew: t('visits', 'marker'),
-    moreSection: t('modlog', 'tools.menu'),
+    deletedMine: t('ui', 'thread.deletedMine'),
+    removalReason: (reason) => `${t('modlog', 'panel.reason')}: ${reason ?? t('comments', 'removed.noReason')}`,
   };
   // The rows are memoised and the labels a fresh object each render, but they depend on the locale
   // alone, so one object per locale lets a row skip re-rendering when the section does.
@@ -105,6 +115,10 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
   const urlError = asCommentError(search instanceof type.errors ? undefined : search.commentError);
   // The router reads ?removed=1 as the number 1.
   const removedOpen = !(search instanceof type.errors) && (search.removed === 1 || search.removed === '1');
+  // The comment whose field (?edit=) or question (?delete=) is open as the page loads, without JavaScript.
+  const opened = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
+  const openedEdit = search instanceof type.errors ? null : opened(search.edit);
+  const openedDelete = search instanceof type.errors ? null : opened(search.delete);
 
   // The sort and page the page was loaded with are the data; any other is fetched, and shown until then as before.
   // `loaded` is a dependency: a reply invalidates the router, and the fresh load must fetch the other view again.
@@ -214,36 +228,43 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
         : null,
     [actions, focusId, postId],
   );
+  const own = useOwnComments({ data, here, search: { edit: openedEdit, delete: openedDelete } });
+  const { rowActions, sectionOf: ownSection } = own;
   const renderActions = useMemo(
     () =>
       actions &&
       ((comment: CommentView) => {
         const props = propsOf(comment);
         return (
-          props && (
-            <>
-              <CommentReport {...props} />
-              <CommentBlock {...props} />
-              {comment.id === focusId && focusActions}
-              <CommentModerate {...props} />
-            </>
-          )
+          <>
+            {rowActions(comment)}
+            {props && (
+              <>
+                <CommentReport {...props} />
+                <CommentBlock {...props} />
+                {comment.id === focusId && focusActions}
+                <CommentModerate {...props} />
+              </>
+            )}
+          </>
         );
       }),
-    [actions, propsOf, focusId, focusActions],
+    [actions, propsOf, focusId, focusActions, rowActions],
   );
-  // A moderator's tools, in each row's More actions menu; the comment a permalink page starts from has them in the page's aside.
+  // The menu's sections: the viewer's own Edit and Delete under "Your comment", then a moderator's tools (which the
+  // comment a permalink page starts from has in the page's aside instead).
   const mod = useRowMod();
-  const { itemsOf } = mod;
+  const { sectionOf: modSection } = mod;
+  const moderates = actions !== null && (actions.viewer.moderator || actions.viewer.admin);
   const moreItems = useMemo(
     () =>
-      actions && (actions.viewer.moderator || actions.viewer.admin)
+      actions
         ? (comment: CommentView) => {
-            const props = comment.id === focusId ? null : propsOf(comment);
-            return props ? itemsOf(props) : [];
+            const props = moderates && comment.id !== focusId ? propsOf(comment) : null;
+            return [ownSection(comment), props && modSection(props)].filter((section) => section !== null);
           }
         : undefined,
-    [actions, focusId, propsOf, itemsOf],
+    [actions, moderates, focusId, propsOf, ownSection, modSection],
   );
   const modTarget = mod.target === null ? undefined : data.comments.find((comment) => comment.id === mod.target);
   // The comment a permalink starts from pages its own replies, below.
@@ -312,9 +333,11 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
           {...(data.reply === 'yes' && { onReply: startReply })}
           {...(renderActions && { renderActions })}
           {...(moreItems && { moreItems })}
+          editing={own.editing}
         />
       )}
-      {moreItems && mod.dialogs(modTarget ? propsOf(modTarget) : null)}
+      {moderates && mod.dialogs(modTarget ? propsOf(modTarget) : null)}
+      {actions && own.overlays}
       {urlError && (
         <Notice tone="danger" role="alert" className="th-error">
           {t('comments', errorKey(urlError))}
