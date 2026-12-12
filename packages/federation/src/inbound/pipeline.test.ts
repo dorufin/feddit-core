@@ -180,8 +180,23 @@ describe('one member of a batched Announce', () => {
       content: '<p>a\u0000b</p>',
       source: { content: 'a\u0000b', mediaType: 'text/markdown' },
     });
-    const batch = { ...announceBy(lab, nul), object: [nul, createPage('n2', lab)] };
+    const untitled = createPage('n3', lab, { name: '\u0000\u0000' });
+    const badId = { ...createPage('n4', lab), id: `${lemmy}/activities/create/n\u00004` };
+    // Looked up before it is mapped: an Update of an object we might hold, and a microblog post to an address.
+    const update = { ...createPage('n5', lab), type: 'Update', object: page('n\u00005', { audience: lab, to: [lab, PUBLIC] }) };
+    const note = {
+      ...createPage('n6', lab),
+      object: { type: 'Note', id: `${lemmy}/note/n6`, attributedTo: lemmyuser, content: 'hi', to: [PUBLIC, `${spike}\u0000`] },
+    };
+    const batch = { ...announceBy(lab, nul), object: [nul, createPage('n2', lab), untitled, badId, update, note] };
+    // Every member ends one way or another without a database error; the one with an unusable id fails alone.
     expect((await deliver(batch)).stored).toEqual({ state: 'applied', error: null });
+    expect(
+      await db()
+        .select()
+        .from(posts)
+        .where(eq(posts.apId, `${lemmy}/post/n4`)),
+    ).toHaveLength(0);
     const [post] = await db()
       .select()
       .from(posts)

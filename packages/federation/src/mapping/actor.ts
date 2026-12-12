@@ -40,7 +40,8 @@ export function actorFromWire(json: unknown): ActorRecord {
     bot: actor.type === 'Service',
     postingRestrictedToMods: actor.postingRestrictedToMods ?? false,
     postingWarning: group ? textWithoutNul(actor.postingWarning) : null,
-    languages: group ? many(actor.language).map((language) => language.identifier) : [],
+    // A code with a NUL is no language code: it is left out.
+    languages: group ? many(actor.language).flatMap(({ identifier }) => (identifier.includes('\u0000') ? [] : [identifier])) : [],
     publishedAt: date(actor.published),
     updatedAt: date(actor.updated),
     publicKey: actor.publicKey ? { keyId: actor.publicKey.id, ownerApId: actor.publicKey.owner, pem: actor.publicKey.publicKeyPem } : null,

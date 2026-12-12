@@ -303,6 +303,7 @@ describe('text the database cannot store', () => {
       postingWarning: nul('Cats| only'),
       icon: { type: 'Image', url: nul('https://lemmy.test/a|.png') },
       image: { type: 'Image', url: 'https://lemmy.test/b.png' },
+      language: [{ identifier: nul('e|n') }, { identifier: 'de' }],
     };
     const actor = actorFromWire(group);
     expect(actor).toMatchObject({
@@ -312,8 +313,18 @@ describe('text the database cannot store', () => {
       postingWarning: 'Cats only',
       iconUrl: null,
       bannerUrl: 'https://lemmy.test/b.png',
+      languages: ['de'],
     });
     expect(hasNul(actor)).toBe(false);
+  });
+
+  it('refuses an id, an address or an account name with one', () => {
+    const person = { type: 'Person', id: 'https://lemmy.test/u/a', preferredUsername: 'a', inbox: 'https://lemmy.test/u/a/inbox' };
+    expect(() => actorFromWire({ ...person, id: nul('https://lemmy.test/u/|a') })).toThrow(MappingError);
+    expect(() => actorFromWire({ ...person, inbox: nul('https://lemmy.test/u/a/|inbox') })).toThrow(MappingError);
+    expect(() => actorFromWire({ ...person, preferredUsername: nul('|a') })).toThrow(MappingError);
+    const note = { type: 'Note', id: 'https://lemmy.test/comment/4', attributedTo: 'https://lemmy.test/u/a', to: [PUBLIC] };
+    expect(() => commentFromNote({ ...note, inReplyTo: nul('https://lemmy.test/post/|3') })).toThrow(MappingError);
   });
 });
 

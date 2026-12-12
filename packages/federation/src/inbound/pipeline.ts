@@ -162,6 +162,9 @@ async function resolveActor(apId: string, fetch: Fetcher, options: Pick<ResolveO
   return resolved;
 }
 
+/** No stored id holds a NUL, so a lookup by one finds nothing without asking the database, which would refuse it. */
+const storableId = (apId: string) => !apId.includes('\u0000');
+
 async function makeEnv(options: PipelineOptions, row: InboxRow): Promise<Env> {
   const budget = fetchBudget(options.fetch ?? safeFetch, row);
   const fetch = budget.fetch;
@@ -171,17 +174,20 @@ async function makeEnv(options: PipelineOptions, row: InboxRow): Promise<Env> {
     origin: await localOrigin(),
     actor: (apId, options) => resolveActor(apId, fetch, options),
     seen: async (activityId) =>
+      storableId(activityId) &&
       (await db().select({ id: inboxDedupe.activityId }).from(inboxDedupe).where(eq(inboxDedupe.activityId, activityId))).length > 0,
     classify: {
       isLocalCommunity: async (apId) =>
+        storableId(apId) &&
         (
           await db()
             .select({ id: actors.id })
             .from(actors)
             .where(and(eq(actors.apId, apId), eq(actors.local, true), eq(actors.kind, 'Group'), isNull(actors.deletedAt)))
         ).length > 0,
-      held: (apId) => heldContent(apId),
+      held: async (apId) => (storableId(apId) ? heldContent(apId) : null),
       followerOf: async (followApId) => {
+        if (!storableId(followApId)) return null;
         const [row] = await db()
           .select({ apId: actors.apId })
           .from(follows)
