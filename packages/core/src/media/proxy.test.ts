@@ -7,7 +7,7 @@ import { outbox } from '../db/tables/outbox.ts';
 import { BlockedDestinationError, createSafeFetch, FetchTimeoutError, type SafeResponse } from '../net/fetch.ts';
 import { bytes } from './__fixtures__/images.ts';
 import { fetchProxiedImage, proxyLimits } from './proxy.ts';
-import { createSlots } from './slots.ts';
+import { createClientSlots, createSlots } from './slots.ts';
 
 // A stub "remote host" on loopback. The proxy's own client refuses loopback, so tests that
 // need to reach the stub use a client that calls ::1 public; the refusal test uses the real one.
@@ -169,6 +169,74 @@ test('a request aborted while it waits leaves the queue, takes no slot and start
   expect(started()).toBe(2);
   expect(await fetchProxiedImage('https://img.test/d', { fetch, slots, signal: AbortSignal.abort() })).toMatchObject({ status: 503 });
   expect(started()).toBe(2);
+});
+
+test('one client holds at most its share of the slots, its other requests wait in its own line, and others still get through', async () => {
+  expect([proxyLimits.perClient, proxyLimits.perClientQueued]).toEqual([6, 64]);
+  const { fetch, releases, started } = held();
+  // The default limits, as the route uses them: one client asks for more than its line holds.
+  const own = Array.from({ length: proxyLimits.perClient + proxyLimits.perClientQueued }, (_, i) =>
+    fetchProxiedImage(`https://img.test/a${i}`, { fetch, client: 'a' }),
+  );
+  await vi.waitFor(() => expect(started()).toBe(proxyLimits.perClient));
+  // Its line is full: the next one is refused at once, while another client starts straight away.
+  expect(await fetchProxiedImage('https://img.test/a-over', { fetch, client: 'a' })).toEqual({ ok: false, status: 503, why: 'busy' });
+  const other = fetchProxiedImage('https://img.test/b', { fetch, client: 'b' });
+  await vi.waitFor(() => expect(started()).toBe(proxyLimits.perClient + 1));
+  expect(started()).toBe(proxyLimits.perClient + 1);
+  // Every finished fetch lets the client's next one in, until all have run.
+  for (let done = 0; done < own.length + 1; done++) {
+    await vi.waitFor(() => expect(releases.length).toBeGreaterThan(done));
+    releases[done]?.();
+  }
+  expect((await Promise.all([...own, other])).every((result) => result.ok)).toBe(true);
+});
+
+test('a client line waits in front of the shared slots, and is dropped once it is empty', async () => {
+  const slots = createSlots(3, 0);
+  const clients = createClientSlots(2, 1);
+  const { fetch, releases, started } = held();
+  const a = [0, 1, 2].map((i) => fetchProxiedImage(`https://img.test/a${i}`, { fetch, slots, clients, client: 'a' }));
+  await vi.waitFor(() => expect(started()).toBe(2));
+  // Two running and one waiting in its line: a takes no third slot, so b gets it.
+  const b = fetchProxiedImage('https://img.test/b', { fetch, slots, clients, client: 'b' });
+  await vi.waitFor(() => expect(started()).toBe(3));
+  expect(clients.size).toBe(2);
+  for (let done = 0; done < 4; done++) {
+    await vi.waitFor(() => expect(releases.length).toBeGreaterThan(done));
+    releases[done]?.();
+  }
+  expect((await Promise.all([...a, b])).every((result) => result.ok)).toBe(true);
+  expect(clients.size).toBe(0);
+});
+
+test('a request whose viewer leaves during the fetch stops that fetch and frees its slots', async () => {
+  const slots = createSlots(1, 0);
+  const clients = createClientSlots(1, 0);
+  let started = false;
+  const stopped: unknown[] = [];
+  // Answers only when stopped, as a slow host would.
+  const hanging = (_url: string, init: { signal?: AbortSignal }) =>
+    new Promise<SafeResponse>((_resolve, reject) => {
+      started = true;
+      init.signal?.addEventListener('abort', () => {
+        stopped.push(init.signal?.reason);
+        reject(init.signal?.reason);
+      });
+    });
+  const controller = new AbortController();
+  const gone = fetchProxiedImage('https://img.test/a', { fetch: hanging, slots, clients, client: 'a', signal: controller.signal });
+  await vi.waitFor(() => expect(started).toBe(true));
+  controller.abort();
+  expect(await gone).toEqual({ ok: false, status: 503, why: 'busy' });
+  expect(stopped).toHaveLength(1);
+  // The slot and the client's line are free again.
+  const { fetch, releases } = held();
+  const next = fetchProxiedImage('https://img.test/b', { fetch, slots, clients, client: 'a' });
+  await vi.waitFor(() => expect(releases).toHaveLength(1));
+  releases[0]?.();
+  expect(await next).toMatchObject({ ok: true });
+  expect(clients.size).toBe(0);
 });
 
 describe('a URL with the avatar mark', () => {
