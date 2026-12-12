@@ -50,8 +50,9 @@ async function onto(page: Page, target: Locator) {
 }
 
 /**
- * Another row's author name the pointer can reach while a card is open: the first one on screen whose centre is
- * the name itself, not the card above it. With its handle, from its /u/<handle> link, which names its card.
+ * An author name the pointer can reach while a community's card is open: the first one on screen whose centre is
+ * the name itself, not the card above it (on Home, with the welcome above the rows, that is often the first row's
+ * own author; the rows below sit under the card). With its handle, from its /u/<handle> link, which names its card.
  */
 async function uncoveredAuthor(page: Page) {
   const names = page.locator('.feed-list .pb-post__author');
