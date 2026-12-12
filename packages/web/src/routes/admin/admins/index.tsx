@@ -11,7 +11,7 @@ import { TextAreaField } from '@feddit-core/ui/components/text-area';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import type { ActorRef } from '@feddit-core/schema/views';
 import { createFileRoute } from '@tanstack/react-router';
-import { useRef, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
@@ -88,16 +88,41 @@ function Admins() {
   return <AdminsPage data={data} search={search} />;
 }
 
-/** A form posted once: a second press, or Enter, while the first is on its way posts nothing, so a good code is not sent twice. */
-function OnceForm({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+/**
+ * A form sent once, as a plain navigation: from the press its submit button shows Mux's pending state and a
+ * second press, or Enter, sends nothing, so a good code is not posted twice. A page Back brings out of the
+ * browser's cache is freed again.
+ */
+function SendingForm({
+  method,
+  label,
+  className,
+  children,
+}: {
+  method: 'get' | 'post';
+  label?: string;
+  className: string;
+  children: (busy: boolean) => ReactNode;
+}) {
   const sending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      sending.current = false;
+      setBusy(false);
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
   const once = (event: FormEvent<HTMLFormElement>) => {
-    if (sending.current) event.preventDefault();
+    if (sending.current) return event.preventDefault();
     sending.current = true;
+    setBusy(true);
   };
   return (
-    <form method="post" action={adminPaths.admins} aria-label={label} className="admins-stack" onSubmit={once} data-testid={testId}>
-      {children}
+    <form method={method} action={adminPaths.admins} aria-label={label} className={className} onSubmit={once}>
+      {children(busy)}
     </form>
   );
 }
@@ -121,19 +146,23 @@ function AdminsPage({ data, search }: { data: Extract<AdminsData, { access: 'ok'
           {rich(t('admins', done.kind), { handle: <Handle prefix="@" handle={done.handle} /> })}
         </Notice>
       )}
-      <form method="get" action={adminPaths.admins} className="admins-find">
-        <TextField
-          name="person"
-          label={t('admins', 'find')}
-          placeholder={t('admins', 'findPlaceholder')}
-          defaultValue={candidate ? ('missing' in candidate ? candidate.missing : `@${candidate.person.handle}`) : ''}
-          description={t('admins', 'findHint')}
-          required
-        />
-        <Button type="submit" variant="neutral">
-          {t('admins', 'check')}
-        </Button>
-      </form>
+      <SendingForm method="get" className="admins-find">
+        {(busy) => (
+          <>
+            <TextField
+              name="person"
+              label={t('admins', 'find')}
+              placeholder={t('admins', 'findPlaceholder')}
+              defaultValue={candidate ? ('missing' in candidate ? candidate.missing : `@${candidate.person.handle}`) : ''}
+              description={t('admins', 'findHint')}
+              required
+            />
+            <Button type="submit" variant="neutral" pending={busy} aria-busy={busy}>
+              {t('admins', 'check')}
+            </Button>
+          </>
+        )}
+      </SendingForm>
       {candidate && 'missing' in candidate && (
         <Notice tone="warning" role="alert" data-testid="admin-missing">
           {t('admins', 'missing', { handle: candidate.missing })}
@@ -250,30 +279,34 @@ function GrantCard({ candidate, error }: { candidate: AdminCandidate; error: Adm
             </Notice>
           </div>
         ) : (
-          <OnceForm label={t('admins', 'grantForm')}>
-            <Text as="p" className="admins-wide">
-              {t('admins', 'powers')}
-            </Text>
-            <div className="admins-line">
-              <Badge tone="success">{t('admins', 'twoFactorOn')}</Badge>
-              <Text as="p" size="sm" color="muted">
-                {about}
-              </Text>
-            </div>
-            <Refusal error={error} />
-            <CodeField label={t('admins', 'code')} hint={t('admins', 'codeHint.grant')} required />
-            <Hidden name="intent" value="grant" />
-            <Hidden name="person" value={person.id} />
-            <Hidden name="handle" value={`@${person.handle}`} />
-            <div className="admins-line">
-              <Button type="submit" variant="primary">
-                {t('admins', 'grant')}
-              </Button>
-              <ButtonLink variant="neutral" href={adminPaths.admins}>
-                {t('admins', 'cancel')}
-              </ButtonLink>
-            </div>
-          </OnceForm>
+          <SendingForm method="post" label={t('admins', 'grantForm')} className="admins-stack">
+            {(busy) => (
+              <>
+                <Text as="p" className="admins-wide">
+                  {t('admins', 'powers')}
+                </Text>
+                <div className="admins-line">
+                  <Badge tone="success">{t('admins', 'twoFactorOn')}</Badge>
+                  <Text as="p" size="sm" color="muted">
+                    {about}
+                  </Text>
+                </div>
+                <Refusal error={error} />
+                <CodeField label={t('admins', 'code')} hint={t('admins', 'codeHint.grant')} required />
+                <Hidden name="intent" value="grant" />
+                <Hidden name="person" value={person.id} />
+                <Hidden name="handle" value={`@${person.handle}`} />
+                <div className="admins-line">
+                  <Button type="submit" variant="primary" pending={busy} aria-busy={busy}>
+                    {t('admins', 'grant')}
+                  </Button>
+                  <ButtonLink variant="neutral" href={adminPaths.admins}>
+                    {t('admins', 'cancel')}
+                  </ButtonLink>
+                </div>
+              </>
+            )}
+          </SendingForm>
         )}
       </Card.Body>
     </Card.Root>
@@ -291,31 +324,35 @@ function RemoveCard({ admin, self, error }: { admin: Admin; self: boolean; error
         </Text>
       </Card.Header>
       <Card.Body>
-        <OnceForm label={t('admins', `${kind}.form`)}>
-          <Text as="p" className="admins-wide">
-            {t('admins', `${kind}.body`)}
-          </Text>
-          <Refusal error={error} />
-          <TextAreaField
-            className="admins-wide admins-reason"
-            label={t('admins', 'reason')}
-            description={t('admins', 'reasonHint')}
-            name="reason"
-            rows={2}
-            maxLength={10000}
-          />
-          <CodeField label={t('admins', 'code')} hint={t('admins', `codeHint.${kind}`)} required />
-          <Hidden name="intent" value="revoke" />
-          <Hidden name="person" value={admin.person.id} />
-          <div className="admins-line">
-            <Button type="submit" variant="danger">
-              {t('admins', `${kind}.submit`)}
-            </Button>
-            <ButtonLink variant="neutral" href={adminPaths.admins}>
-              {t('admins', 'cancel')}
-            </ButtonLink>
-          </div>
-        </OnceForm>
+        <SendingForm method="post" label={t('admins', `${kind}.form`)} className="admins-stack">
+          {(busy) => (
+            <>
+              <Text as="p" className="admins-wide">
+                {t('admins', `${kind}.body`)}
+              </Text>
+              <Refusal error={error} />
+              <TextAreaField
+                className="admins-wide admins-reason"
+                label={t('admins', 'reason')}
+                description={t('admins', 'reasonHint')}
+                name="reason"
+                rows={2}
+                maxLength={10000}
+              />
+              <CodeField label={t('admins', 'code')} hint={t('admins', `codeHint.${kind}`)} required />
+              <Hidden name="intent" value="revoke" />
+              <Hidden name="person" value={admin.person.id} />
+              <div className="admins-line">
+                <Button type="submit" variant="danger" pending={busy} aria-busy={busy}>
+                  {t('admins', `${kind}.submit`)}
+                </Button>
+                <ButtonLink variant="neutral" href={adminPaths.admins}>
+                  {t('admins', 'cancel')}
+                </ButtonLink>
+              </div>
+            </>
+          )}
+        </SendingForm>
       </Card.Body>
     </Card.Root>
   );

@@ -338,6 +338,7 @@ const moderatorKinds: readonly string[] = [...filterKinds.content, ...filterKind
   (kind) => kind !== 'follow_accept' && !adminKinds.includes(kind),
 );
 
+// The admin role's notices take the staff shield, as the moderators' own do: the role is the news, not a ban.
 const markOf = (kind: InboxItem['kind']): InboxMark =>
   kind === 'reply' || kind === 'mention' || kind === 'ban' || kind === 'unban'
     ? kind

@@ -20,6 +20,3 @@ export const adminsErrors = [
 export type AdminsError = (typeof adminsErrors)[number];
 
 export const asAdminsError = (code: string): AdminsError => adminsErrors.find((known) => known === code) ?? 'generic';
-
-/** A refusal about the code: the card stays as it was and only its code field is to be filled again. */
-export const codeErrors: readonly AdminsError[] = ['admin.code_invalid', 'admin.code_locked', 'rate.limited'];
