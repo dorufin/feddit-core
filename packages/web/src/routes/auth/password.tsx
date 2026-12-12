@@ -1,7 +1,6 @@
-import { auth, authErrorCode } from '@feddit-core/core/identity/auth';
-import { localHandles, loginEmail } from '@feddit-core/core/identity/handles';
+import { localHandles } from '@feddit-core/core/identity/handles';
 import { readEmailChallenge } from '@feddit-core/core/identity/proof';
-import { attempt } from '@feddit-core/core/identity/throttle';
+import { signInWithPassword } from '@feddit-core/core/identity/sign-in';
 import { Button } from '@feddit-core/ui/components/button';
 import { Input } from '@feddit-core/ui/components/input';
 import { Link } from '@feddit-core/ui/components/link';
@@ -47,34 +46,19 @@ export const Route = createFileRoute('/auth/password')({
         if (!sameOrigin(request)) return forbidden();
         const body = Body(await readForm(request));
         if (body instanceof type.errors) return respond(request, { error: 'form.invalid', back: '/auth/password' });
-        const failed = { error: 'credentials.invalid', back: '/auth/password', keep: { redirect: body.redirect, via: body.via } } as const;
-        // No address is longer; a longer identifier would make a throttle key too large for its index.
-        if (body.identifier.length > 320) return respond(request, failed);
-        const email = await loginEmail(body.identifier);
-        // Counted by address and by account (or what was typed, when no account matches); a
-        // success is refunded, so only wrong passwords use the budget.
-        const counted = await attempt('sign-in', { ip: clientIp(request), id: email ?? body.identifier });
-        if (!counted.allowed) return respond(request, { ...failed, error: 'rate.limited' });
-        if (!email) return respond(request, failed);
-        try {
-          const { headers, response } = await (
-            await auth()
-          ).api.signInEmail({
-            body: { email, password: body.password, rememberMe: true },
-            headers: forwardedHeaders(request),
-            returnHeaders: true,
-          });
-          await counted.refund();
-          const cookies = headers.getSetCookie();
-          const next = safeRedirect(body.redirect, (await localHandles()).origin);
-          // Two-factor accounts get a short-lived two-factor cookie instead of a session.
-          if ('twoFactorRedirect' in response && response.twoFactorRedirect)
-            return respond(request, { redirect: `/auth/two-factor?redirect=${encodeURIComponent(next)}`, cookies });
-          return respond(request, { redirect: next, cookies });
-        } catch (error) {
-          if (authErrorCode(error) === undefined) throw error;
-          return respond(request, failed);
-        }
+        const back = { back: '/auth/password', keep: { redirect: body.redirect, via: body.via } } as const;
+        const signedIn = await signInWithPassword({
+          identifier: body.identifier,
+          password: body.password,
+          ip: clientIp(request),
+          headers: forwardedHeaders(request),
+        });
+        if (!signedIn.ok) return respond(request, { error: signedIn.reason, ...back });
+        const { cookies } = signedIn;
+        const next = safeRedirect(body.redirect, (await localHandles()).origin);
+        // Two-factor accounts get a short-lived two-factor cookie instead of a session.
+        if (signedIn.twoFactor) return respond(request, { redirect: `/auth/two-factor?redirect=${encodeURIComponent(next)}`, cookies });
+        return respond(request, { redirect: next, cookies });
       },
     },
   },
