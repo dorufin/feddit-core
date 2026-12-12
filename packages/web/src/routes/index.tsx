@@ -5,7 +5,7 @@ import { loadWelcome } from './index/-welcome/load.ts';
 import { Welcome } from './index/-welcome/welcome.tsx';
 import welcomeCss from './index/-welcome/welcome.css?url';
 
-// The front page: Subscribed for a signed-in person, Local for anyone else. The five feeds
+// The front page: Home, All as everyone sees it, the same feed signed in or not. The four feeds
 // share one page (index/-feed); this file and its siblings only say which feed they are.
 // A visitor (no session in the root loader) also gets the welcome above the first page of posts (index/-welcome).
 const feed = feedRoute('home');

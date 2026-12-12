@@ -1,3 +1,4 @@
+import { redirect } from '@tanstack/react-router';
 import { DEFAULT_LOCALE } from '../../../i18n/negotiate.ts';
 import type { MessageKey } from '../../../i18n/translate.ts';
 import { ownTitle, pageTitle, rootTitleData } from '../../../shell/title.ts';
@@ -8,11 +9,11 @@ import { defaultPageSize } from '@feddit-core/core/feeds/input';
 import { isGrowth, isOnScreen, keptHolds, landedDepth, startRead } from './reads.ts';
 import { depth, parseFeedSearch, resolveFeedSearch, type FeedSearch } from './search.ts';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
+import { feedPaths } from '../../../shell/paths.ts';
+import type { FeedRoute } from './names.ts';
 import { askedNow } from './votes.ts';
 
-// What the five feed routes share, so each route file is its path, its feed and its title.
-
-export type FeedRoute = 'home' | 'local' | 'all' | 'popular' | 'moderating';
+// What the four feed routes share, so each route file is its path, its feed and its title.
 
 /**
  * A feed route's options: lenient search, the page's style and its loading host, and a loader keyed by the
@@ -83,7 +84,7 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
     head: (context: { match: { status: string }; matches: readonly { routeId: string; loaderData?: unknown }[] }) => {
       const { locale, site } = rootTitleData(context.matches.find((match) => match.routeId === '__root__')?.loaderData, DEFAULT_LOCALE);
       return {
-        // The home page keeps the shell's own title; the others are named for their feed.
+        // Home keeps the root's title for `/` (shell/title.ts); the others are named for their feed.
         meta: ownTitle(context, title && pageTitle(locale, site, title)),
         links: [{ rel: 'stylesheet', href: feedCss }],
       };
@@ -95,3 +96,14 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
     staticData: { viewHeader: 'own' as const },
   };
 }
+
+/**
+ * The old addresses of All and Popular (`/all`, `/popular`): a permanent redirect to Home, with the
+ * query string as it came (a sort, a Top period, even a cursor of All, which is Home's own feed). A fresh
+ * object for each route, as the router writes into the options it is given.
+ */
+export const feedRedirect = () => ({
+  beforeLoad: ({ location }: { location: { searchStr: string } }) => {
+    throw redirect({ href: `${feedPaths.home}${location.searchStr}`, statusCode: 301 });
+  },
+});

@@ -5,8 +5,6 @@ import {
   ClipboardListIcon,
   CompassIcon,
   FileTextIcon,
-  FlameIcon,
-  GlobeIcon,
   HeartHandshakeIcon,
   HouseIcon,
   InfoIcon,
@@ -14,6 +12,7 @@ import {
   MapPinIcon,
   NetworkIcon,
   ShieldIcon,
+  UserCheckIcon,
   type IconProps,
 } from '@feddit-core/ui/components/icons';
 import { Menu } from '@feddit-core/ui/components/menu';
@@ -129,10 +128,9 @@ export function Navigation({
   return (
     <>
       <Sidebar.NavList className="pb-nav" navLabel={t('shell', 'nav.label')}>
-        {session && item(feedPaths.subscribed, t('shell', 'feed.subscribed'), HouseIcon)}
+        {item(feedPaths.home, t('shell', 'feed.home'), HouseIcon)}
+        {session && item(feedPaths.subscribed, t('shell', 'feed.subscribed'), UserCheckIcon)}
         {item(feedPaths.local, t('shell', 'feed.local'), MapPinIcon)}
-        {item(feedPaths.all, t('shell', 'feed.all'), GlobeIcon)}
-        {item(feedPaths.popular, t('shell', 'feed.popular'), FlameIcon)}
         {session && shell.moderating > 0 && item(feedPaths.moderating, t('shell', 'feed.moderating'), ShieldIcon)}
         {session && item(savedPath, t('saves', 'nav'), BookmarkIcon)}
         {shell.reportCount !== null && (

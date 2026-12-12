@@ -26,7 +26,7 @@ export function pageTitle(locale: string, site: string, name?: MessageKey<'shell
 
 /** Titles for routes that do not set their own, by route id (the generated route tree's ids). */
 const routeTitles: Record<string, MessageKey<'shell'>> = {
-  '/': 'home.title',
+  '/': 'feed.home',
   '/auth/sign-in': 'page.signIn',
   '/auth/sign-up': 'page.signUp',
   '/auth/check': 'page.check',

@@ -24,7 +24,7 @@ test('a streamed page keeps streaming: its first part arrives compressed before 
     },
   });
   const response = await withCompression(async () => new Response(body, { headers: { 'content-type': 'text/html' } }))(
-    new Request('http://feddit.test/all', { headers: { 'accept-encoding': 'gzip' } }),
+    new Request('http://feddit.test/local', { headers: { 'accept-encoding': 'gzip' } }),
   );
   expect([response.headers.get('content-encoding'), response.headers.get('vary')]).toEqual(['gzip', 'Accept-Encoding']);
   const reader = response.body!.getReader();
@@ -46,8 +46,8 @@ test('small bodies, images, the media routes, no-transform and HEAD go as they a
     await answer('/_serverFn/x', '{"ok":true}', plain),
     await answer('/media/a.png', text(4000), { 'content-type': 'text/plain' }),
     await answer('/logo.png', text(4000), { 'content-type': 'image/png' }),
-    await answer('/all', text(4000), { 'content-type': 'text/html', 'cache-control': 'no-transform' }),
-    await answer('/all', '', { 'content-type': 'text/html' }, 'HEAD'),
+    await answer('/local', text(4000), { 'content-type': 'text/html', 'cache-control': 'no-transform' }),
+    await answer('/local', '', { 'content-type': 'text/html' }, 'HEAD'),
   ])
     expect(response.headers.get('content-encoding')).toBeNull();
   const big = await answer('/_serverFn/x', text(4000), plain);
@@ -69,7 +69,7 @@ test('a client that leaves mid-stream stops the page cleanly: nothing thrown aft
     },
   });
   const response = await withCompression(async () => new Response(body, { headers: { 'content-type': 'text/html' } }))(
-    new Request('http://feddit.test/all', { headers: { 'accept-encoding': 'br' } }),
+    new Request('http://feddit.test/local', { headers: { 'accept-encoding': 'br' } }),
   );
   const reader = response.body!.getReader();
   await reader.read();

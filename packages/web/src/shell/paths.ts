@@ -12,8 +12,8 @@ export const commentPath = (postId: string, commentId: string) => `/post/${postI
 export const communityPath = ({ handle }: Pick<ActorRef, 'handle'>) => `/c/${handlePath(handle)}`;
 export const userPath = ({ handle }: Pick<ActorRef, 'handle'>) => `/u/${handlePath(handle)}`;
 
-/** The feeds in the sidebar (lane C1 builds the pages). `/` is Subscribed when signed in, Local when signed out. */
-export const feedPaths = { subscribed: '/', local: '/local', all: '/all', popular: '/popular', moderating: '/moderating' } as const;
+/** The feeds in the sidebar, by their page (routes/index/-feed/names.ts). Home is `/`, for everyone. */
+export const feedPaths = { home: '/', subscribed: '/subscribed', local: '/local', moderating: '/moderating' } as const;
 
 /** The directory and the resolver (lane DISC). */
 export const directoryPaths = { browse: '/communities', find: '/resolve' } as const;

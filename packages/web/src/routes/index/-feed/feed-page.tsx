@@ -1,4 +1,4 @@
-import type { FeedName, Period, Sort } from '@feddit-core/core/feeds/input';
+import type { Period, Sort } from '@feddit-core/core/feeds/input';
 import {
   lazy,
   Suspense,
@@ -21,13 +21,13 @@ import { SortMenu, ViewMenu, type MenuChoice } from '@feddit-core/ui/components/
 import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
 import {
   FlameIcon,
-  GlobeIcon,
   HouseIcon,
   MapPinIcon,
   ShieldIcon,
   SortNewIcon,
   SortOldIcon,
   SortTopIcon,
+  UserCheckIcon,
   ViewCardIcon,
   ViewClassicIcon,
   ViewCompactIcon,
@@ -60,10 +60,9 @@ import { castVoteFn } from '../../post/-vote.ts';
 import { useRowSave } from '../../saved/-ui/use-row-save.ts';
 import type { FeedItem } from './items.ts';
 import { loadFeed, type FeedData } from './load.ts';
-import { feedTitleKeys } from './names.ts';
+import { feedTitleKeys, type FeedRoute } from './names.ts';
 import { dropPlace, keepPlace, scrolledSinceTraversal, takePlace } from './places.ts';
 import { grow, isGrowth, isReading, noReads, onScreen, readsNow, subscribeReads } from './reads.ts';
-import type { FeedRoute } from './route.ts';
 import { depth, feedHref, resolveFeedSearch, type FeedPosition, type FeedSearch } from './search.ts';
 import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, withVotes } from './votes.ts';
 
@@ -75,11 +74,10 @@ import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, 
 
 const root = getRouteApi('__root__');
 
-const feedIcons: Record<FeedName, ComponentType<IconProps>> = {
-  subscribed: HouseIcon,
+const feedIcons: Record<FeedRoute, ComponentType<IconProps>> = {
+  home: HouseIcon,
+  subscribed: UserCheckIcon,
   local: MapPinIcon,
-  all: GlobeIcon,
-  popular: FlameIcon,
   moderating: ShieldIcon,
 };
 
@@ -99,7 +97,7 @@ export function FeedPage({
   welcome?: ReactNode;
 }) {
   useRouteHydrated();
-  const feed = feedOf(path);
+  const { feed } = data;
   const { sort, period } = resolveFeedSearch(search);
   const more = useMemo<FeedMore>(
     () => ({
@@ -129,24 +127,12 @@ export function FeedPage({
   );
 }
 
-/** Which of the five routes a feed page is, from its path (the home page is Subscribed or Local by viewer). */
-const feedOf = (path: string): FeedRoute =>
-  path === feedPaths.all
-    ? 'all'
-    : path === feedPaths.local
-      ? 'local'
-      : path === feedPaths.popular
-        ? 'popular'
-        : path === feedPaths.moderating
-          ? 'moderating'
-          : 'home';
-
 /**
  * The feed's view header: its glyph and name (the page's h1), then Sort (with Top's period) and View
  * as Mux menus, which need scripts and are disabled until the page has hydrated. With scripts off
  * (`scripting: none`, feed.css) the menus give way to the sort and period as plain links under the bar.
  */
-function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedName; search: FeedSearch }) {
+function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedRoute; search: FeedSearch }) {
   const search = resolveFeedSearch(address);
   const { t } = useTranslate();
   const router = useRouter();
@@ -292,7 +278,12 @@ export function FeedToolbar({ path, search: address, children }: { path: string;
  * What the cards need of a page's data: the posts, the clock their ages print against, the next cursor; and
  * from a feed's loader, how many rows it read (`n`) and when it was asked for (`asked`, votes.ts).
  */
-export type FeedCardsData = Pick<FeedData, 'items' | 'next' | 'now' | 'signedIn'> & { signIn?: boolean; n?: number; asked?: number };
+export type FeedCardsData = Pick<FeedData, 'items' | 'next' | 'now' | 'signedIn'> & {
+  feed?: FeedRoute;
+  signIn?: boolean;
+  n?: number;
+  asked?: number;
+};
 
 /** A batch as the list's loader answers it. */
 export interface Batch {
@@ -341,7 +332,7 @@ const focusable =
 
 /**
  * The posts as cards and the links to the first and next page, under `path`. `empty` shows when
- * there are no posts; a Moderating feed without a viewer (`signIn`) asks to sign in instead.
+ * there are no posts; a Subscribed or Moderating feed without a viewer (`signIn`) asks to sign in instead.
  *
  * With `more`, once the page has hydrated the next batch loads by itself when the end of the list is
  * within a screen (an IntersectionObserver on a sentinel after the rows): skeleton rows in the current
@@ -617,10 +608,10 @@ export function FeedCards({
     <div className="feed-posts" ref={box}>
       {data.signIn ? (
         <EmptyState
-          title={t('feeds', 'moderating.signIn.title')}
-          action={<Link href={`/auth/sign-in?redirect=${encodeURIComponent(path)}`}>{t('feeds', 'moderating.signIn.link')}</Link>}
+          title={t('feeds', data.feed === 'subscribed' ? 'subscribed.signIn.title' : 'moderating.signIn.title')}
+          action={<Link href={`/auth/sign-in?redirect=${encodeURIComponent(path)}`}>{t('feeds', 'signIn.link')}</Link>}
         >
-          {t('feeds', 'moderating.signIn.body')}
+          {t('feeds', data.feed === 'subscribed' ? 'subscribed.signIn.body' : 'moderating.signIn.body')}
         </EmptyState>
       ) : reading ? (
         <div className="pb-rows" aria-busy="true">
@@ -812,7 +803,7 @@ function useVoteFailedToast() {
 }
 
 /** The feed's rail (FeedPanel, then Recent posts); where it has given way, the view header's info button opens the same panels. */
-function FeedRail({ feed }: { feed: FeedName }) {
+function FeedRail({ feed }: { feed: FeedRoute }) {
   const { t } = useTranslate();
   return (
     <Rail label={t('feeds', 'rail.label')}>
@@ -849,16 +840,15 @@ function RecentPostsTile({ reads = false }: { reads?: boolean }) {
  * What the feed holds, in words that are true of this server, and from the sidebar's own data how many
  * communities the viewer follows or moderates, with the way to the directory.
  */
-function FeedPanel({ feed }: { feed: FeedName }) {
+function FeedPanel({ feed }: { feed: FeedRoute }) {
   const { t, locale } = useTranslate();
   const { shell, session } = root.useLoaderData();
   const site = shell.siteName;
   const count = (value: number) => new Intl.NumberFormat(locale).format(value);
   const text = {
+    home: t('feeds', 'rail.home', { site }),
     subscribed: t('feeds', 'rail.subscribed'),
     local: t('feeds', 'rail.local', { site }),
-    all: t('feeds', 'rail.all', { site }),
-    popular: t('feeds', 'rail.popular'),
     moderating: t('feeds', 'rail.moderating'),
   }[feed];
   const facts =
@@ -881,14 +871,14 @@ function FeedPanel({ feed }: { feed: FeedName }) {
 }
 
 /**
- * Nothing to show: an empty home feed says how to fill it, an empty Local on a server with no posts of its own
- * yet points to All, and the others say that it is quiet. The ways on are links drawn as buttons.
+ * Nothing to show: an empty Subscribed says how to fill it, an empty Local on a server with no posts of its own
+ * yet points to Home, and the others say that it is quiet. The ways on are links drawn as buttons.
  */
-function Empty({ feed, noLocalPosts }: { feed: FeedName; noLocalPosts: boolean }) {
+function Empty({ feed, noLocalPosts }: { feed: FeedRoute; noLocalPosts: boolean }) {
   const { t } = useTranslate();
-  const all = (
-    <ButtonLink href={feedPaths.all} variant="neutral" size="sm">
-      {t('feeds', 'empty.all')}
+  const home = (
+    <ButtonLink href={feedPaths.home} variant="neutral" size="sm">
+      {t('feeds', 'empty.home')}
     </ButtonLink>
   );
   if (feed === 'subscribed')
@@ -900,7 +890,7 @@ function Empty({ feed, noLocalPosts }: { feed: FeedName; noLocalPosts: boolean }
             <ButtonLink href={directoryPaths.browse} size="sm">
               {t('feeds', 'empty.browse')}
             </ButtonLink>
-            {all}
+            {home}
           </>
         }
       >
@@ -909,7 +899,7 @@ function Empty({ feed, noLocalPosts }: { feed: FeedName; noLocalPosts: boolean }
     );
   if (feed === 'local' && noLocalPosts)
     return (
-      <EmptyState title={t('feeds', 'empty.title')} action={all}>
+      <EmptyState title={t('feeds', 'empty.title')} action={home}>
         {t('feeds', 'empty.local.new.body')}
       </EmptyState>
     );

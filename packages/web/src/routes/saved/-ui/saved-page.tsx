@@ -97,7 +97,7 @@ export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: s
             <EmptyState
               title={t('saves', 'empty.title')}
               className="saved-after"
-              action={<Link href={feedPaths.all}>{t('saves', 'empty.all')}</Link>}
+              action={<Link href={feedPaths.home}>{t('saves', 'empty.home')}</Link>}
             >
               {t('saves', 'empty.body')}
             </EmptyState>
