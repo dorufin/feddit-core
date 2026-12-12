@@ -1871,6 +1871,9 @@
                               "featured": {
                                 "type": "boolean"
                               },
+                              "featuredLocal": {
+                                "type": "boolean"
+                              },
                               "id": {
                                 "type": "string",
                                 "description": "a UUID",
@@ -1969,6 +1972,7 @@
                               "deleted",
                               "downvotes",
                               "featured",
+                              "featuredLocal",
                               "id",
                               "locked",
                               "myVote",
@@ -6245,13 +6249,6 @@
                           "type": "string",
                           "maxLength": 40
                         },
-                        "site.width": {
-                          "enum": [
-                            "default",
-                            "narrow",
-                            "wide"
-                          ]
-                        },
                         "uploads.enabled": {
                           "type": "boolean"
                         }
@@ -6275,7 +6272,6 @@
                         "site.brand",
                         "site.description",
                         "site.name",
-                        "site.width",
                         "uploads.enabled"
                       ],
                       "additionalProperties": false
@@ -6302,7 +6298,6 @@
                           "site.brand",
                           "site.description",
                           "site.name",
-                          "site.width",
                           "uploads.enabled"
                         ]
                       }
@@ -6510,13 +6505,6 @@
                           "type": "string",
                           "maxLength": 40
                         },
-                        "site.width": {
-                          "enum": [
-                            "default",
-                            "narrow",
-                            "wide"
-                          ]
-                        },
                         "uploads.enabled": {
                           "type": "boolean"
                         }
@@ -6540,7 +6528,6 @@
                         "site.brand",
                         "site.description",
                         "site.name",
-                        "site.width",
                         "uploads.enabled"
                       ],
                       "additionalProperties": false
@@ -6806,13 +6793,6 @@
                     "type": "string",
                     "maxLength": 40
                   },
-                  "site.width": {
-                    "enum": [
-                      "default",
-                      "narrow",
-                      "wide"
-                    ]
-                  },
                   "uploads.enabled": {
                     "type": "boolean"
                   }
@@ -7033,13 +7013,6 @@
                           "type": "string",
                           "maxLength": 40
                         },
-                        "site.width": {
-                          "enum": [
-                            "default",
-                            "narrow",
-                            "wide"
-                          ]
-                        },
                         "uploads.enabled": {
                           "type": "boolean"
                         }
@@ -7063,7 +7036,6 @@
                         "site.brand",
                         "site.description",
                         "site.name",
-                        "site.width",
                         "uploads.enabled"
                       ],
                       "additionalProperties": false
@@ -7090,7 +7062,6 @@
                           "site.brand",
                           "site.description",
                           "site.name",
-                          "site.width",
                           "uploads.enabled"
                         ]
                       }
@@ -7298,13 +7269,6 @@
                           "type": "string",
                           "maxLength": 40
                         },
-                        "site.width": {
-                          "enum": [
-                            "default",
-                            "narrow",
-                            "wide"
-                          ]
-                        },
                         "uploads.enabled": {
                           "type": "boolean"
                         }
@@ -7328,7 +7292,6 @@
                         "site.brand",
                         "site.description",
                         "site.name",
-                        "site.width",
                         "uploads.enabled"
                       ],
                       "additionalProperties": false
@@ -8731,6 +8694,108 @@
         }
       }
     },
+    "/admin/posts/{id}/feature": {
+      "post": {
+        "operationId": "postAdminPostsIdFeature",
+        "tags": [
+          "admin"
+        ],
+        "summary": "Pin a post at the top of this site's Home and Local (site admins). It stays on this server and is not sent to other instances.",
+        "x-feddit-core-scope": "admin:pins",
+        "security": [
+          {
+            "token": [
+              "admin:pins"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "a UUID",
+              "pattern": "^[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "public": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "modlogId": {
+                      "type": "string",
+                      "description": "a UUID",
+                      "pattern": "^[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}$"
+                    }
+                  },
+                  "required": [
+                    "modlogId"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "408": {
+            "$ref": "#/components/responses/408"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/pages/{slug}/{language}/publish": {
       "post": {
         "operationId": "postAdminPagesSlugLanguagePublish",
@@ -9370,6 +9435,108 @@
                   },
                   "required": [
                     "count"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "408": {
+            "$ref": "#/components/responses/408"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          },
+          "default": {
+            "description": "A problem (RFC 9457)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/posts/{id}/unfeature": {
+      "post": {
+        "operationId": "postAdminPostsIdUnfeature",
+        "tags": [
+          "admin"
+        ],
+        "summary": "Take a post's pin off this site's Home and Local (site admins).",
+        "x-feddit-core-scope": "admin:pins",
+        "security": [
+          {
+            "token": [
+              "admin:pins"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "a UUID",
+              "pattern": "^[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "public": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "modlogId": {
+                      "type": "string",
+                      "description": "a UUID",
+                      "pattern": "^[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}$"
+                    }
+                  },
+                  "required": [
+                    "modlogId"
                   ]
                 }
               }
@@ -10088,6 +10255,9 @@
                     "featured": {
                       "type": "boolean"
                     },
+                    "featuredLocal": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string",
                       "description": "a UUID",
@@ -10200,6 +10370,7 @@
                     "deleted",
                     "downvotes",
                     "featured",
+                    "featuredLocal",
                     "id",
                     "locked",
                     "myVote",
@@ -10807,6 +10978,9 @@
                     "featured": {
                       "type": "boolean"
                     },
+                    "featuredLocal": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string",
                       "description": "a UUID",
@@ -10919,6 +11093,7 @@
                     "deleted",
                     "downvotes",
                     "featured",
+                    "featuredLocal",
                     "id",
                     "locked",
                     "myVote",
@@ -11072,6 +11247,9 @@
                     "featured": {
                       "type": "boolean"
                     },
+                    "featuredLocal": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string",
                       "description": "a UUID",
@@ -11184,6 +11362,7 @@
                     "deleted",
                     "downvotes",
                     "featured",
+                    "featuredLocal",
                     "id",
                     "locked",
                     "myVote",
@@ -12447,7 +12626,7 @@
         "tags": [
           "communities"
         ],
-        "summary": "A community's posts as its page lists them, in the feeds' sorts. A flagged community, or post, only with nsfw=true and the account's 16+ declaration.",
+        "summary": "A community's posts as its page lists them, in the feeds' sorts. A flagged community, or post, only with nsfw=true and the account's 16+ declaration. The first page starts with up to 5 posts its moderators pinned, beyond the limit; later pages leave them out.",
         "x-feddit-core-scope": "read",
         "security": [
           {
@@ -12581,6 +12760,9 @@
                           "featured": {
                             "type": "boolean"
                           },
+                          "featuredLocal": {
+                            "type": "boolean"
+                          },
                           "id": {
                             "type": "string",
                             "description": "a UUID",
@@ -12679,6 +12861,7 @@
                           "deleted",
                           "downvotes",
                           "featured",
+                          "featuredLocal",
                           "id",
                           "locked",
                           "myVote",
@@ -12747,7 +12930,7 @@
         "tags": [
           "feeds"
         ],
-        "summary": "A feed's posts as the website lists them to the account: subscribed (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration.",
+        "summary": "A feed's posts as the website lists them to the account: subscribed (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration. The first page of all and local starts with up to 5 posts a site admin pinned, beyond the limit; later pages leave them out.",
         "x-feddit-core-scope": "read",
         "security": [
           {
@@ -12883,6 +13066,9 @@
                           "featured": {
                             "type": "boolean"
                           },
+                          "featuredLocal": {
+                            "type": "boolean"
+                          },
                           "id": {
                             "type": "string",
                             "description": "a UUID",
@@ -12981,6 +13167,7 @@
                           "deleted",
                           "downvotes",
                           "featured",
+                          "featuredLocal",
                           "id",
                           "locked",
                           "myVote",
@@ -13896,6 +14083,9 @@
                           "featured": {
                             "type": "boolean"
                           },
+                          "featuredLocal": {
+                            "type": "boolean"
+                          },
                           "id": {
                             "type": "string",
                             "description": "a UUID",
@@ -13994,6 +14184,7 @@
                           "deleted",
                           "downvotes",
                           "featured",
+                          "featuredLocal",
                           "id",
                           "locked",
                           "myVote",
@@ -15292,6 +15483,9 @@
                     "featured": {
                       "type": "boolean"
                     },
+                    "featuredLocal": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string",
                       "description": "a UUID",
@@ -15404,6 +15598,7 @@
                     "deleted",
                     "downvotes",
                     "featured",
+                    "featuredLocal",
                     "id",
                     "locked",
                     "myVote",
@@ -18866,6 +19061,9 @@
                     "featured": {
                       "type": "boolean"
                     },
+                    "featuredLocal": {
+                      "type": "boolean"
+                    },
                     "id": {
                       "type": "string",
                       "description": "a UUID",
@@ -18978,6 +19176,7 @@
                     "deleted",
                     "downvotes",
                     "featured",
+                    "featuredLocal",
                     "id",
                     "locked",
                     "myVote",
@@ -19414,6 +19613,7 @@
                           "admin:media",
                           "admin:pages",
                           "admin:peers",
+                          "admin:pins",
                           "admin:read",
                           "admin:registration",
                           "admin:reports",

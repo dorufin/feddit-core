@@ -5,13 +5,13 @@ sidebar:
   order: 2
 ---
 
-The **Settings** tab (`/admin/settings`) holds the instance's name, the operator's details, the account cap, the federation settings, the site banner, the page width and the kill switches. You need [admin access](/administering/admin-access/) to open it.
+The **Settings** tab (`/admin/settings`) holds the instance's name, the operator's details, the account cap, the federation settings, the site banner, the page width (until the next release) and the kill switches. You need [admin access](/administering/admin-access/) to open it.
 
 The page has four separate forms, each with its own button:
 
 - the main form (Identity, Operator, Registration, Federation), saved with **Save changes**;
 - **Site banner**, saved with **Publish banner**;
-- **Layout**, saved with **Save width**;
+- **Layout**, saved with **Save width** (removed in the next release);
 - **Kill switches**, one button per switch. See [Kill switches](/administering/kill-switches/).
 
 Every change is written to the modlog, in an entry only admins see.
@@ -99,6 +99,12 @@ To take the banner down, turn off **Show the banner** and press **Publish banner
 | **Wide, 1112 px**   | 1112 px              |
 
 Post and comment text keep a readable line length at every width. Phones ignore this setting. Press **Save width** to apply it.
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+The **Layout** section and its **Main container width** setting are removed. Every site has the same frame: the center column and the right rail together are at most 1280 px wide, and on a smaller window the center column narrows first. Post and comment text fill the column. A width you chose before is no longer used, and nothing else changes when you upgrade.
 
 ## Kill switches
 

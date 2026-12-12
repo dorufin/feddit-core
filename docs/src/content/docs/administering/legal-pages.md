@@ -2,7 +2,7 @@
 title: Pages and operator details
 description: How to write, publish and unpublish the terms, privacy policy, About and other site pages, and fill in the operator details they use.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 Your instance serves a fixed set of its own pages, such as the terms of service and the privacy policy. You write them on the **Pages** tab (`/admin/pages`). Each page can be written in English and in German. Visitors see a page only once you publish it.

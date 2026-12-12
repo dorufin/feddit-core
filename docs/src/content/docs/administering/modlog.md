@@ -2,7 +2,7 @@
 title: The modlog for admins
 description: What the modlog shows an admin, which entries stay private, and how trusted instances decide whose reasons are shown.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 The modlog (`/modlog`) records moderation and admin actions. Everyone can read its public entries. For what it records and how to read it, see [Modlog](/moderating/modlog/). This page covers what is different for a site admin.
@@ -14,18 +14,21 @@ Signed in as an admin, the modlog says "Moderator view: private rows and reasons
 - every public entry;
 - private entries from every community, marked **[mods only]**;
 - the private site-wide entries: changes to settings, pages and peers, and decisions and blocked hashes on the **Media** tab.
+- (next release) the code before and after each custom code change.
 
 Community moderators see private entries only for the communities they moderate. Signed-out visitors and members see public entries only.
 
 ## Your own actions
 
-| Action                                                | Logged as                                         | Public?                                                           |
-| ----------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
-| Saving settings, publishing the banner, a kill switch | Changed site settings                             | Never                                                             |
-| Publishing or unpublishing a page                     | Published a page, Changed a page                  | Never                                                             |
-| A change on the Peers tab                             | Changed peer controls                             | Never                                                             |
-| Banning or lifting a ban from the instance            | Banned from this instance, Lifted an instance ban | Yes, unless you turn off **Show the reason in the public modlog** |
-| Removing content from the report queue                | Removed post, Removed comment                     | Yes from the Open tab, never from Escalated or Admins only        |
+| Action                                                      | Logged as                                                                    | Public?                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Saving settings, publishing the banner, a kill switch       | Changed site settings                                                        | Never                                                             |
+| Publishing or unpublishing a page                           | Published a page, Changed a page                                             | Never                                                             |
+| A change on the Peers tab                                   | Changed peer controls                                                        | Never                                                             |
+| Banning or lifting a ban from the instance                  | Banned from this instance, Lifted an instance ban                            | Yes, unless you turn off **Show the reason in the public modlog** |
+| Removing content from the report queue                      | Removed post, Removed comment                                                | Yes from the Open tab, never from Escalated or Admins only        |
+| Pinning a post to Home or taking the pin off (next release) | Pinned to Home, Unpinned from Home                                           | Yes                                                               |
+| Saving a field on the Custom code tab (next release)        | Changed the custom header, Changed the custom footer, Changed the custom CSS | Yes, without the code: only admins see it before and after        |
 
 A settings entry records each changed setting's value before and after.
 

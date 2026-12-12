@@ -41,8 +41,18 @@ Every read under `/admin` needs `admin:read`. Each kind of change has its own sc
 | `admin:settings`     | Change site settings, the [kill switches](/administering/kill-switches/) included.                                     |
 | `admin:pages`        | Save, publish and unpublish the site's pages.                                                                          |
 | `admin:media`        | Block and unblock image hashes, and confirm, release or hold quarantined images.                                       |
+| `admin:pins`         | Pin posts to the top of Home and Local, and take the pins off.                                                         |
 
 An invite's code is in the answer that creates it and is never shown again, as on the website.
+
+## Pinned posts
+
+Posts are pinned in two places, as on the website (see [Pin a post](/moderating/community-tools/#pin-a-post)):
+
+- In a community: `POST /api/v1/mod/posts/{id}/feature` and `/unfeature`, with `mod:write`, by the moderators of a community this site hosts. The pin is sent to the servers that follow the community. A post shows it as `featured`.
+- On Home: `POST /api/v1/admin/posts/{id}/feature` and `/unfeature`, with `admin:pins`, by site admins. The pin stays on this server and leads Home, and Local when the post's community is on this server. A post shows it as `featuredLocal`.
+
+The first page of a feed (`all` and `local`) or of a community's posts starts with up to 5 pinned posts, beyond `limit`. Later pages leave them out. See [Pagination](/api/pagination/#pinned-posts-on-the-first-page).
 
 ## Reasons
 

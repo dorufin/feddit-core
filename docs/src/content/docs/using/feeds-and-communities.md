@@ -50,6 +50,39 @@ Open the **View** menu and pick **Card**, **Classic** or **Compact**. Classic is
 
 More posts load as you scroll down. If they do not, use **Next page** at the end of the list. When there are no more, the feed says "That is everything for now."
 
+## Pinned posts
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+Site admins can pin posts to the top of Home, and a community's moderators can pin posts to the top of its page. Up to 5 pinned posts lead the first page under every sort, marked **[pinned]**, and are not repeated further down. A pin to Home also leads Local when the post's community is on this server. See [Pin a post](/moderating/community-tools/#pin-a-post).
+
+## Follow in a feed reader
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+Home, Local, each community and each person have an Atom feed, so you can follow them in a feed reader without an account. Most readers find the feed when you give them the page's address. If yours does not, give it the feed's address:
+
+| Feed        | Address               |
+| ----------- | --------------------- |
+| Home        | `/feed.atom`          |
+| Local       | `/local/feed.atom`    |
+| A community | `/c/<name>/feed.atom` |
+| A person    | `/u/<name>/feed.atom` |
+
+Put your site's address in front, such as `https://example.social/c/gardening/feed.atom`. A community or person on another server uses the same name as their page here, such as `/c/gardening@other.example/feed.atom`.
+
+What a feed holds:
+
+- The 30 newest posts, newest first, with their text and pictures. A very long post comes as its opening lines and a **Read the whole post** link. A person's feed holds their posts, not their comments.
+- What a visitor who is not signed in would see, whoever reads it. Posts marked NSFW or NSFL are left out, and pinned posts are not moved to the top.
+- Changes can reach your reader up to about 5 minutes late.
+
+A community marked NSFW, a removed community and a deleted account have no feed.
+
 ## Recent posts
 
 :::note

@@ -87,6 +87,7 @@ What each scope allows, in the groups the form lists them in:
 | Site admin   | `admin:settings`     | Change the site settings.                                                                                                   |
 | Site admin   | `admin:pages`        | Edit the site pages.                                                                                                        |
 | Site admin   | `admin:media`        | Manage uploaded images.                                                                                                     |
+| Site admin   | `admin:pins`         | Pin posts to Home.                                                                                                          |
 
 The **Moderation** group shows to moderators and site admins, and **Site admin** to site admins.
 

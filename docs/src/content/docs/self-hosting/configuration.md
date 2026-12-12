@@ -62,6 +62,19 @@ Optional. See [Google sign-in](/self-hosting/google-sign-in/).
 | `GOOGLE_CLIENT_ID`     | No       | none    | The client ID of a Google OAuth client of type Web application, ending in `.apps.googleusercontent.com`. Register `<PUBLIC_ORIGIN>/auth/google/return` as its redirect URI.                                   |
 | `GOOGLE_CLIENT_SECRET` | No       | none    | That client's secret. Set both variables or neither: together they take precedence over the admin Sign-in page, which then shows them read only. One set alone is ignored. Unset, admins manage Google there. |
 
+## Atom feeds and custom code
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+Both optional, read by web.
+
+| Variable                     | Required | Default | What it does                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FEDDIT_CORE_FEED_CACHE_SECONDS` | No       | `60`    | How long, in seconds, each web process keeps a finished [Atom feed](/using/feeds-and-communities/#follow-in-a-feed-reader) in memory. `0` keeps none. A value that is not a whole number of 0 or more uses the default. Feeds are sent with `Cache-Control: public, max-age=300`, so readers and caches on the way may keep one for 5 minutes more. |
+| `FEDDIT_CORE_CUSTOM_CODE`        | No       | on      | `off` sends no page the custom header, footer and CSS set on the admin [Custom code](/administering/custom-code/) tab, and keeps what is saved: the way back when custom code breaks the site. Restart web to apply it.                                                                                                                             |
+
 ## Object storage
 
 Needed only once image uploads are on. See [Object storage](/self-hosting/object-storage/).

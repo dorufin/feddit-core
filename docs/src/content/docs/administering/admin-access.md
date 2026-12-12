@@ -47,17 +47,26 @@ Some tabs word the first two messages for their own area, such as "Only site adm
 
 ## The admin tabs
 
-| Tab                          | What you do there                                                                           | Page                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| **Settings**                 | Site name, operator details, account cap, federation settings, banner, width, kill switches | [Site settings](/administering/site-settings/), [Kill switches](/administering/kill-switches/) |
-| **Pages**                    | Write and publish the terms, privacy policy, rules, About and other site pages              | [Pages and operator details](/administering/legal-pages/)                                      |
-| **Reports**                  | Handle reports from every community and those sent only to admins                           | [Reports, bans and peers](/administering/reports-bans-peers/#reports)                          |
-| **Bans**                     | Ban people from the whole instance, and lift bans                                           | [Reports, bans and peers](/administering/reports-bans-peers/#site-bans)                        |
-| **Peers**                    | Hide media from, pause or block other instances                                             | [Reports, bans and peers](/administering/reports-bans-peers/#peers)                            |
-| **Media**                    | Review uploaded images that a scan held back                                                | [Media scanning](/administering/media-scanning/)                                               |
-| **Registration and invites** | Create and revoke invites, and see how many accounts are used                               | [Registration and invites](/administering/registration-and-invites/)                           |
-| **Sign-in** (next release)   | See how members sign in, and set up Google sign-in                                          | [Sign-in and Google](/administering/sign-in/)                                                  |
+| Tab                            | What you do there                                                                                                    | Page                                                                                           |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Settings**                   | Site name, operator details, account cap, federation settings, banner, width (until the next release), kill switches | [Site settings](/administering/site-settings/), [Kill switches](/administering/kill-switches/) |
+| **Pages**                      | Write and publish the terms, privacy policy, rules, About and other site pages                                       | [Pages and operator details](/administering/legal-pages/)                                      |
+| **Reports**                    | Handle reports from every community and those sent only to admins                                                    | [Reports, bans and peers](/administering/reports-bans-peers/#reports)                          |
+| **Bans**                       | Ban people from the whole instance, and lift bans                                                                    | [Reports, bans and peers](/administering/reports-bans-peers/#site-bans)                        |
+| **Peers**                      | Hide media from, pause or block other instances                                                                      | [Reports, bans and peers](/administering/reports-bans-peers/#peers)                            |
+| **Media**                      | Review uploaded images that a scan held back                                                                         | [Media scanning](/administering/media-scanning/)                                               |
+| **Registration and invites**   | Create and revoke invites, and see how many accounts are used                                                        | [Registration and invites](/administering/registration-and-invites/)                           |
+| **Sign-in** (next release)     | See how members sign in, and set up Google sign-in                                                                   | [Sign-in and Google](/administering/sign-in/)                                                  |
+| **Custom code** (next release) | Add your own HTML to the head and end of every page, and your own CSS                                                | [Custom code](/administering/custom-code/)                                                     |
 
 The **Reports** tab is also open to community moderators, for the communities they moderate. Every other tab is for admins only.
 
-Most changes you make on these tabs are written to the modlog: settings, publishing and unpublishing pages, bans, peer controls, media decisions and blocked hashes, and removals from the report queue. Saving a page draft, creating or revoking an invite, and resolving, dismissing or escalating a report are not. See [The modlog for admins](/administering/modlog/).
+Most changes you make on these tabs are written to the modlog: settings, publishing and unpublishing pages, bans, peer controls, media decisions and blocked hashes, and removals from the report queue. Saving a page draft, creating or revoking an invite, and resolving, dismissing or escalating a report are not. From the next release, saving custom code is written there too. See [The modlog for admins](/administering/modlog/).
+
+## Pin posts to Home
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+Pinning a post to Home is not on an admin tab: as an admin, you find **Pin to Home** among the moderation tools on the post's own page. See [Pin a post](/moderating/community-tools/#pin-a-post).

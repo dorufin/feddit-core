@@ -46,6 +46,10 @@ A few pages hold more beside these two keys: a comment's page also holds the pos
 
 A page may hold fewer items than `limit`; only `nextCursor` says whether more follow.
 
+## Pinned posts on the first page
+
+The first page of `GET /api/v1/feeds/{feed}` (for `all` and `local`) and of `GET /api/v1/communities/{id}/posts` starts with up to 5 pinned posts, newest first, under every sort. They come on top of `limit`, so that page can hold up to `limit` plus 5 items. Later pages leave them out, so each post is listed once. A pin made or taken off while you page through can make one post appear twice or not at all, as any change while paging can. See [Pinned posts](/api/moderation-and-admin/#pinned-posts).
+
 ## Cursors
 
 - A cursor is opaque. Do not build one, change one or read meaning into it: its contents may change between versions of feddit-core.

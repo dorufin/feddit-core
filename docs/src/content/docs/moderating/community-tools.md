@@ -91,10 +91,42 @@ Each edit is logged in the modlog with your handle and the fields you changed.
 
 You can only edit a community that lives on this server. A community on another server is edited there.
 
-## Locked and pinned posts
+## Pin a post
 
 :::note
 This arrives in the next release of feddit-core.
 :::
 
-On this server, moderators lock, unlock, pin and unpin posts through the API only; the website has no button for it. When a community's home server locks or pins one of its posts, the post shows **Locked** or **Pinned** here too. Either way, the modlog lists it under **Locks and pins**. A locked post takes no new comments, from anyone, moderators and site admins included.
+A pinned post leads the list, above the other posts. There are two kinds of pin:
+
+| Pin                  | Who can pin                                                                 | Where the post shows                                             |
+| -------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Pin in community** | The community's moderators and site admins, for a community that lives here | The top of the community's page                                  |
+| **Pin to Home**      | Site admins                                                                 | The top of Home, and of Local if its community is on this server |
+
+To pin a post:
+
+1. Open the post's page.
+2. In the **Moderation** panel beside the post, or the **Mod tools** menu on a narrow screen, choose **Pin in community** or **Pin to Home**.
+3. Press **Pin**.
+
+To take a pin off, choose **Unpin from community** or **Unpin from Home** and press **Unpin**. A pin needs no reason. A removed or deleted post cannot be pinned.
+
+How pinned posts show:
+
+- Up to 5 pinned posts lead the first page, under every sort, newest post first. Later pages leave them out, so each one is listed once. Past 5, the older pins stay where the sort puts them.
+- A pinned post carries a **[pinned]** badge where it is pinned: a pin to Home on Home and Local, a pin in a community on that community's page. The post's own page shows **Pinned** for either kind.
+- Readers see a pinned post only if they could see it anyway. Subscribed, Moderating, profiles and [Atom feeds](/using/feeds-and-communities/#follow-in-a-feed-reader) do not put pinned posts first.
+- A pin in a community is sent to the servers that follow the community, so they show it too. A pin to Home stays on this server.
+
+Only the server a community lives on pins its posts. For a community on another server, its moderators pin there, and the post shows **Pinned** here too.
+
+The modlog lists every pin under **Locks and pins**, in public: "Pinned post" and "Unpinned post" for a community, "Pinned to Home" and "Unpinned from Home" for Home.
+
+## Locked posts
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+On this server, moderators lock and unlock posts through the API only; the website has no button for it. When a community's home server locks one of its posts, the post shows **Locked** here too. Either way, the modlog lists it under **Locks and pins**. A locked post takes no new comments, from anyone, moderators and site admins included.

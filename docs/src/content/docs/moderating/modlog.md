@@ -11,13 +11,13 @@ Open **Modlog for this community** on a community's page for that community's en
 
 ## What it records
 
-| Group           | Entries                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------ |
-| Removals        | Removed post, Removed comment, Restored post, Restored comment                                   |
-| Bans            | Banned from community, Lifted a community ban, Banned from this instance, Lifted an instance ban |
-| Locks and pins  | Locked post, Unlocked post, Pinned post, Unpinned post                                           |
-| Community edits | Created community, Edited community, Changed a moderator                                         |
-| Site changes    | Changed site settings, Published a page, Changed peer controls                                   |
+| Group           | Entries                                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Removals        | Removed post, Removed comment, Restored post, Restored comment                                                                                                  |
+| Bans            | Banned from community, Lifted a community ban, Banned from this instance, Lifted an instance ban                                                                |
+| Locks and pins  | Locked post, Unlocked post, Pinned post, Unpinned post, and (next release) Pinned to Home, Unpinned from Home                                                   |
+| Community edits | Created community, Edited community, Changed a moderator                                                                                                        |
+| Site changes    | Changed site settings, Published a page, Changed peer controls, and (next release) Changed the custom header, Changed the custom footer, Changed the custom CSS |
 
 Each entry shows:
 
@@ -31,7 +31,7 @@ The modlog says what was removed and why, not what it said. A removed post's tit
 
 ## Who sees what
 
-Most entries are public. An entry is private when the moderator turned off **Show the reason in the public modlog**. Site changes, such as changes to the site settings, pages and peer controls, are always private, and so are some other decisions by site admins.
+Most entries are public. An entry is private when the moderator turned off **Show the reason in the public modlog**. Site changes, such as changes to the site settings, pages and peer controls, are always private, and so are some other decisions by site admins. From the next release, changes to the custom code are public, while only admins see the code before and after.
 
 | Reader                     | Sees                                                                                      |
 | -------------------------- | ----------------------------------------------------------------------------------------- |
