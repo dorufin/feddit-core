@@ -9,8 +9,9 @@ const mediaValues = ['quarantined', 'approved', 'denied'] as const;
 
 /**
  * What this server does about one peer. A peer with no row is new: its text is taken and its media
- * shown (the same as `media = 'approved'`), until an admin quarantines or purges it. `denied` is a
- * purge: the media stays off and purged_at says when. No authz policy reads this table, so the
+ * shown (the same as `media = 'approved'`), until an admin quarantines it. `denied` is a purge,
+ * no longer offered: the media stays off and purged_at says when, until an admin approves or
+ * quarantines it. No authz policy reads this table, so the
  * gates in peers/gate.ts read it plain.
  */
 export const peerControls = pgTable(

@@ -4,8 +4,8 @@ import { freshPage, seedWorld, signedIn, signedInAdmin, type World } from '../mo
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane MODF end to end: the Peers tab. A new peer starts with its media shown; the admin
-// quarantines it, approves it again, purges it, pauses its inbox, blocks it and unblocks it, and
-// blocks a host in advance.
+// quarantines it, approves it again, pauses its inbox, blocks it and unblocks it, and blocks a
+// host in advance. There is no Purge: it hid no more than Quarantine and Approve undid it.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -38,9 +38,7 @@ test('the admin works through a peer’s controls', async ({ page, browser }) =>
   await expect(row.getByTestId('peer-media')).toHaveText('media quarantined');
   await controls.getByRole('button', { name: 'Approve media' }).click();
   await expect(row.getByTestId('peer-media')).toHaveText('media shown');
-  await controls.getByRole('button', { name: 'Purge media' }).click();
-  await expect(row.getByTestId('peer-media')).toHaveText('media purged');
-  await expect(controls.getByRole('button', { name: 'Purge media' })).toBeDisabled();
+  await expect(controls.getByRole('button', { name: 'Purge media' })).toHaveCount(0);
   await controls.getByRole('button', { name: 'Pause inbox' }).click();
   await expect(row).toContainText('inbox paused');
   await controls.getByRole('button', { name: 'Resume inbox' }).click();

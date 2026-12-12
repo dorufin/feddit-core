@@ -16,6 +16,7 @@ export const Peer = type({
   inboxPaused: 'boolean',
   blocked: 'boolean',
   reason: 'string | null',
+  /** When the peer's media was purged, for a peer purged before that action was removed (its media is then denied). */
   purgedAt: Timestamp.or('null'),
   /** The public modlog shows this peer's moderation reasons (the setting modlog.trusted_instances). */
   trusted: 'boolean',
@@ -24,7 +25,7 @@ export const Peer = type({
 /** A page of the peers, by domain. */
 export const PeerList = Page(Peer);
 
-export const peerActions = ['approve', 'quarantine', 'purge', 'pause', 'resume', 'block', 'unblock'] as const;
+export const peerActions = ['approve', 'quarantine', 'pause', 'resume', 'block', 'unblock'] as const;
 
 /** A peer by host (one never seen is added, so it can be blocked in advance) and the action, one per button of the Peers tab. */
 export const PeerActionParams = type({ '+': 'reject', domain: '0 < string <= 253', action: type.enumerated(...peerActions) });

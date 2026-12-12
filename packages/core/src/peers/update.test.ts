@@ -85,12 +85,11 @@ test('an unseen host is added, controls are upserted, and one non-public modlog 
   expect(row?.instances).toMatchObject({ local: false, origin: 'https://lemmy.test' });
 
   const pause = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), { inboxPaused: true });
-  const purge = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), { purge: true });
-  expect((await controls('lemmy.test'))?.peer_controls).toMatchObject({ media: 'denied', inboxPaused: true });
-  expect((await controls('lemmy.test'))?.peer_controls.purgedAt).toBeInstanceOf(Date);
+  const block = await updatePeer(await grantFor('peer.update', asAdmin, { domain: 'lemmy.test' }), { blocked: true });
+  expect((await controls('lemmy.test'))?.peer_controls).toMatchObject({ media: 'quarantined', inboxPaused: true, blocked: true, purgedAt: null });
 
   const log = await readModlog({}, { audience: 'staff' });
-  expect(log.map((entry) => entry.id)).toEqual([purge.modlogId, pause.modlogId, quarantine.modlogId]);
+  expect(log.map((entry) => entry.id)).toEqual([block.modlogId, pause.modlogId, quarantine.modlogId]);
   expect(log[2]).toMatchObject({
     action: 'peer.update',
     public: false,
@@ -99,10 +98,10 @@ test('an unseen host is added, controls are upserted, and one non-public modlog 
     details: { public: false, changes: { media: { before: 'approved', after: 'quarantined' } } },
   });
   expect(await readModlog({}, { audience: 'public' })).toEqual([]);
-  expect((await outboxEvents()).map((event) => event as { type: string; media: string; purged: boolean })).toMatchObject([
-    { type: 'peer.updated', media: 'quarantined', purged: false },
-    { type: 'peer.updated', media: 'quarantined', purged: false },
-    { type: 'peer.updated', media: 'denied', purged: true },
+  expect(await outboxEvents()).toMatchObject([
+    { type: 'peer.updated', media: 'quarantined', inboxPaused: false, blocked: false },
+    { type: 'peer.updated', media: 'quarantined', inboxPaused: true, blocked: false },
+    { type: 'peer.updated', media: 'quarantined', inboxPaused: true, blocked: true },
   ]);
 });
 

@@ -68,13 +68,14 @@ test('a caller who is not an admin now is refused before the operation runs', as
 test("each action is the Peers tab's button, by host, and answers the peer", async () => {
   const blocked = await callOperation(actOnPeer, {
     caller: adminCaller(),
-    params: { domain: 'Lemmy.Test', action: 'purge' },
+    params: { domain: 'Lemmy.Test', action: 'block' },
     body: { reason: ' Spam ' },
   });
   expect(blocked).toMatchObject({ status: 200, body: { domain: 'lemmy.test' } });
   expect(core.read).toHaveBeenCalledWith(expect.anything(), lemmy.instanceId);
-  expect(core.update).toHaveBeenCalledWith(expect.objectContaining({ siteRole: 'admin' }), 'lemmy.test', { purge: true, reason: 'Spam' });
-  expect(
-    await callOperation(actOnPeer, { caller: adminCaller(), params: { domain: 'lemmy.test', action: 'mute' }, body: {} }),
-  ).toMatchObject(refusal('form.invalid', 422));
+  expect(core.update).toHaveBeenCalledWith(expect.objectContaining({ siteRole: 'admin' }), 'lemmy.test', { blocked: true, reason: 'Spam' });
+  for (const action of ['mute', 'purge'])
+    expect(await callOperation(actOnPeer, { caller: adminCaller(), params: { domain: 'lemmy.test', action }, body: {} })).toMatchObject(
+      refusal('form.invalid', 422),
+    );
 });
