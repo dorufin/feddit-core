@@ -109,6 +109,6 @@ All of these run from the repository root.
 | `pnpm db:generate`    | A migration from changed table definitions                                                                                                           |
 | `pnpm db:migrate`     | Applies pending migrations to `DATABASE_URL`                                                                                                         |
 | `pnpm db:drift`       | Fails when the tables and the migrations disagree                                                                                                    |
-| `pnpm openapi <file>` | Writes the API's OpenAPI document to a file, with no server or database                                                                              |
+| `pnpm openapi <file>` | Writes the API's OpenAPI document to a file, with no server or database (next release)                                                               |
 
 [Testing](/contributing/testing/) covers the two test suites, and [Sending a change](/contributing/sending-a-change/) the checks to run before a pull request.

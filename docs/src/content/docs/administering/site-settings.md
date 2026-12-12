@@ -50,7 +50,7 @@ The **Contact email** is also used in the statement sent to an author when conte
 | Field                              | What it does                                                                                                        | Default |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------- |
 | **Account cap**                    | The most accounts the instance allows. Sign-up is refused once this many accounts exist. A whole number, 0 or more. | 25      |
-| **Members can create communities** | Lets members with two-factor sign-in create communities. From the next release.                                     | Off     |
+| **Members can create communities** | Lets members with two-factor sign-in create communities.                                                            | Off     |
 
 Under **Account cap** the page shows how many accounts are used, such as "12 of 25 accounts used". The count is local accounts that have a login and have not been deleted, your own included. A cap of 0 refuses every sign-up. See [Registration and invites](/administering/registration-and-invites/).
 

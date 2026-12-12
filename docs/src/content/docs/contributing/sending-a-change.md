@@ -31,13 +31,13 @@ Run the whole `pnpm lint` on every change, as CI does: `pnpm gen`, then the boun
 
 Beyond the lint, run the checks that cover what you changed rather than everything. For example:
 
-| You changed               | Run                                                                                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------------------- |
-| TypeScript code           | `pnpm typecheck`                                                                                         |
-| Code with tests beside it | Its test file: `pnpm exec vitest run <file>` ([Testing](/contributing/testing/#one-file-or-one-project)) |
-| A page                    | Its browser specs, against a fresh `pnpm build`, and its payload budget                                  |
-| A table                   | `pnpm db:generate`, then `pnpm db:drift`                                                                 |
-| An API operation          | Its test file, and `packages/web/src/api/operations.test.ts`                                             |
+| You changed                     | Run                                                                                                      |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| TypeScript code                 | `pnpm typecheck`                                                                                         |
+| Code with tests beside it       | Its test file: `pnpm exec vitest run <file>` ([Testing](/contributing/testing/#one-file-or-one-project)) |
+| A page                          | Its browser specs, against a fresh `pnpm build`, and its payload budget                                  |
+| A table                         | `pnpm db:generate`, then `pnpm db:drift`                                                                 |
+| An API operation (next release) | Its test file, and `packages/web/src/api/operations.test.ts`                                             |
 
 `pnpm check` runs the build, typecheck, lint and the unit and database tests together, as CI's check job does.
 

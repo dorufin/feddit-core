@@ -19,7 +19,7 @@ Each switch shows its state, **On** or **Paused**, a line saying what it does no
 | **Remote media**         | On      | The image proxy and link previews fetching images from other instances. Posts show a link instead. | Text from other instances.                                                                  |
 | **Inbox**                | On      | Accepting activities from other instances. The inbox answers 503 with Retry-After.                 | Other instances keep their activities and try again later, so nothing is lost.              |
 | **Sending and fetching** | On      | Every request to other instances: nothing is sent and nothing is fetched.                          | Deliveries wait and go out when you resume. Incoming activities that need a fetch wait too. |
-| **API** (next release)   | Off     | Every API request, and creating API tokens.                                                        | Tokens are kept and work again when you turn it on. Members can still revoke theirs.        |
+| **API**                  | Off     | Every API request, and creating API tokens.                                                        | Tokens are kept and work again when you turn it on. Members can still revoke theirs.        |
 
 The button names follow the switch: **Pause registration** and **Resume registration**, **Pause posting**, **Turn uploads off** and **Turn uploads on**, **Pause remote media**, **Pause inbox**, **Pause sending and fetching**, and their **Resume** counterparts, and **Turn the API off** and **Turn the API on**.
 

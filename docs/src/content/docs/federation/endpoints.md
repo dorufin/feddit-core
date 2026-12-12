@@ -156,5 +156,5 @@ For the instance actor the subject is `acct:example.social@example.social` and o
 - `software.name` is `feddit-core`; match on it to recognise a feddit-core server.
 - `openRegistrations` is currently always `false`.
 - `users.total` counts local people with an account; `activeMonth` and `activeHalfyear` count those who used a signed-in session, posted or commented in the last 30 and 182 days. `localPosts` and `localComments` count live local content.
-- `metadata.nodeName` is the instance actor's display name, or the host when it has none. `metadata.nodeDescription` is the site's description, an empty string when it has none. It is sent from the next release; until then it is absent.
+- `metadata.nodeName` is the instance actor's display name, or the host when it has none. `metadata.nodeDescription` (next release) is the site's description, an empty string when it has none.
 - The documents are cached for one minute. Responses carry `Access-Control-Allow-Origin: *`, and the versioned documents are served as `application/json` with the schema's `profile`. Any other version answers `404`.

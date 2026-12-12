@@ -27,6 +27,10 @@ Moderators can also use these tools from a script or bot, through the API with a
 
 ## Where the tools are
 
+:::note
+This arrives in the next release of feddit-core.
+:::
+
 - On a post's page, the **Moderation** panel beside the post holds the tools for that post. On a narrow screen they are in the **Mod tools** menu.
 - On a comment, the tools are in its **More actions** menu.
 - On a person's profile, the **Moderation** panel holds the community bans.
