@@ -131,7 +131,14 @@
     "error.form.invalid": "Check the form and try again.",
     "error.reason.required": "Give a reason.",
     "error.peer.local_instance": "This instance is not a peer.",
-    "error.peer.invalid_domain": "That is not a valid host name."
+    "error.peer.invalid_domain": "That is not a valid host name.",
+    "action.settings.custom.header": "Changed the custom header",
+    "action.settings.custom.footer": "Changed the custom footer",
+    "action.settings.custom.css": "Changed the custom CSS",
+    "changes.toggle": "Before and after",
+    "changes.before": "Before",
+    "changes.after": "After",
+    "changes.empty": "Empty"
   },
   "de": {
     "title": "Modlog",
@@ -265,6 +272,13 @@
     "error.form.invalid": "Prüfe das Formular und versuche es erneut.",
     "error.reason.required": "Gib eine Begründung an.",
     "error.peer.local_instance": "Diese Instanz ist kein Peer.",
-    "error.peer.invalid_domain": "Das ist kein gültiger Hostname."
+    "error.peer.invalid_domain": "Das ist kein gültiger Hostname.",
+    "action.settings.custom.header": "Eigenen Header geändert",
+    "action.settings.custom.footer": "Eigenen Footer geändert",
+    "action.settings.custom.css": "Eigenes CSS geändert",
+    "changes.toggle": "Vorher und nachher",
+    "changes.before": "Vorher",
+    "changes.after": "Nachher",
+    "changes.empty": "Leer"
   }
 }
