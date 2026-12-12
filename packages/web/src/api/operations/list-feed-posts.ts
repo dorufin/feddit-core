@@ -12,14 +12,14 @@ export const operation = defineOperation({
   path: '/feeds/{feed}',
   scope: 'read',
   summary:
-    "A feed's posts as the website lists them to the account: home (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration.",
+    "A feed's posts as the website lists them to the account: subscribed (its followed communities), all or local. Flagged posts only with nsfw=true and the account's 16+ declaration.",
   params: FeedParams,
   query: FeedQuery,
   response: Page(Post),
   handle: async ({ params, query, caller }) => {
     const page = await readFeedSnapshot(
       {
-        feed: params.feed === 'home' ? 'subscribed' : params.feed,
+        feed: params.feed,
         sort: query.sort ?? defaultSort,
         period: query.period ?? defaultPeriod,
         cursor: coreCursor(query.cursor),

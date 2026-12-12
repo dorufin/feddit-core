@@ -15,14 +15,14 @@ test('needs the read scope', () => {
   expect(operation.scope).toBe('read');
 });
 
-test("home is the account's followed communities, read with the sort, window and page size asked for", async () => {
+test("subscribed is the account's followed communities, read with the sort, window and page size asked for", async () => {
   core.readFeedSnapshot.mockResolvedValue({
     items: [postView({ editedAt: null, thumbnailUrl: 'https://feddit.test/media/leaf.webp' })],
     next: null,
   });
   const { status, body } = await callOperation(operation, {
     caller: tokenCaller(['read']),
-    params: { feed: 'home' },
+    params: { feed: 'subscribed' },
     query: { sort: 'top', period: 'week', limit: '10' },
   });
   expect(status).toBe(200);
