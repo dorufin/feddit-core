@@ -1,0 +1,123 @@
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { landed, signIn } from '../auth/support.ts';
+import { gotoHydrated } from '../support/route-marker.ts';
+
+// The Atom feeds of Home, Local, a community and a person: each address answers a well-formed Atom
+// document that may be cached for five minutes, a repeat with its validator answers 304, a signed-in
+// request gets the very same document, the pages link to their feed in the head, and an unknown
+// community or person has none. Invented people and communities (seed-cards.ts), a fresh world per run.
+test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
+
+type Seed = {
+  password: string;
+  people: { viewer: string; juniper: string };
+  communities: { nighttrains: string; tidepools: string };
+  posts: { vienna: string };
+};
+
+let seed: Seed;
+test.beforeAll(() => {
+  const out = execFileSync('node', ['packages/core/src/testing/seed-cards.ts', 'e2e'], {
+    cwd: join(import.meta.dirname, '../..'),
+    encoding: 'utf8',
+  });
+  seed = JSON.parse(out) as Seed;
+});
+
+const ATOM = 'http://www.w3.org/2005/Atom';
+
+/** The four addresses, each with the page that links to it. */
+const feeds = () => [
+  { page: '/', feed: '/feed.atom' },
+  { page: '/local', feed: '/local/feed.atom' },
+  { page: `/c/${seed.communities.nighttrains}`, feed: `/c/${seed.communities.nighttrains}/feed.atom` },
+  { page: `/u/${seed.people.juniper}`, feed: `/u/${seed.people.juniper}/feed.atom` },
+];
+
+/** The document as a browser's XML parser reads it: whether it is well formed, and its entries' ids and links. */
+async function parsed(page: Page, xml: string) {
+  return page.evaluate(
+    ([text, ns]) => {
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      const root = doc.documentElement;
+      return {
+        wellFormed: doc.getElementsByTagName('parsererror').length === 0,
+        root: `${root.namespaceURI} ${root.localName}`,
+        self: root.querySelector(':scope > link[rel="self"]')?.getAttribute('href') ?? null,
+        entries: [...doc.getElementsByTagNameNS(ns, 'entry')].map((entry) => ({
+          id: entry.getElementsByTagNameNS(ns, 'id')[0]?.textContent ?? '',
+          link: entry.getElementsByTagNameNS(ns, 'link')[0]?.getAttribute('href') ?? '',
+        })),
+      };
+    },
+    [xml, ATOM] as const,
+  );
+}
+
+async function fetchFeed(request: APIRequestContext, path: string, headers: Record<string, string> = {}) {
+  const response = await request.get(path, { headers, maxRedirects: 0 });
+  return { response, body: response.status() === 200 ? await response.text() : '' };
+}
+
+test('each address answers a well-formed Atom document, cached publicly for five minutes, with no cookie set', async ({
+  page,
+  request,
+}) => {
+  await page.goto('about:blank');
+  for (const { feed } of feeds()) {
+    const { response, body } = await fetchFeed(request, feed);
+    expect(response.status(), feed).toBe(200);
+    expect(response.headers()['content-type'], feed).toBe('application/atom+xml; charset=utf-8');
+    expect(response.headers()['cache-control'], feed).toBe('public, max-age=300');
+    expect(response.headers()['etag'], feed).toMatch(/^W\/"[\w-]+"$/);
+    expect(response.headers()['set-cookie'], feed).toBeUndefined();
+    const doc = await parsed(page, body);
+    expect(doc.wellFormed, feed).toBe(true);
+    expect(doc.root).toBe(`${ATOM} feed`);
+    expect(doc.self).toMatch(new RegExp(`^https?://[^/]+${feed.replace(/[.]/g, '\\.')}$`));
+    // The seed's post is seconds old, so it is on every one of these four.
+    const vienna = doc.entries.find((entry) => entry.link.endsWith(`/post/${seed.posts.vienna}`));
+    expect(vienna, `${feed} lists the seeded post`).toBeDefined();
+    for (const entry of doc.entries) expect(entry.link).toMatch(/^https?:\/\//);
+  }
+});
+
+test('a repeat with the validator answers 304, and a signed-in request gets the same document', async ({ page, request }) => {
+  const { feed } = feeds()[2]!;
+  const first = await fetchFeed(request, feed);
+  const etag = first.response.headers()['etag']!;
+  const repeat = await request.get(feed, { headers: { 'if-none-match': etag } });
+  expect(repeat.status()).toBe(304);
+  expect(repeat.headers()['etag']).toBe(etag);
+  expect(await repeat.text()).toBe('');
+
+  await gotoHydrated(page, '/auth/sign-in');
+  await signIn(page, `@${seed.people.viewer}`, seed.password);
+  await landed(page, '/');
+  // The page's own request context carries the session cookie, and the Hide NSFW one says show.
+  await page.context().addCookies([{ name: 'feddit_core_nsfw', value: '1', url: page.url() }]);
+  const signedIn = await page.request.get(feed);
+  expect(signedIn.status()).toBe(200);
+  expect(signedIn.headers()['etag']).toBe(etag);
+  expect(await signedIn.text()).toBe(first.body);
+});
+
+test('Home, Local, a community and a person link to their feed in the head; a page without a feed does not', async ({ page }) => {
+  for (const { page: path, feed } of feeds()) {
+    await page.goto(path);
+    const link = page.locator('head link[rel="alternate"][type="application/atom+xml"]');
+    await expect(link, path).toHaveCount(1);
+    await expect(link, path).toHaveAttribute('href', feed);
+    await expect(link, path).toHaveAttribute('title', /\S/);
+  }
+  await page.goto('/communities');
+  await expect(page.locator('head link[type="application/atom+xml"]')).toHaveCount(0);
+});
+
+test('an unknown community or person has no feed', async ({ request }) => {
+  for (const path of ['/c/no_such_community_here/feed.atom', '/u/no_such_person_here/feed.atom']) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});

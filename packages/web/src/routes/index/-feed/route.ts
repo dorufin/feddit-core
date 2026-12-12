@@ -10,7 +10,8 @@ import { isGrowth, isOnScreen, keptHolds, landedDepth, startRead } from './reads
 import { depth, parseFeedSearch, resolveFeedSearch, type FeedSearch } from './search.ts';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
 import { feedPaths } from '../../../shell/paths.ts';
-import type { FeedRoute } from './names.ts';
+import { atomLink } from '../../-atom/link.ts';
+import { feedTitleKeys, type FeedRoute } from './names.ts';
 import { askedNow } from './votes.ts';
 
 // What the four feed routes share, so each route file is its path, its feed and its title.
@@ -83,10 +84,12 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
     },
     head: (context: { match: { status: string }; matches: readonly { routeId: string; loaderData?: unknown }[] }) => {
       const { locale, site } = rootTitleData(context.matches.find((match) => match.routeId === '__root__')?.loaderData, DEFAULT_LOCALE);
+      // Home and Local are the same for everyone, so they have an Atom feed; Subscribed and Moderating do not.
+      const atom = feed === 'home' || feed === 'local' ? [atomLink(pageTitle(locale, site, feedTitleKeys[feed]), feedPaths[feed])] : [];
       return {
         // Home keeps the root's title for `/` (shell/title.ts); the others are named for their feed.
         meta: ownTitle(context, title && pageTitle(locale, site, title)),
-        links: [{ rel: 'stylesheet', href: feedCss }],
+        links: [{ rel: 'stylesheet', href: feedCss }, ...atom],
       };
     },
     pendingComponent: feedPending(feed),

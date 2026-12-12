@@ -41,6 +41,7 @@ const person: ProfileData = {
   moderatesMore: false,
   homeSoftware: null,
   indexable: true,
+  hasFeed: true,
   viewer: null,
   tab: 'posts',
   sort: 'new',
