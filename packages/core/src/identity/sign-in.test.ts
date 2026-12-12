@@ -113,8 +113,11 @@ test("password: past the account's silent budget the right password reads as wro
   const mira = await seedAccount('mira');
   for (let i = 0; i < 5; i++) expect(await byPassword('@mira', 'not the password', `203.0.113.${10 + i}`)).toEqual(wrong);
   const runs = await scryptRuns();
+  // better-auth still looks the account up, as for any wrong password.
+  const lookedUp = vi.spyOn((await auth()).api, 'signInEmail');
   expect(await byPassword(mira.email, mira.password, '203.0.113.20')).toEqual(wrong);
   expect(runs()).toBe(1);
+  expect(lookedUp).toHaveBeenCalledTimes(1);
   expect(await db().select().from(authSession)).toEqual([]);
 });
 

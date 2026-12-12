@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { PASSWORD_MAX } from '@feddit-core/schema/identity';
 import { auth, authErrorCode } from './auth.ts';
@@ -72,13 +73,18 @@ export async function signInWithPassword({
     await (await instance.$context).password.hash(password);
     return wrong;
   };
-  if (!email || !account.allowed) return refuse();
+  if (!email) return refuse();
+  // Past the account's budget the typed password is not checked, yet better-auth still looks the account up and
+  // checks a random stand-in, so this refusal costs what any other does. Were the stand-in ever to match, its session
+  // is not handed out.
+  const locked = !account.allowed;
   try {
     const { headers: answer, response } = await instance.api.signInEmail({
-      body: { email, password, rememberMe: true },
+      body: { email, password: locked ? randomBytes(24).toString('base64url') : password, rememberMe: true },
       headers,
       returnHeaders: true,
     });
+    if (locked) return wrong;
     await visible.refund();
     await account.refund();
     return { ok: true, cookies: answer.getSetCookie(), twoFactor: 'twoFactorRedirect' in response && response.twoFactorRedirect === true };
