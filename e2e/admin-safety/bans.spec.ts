@@ -109,7 +109,7 @@ test('switching Lift panels keeps each one’s reason and switch to itself, and 
 
   const lift = page.getByTestId('ban-lift');
   const reason = lift.getByRole('textbox', { name: 'Reason' });
-  const show = lift.getByRole('checkbox', { name: 'Show the reason in the public modlog' });
+  const show = lift.getByRole('checkbox', { name: 'Show in the public modlog' });
   await banRow(page, world.spammer.name)
     .getByRole('link', { name: `Lift the ban on @${world.spammer.name}` })
     .click();
@@ -179,7 +179,7 @@ test('the address opens the Lift panel of one ban in the list and nothing else',
   const plain = await withoutScripts(page, browser);
   const sent = postsTo(plain, '/modlog/act');
   await plain.goto(`/admin/bans?lift=${spammer}`);
-  await plain.getByTestId('ban-lift').getByRole('checkbox', { name: 'Show the reason in the public modlog' }).focus();
+  await plain.getByTestId('ban-lift').getByRole('checkbox', { name: 'Show in the public modlog' }).focus();
   await plain.keyboard.press('Enter');
   await plain.waitForLoadState();
   await expect(plain.getByTestId('ban-lift').getByRole('heading')).toHaveText(`Lift the ban on @${world.spammer.name}?`);

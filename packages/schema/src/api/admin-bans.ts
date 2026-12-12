@@ -33,7 +33,7 @@ export const SiteBanBody = type({
   person: Id,
   /** Required, as the ban form requires it. */
   reason: type(/\S/).and('string <= 10000'),
-  /** Show the reason in the public modlog; off unless asked, as on the form. */
+  /** Show the entry in the public modlog; off unless asked, as on the form. */
   'public?': 'boolean',
   /** In the future; null or absent for a permanent ban. */
   'expiresAt?': Timestamp.or('null'),
