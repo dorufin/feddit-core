@@ -360,3 +360,11 @@ test('Unlink removes the signed-in account’s Google login', async () => {
   ]);
   expect(core.unlinkGoogle.mock.calls).toEqual([[mine.userId]]);
 });
+
+test('the last usable admin is told to make another admin first, on the two-factor form', async () => {
+  core.turnOffTwoFactor.mockRejectedValueOnce(new Error('auth:admin.last'));
+  expect(where(await post({}, { intent: 'totp-off', password: 'right' }))).toEqual([
+    303,
+    '/settings/security?error=admin.last&form=totp-off',
+  ]);
+});

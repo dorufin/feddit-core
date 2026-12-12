@@ -12,6 +12,7 @@ const core = vi.hoisted(() => ({
   confirmAction: vi.fn(),
   requestActionCode: vi.fn(),
   deleteAccountAs: vi.fn(),
+  lastUsableAdmin: vi.fn(),
 }));
 vi.mock('@feddit-core/core/identity/action-code', () => ({
   confirmAction: core.confirmAction,
@@ -19,6 +20,7 @@ vi.mock('@feddit-core/core/identity/action-code', () => ({
   hasPassword: async () => false,
 }));
 vi.mock('@feddit-core/core/identity/delete', () => ({ deleteAccountAs: core.deleteAccountAs }));
+vi.mock('@feddit-core/core/identity/last-admin', () => ({ lastUsableAdmin: core.lastUsableAdmin }));
 vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () => ({ host: 'disc.test' }) }));
 const signedIn = vi.hoisted(() => ({ session: null as CurrentSession | null }));
 vi.mock('../../../server/auth.ts', async (original) => {
@@ -49,6 +51,7 @@ beforeEach(() => {
   core.confirmAction.mockReset().mockResolvedValue({ ok: true });
   core.requestActionCode.mockReset().mockResolvedValue({ ok: true, email: 'mira@example.test' });
   core.deleteAccountAs.mockReset().mockResolvedValue({ ok: true });
+  core.lastUsableAdmin.mockReset().mockResolvedValue(false);
 });
 
 async function post(body: Record<string, string>, origin = 'https://disc.test'): Promise<Response> {
@@ -131,4 +134,15 @@ test('a post with neither the password nor a code, another action, or from anoth
   expect(core.confirmAction).not.toHaveBeenCalled();
   expect(core.requestActionCode).not.toHaveBeenCalled();
   expect(core.deleteAccountAs).not.toHaveBeenCalled();
+});
+
+test('the last usable admin is refused before the password is spent, and core refuses too', async () => {
+  core.lastUsableAdmin.mockResolvedValueOnce(true);
+  expect(where(await post({ intent: 'delete', confirm: 'mira', password: 'right' }))).toEqual([303, '/settings/account?error=admin.last']);
+  expect(core.lastUsableAdmin).toHaveBeenCalledWith(mine.userId);
+  expect(core.confirmAction).not.toHaveBeenCalled();
+  expect(core.deleteAccountAs).not.toHaveBeenCalled();
+  // Another admin stepped down between the check and the delete: core's refusal under its lock says the same.
+  core.deleteAccountAs.mockResolvedValueOnce({ ok: false, reason: 'admin.last' });
+  expect(where(await post({ intent: 'delete', confirm: 'mira', password: 'right' }))).toEqual([303, '/settings/account?error=admin.last']);
 });

@@ -1,9 +1,11 @@
 import type { Uuid } from '@feddit-core/schema/ids';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Authorized } from '../authz/brand.ts';
 import { actors } from '../db/tables/actors.ts';
 import { authUser } from '../db/tables/auth.ts';
+import { revokeAdminTokens } from '../identity/api-tokens.ts';
 import { checkCurrentCode } from '../identity/current-code.ts';
+import { adminsLock } from '../identity/last-admin.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { vanished } from '../moderation/shared.ts';
 import { defineMutation, type MutationTx } from '../tx/mutation.ts';
@@ -16,8 +18,10 @@ import { defineMutation, type MutationTx } from '../tx/mutation.ts';
 // step-down updates the acting admin's own auth_user row, which the recheck's principal refresh
 // holds FOR SHARE, and two admins removing each other would each hold their own row and wait for
 // the other's (40P01). Under the lock, the second waits whole, then its recheck sees the first.
-
-const adminsLock = sql`select pg_advisory_xact_lock(hashtext('feddit-core.admins'))`;
+// Turning two-factor off and deleting your own account take the same lock (identity/last-admin.ts).
+//
+// Taking the role away also revokes the account's tokens with an admin:* scope, in this transaction;
+// a later grant does not bring them back.
 
 export type AdminChange = {
   /** The acting admin's current authenticator code. */
@@ -45,6 +49,7 @@ async function apply(
     .update(authUser)
     .set({ role: admin ? 'admin' : 'user', updatedAt: new Date() })
     .where(eq(authUser.id, target.userId));
+  if (!admin) await revokeAdminTokens(t.db, target.userId);
   const modlogId = await writeModlog(t.db, grant, {
     community: null,
     target: { actorId: targetActorId, apId: target.apId },

@@ -11,7 +11,7 @@ import { TextAreaField } from '@feddit-core/ui/components/text-area';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import type { ActorRef } from '@feddit-core/schema/views';
 import { createFileRoute } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
@@ -179,7 +179,7 @@ function AdminsPage({ data, search }: { data: Extract<AdminsData, { access: 'ok'
       </div>
       <AdminRows label={t('admins', 'list')} testId="admins-list">
         {admins.map((admin) => (
-          <Row key={admin.person.id} admin={admin} mine={admin.person.id === me} date={date} />
+          <Row key={admin.person.id} admin={admin} mine={admin.person.id === me} date={date} others={admins} />
         ))}
       </AdminRows>
       {removing && <RemoveCard key={removing.person.id} admin={removing} self={removing.person.id === me} error={error} />}
@@ -192,7 +192,23 @@ function AdminsPage({ data, search }: { data: Extract<AdminsData, { access: 'ok'
   );
 }
 
-function Row({ admin, mine, date }: { admin: Admin; mine: boolean; date: (iso: string) => string }) {
+/**
+ * Why the viewer is the last usable admin: no one else is an admin, or each other admin cannot use the
+ * admin pages, named with the reason (two-factor off, a site ban).
+ */
+function lastNote(t: ReturnType<typeof useTranslate>['t'], me: Admin, admins: readonly Admin[]): ReactNode {
+  const others = admins.filter((admin) => admin.person.id !== me.person.id);
+  if (others.length === 0) return t('admins', 'lastNote');
+  const why = others.map((admin) => (
+    <Fragment key={admin.person.id}>
+      {rich(t('admins', admin.banned ? 'why.banned' : 'why.twoFactorOff'), { handle: personLink(admin.person) })}
+    </Fragment>
+  ));
+  const listed = why.flatMap((part, index) => (index === 0 ? [part] : [<Fragment key={`sep-${index}`}>; </Fragment>, part]));
+  return rich(t('admins', 'lastNote.others'), { why: listed });
+}
+
+function Row({ admin, mine, date, others }: { admin: Admin; mine: boolean; date: (iso: string) => string; others: readonly Admin[] }) {
   const { t } = useTranslate();
   const { person, granted, last } = admin;
   const handle = `@${person.handle}`;
@@ -202,11 +218,12 @@ function Row({ admin, mine, date }: { admin: Admin; mine: boolean; date: (iso: s
       title={personLink(person)}
       full={handle}
       status={
-        (mine || last || !admin.twoFactor) && (
+        (mine || last || !admin.twoFactor || admin.banned) && (
           <>
             {mine && <Badge tone="brand">{t('admins', 'you')}</Badge>}
             {last && <Badge tone="neutral">{t('admins', 'only')}</Badge>}
             {!admin.twoFactor && <Badge tone="warning">{t('admins', 'twoFactorOff')}</Badge>}
+            {admin.banned && <Badge tone="danger">{t('admins', 'banned')}</Badge>}
           </>
         )
       }
@@ -233,7 +250,7 @@ function Row({ admin, mine, date }: { admin: Admin; mine: boolean; date: (iso: s
     >
       {mine && last && (
         <Text as="p" size="sm" color="muted">
-          {t('admins', 'lastNote')}
+          {lastNote(t, admin, others)}
         </Text>
       )}
     </AdminRow>

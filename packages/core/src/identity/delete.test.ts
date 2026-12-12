@@ -157,3 +157,21 @@ test('a site-banned person may delete their own account, and only their own (B07
   const [gone] = await db().select({ deletedAt: actors.deletedAt }).from(actors).where(eq(actors.id, mira.actorId));
   expect(gone?.deletedAt).toBeInstanceOf(Date);
 });
+
+test('the last usable admin cannot delete their account; with another usable admin they can', async () => {
+  const avery = await seedAccount('avery', { role: 'admin' });
+  await seedTwoFactor(avery.userId);
+  // An admin with two-factor off does not count.
+  await seedAccount('ruth', { role: 'admin' });
+  const asAvery = { kind: 'local', actorId: avery.actorId, siteRole: 'admin' } as const;
+  expect(await deleteAccountAs(asAvery, avery.actorId, 'owner request')).toEqual({ ok: false, reason: 'admin.last' });
+  const [kept] = await db().select({ deletedAt: actors.deletedAt }).from(actors).where(eq(actors.id, avery.actorId));
+  expect(kept?.deletedAt).toBeNull();
+
+  const lena = await seedAccount('lena', { role: 'admin' });
+  await seedTwoFactor(lena.userId);
+  expect(await deleteAccountAs(asAvery, avery.actorId, 'owner request')).toEqual({ ok: true });
+  // Lena is now the last: she stays.
+  const asLena = { kind: 'local', actorId: lena.actorId, siteRole: 'admin' } as const;
+  expect(await deleteAccountAs(asLena, lena.actorId, 'owner request')).toEqual({ ok: false, reason: 'admin.last' });
+});

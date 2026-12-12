@@ -7,6 +7,7 @@ import { authSession } from '../db/tables/auth.ts';
 import { checkActionCode, hasPassword, type ActionCodeAction } from './action-code.ts';
 import { revokeAllTokens, revokeElevatedTokens } from './api-tokens.ts';
 import { auth, type Auth } from './auth.ts';
+import { unlessLastAdmin } from './last-admin.ts';
 import { sessionPassedTwoFactor } from './second-factor.ts';
 import { markSession, sessionIdOf } from './session-two-factor.ts';
 import { ownedSetup, recordSetupOwner, revealKey } from './totp-setup.ts';
@@ -103,15 +104,21 @@ export async function takeRecoveryCodes(userId: Uuid, sessionId: Uuid): Promise<
  * TwoFactorConfirmation), then revokes every API token the account made in a session that passed
  * two-factor: a token keeps no admin power through two-factor going off and on again. Returns
  * better-auth's Set-Cookie values; throws its APIError for a wrong password or code, and then revokes nothing.
+ * The last usable admin is refused (APIError code admin.last) before the password or code is looked at,
+ * under the admins lock (last-admin.ts), so a step-down at the same moment cannot leave the site without one.
  */
 export async function turnOffTwoFactor(userId: Uuid, headers: Headers, confirmation: TwoFactorConfirmation): Promise<string[]> {
   const instance = await auth();
   const session = await instance.api.getSession({ headers });
   if (session?.user.id !== userId) throw new APIError('UNAUTHORIZED', { code: 'UNAUTHORIZED', message: 'Unauthorized' });
-  const proof = await confirmed(confirmation, { userId, sessionId: session.session.id, action: 'two-factor-off' });
-  const { headers: answer } = await instance.api.disableTwoFactor({ body: proof, headers, returnHeaders: true });
-  await revokeElevatedTokens(userId);
-  return answer.getSetCookie();
+  const done = await unlessLastAdmin(userId, async () => {
+    const proof = await confirmed(confirmation, { userId, sessionId: session.session.id, action: 'two-factor-off' });
+    const { headers: answer } = await instance.api.disableTwoFactor({ body: proof, headers, returnHeaders: true });
+    await revokeElevatedTokens(userId);
+    return answer.getSetCookie();
+  });
+  if (done.last) throw new APIError('BAD_REQUEST', { code: 'admin.last', message: 'The last usable admin cannot turn two-factor off' });
+  return done.value;
 }
 
 /** Whether better-auth will take `password` as a new one (its length bounds, auth.ts). */

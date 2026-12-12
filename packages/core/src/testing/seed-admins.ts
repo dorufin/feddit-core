@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, notInArray } from 'drizzle-orm';
 import { closePools } from '../db/pools.ts';
 import { authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
@@ -42,17 +42,26 @@ async function e2e() {
   };
 }
 
-/** Makes every admin but `name` a member, for a spec that needs the last admin: prints their account ids for `restore`. */
-async function solo(name: string) {
+/**
+ * Makes every admin but `name` and `idle` a member, for a spec that needs the last usable admin, and turns
+ * `idle`'s two-factor off, so it stays an admin who cannot use the admin pages. Prints the demoted account
+ * ids for `restore`.
+ */
+async function solo(name: string, idle?: string) {
   const { db } = await import('../db/read.ts');
   const { actors } = await import('../db/tables/actors.ts');
-  const [keep] = await db().select({ userId: actors.userId }).from(actors).where(eq(actors.name, name));
-  if (!keep?.userId) throw new Error(`no account ${name}`);
+  const userOf = async (who: string) => {
+    const [row] = await db().select({ userId: actors.userId }).from(actors).where(eq(actors.name, who));
+    if (!row?.userId) throw new Error(`no account ${who}`);
+    return row.userId;
+  };
+  const keep = [await userOf(name), ...(idle ? [await userOf(idle)] : [])];
   const demoted = await writer()
     .update(authUser)
     .set({ role: 'user' })
-    .where(and(eq(authUser.role, 'admin'), ne(authUser.id, keep.userId)))
+    .where(and(eq(authUser.role, 'admin'), notInArray(authUser.id, keep)))
     .returning({ id: authUser.id });
+  if (idle) await writer().update(authUser).set({ twoFactorEnabled: false }).where(eq(authUser.id, keep[1]!));
   return demoted.map((row) => row.id);
 }
 
@@ -64,16 +73,17 @@ async function restore(ids: string[]) {
 
 if (import.meta.main) {
   try {
-    const [command, arg] = process.argv.slice(2);
+    const [command, arg, extra] = process.argv.slice(2);
     if (command === 'e2e') console.log(JSON.stringify(await e2e()));
-    else if (command === 'solo' && arg) console.log(JSON.stringify(await solo(arg)));
+    else if (command === 'solo' && arg) console.log(JSON.stringify(await solo(arg, extra)));
     else if (command === 'drain') {
       // The e2e server runs no outbox worker: write the notices the changes so far call for.
       const { drainNotices } = await import('./seed-e2.ts');
       await drainNotices();
       console.log('true');
     } else if (command === 'restore' && arg) console.log(JSON.stringify(await restore(JSON.parse(arg) as string[])));
-    else throw new Error('usage: node packages/core/src/testing/seed-admins.ts e2e | solo <name> | restore <ids json> | drain');
+    else
+      throw new Error('usage: node packages/core/src/testing/seed-admins.ts e2e | solo <name> [idle admin] | restore <ids json> | drain');
   } finally {
     await closePools();
   }

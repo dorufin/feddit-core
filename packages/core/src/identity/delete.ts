@@ -7,6 +7,7 @@ import { authUser } from '../db/tables/auth.ts';
 import { deletionLedger } from '../db/tables/site.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { Refused } from '../tx/refused.ts';
+import { adminsLock, isLastUsableAdmin } from './last-admin.ts';
 import { deletePersonalData } from './personal.ts';
 import { refusedAsResult, type Result } from './result.ts';
 
@@ -62,14 +63,20 @@ const deleteAccountRow = defineMutation({
  * wait for the other before updating it (40P01). So the owner's row is locked FOR NO KEY
  * UPDATE first, before the recheck: a second request waits here, then its recheck finds the
  * actor deleted and refuses with auth.actor_deleted. An admin deleting someone else locks the
- * target in the policy, after its own row, as the lock order says.
+ * target in the policy, after its own row, as the lock order says. The last usable admin is
+ * refused (admin.last), decided under the admins lock (last-admin.ts), which comes first.
  */
 export const deleteAccount = defineMutation({
   action: 'account.delete',
   emits: ['actor.deleted'],
   async run(t, grant, input: { reason: string }) {
-    if (grant.subject.actorId === grant.actorId)
+    if (grant.subject.actorId === grant.actorId) {
+      // The last usable admin may not go (last-admin.ts): decided under the admins lock, taken first.
+      await t.db.execute(adminsLock);
+      const [own] = await t.db.select({ userId: actors.userId }).from(actors).where(eq(actors.id, grant.actorId));
+      if (own?.userId && (await isLastUsableAdmin(t.db, own.userId))) throw new Refused('account.delete', 'admin.last');
       await t.db.select({ id: actors.id }).from(actors).where(eq(actors.id, grant.actorId)).for('no key update');
+    }
     return deleteAccountRow.within(t, grant, input);
   },
 });

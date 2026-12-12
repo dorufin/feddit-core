@@ -20,6 +20,8 @@ export type AdminRow = {
   person: ActorRef;
   /** The account's two-factor is on: without it the admin pages stay closed to them. */
   twoFactor: boolean;
+  /** A site ban is in force: a banned admin has no admin authority either. */
+  banned: boolean;
   /** No other usable admin remains besides them: removing them, or their stepping down, is refused. */
   last: boolean;
   /** When the account was made. */
@@ -74,6 +76,7 @@ export async function listAdmins(viewer: ActingPrincipal | null, q: Queryable = 
     return {
       person: ref(row),
       twoFactor: row.twoFactor === true,
+      banned: row.banned,
       last: usable.length === 1 && usable[0]!.id === row.id,
       joinedAt: row.createdAt.toISOString(),
       granted: grant ? { at: grant.at.toISOString(), by: grant.by ? (byId.get(grant.by) ?? null) : null } : null,

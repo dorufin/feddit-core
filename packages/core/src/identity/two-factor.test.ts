@@ -10,6 +10,7 @@ import { auth, authErrorCode } from './auth.ts';
 import { createToken, principalFromToken } from './api-tokens.ts';
 import { currentSession } from './session.ts';
 import { markSession } from './session-two-factor.ts';
+import { revokeAdminAs } from '../admins/service.ts';
 import { apiTokens } from './tables.ts';
 import { changePasswordAs, confirmTotpSetup, resetPasswordWithToken, startTotpSetup, turnOffTwoFactor } from './two-factor.ts';
 
@@ -307,4 +308,30 @@ test('a token made while the password changes or resets, before the old sessions
     changing.mockRestore();
     resetting.mockRestore();
   }
+});
+
+test('the last usable admin cannot turn two-factor off; with another usable admin they can', async () => {
+  const mira = await signedInWithCode('mira');
+  // An admin with two-factor off cannot use the admin pages, so does not count.
+  await seedAccount('idle', { role: 'admin' });
+  expect(await refusal(turnOffTwoFactor(mira.userId, mira.cookies, mira.password))).toBe('admin.last');
+  // Refused before the password is looked at: a wrong one says the same.
+  expect(await refusal(turnOffTwoFactor(mira.userId, mira.cookies, 'not the password'))).toBe('admin.last');
+  expect((await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, mira.userId)))[0]?.on).toBe(true);
+
+  await signedInWithCode('theo');
+  await turnOffTwoFactor(mira.userId, mira.cookies, mira.password);
+  expect((await db().select({ on: authUser.twoFactorEnabled }).from(authUser).where(eq(authUser.id, mira.userId)))[0]?.on).toBe(false);
+});
+
+test('a step-down and two-factor going off at the same moment leave one usable admin', async () => {
+  const mira = await signedInWithCode('mira');
+  const theo = await signedInWithCode('theo');
+  const [off, stepped] = await Promise.all([
+    refusal(turnOffTwoFactor(mira.userId, mira.cookies, mira.password)),
+    revokeAdminAs({ kind: 'local', actorId: theo.actorId, siteRole: 'admin' }, theo.actorId, { code: nextCode(theo.secret), reason: null }),
+  ]);
+  // Whichever went first, the other found itself the last usable admin.
+  expect([off === 'accepted', stepped.ok].filter(Boolean)).toHaveLength(1);
+  expect(off === 'admin.last' || (!stepped.ok && stepped.reason === 'admin.last')).toBe(true);
 });

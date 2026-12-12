@@ -1,4 +1,13 @@
-import { ApiScope, isAdminScope, isOfferedScope, isStaffScope, tokenDays, tokenLimit, tokenNameMax } from '@feddit-core/schema/api/scopes';
+import {
+  ApiScope,
+  adminScopes,
+  isAdminScope,
+  isOfferedScope,
+  isStaffScope,
+  tokenDays,
+  tokenLimit,
+  tokenNameMax,
+} from '@feddit-core/schema/api/scopes';
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { and, count, desc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
@@ -8,7 +17,7 @@ import { siteBanned } from '../authz/roles.ts';
 import { db } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
 import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
-import { writer } from '../db/write.ts';
+import { writer, type WriteTx } from '../db/write.ts';
 import { storable } from '../storable.ts';
 import { derivedKey } from './auth.ts';
 import { checkCurrentCode } from './current-code.ts';
@@ -269,6 +278,29 @@ export async function revokeElevatedTokens(userId: Uuid): Promise<number> {
     .update(apiTokens)
     .set({ revokedAt: sql`now()` })
     .where(and(eq(apiTokens.userId, userId), eq(apiTokens.elevated, true), isNull(apiTokens.revokedAt)))
+    .returning({ id: apiTokens.id });
+  return rows.length;
+}
+
+/**
+ * Revokes every live token of the account that holds an admin:* scope, through `q` (the transaction
+ * that takes the account's admin role away, admins/mutations.ts). They stay revoked: should the account
+ * be made an admin again, it makes new ones.
+ */
+export async function revokeAdminTokens(q: WriteTx, userId: Uuid): Promise<number> {
+  const rows = await q
+    .update(apiTokens)
+    .set({ revokedAt: sql`now()` })
+    .where(
+      and(
+        eq(apiTokens.userId, userId),
+        isNull(apiTokens.revokedAt),
+        sql`${apiTokens.scopes} && array[${sql.join(
+          adminScopes.map((scope) => sql`${scope}`),
+          sql`, `,
+        )}]::text[]`,
+      ),
+    )
     .returning({ id: apiTokens.id });
   return rows.length;
 }

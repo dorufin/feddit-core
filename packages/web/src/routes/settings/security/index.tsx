@@ -107,6 +107,8 @@ function pageError(code: string | undefined): FormError {
   if (code === 'INVALID_CODE') return 'two_factor.invalid_code';
   // Core's refusals of an emailed action code (identity/two-factor.ts) carry the refusal itself.
   if (code === 'code.invalid' || code === 'code.expired' || code === 'rate.limited') return code;
+  // The last usable admin may not turn two-factor off (core identity/last-admin.ts).
+  if (code === 'admin.last') return code;
   return 'generic';
 }
 
