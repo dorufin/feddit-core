@@ -1,6 +1,8 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { choose, chooseType, seed as seedComposer, signedIn as composerSession } from '../composer/support.ts';
 import { seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
+import { toFinish } from '../auth/sign-up-support.ts';
+import { unique } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // The app's own field wrappers (packages/ui text-field, text-area, checkbox, select) on real
@@ -34,6 +36,12 @@ const messages = {
 } as const;
 type Locale = keyof typeof messages;
 type State = Awaited<ReturnType<ReturnType<Page['context']>['storageState']>>;
+
+/**
+ * The client address Finish your account's emailed proofs count against (the web server trusts X-Forwarded-For in
+ * e2e): this spec's own, so other specs' budget is untouched.
+ */
+const proofClient = { 'x-forwarded-for': '198.51.100.40' };
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -76,13 +84,14 @@ async function tick(box: Locator): Promise<void> {
   await box.press('Space');
 }
 
-/** Everything on sign-up filled and valid except what `leave` names, so that one is the only invalid field. */
+/**
+ * Finish your account (sign-up's form, once an emailed code proved the address: auth/sign-up-support.ts) with
+ * everything filled and valid except what `leave` names, so that one is the only invalid field.
+ */
 async function fillSignUp(page: Page, leave: 'terms' | 'month'): Promise<void> {
   const field = (name: string) => page.locator(`form input[name="${name}"]`);
   await field('invite').fill('PB-2222-2222');
   await field('username').fill('someone');
-  await field('email').fill('someone@example.test');
-  await field('password').fill('a long enough passphrase');
   await field('day').fill('14');
   if (leave !== 'month') await page.locator('form select[name="month"]').selectOption('3');
   await field('year').fill('1994');
@@ -213,11 +222,11 @@ for (const locale of ['en-US', 'de-DE'] as const) {
     });
 
     test('sign-up explains the unticked terms box and the unchosen month, then clears each', async ({ browser }) => {
-      const context = await browser.newContext({ locale, extraHTTPHeaders: { 'Accept-Language': locale } });
+      const context = await browser.newContext({ locale, extraHTTPHeaders: { ...proofClient, 'Accept-Language': locale } });
       const page = await context.newPage();
       const log = recordConsole(page);
-      const sent = posts(page, '/auth/sign-up');
-      await gotoHydrated(page, '/auth/sign-up');
+      await toFinish(page, `${unique('uifields')}@example.test`);
+      const sent = posts(page, '/auth/finish');
       const submit = page.locator('form button[type="submit"]');
       const terms = page.locator('form input[name="terms"]');
       await fillSignUp(page, 'terms');
@@ -227,7 +236,7 @@ for (const locale of ['en-US', 'de-DE'] as const) {
       await expect(terms).toBeChecked();
       await expectCleared(page, terms, text.requiredCheck);
 
-      await gotoHydrated(page, '/auth/sign-up');
+      await gotoHydrated(page, '/auth/finish');
       const month = page.locator('form select[name="month"]');
       await fillSignUp(page, 'month');
       await submit.click();
@@ -242,16 +251,16 @@ for (const locale of ['en-US', 'de-DE'] as const) {
 }
 
 test.describe('without JavaScript', () => {
-  test.use({ javaScriptEnabled: false });
+  test.use({ javaScriptEnabled: false, extraHTTPHeaders: proofClient });
 
   test('the browser still stops an unticked terms box and an empty handle, with no app message', async ({ page, browser }) => {
-    const sent = posts(page, '/auth/sign-up');
-    await page.goto('/auth/sign-up');
+    await toFinish(page, `${unique('uifields')}@example.test`, { scripts: false });
+    const sent = posts(page, '/auth/finish');
     await fillSignUp(page, 'terms');
     const terms = page.locator('form input[name="terms"]');
     await page.locator('form button[type="submit"]').click();
     expect(await terms.evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBe(true);
-    await expect(page).toHaveURL(/\/auth\/sign-up$/);
+    await expect(page).toHaveURL(/\/auth\/finish$/);
     // No app message: the browser's own bubble explains it.
     await expect(page.getByRole('alert')).toHaveCount(0);
 

@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { toFinish } from './sign-up-support.ts';
 import {
   base32,
   expectAccessible,
@@ -15,11 +16,15 @@ import {
 } from './support.ts';
 
 // Lane A end to end, on the built server and the lane database: the admin invites, a person
-// signs up with the code and a date of birth, verifies by mail, turns on TOTP and signs in
-// with a code and with a recovery code, revokes a session, resets the password and deletes
-// the account. The steps share one person, so they run in order.
+// signs up with the code (the address proven by an emailed code, then Finish your account),
+// adds a password through the reset mail, turns on TOTP and signs in with a code and with a
+// recovery code, revokes a session, resets the password and deletes the account; then a member
+// whose address was never verified verifies it by the emailed link. The steps share one person,
+// so they run in order. Its own client address (the web server trusts
+// X-Forwarded-For in e2e), so its sign-ins and emailed proofs spend no other spec's budget.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
+test.use({ extraHTTPHeaders: { 'x-forwarded-for': '198.51.100.10' } });
 
 let admin: Admin;
 test.beforeAll(() => {
@@ -53,6 +58,16 @@ async function checkTerms(page: Page): Promise<void> {
   await terms.focus();
   await page.keyboard.press('Space');
   await expect(terms).toBeChecked();
+}
+
+/** Finish your account's handle, date of birth and terms; the invite is already there. */
+async function finishAccount(page: Page, name: string, [day, month, year]: [string, string, string]): Promise<void> {
+  await page.getByLabel('Username').fill(name);
+  await page.getByLabel('Day').fill(day);
+  await page.getByLabel('Month').selectOption({ label: month });
+  await page.getByLabel('Year').fill(year);
+  await checkTerms(page);
+  await page.getByRole('button', { name: 'Create account' }).click();
 }
 
 /** The two-factor step with one of the recovery codes (each works once). */
@@ -95,7 +110,7 @@ test('the admin signs in with a TOTP code and creates an invite', async ({ page 
   await adminItem.click();
   await landed(page, '/admin/settings');
   await gotoHydrated(page, '/admin/registration');
-  await page.getByLabel('Label').fill(`e2e ${person.name}`);
+  await page.getByRole('textbox', { name: 'Label' }).fill(`e2e ${person.name}`);
   await page.getByLabel('Max uses').fill('2');
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByTestId('invite-code')).toBeVisible();
@@ -116,31 +131,31 @@ test('the admin signs in with a TOTP code and creates an invite', async ({ page 
   await expect(page.getByTestId('invite-code')).toHaveCount(0);
 });
 
-test('the invite link leads to sign-up; the account needs its email verified', async ({ page, baseURL }) => {
+test('the invite link leads to sign-up by code; a password comes through the reset mail', async ({ page, baseURL }) => {
   await gotoHydrated(page, `/invite/${inviteCode}`);
   await expect(page.getByRole('heading', { name: /You're invited to/ })).toBeVisible();
   await expect(page.getByText(`@${admin.name}@`)).toBeVisible();
   await page.getByRole('button', { name: 'Continue to sign up' }).click();
   await landed(page, /\/auth\/sign-up\?invite=/);
+  // The invite rides along to Finish your account, where it is shown and checked.
+  await toFinish(page, email, { invite: inviteCode });
   await expect(page.getByLabel('Invite code')).toHaveValue(inviteCode);
   await expect(page.getByText(/Valid\. Invited by/)).toBeVisible();
+  await finishAccount(page, person.name, ['14', 'March', '1994']);
+  await landed(page, '/');
+  await signOut(page);
 
-  await page.getByLabel('Username').fill(person.name);
+  // The account has no password: the reset mail adds one.
+  const mails = await mailCount(email);
+  await gotoHydrated(page, '/auth/reset');
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(person.password);
-  await page.getByLabel('Day').fill('14');
-  await page.getByLabel('Month').selectOption({ label: 'March' });
-  await page.getByLabel('Year').fill('1994');
-  await checkTerms(page);
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await landed(page, '/auth/verify');
-  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  await expect(page.getByText('Pending')).toBeVisible();
-
-  await page.goto(await mailedLink(email, baseURL!));
-  await expect(page.getByRole('heading', { name: 'Email verified' })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Link already used' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send the link' }).click();
+  await landed(page, /sent=yes/);
+  await page.goto(await mailedLink(email, baseURL!, mails));
+  await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+  await page.getByLabel('New password', { exact: true }).fill(person.password);
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await landed(page, /\/auth\/password\?reset=done/);
 });
 
 test('TOTP turns on with a code and shows the recovery codes once', async ({ page }) => {
@@ -226,7 +241,7 @@ test('a password reset by mail replaces the password', async ({ page, baseURL })
   await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
   await page.getByLabel('New password', { exact: true }).fill(person.newPassword);
   await page.getByRole('button', { name: 'Change password' }).click();
-  await landed(page, /\/auth\/sign-in\?reset=done/);
+  await landed(page, /\/auth\/password\?reset=done/);
   await signIn(page, email, person.password);
   await expect(page.getByRole('alert')).toHaveText('Email or password is wrong.');
   await signIn(page, email, person.newPassword);
@@ -250,17 +265,10 @@ test('deleting the account signs out, blocks sign-in, and leaves the ledger row 
 });
 
 test('an under-16 date of birth blocks sign-up from this browser for 24 hours', async ({ page, context }) => {
-  await gotoHydrated(page, `/auth/sign-up?invite=${inviteCode}`);
+  await toFinish(page, `${unique('kid')}@example.test`, { invite: inviteCode });
   const year = new Date().getUTCFullYear() - 12;
-  await page.getByLabel('Username').fill(unique('kid'));
-  await page.getByLabel('Email').fill(`${unique('kid')}@example.test`);
-  await page.getByLabel('Password', { exact: true }).fill('a long enough passphrase');
-  await page.getByLabel('Day').fill('1');
-  await page.getByLabel('Month').selectOption({ label: 'January' });
-  await page.getByLabel('Year').fill(String(year));
-  await checkTerms(page);
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await landed(page, '/auth/sign-up');
+  await finishAccount(page, unique('kid'), ['1', 'January', String(year)]);
+  await landed(page, '/auth/finish');
   await expect(page.getByRole('heading', { name: "You can't create an account" })).toBeVisible();
   const gate = (await context.cookies()).find(({ name }) => name === 'feddit-core.age_gate');
   expect(gate?.httpOnly).toBe(true);
@@ -276,29 +284,17 @@ test('an under-16 date of birth blocks sign-up from this browser for 24 hours', 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('sign-up through the invite, then a new verification link, by plain form posts', async ({ page }) => {
+  test('sign-up through the invite by plain form posts', async ({ page }) => {
     // The invite's second and last use (the first was the person above; the under-16 attempt used none).
     const name = unique('nojs');
     await page.goto(`/invite/${inviteCode}`);
     await page.getByRole('button', { name: 'Continue to sign up' }).click();
     await page.waitForURL(/\/auth\/sign-up\?invite=/);
+    await toFinish(page, `${name}@example.test`, { invite: inviteCode, scripts: false });
     await expect(page.getByLabel('Invite code')).toHaveValue(inviteCode);
-    await page.getByLabel('Username').fill(name);
-    await page.getByLabel('Email').fill(`${name}@example.test`);
-    await page.getByLabel('Password', { exact: true }).fill('a long enough passphrase');
-    await page.getByLabel('Day').fill('2');
-    await page.getByLabel('Month').selectOption({ label: 'June' });
-    await page.getByLabel('Year').fill('1990');
-    await checkTerms(page);
-    await page.getByRole('button', { name: 'Create account' }).click();
-    await page.waitForURL('/auth/verify');
-    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-    // The link sent at sign-up arrives first, so the second mail is the resent one.
-    await expect.poll(() => mailCount(`${name}@example.test`)).toBe(1);
-    await page.getByRole('button', { name: 'Send the link again' }).click();
-    await page.waitForURL('/auth/verify?sent=yes');
-    await expect(page.getByRole('status')).toHaveText('We sent a new link.');
-    await expect.poll(() => mailCount(`${name}@example.test`)).toBe(2);
+    await finishAccount(page, name, ['2', 'June', '1990']);
+    await page.waitForURL('/');
+    await expect(page.getByRole('banner').getByRole('link', { name: `Account: ${name}` })).toBeVisible();
   });
 
   test('a password reset request by plain form post', async ({ page }) => {
@@ -332,7 +328,7 @@ test.describe('the sign-in limit', () => {
     await gotoHydrated(page, '/auth/sign-in');
     const tryOnce = async () => {
       const answer = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/auth/sign-in',
+        (response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/auth/password',
       );
       await signIn(page, nobody, 'not the password');
       return (await answer).status();
@@ -340,5 +336,46 @@ test.describe('the sign-in limit', () => {
     for (let i = 0; i < 5; i++) expect(await tryOnce()).toBe(400);
     expect(await tryOnce()).toBe(429);
     await expect(page.getByRole('alert')).toHaveText('Too many attempts. Wait a few minutes and try again.');
+  });
+});
+
+test.describe('an unverified member', () => {
+  // Members who signed up with a password before email sign-in still verify by the emailed link (/auth/verify).
+  type Unverified = { name: string; email: string; password: string };
+
+  test('signs in with the password from the sign-in page, asks for a new link, and the link works once', async ({ page, baseURL }) => {
+    const member = seed('e2e-unverified', unique('unver')) as Unverified;
+    await gotoHydrated(page, '/auth/sign-in');
+    // The password is a link on the sign-in page, so it never waits on an emailed code.
+    await page.getByRole('link', { name: 'Use your password' }).click();
+    await landed(page, '/auth/password');
+    await signIn(page, member.email, member.password);
+    await landed(page, '/');
+    await gotoHydrated(page, '/auth/verify');
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await expect(page.getByText('Pending')).toBeVisible();
+    await page.getByRole('button', { name: 'Send the link again' }).click();
+    await landed(page, '/auth/verify?sent=yes');
+    await expect(page.getByRole('status')).toHaveText('We sent a new link.');
+    await page.goto(await mailedLink(member.email, baseURL!));
+    await expect(page.getByRole('heading', { name: 'Email verified' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Link already used' })).toBeVisible();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('asks for a new link by a plain form post', async ({ page }) => {
+      const member = seed('e2e-unverified', unique('unver')) as Unverified;
+      await page.goto('/auth/sign-in');
+      await signIn(page, member.email, member.password);
+      await page.waitForURL('/');
+      await page.goto('/auth/verify');
+      await page.getByRole('button', { name: 'Send the link again' }).click();
+      await page.waitForURL('/auth/verify?sent=yes');
+      await expect(page.getByRole('status')).toHaveText('We sent a new link.');
+      await expect.poll(() => mailCount(member.email)).toBe(1);
+    });
   });
 });

@@ -24,7 +24,7 @@ function seedAdmin() {
 
 /** Signs in through the plain forms, as a browser without scripts does. */
 async function signInWithoutScripts(page: Page, admin: ReturnType<typeof seedAdmin>) {
-  await page.goto('/auth/sign-in');
+  await page.goto('/auth/password');
   await page.getByLabel('Email or handle').fill(`@${admin.name}`);
   await page.getByLabel('Password', { exact: true }).fill(admin.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -145,7 +145,7 @@ test("folded with scripts off, the rail keeps the site's pages, since its foot m
 
 test('with scripts on, the account list and the no-script link are not shown and the menu is', async ({ page }) => {
   const admin = seedAdmin();
-  await gotoHydrated(page, '/auth/sign-in');
+  await gotoHydrated(page, '/auth/password');
   await page.getByLabel('Email or handle').fill(`@${admin.name}`);
   await page.getByLabel('Password', { exact: true }).fill(admin.password);
   await page.getByRole('button', { name: 'Sign in' }).click();

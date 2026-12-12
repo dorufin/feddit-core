@@ -9,7 +9,7 @@ import { useTranslate } from '../../i18n/use-translate.ts';
 import { forbidden, forwardedHeaders, readForm, respond, safeRedirect, sameOrigin } from '../../server/auth.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
 import { asFormError } from './-ui/errors.ts';
-import { AuthForm, Field, Hidden } from './-ui/form.tsx';
+import { AuthForm, CodeField, Field, Hidden } from './-ui/form.tsx';
 import { authHead, SearchText } from './-route.ts';
 import { AuthPage, FormActions } from './-ui/page.tsx';
 import { ownHeader } from '../../shell/view-header.tsx';
@@ -89,16 +89,7 @@ function TwoFactor() {
             className="auth-code auth-code--mono"
           />
         ) : (
-          <Field
-            label={t('auth', 'twoFactor.code')}
-            name="code"
-            required
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            placeholder="123456"
-            className="auth-code"
-          />
+          <CodeField label={t('auth', 'twoFactor.code')} required />
         )}
         <FormActions
           aside={

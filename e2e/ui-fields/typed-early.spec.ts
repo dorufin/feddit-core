@@ -73,7 +73,7 @@ test('the ban reason (text area) typed before the page hydrates, and while the c
 test('sign-in (text inputs) typed before the page hydrates signs in', async ({ browser }) => {
   const page = await pageAs(browser);
   const scripts = await hold(page, '**/assets/**/*.js');
-  await page.goto('/auth/sign-in', { waitUntil: 'commit' });
+  await page.goto('/auth/password', { waitUntil: 'commit' });
   await page.getByLabel('Email or handle').pressSequentially(`@${world.bystander.name}`);
   await page.getByLabel('Password', { exact: true }).pressSequentially(world.password);
   await notHydrated(page);

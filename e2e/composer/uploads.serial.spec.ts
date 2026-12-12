@@ -214,7 +214,7 @@ test('an image posts with scripts off, as a plain form', async ({ browser, baseU
   setUploads(true);
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto('/auth/sign-in');
+  await page.goto('/auth/password');
   await page.getByLabel('Email or handle').fill(`@${world.people.poster}`);
   await page.getByLabel('Password', { exact: true }).fill(world.password);
   await page.getByRole('button', { name: 'Sign in' }).click();

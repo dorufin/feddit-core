@@ -122,6 +122,25 @@ export const routes: readonly PayloadRoute[] = [
     target: async (base) => (await fixtures(base)).resetPath,
   },
   { route: '/auth/two-factor', path: '/auth/two-factor', js: { budget: 208.5, measured: 198.5, on: '2026-11-23' } },
+  // Email and Google sign-in, measured 2026-12-12 from one build (PAYLOAD.md: measured times 1.05). Without the state
+  // each step needs (a challenge, a pending sign-up), check and finish send the visitor back to the start; signed-in,
+  // with no notice to show, goes on to the feed, so it carries the home feed's budget and moves with it.
+  { route: '/auth/password', path: '/auth/password', js: { budget: 213.4, measured: 203.2, on: '2026-12-12' } },
+  { route: '/auth/check', path: '/auth/check', js: { budget: 213.4, measured: 203.2, on: '2026-12-12' } },
+  {
+    route: '/auth/email',
+    path: '/auth/email?token=<any>',
+    js: { budget: 213.4, measured: 203.2, on: '2026-12-12' },
+    target: () => '/auth/email?token=x',
+  },
+  { route: '/auth/finish', path: '/auth/finish', js: { budget: 214.2, measured: 204.0, on: '2026-12-12' } },
+  { route: '/auth/signed-in', path: '/auth/signed-in', js: { budget: 209.8, measured: 199.8, on: '2026-11-23' } },
+  {
+    route: '/auth/google/',
+    path: '/auth/google?error=google.failed',
+    js: { budget: 213.4, measured: 203.2, on: '2026-12-12' },
+    target: () => '/auth/google?error=google.failed',
+  },
   {
     route: '/auth/verify',
     path: '/auth/verify?token=<mailed>',
@@ -235,6 +254,7 @@ export const notPages: Readonly<Record<string, string>> = {
   '/healthz': 'a probe answering plain text',
   '/readyz': 'a probe answering plain text',
   '/auth/sign-out': 'a form post that answers with a redirect',
+  '/auth/google/return': "Google's return, which answers with a redirect",
   '/communities/follow': 'the POST endpoint of Join and Leave; a GET answers 404',
   '/communities/pins': 'the POST endpoint of Pin, Unpin and Move; a GET answers 404',
   '/post/$id/comments/': 'the POST endpoint of the comment forms; a GET redirects to the post page',

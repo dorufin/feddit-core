@@ -104,8 +104,8 @@ test('the blocks handle (text field): after the fix is typed, one press blocks t
 
 test('sign-in (the auth field): after the fixes are typed, one press signs in', async ({ browser }) => {
   const page = await pageAs(browser);
-  const sent = posts(page, '/auth/sign-in');
-  await gotoHydrated(page, '/auth/sign-in');
+  const sent = posts(page, '/auth/password');
+  await gotoHydrated(page, '/auth/password');
   const signIn = page.getByRole('button', { name: 'Sign in' });
   await signIn.click();
   await expect(page.getByLabel('Email or handle')).toBeFocused();

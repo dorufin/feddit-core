@@ -88,7 +88,7 @@ async function signedIn(browser: Browser, baseURL: string, who?: Person): Promis
 
 test('on a phone the sign-in, sign-up and reset forms have 44px fields and buttons', async ({ page, baseURL }) => {
   await phone(page, baseURL!);
-  for (const path of ['/auth/sign-in', '/auth/sign-up', '/auth/reset', '/auth/two-factor']) {
+  for (const path of ['/auth/sign-in', '/auth/password', '/auth/sign-up', '/auth/reset', '/auth/two-factor']) {
     await gotoHydrated(page, path);
     const form = 'main form';
     expect(await under44(page, `${form} button, ${form} input:not([type="hidden"]):not([type="checkbox"]), ${form} select`), path).toEqual(
@@ -171,7 +171,7 @@ for (const javaScriptEnabled of [true, false]) {
 }
 
 test('a refusal that names no field stays the form’s alone', async ({ page }) => {
-  await gotoHydrated(page, '/auth/sign-in?error=credentials.invalid');
+  await gotoHydrated(page, '/auth/password?error=credentials.invalid');
   const form = page.getByRole('form', { name: 'Sign in' });
   await expect(form.getByRole('alert')).toHaveText('Email or password is wrong.');
   await expect(form.getByRole('alert').getByRole('link')).toHaveCount(0);

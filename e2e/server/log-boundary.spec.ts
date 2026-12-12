@@ -104,7 +104,7 @@ test.describe('the log boundary', () => {
     };
     const client = await request.newContext({ baseURL: server.origin, extraHTTPHeaders: { origin: server.origin } });
     try {
-      const signedIn = await client.post('/auth/sign-in', {
+      const signedIn = await client.post('/auth/password', {
         form: { identifier: `@${world.people.poster}`, password: world.password },
         maxRedirects: 0,
       });

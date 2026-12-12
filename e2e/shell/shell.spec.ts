@@ -463,6 +463,9 @@ test('every page has a title: the shell names the route, a route may name itself
   for (const [path, title] of [
     ['/', 'Home'],
     ['/auth/sign-in', 'Sign in'],
+    ['/auth/password', 'Sign in'],
+    ['/auth/check', 'Check your email'],
+    ['/auth/finish', 'Finish your account'],
     ['/auth/sign-up', 'Create your account'],
   ] as const) {
     await gotoHydrated(page, path);
