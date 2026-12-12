@@ -77,10 +77,10 @@ export function parseSubmission(raw: Record<string, string>, image: Uint8Array |
   };
   // The image is uploaded and the link's preview fetched before core's NewPost or PostEdit judges
   // the post, so text the database cannot store (a NUL, core's storable) is refused here, before
-  // anything is stored, fetched or counted. Every field, whatever the form's type: an edit takes
-  // its kind from the saved post.
+  // anything is stored, fetched or counted, with its own message. Every field, whatever the form's
+  // type: an edit takes its kind from the saved post.
   const texts = [submission.title, submission.url, submission.body, submission.alt];
-  if (!texts.every((text) => storable.allows(text))) return 'generic';
+  if (!texts.every((text) => storable.allows(text))) return 'text.nul';
   return firstProblem({ ...submission, creating: editing === null, hasImage: image !== null && image.byteLength > 0 }) ?? submission;
 }
 

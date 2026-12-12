@@ -116,6 +116,8 @@ export const composerErrors = [
   // Lane SAFE's scan of an upload: the image matched (the uploader is not told why), or no scanner answered.
   'media.rejected',
   'media.scan_unavailable',
+  // The web's own: text the database cannot store (a NUL, core's storable), refused before anything is fetched or stored.
+  'text.nul',
   'generic',
   'network',
 ] as const;

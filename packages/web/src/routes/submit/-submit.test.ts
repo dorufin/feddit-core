@@ -136,7 +136,7 @@ test('an image post stores the file first, then links it from this instance with
 });
 
 test('alt text the database cannot store is refused before the upload, so nothing is stored', () => {
-  expect(parseSubmission({ community, type: 'image', title: 'Pic', alt: 'A\u0000pixel' }, new Uint8Array([1]))).toBe('generic');
+  expect(parseSubmission({ community, type: 'image', title: 'Pic', alt: 'A\u0000pixel' }, new Uint8Array([1]))).toBe('text.nul');
   expect(parsed({ community, type: 'image', title: 'Pic', alt: 'A pixel' }, new Uint8Array([1])).alt).toBe('A pixel');
 });
 
@@ -152,7 +152,7 @@ test('a title, body or link the database cannot store is refused before any uplo
     [{ edit: community, type: 'text', title: 'T', url: 'https://example.org/b\u0000' }, null],
     [{ edit: community, title: 'T', body: '\u0000' }, null],
   ] as const) {
-    expect(parseSubmission(fields, file)).toBe('generic');
+    expect(parseSubmission(fields, file)).toBe('text.nul');
   }
 });
 
