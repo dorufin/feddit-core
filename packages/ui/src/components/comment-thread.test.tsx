@@ -121,6 +121,31 @@ describe('a tombstone', () => {
     }
   });
 
+  test("a removed one has the shield; the viewer's own deleted one says it is theirs; the reason shows where the page gave it", () => {
+    const own = { ...labels, deletedMine: 'Deleted by you', removalReason: (reason: string | null) => `Reason: ${reason ?? 'none'}` };
+    const removed = draw([comment('a', null, 0, { removed: true, contentHtml: null, removalReason: 'Rule 3' })], () => null, {
+      labels: own,
+    });
+    expect(removed).toContain('lucide-shield');
+    expect(removed).toContain('Reason: Rule 3');
+    // Deleted and removed: removed wins, and its reason with it.
+    const both = draw(
+      [comment('a', null, 0, { removed: true, deleted: true, mine: true, contentHtml: null, removalReason: null })],
+      () => null,
+      {
+        labels: own,
+      },
+    );
+    expect([both.includes('[removed]'), both.includes('Deleted by you'), both.includes('Reason: none')]).toEqual([true, false, true]);
+    // No reason without the field: everyone else.
+    expect(draw([comment('a', null, 0, { removed: true, contentHtml: null })], () => null, { labels: own })).not.toContain('Reason');
+    expect(draw([comment('a', null, 0, { deleted: true, mine: true, contentHtml: null })], () => null, { labels: own })).toContain(
+      'Deleted by you',
+    );
+    const theirs = draw([comment('a', null, 0, { deleted: true, contentHtml: null })], () => null, { labels: own });
+    expect([theirs.includes('[deleted]'), theirs.includes('lucide-shield')]).toEqual([true, false]);
+  });
+
   test("its replies stay, and a deep one does not name the tombstone's author as the one it answers", () => {
     const chain = [
       comment('a', null, 4),
@@ -171,7 +196,9 @@ describe('the comment menu', () => {
 
   test("the page's items give a comment the button, a removed one included, and only the comments that have any", () => {
     const list = [comment('a', null, 0), comment('b', null, 0, { removed: true, contentHtml: null }), comment('c', null, 0)];
-    const items = (c: CommentView) => (c.id === 'c' ? [] : [{ id: `remove-${c.id}`, label: 'Remove comment', onAction: () => {} }]);
+    const items = (c: CommentView) => [
+      { id: 'mod', title: 'Mod tools', items: c.id === 'c' ? [] : [{ id: `remove-${c.id}`, label: 'Remove comment', onAction: () => {} }] },
+    ];
     const html = draw(list, () => null, { labels: menuLabels, moreItems: items });
     expect(html.match(/aria-label="More actions"/g)).toHaveLength(2);
     const row = (id: string) => html.split('<li').find((part) => part.includes(`id="comment-${id}"`))!;
@@ -185,9 +212,15 @@ describe('the comment menu', () => {
   });
 
   test('a list that is not a thread has the same button, and none without items', () => {
-    const labels = { more: 'More actions', menu: 'Comment actions', moreSection: 'Mod tools' };
-    expect(renderToStaticMarkup(<CommentMoreMenu labels={labels} items={[]} />)).toBe('');
-    const html = renderToStaticMarkup(<CommentMoreMenu labels={labels} items={[{ id: 'ban', label: 'Ban author', onAction: () => {} }]} />);
+    const labels = { more: 'More actions', menu: 'Comment actions' };
+    expect(renderToStaticMarkup(<CommentMoreMenu labels={labels} sections={[]} />)).toBe('');
+    expect(renderToStaticMarkup(<CommentMoreMenu labels={labels} sections={[{ id: 'mod', title: 'Mod tools', items: [] }]} />)).toBe('');
+    const html = renderToStaticMarkup(
+      <CommentMoreMenu
+        labels={labels}
+        sections={[{ id: 'mod', title: 'Mod tools', items: [{ id: 'ban', label: 'Ban author', onAction: () => {} }] }]}
+      />,
+    );
     const thread = draw([comment('a', null, 0)], () => null, { labels: menuLabels, linkOf: (c) => `https://feddit.test/c/${c.id}` });
     // One piece: the thread row's button, as it is drawn there (but for React Aria's generated id).
     const plain = (markup: string) => markup.replace(/ id="react-aria-[^"]*"/, '');
@@ -257,4 +290,18 @@ test('each comment folds with a named Mux IconButton that says whether it is ope
   // The thread line is the fold button's target (comment-thread.css), not an element of its own.
   expect(html).toContain('data-lined="true"');
   expect(html).not.toContain('<span class="pb-comment__line"');
+});
+
+test("the comment being edited draws the page's editor in place of its text and actions; its replies stay", () => {
+  const list = [comment('a', null, 1), comment('b', 'a', 0)];
+  const editing = { id: 'a', editor: <form aria-label="Edit your comment" /> };
+  const html = draw(list, () => null, { editing, onReply: () => {} });
+  const row = (id: string) => html.split('<li').find((part) => part.includes(`id="comment-${id}"`))!;
+  expect(row('a')).toContain('aria-label="Edit your comment"');
+  expect(row('a')).toContain('data-editing="true"');
+  expect(row('a')).not.toContain('text of a');
+  expect(html.match(/>reply</g)).toHaveLength(1);
+  expect(html).toContain('text of b');
+  // Never on a tombstone.
+  expect(draw([comment('a', null, 0, { deleted: true, contentHtml: null })], () => null, { editing })).not.toContain('Edit your comment');
 });

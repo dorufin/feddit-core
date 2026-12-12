@@ -103,6 +103,17 @@
     font-style: italic;
   }
 
+  /* A removal's shield before its words, as the "in reply to" arrow sits. */
+  .pb-comment__tombstone:has(.pb-comment__shield) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  .pb-comment__shield {
+    flex: none;
+  }
+
   .pb-comment__text,
   .pb-comment__note,
   .pb-comment__actions {
