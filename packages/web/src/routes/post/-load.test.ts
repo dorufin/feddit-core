@@ -66,6 +66,7 @@ function page(moderator: boolean): PostPage {
     nsfl: false,
     locked: false,
     featured: false,
+    featuredLocal: false,
     deleted: false,
     removed: true,
     counts: { upvotes: 0, downvotes: 0, comments: 0 },

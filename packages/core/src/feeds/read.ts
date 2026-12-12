@@ -325,6 +325,33 @@ export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Quer
   return { items: page.flatMap(({ id }) => byId.get(id) ?? []), next };
 }
 
+/** At most this many pinned posts lead a feed: Reddit keeps a handful of stickies, Lemmy none at all. */
+export const maxPinned = 5;
+
+/** Where pins lead: Home (the All feed) and Local take a site admin's pins, a community's page its moderators'. */
+export type PinnedPlace = { feed: 'all' | 'local' } | { communityId: Uuid };
+
+/**
+ * The pinned posts that lead a first page, newest post first, at most `maxPinned`, as views: on Home and Local a
+ * site admin's pins (featured_local), on a community's page its own (featured_community). Each passes the feed's
+ * own conditions (`visible`), so a removed or deleted post, one past a block,
+ * a gate or a closed community stays out, and Local keeps only the pins Local would list. No sort or period
+ * applies: a pin leads every sort. The caller asks only on a first page (no cursor).
+ */
+export async function readPinned(place: PinnedPlace, viewer: Viewer, q: Queryable = db()): Promise<PostView[]> {
+  const conditions =
+    'feed' in place
+      ? [...visible(place.feed, viewer, Date.now()), eq(posts.featuredLocal, true)]
+      : [...visible('all', viewer, Date.now(), { communityId: place.communityId }), eq(posts.featuredCommunity, true)];
+  const rows = await q
+    .select()
+    .from(posts)
+    .where(and(...conditions))
+    .orderBy(newestFirst, desc(posts.id))
+    .limit(maxPinned);
+  return rows.length === 0 ? [] : postViews(rows, viewer, q);
+}
+
 /**
  * The posts among `ids` that the All feed would show `viewer` now, as views in the order asked: a browser's
  * recently viewed posts (web: routes/index/-feed/recent.ts). The feed's own conditions (`visible`) decide, so a

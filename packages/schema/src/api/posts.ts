@@ -43,7 +43,10 @@ export const Post = type({
   sensitive: 'boolean',
   nsfl: 'boolean',
   locked: 'boolean',
+  /** Pinned at the top of its community. */
   featured: 'boolean',
+  /** Pinned at the top of this site's front page (Home and Local) by an admin. */
+  featuredLocal: 'boolean',
   deleted: 'boolean',
   removed: 'boolean',
   publishedAt: Timestamp,

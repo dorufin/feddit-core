@@ -74,6 +74,7 @@ export const postView = (over: Partial<PostView> = {}): PostView => ({
   nsfl: false,
   locked: false,
   featured: false,
+  featuredLocal: false,
   deleted: false,
   removed: false,
   counts: { upvotes: 3, downvotes: 1, comments: 2 },

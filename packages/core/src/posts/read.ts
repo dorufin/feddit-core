@@ -228,6 +228,7 @@ function describe(row: PostRow, c: Context, nsfw: NsfwChoice): PostPage {
       nsfl: row.nsfl || community.nsfl,
       locked: row.locked,
       featured: row.featuredCommunity,
+      featuredLocal: row.featuredLocal,
       deleted: row.deletedAt !== null,
       removed: row.removedAt !== null,
       counts: { upvotes: row.upvotes, downvotes: row.downvotes, comments: row.commentCount },

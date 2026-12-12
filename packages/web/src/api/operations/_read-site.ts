@@ -93,6 +93,7 @@ export async function readSite(renderer?: MarkdownRenderer) {
       nsfl: view.nsfl,
       locked: view.locked,
       featured: view.featured,
+      featuredLocal: view.featuredLocal,
       deleted: view.deleted,
       removed: view.removed,
       publishedAt: view.publishedAt,

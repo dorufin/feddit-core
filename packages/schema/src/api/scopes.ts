@@ -12,6 +12,7 @@ export const adminScopes = [
   'admin:settings',
   'admin:pages',
   'admin:media',
+  'admin:pins',
 ] as const;
 
 export const modScopes = ['mod:read', 'mod:write'] as const;
