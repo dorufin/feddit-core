@@ -79,14 +79,25 @@ describe('who the cap counts', () => {
   });
 
   test('an Atom feed always counts: it reads no session, so a session cookie does not let it past', () => {
-    const feeds = ['/feed.atom', '/local/feed.atom', '/c/news@lemmy.test/feed.atom', '/u/someone/feed.atom', '/c/news/feed.atom?limit=5'];
+    const feeds = [
+      '/feed.atom',
+      '/local/feed.atom',
+      '/c/news@lemmy.test/feed.atom',
+      '/u/someone/feed.atom',
+      '/c/news/feed.atom?limit=5',
+      // Spellings the router serves the same feed under.
+      '/FEED.ATOM',
+      '/local/feed.atom/',
+      '/feed%2Eatom',
+      '/u/someone/Feed.Atom',
+    ];
     for (const path of feeds) {
       expect(isSignedOutPageRender(page(path))).toBe(true);
       expect(isSignedOutPageRender(page(path, { headers: signedIn }))).toBe(true);
       expect(isSignedOutPageRender(page(path, { method: 'HEAD', headers: signedIn }))).toBe(true);
     }
-    // Only those four shapes: any other page with a session cookie is a signed-in reader's.
-    for (const path of ['/feed.atom/x', '/c/news/post/feed.atom', '/all/feed.atom', '/c/feed.atom']) {
+    // Any other page with a session cookie is a signed-in reader's, an unreadable escape included.
+    for (const path of ['/feed.atom/x', '/c/news/feed.atomx', '/c/news/%E0%A4%A']) {
       expect(isSignedOutPageRender(page(path, { headers: signedIn }))).toBe(false);
     }
   });

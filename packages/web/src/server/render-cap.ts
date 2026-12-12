@@ -60,16 +60,26 @@ const ungatedPaths = [/^\/_serverFn\//, /^\/api\//, /^\/(healthz|readyz)$/, /^\/
 
 /**
  * The Atom feeds (routes/-atom; shell/paths.ts atomPath): the site's, the local one, a community's and a person's.
- * They answer the same to everyone and read no session, so a session cookie does not let one past the cap.
+ * They answer the same to everyone and read no session, so a session cookie does not let one past the cap. The router
+ * also serves them in any case, percent-encoded and with a trailing slash, so any path ending so is taken as a feed:
+ * one that is not only counts a signed-in reader's not-found page.
  */
-const feedPath = /^\/(?:local\/|[cu]\/[^/]+\/)?feed\.atom$/;
+const feedPath = /\/feed\.atom\/?$/i;
+
+function isFeed(pathname: string): boolean {
+  try {
+    return feedPath.test(decodeURIComponent(pathname));
+  } catch {
+    return feedPath.test(pathname);
+  }
+}
 
 /** Whether a request reaching the UI is a signed-out page render, the kind the cap counts; a feed always is. */
 export function isSignedOutPageRender(request: Request): boolean {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false;
   const { pathname } = new URL(request.url);
   if (ungatedPaths.some((path) => path.test(pathname))) return false;
-  return feedPath.test(pathname) || !hasSessionCookie(request.headers.get('cookie'));
+  return isFeed(pathname) || !hasSessionCookie(request.headers.get('cookie'));
 }
 
 const busy: Record<SupportedLocale, { title: string; text: string }> = {
