@@ -23,6 +23,8 @@ export type ContentActionProps = {
   back: string;
   /** A post's pins, for the pin forms: in its community, and to the site's Home. Absent on a comment. */
   pins?: { community: boolean; home: boolean };
+  /** Whether a post is locked, for the lock form. Absent on a comment. */
+  locked?: boolean;
 };
 
 /** A person's profile (lane E1's page). `moderatedCommunities` are the viewer's communities where the person has live content (E1's readProfile). */

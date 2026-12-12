@@ -45,6 +45,8 @@ const errors = new Set<string>([
   'target.not_site_banned',
   'target.pinned',
   'target.not_pinned',
+  'target.locked',
+  'target.not_locked',
   'community.not_local',
   'ban.origin_mismatch',
   'ban.not_remote',
@@ -96,11 +98,12 @@ const PanelError = createContext<{ error: string | undefined; settle: (code: str
   settle: () => undefined,
 });
 
-export type Intent = 'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban' | 'pin' | 'unpin' | 'site_pin' | 'site_unpin';
+export type Intent =
+  'remove' | 'restore' | 'ban' | 'unban' | 'site_ban' | 'site_unban' | 'pin' | 'unpin' | 'site_pin' | 'site_unpin' | 'lock' | 'unlock';
 
 /** What a panel posts and how it is named, the same in a disclosure and in a dialog. */
 type PanelForm = {
-  /** Identifies the panel in the address: `content:<id>` for remove and restore, `pin:<id>` and `site_pin:<id>` for a pin and its removal, `<intent>:<person id>` otherwise. */
+  /** Identifies the panel in the address: `content:<id>` for remove and restore, `pin:<id>` and `site_pin:<id>` for a pin and its removal, `lock:<id>` for a lock and its removal, `<intent>:<person id>` otherwise. */
   panel: string;
   intent: Intent;
   /** The target, as hidden fields. */
@@ -112,10 +115,25 @@ type PanelForm = {
 
 const submitVariant = (intent: Intent) => (/(^|_)un/.test(intent) || intent === 'restore' ? 'neutral' : 'primary');
 
+/** How long a submit button shows it is pending at least, from the press: a quicker answer would only flicker it. */
+const MIN_PENDING_MS = 1000;
+
+/** /modlog/act's answer to a fetch: done, or the refusal's code. */
+async function postAct(body: URLSearchParams): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const response = await fetch('/modlog/act', { method: 'POST', body, headers: { accept: 'application/json' } });
+    const answer = Answer(await response.json());
+    if (answer instanceof type.errors) return { ok: false, error: 'generic' };
+    return answer.ok ? { ok: true } : { ok: false, error: answer.error ?? 'generic' };
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+}
+
 /**
  * A panel form's state: the refusal it shows (at first the address's, when it names the panel) and whether a
- * post is out. `onSubmit` posts by fetch; on success it clears the refusal, calls `onDone` and reloads the
- * page's data.
+ * post is out (`busy`, for MIN_PENDING_MS at least). `onSubmit` posts by fetch; on success it clears the refusal,
+ * calls `onDone` and reloads the page's data.
  */
 function usePanelSubmit(panel: string, onDone: () => void) {
   const router = useRouter();
@@ -128,17 +146,15 @@ function usePanelSubmit(panel: string, onDone: () => void) {
     const body = new URLSearchParams();
     for (const [name, value] of new FormData(event.currentTarget)) if (typeof value === 'string') body.append(name, value);
     setBusy(true);
+    const started = Date.now();
+    const answer = await postAct(body);
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, MIN_PENDING_MS - (Date.now() - started))));
     try {
-      const response = await fetch('/modlog/act', { method: 'POST', body, headers: { accept: 'application/json' } });
-      const answer = Answer(await response.json());
-      if (answer instanceof type.errors) return setError('generic');
       if (answer.ok) {
         setError(undefined);
         onDone();
         await router.invalidate();
-      } else setError(answer.error ?? 'generic');
-    } catch {
-      setError('network');
+      } else setError(answer.error);
     } finally {
       setBusy(false);
     }
@@ -212,7 +228,7 @@ export function Panel({
           {children}
         </PanelFields>
         <div className="mod-actions">
-          <Button type="submit" variant={submitVariant(intent)} size="sm" disabled={busy}>
+          <Button type="submit" variant={submitVariant(intent)} size="sm" pending={busy}>
             {submit}
           </Button>
         </div>
@@ -253,10 +269,10 @@ export function PanelDialog({
       panelClassName="mod-dialog"
       actions={
         <>
-          <Button variant="neutral" onActivate={() => change(false)}>
+          <Button variant="neutral" disabled={busy} onActivate={() => change(false)}>
             {t('modlog', 'panel.cancel')}
           </Button>
-          <Button type="submit" form={formId} variant={submitVariant(intent)} disabled={busy}>
+          <Button type="submit" form={formId} variant={submitVariant(intent)} pending={busy}>
             {submit}
           </Button>
         </>

@@ -1,5 +1,6 @@
 import {
   banAs,
+  lockAs,
   pinAs,
   removeAs,
   restoreAs,
@@ -8,6 +9,7 @@ import {
   siteUnbanAs,
   siteUnpinAs,
   unbanAs,
+  unlockAs,
   unpinAs,
 } from '@feddit-core/core/bans/service';
 import { createFileRoute } from '@tanstack/react-router';
@@ -16,7 +18,7 @@ import { forbidden, formSession, privateResponses, principalOf, readForm, safeRe
 import { answer, Body, banEnd, panelOf, readReason, type Outcome } from './-act.ts';
 
 // POST /modlog/act: every moderator form (the panels under a post, a comment or a profile, and the
-// Bans tab; a post's pins among them) posts here with an `intent` and its target. The author is always told by the
+// Bans tab; a post's pins and lock among them) posts here with an `intent` and its target. The author is always told by the
 // notification lane; there is no "notify" switch.
 export const Route = createFileRoute('/modlog/act')({
   server: {
@@ -75,6 +77,10 @@ export const Route = createFileRoute('/modlog/act')({
               const act = { pin: pinAs, unpin: unpinAs, site_pin: sitePinAs, site_unpin: siteUnpinAs }[parsed.intent];
               return act(principal, id, input);
             }
+            case 'lock':
+            case 'unlock':
+              if (!id) return null;
+              return (parsed.intent === 'lock' ? lockAs : unlockAs)(principal, id, input);
           }
         })();
         if (result === null) return respond({ ok: false, reason: 'form.invalid' });
