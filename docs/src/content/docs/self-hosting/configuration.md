@@ -35,7 +35,8 @@ Give `web`, `worker` and `migrate` the same environment, for example one env fil
 - every two-factor setup stops working;
 - every invite code not yet used stops working;
 - every API token stops working;
-- image addresses in pages rendered afterwards change (nothing stored changes).
+- image addresses in pages rendered afterwards change (nothing stored changes);
+- (next release) a Google client secret saved in the admin pages can no longer be read, so Google sign-in stops until an admin enters the secret again.
 
 Store it with your other secrets and back it up. Only an origin on `localhost` or a `.test` host may run without it, with a fixed development value.
 
@@ -47,6 +48,19 @@ See [Mail](/self-hosting/mail/).
 | ----------- | ----------------- | -------------------------- | ------------------------------------------------------------------------ |
 | `SMTP_URL`  | Yes, to send mail | none                       | The SMTP server, as `smtp://host:port` or `smtps://user:password@host`.  |
 | `MAIL_FROM` | No                | `<host> <no-reply@<host>>` | The sender of every message. `<host>` is the host of your public origin. |
+
+## Google sign-in
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+Optional. See [Google sign-in](/self-hosting/google-sign-in/).
+
+| Variable               | Required | Default | What it does                                                                                                                                                                                                  |
+| ---------------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`     | No       | none    | The client ID of a Google OAuth client of type Web application, ending in `.apps.googleusercontent.com`. Register `<PUBLIC_ORIGIN>/auth/google/return` as its redirect URI.                                   |
+| `GOOGLE_CLIENT_SECRET` | No       | none    | That client's secret. Set both variables or neither: together they take precedence over the admin Sign-in page, which then shows them read only. One set alone is ignored. Unset, admins manage Google there. |
 
 ## Object storage
 

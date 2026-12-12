@@ -33,7 +33,7 @@ Most admin actions can also be automated through the API, with a token that has 
 
 When you confirm the code, every other session of your account is signed out. The session you confirmed in counts as having passed two-factor, so you can open the admin pages right away.
 
-From then on, sign in with your password and a code each time. A session that skipped the code never has admin access.
+From then on, sign in with your password and a code each time. From the next release, an emailed code or Google is followed by the two-factor code in the same way. A session that skipped the code never has admin access.
 
 ## What the admin pages say when they refuse you
 
@@ -56,6 +56,7 @@ Some tabs word the first two messages for their own area, such as "Only site adm
 | **Peers**                    | Hide media from, pause or block other instances                                             | [Reports, bans and peers](/administering/reports-bans-peers/#peers)                            |
 | **Media**                    | Review uploaded images that a scan held back                                                | [Media scanning](/administering/media-scanning/)                                               |
 | **Registration and invites** | Create and revoke invites, and see how many accounts are used                               | [Registration and invites](/administering/registration-and-invites/)                           |
+| **Sign-in** (next release)   | See how members sign in, and set up Google sign-in                                          | [Sign-in and Google](/administering/sign-in/)                                                  |
 
 The **Reports** tab is also open to community moderators, for the communities they moderate. Every other tab is for admins only.
 

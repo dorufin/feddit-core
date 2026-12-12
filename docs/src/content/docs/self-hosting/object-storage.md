@@ -2,7 +2,7 @@
 title: Object storage
 description: How to connect an S3-compatible bucket for uploaded images.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 feddit-core stores uploaded images in an S3-compatible bucket. You need one only if you turn on image uploads. Remote images from other servers are not stored: they pass through the media proxy and are never written to the bucket, the database or the disk.

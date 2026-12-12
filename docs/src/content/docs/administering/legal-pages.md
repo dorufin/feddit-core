@@ -2,7 +2,7 @@
 title: Pages and operator details
 description: How to write, publish and unpublish the terms, privacy policy, About and other site pages, and fill in the operator details they use.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 Your instance serves a fixed set of its own pages, such as the terms of service and the privacy policy. You write them on the **Pages** tab (`/admin/pages`). Each page can be written in English and in German. Visitors see a page only once you publish it.
@@ -46,6 +46,8 @@ Each language has an **Edit** link. For a published page, **View** opens it.
 feddit-core ships example texts for the legal pages. They are a starting point, not legal advice: read them and rewrite them for your instance.
 
 Press **Add the shipped drafts** to add them as English drafts. Pages that already exist are left untouched, so pressing it again only adds what is missing ("Nothing to add: every shipped draft is already there."). The About page has no shipped draft.
+
+If you offer Google sign-in (next release), your privacy page must say so. See [Sign-in and Google](/administering/sign-in/#update-your-privacy-page).
 
 ## Fill in the operator details first
 

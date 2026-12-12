@@ -2,7 +2,7 @@
 title: Edge cache
 description: How feddit-core works with a caching layer in front of it and how purges are sent.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 Remote images reach visitors through feddit-core's media proxy, at `/media/proxy/*`. By default every proxy answer is private: browsers keep an image for ten minutes, and no shared cache keeps it. If a CDN sits in front of your site, you can let it hold public images for up to an hour, so a popular image is fetched from its remote host about once an hour instead of once per visitor.

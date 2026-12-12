@@ -15,6 +15,28 @@ People who sign up also declare that they are 16 or older.
 
 You manage invites on the **Registration and invites** tab (`/admin/registration`), whose page is titled **Invites**. Only site admins can create and revoke invites.
 
+## Signing up with email or Google
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+People sign up with **Continue with Google** or with an email address and an emailed code. Either only confirms the address. The account is made on **Finish your account**, which asks for the invite code, the username, the date of birth and agreement to the terms. An invite code is always needed. See [Signing up and signing in](/using/signing-in/#sign-up).
+
+How the **Registration** switch affects each way in:
+
+| Path                                            | Registration on                                                           | Registration paused                                                        |
+| ----------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| The sign-up page                                | **Continue with Google** (when offered) and an **Email** field            | "Sign-up is paused for now." in place of the form                          |
+| An emailed code for an address with no account  | The email offers to create an account, then **Finish your account**       | No email is sent                                                           |
+| Google for an address with no account           | **Finish your account**                                                   | "No account here uses your Google address, and sign-up is paused for now." |
+| **Finish your account**                         | Makes the account, if the invite works and the account cap is not reached | Refused with "Sign-up is paused for now."                                  |
+| Members signing in by email, Google or password | Works                                                                     | Works                                                                      |
+
+The account cap is checked when the account is made, on **Finish your account**: "The beta is full for now. Try again later."
+
+Google appears only once you set it up. See [Sign-in and Google](/administering/sign-in/).
+
 ## Check whether sign-up is open
 
 The top of the page shows:

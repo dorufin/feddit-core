@@ -2,7 +2,7 @@
 title: Upgrading
 description: How to move an instance to newer feddit-core code and run its migrations.
 sidebar:
-  order: 11
+  order: 12
 ---
 
 feddit-core does not publish numbered releases or prebuilt images yet. You upgrade by building the image again from newer code in the repository, running its migrations, and restarting web and worker.

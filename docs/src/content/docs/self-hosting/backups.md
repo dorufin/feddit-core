@@ -2,7 +2,7 @@
 title: Backups and restore
 description: What to back up and how to restore an instance from a backup.
 sidebar:
-  order: 10
+  order: 11
 ---
 
 A feddit-core instance keeps almost everything in Postgres. Back up the database every day, keep the deletion ledger more often, and keep your secrets safe.

@@ -2,7 +2,7 @@
 title: Built-in limits
 description: The rate limits, caps and retention periods feddit-core applies on its own.
 sidebar:
-  order: 13
+  order: 14
 ---
 
 feddit-core applies these limits itself. None of them is a setting today, except the cap on signed-out page renders in releases that include it. Most count by the client's address, so they work only when [the trusted-proxy setting](/self-hosting/reverse-proxy/) is right.
@@ -24,6 +24,27 @@ Counted in Postgres, so every web process shares them. Each limit is a fixed win
 | Reports                                                                                                        | 60                 | 30 per account               | 10 minutes |
 | Creating a community, for members who are not site admins (next release)                                       |                    | 10 per account               | 1 hour     |
 | Creating an API token (every press of **Create token**, refused or not) (next release)                         |                    | 10 per account               | 1 hour     |
+| Asking for a sign-in or sign-up email (next release)                                                           | 20                 |                              | 1 hour     |
+| Asking for a sign-in or sign-up email, per address or handle typed from one client address (next release)      |                    | 5                            | 15 minutes |
+| Typing an emailed sign-in code (next release)                                                                  | 30                 | 10 per email sent            | 15 minutes |
+| Starting Google sign-in, or linking Google (next release)                                                      | 20                 | 10 per account               | 15 minutes |
+| Asking for a code that confirms an action (next release)                                                       | 10                 |                              | 1 hour     |
+| Asking for a code that confirms an action, per account (next release)                                          |                    | 5 per account                | 15 minutes |
+| Typing a code that confirms an action (next release)                                                           | 30                 | 10 per account               | 15 minutes |
+
+### Sign-in email
+
+:::note
+This arrives in the next release of feddit-core.
+:::
+
+Besides the rows above:
+
+- The whole site sends at most 200 sign-in and sign-up emails an hour. Past that, asking is refused for everyone until the window ends.
+- One address receives at most 5 sign-in or sign-up emails in 15 minutes. Further requests in that window send nothing, and the page looks the same.
+- Five wrong codes end an emailed code, and five end a code that confirms an action.
+- After 30 wrong sign-in codes for one address in a day, codes for that address are not accepted for the rest of the day. Its emails then carry only the link, which still works.
+- An emailed sign-in code and link last 15 minutes, a code that confirms an action 10 minutes, and **Finish your account** 30 minutes after the address is confirmed. A trip to Google must come back within 10 minutes.
 
 Expired windows are deleted after a day by the worker.
 

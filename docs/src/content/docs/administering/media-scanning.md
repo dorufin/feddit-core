@@ -2,7 +2,7 @@
 title: Media scanning
 description: How uploaded images are checked before they can be posted, and how admins review the ones a scan holds back.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Every image a member uploads is checked before it can be posted. The **Media** tab (`/admin/media`) is where you review the images a check held back, manage the list of blocked images and see the scanner's state. It is for admins only. It shows facts about each image and never the image itself.

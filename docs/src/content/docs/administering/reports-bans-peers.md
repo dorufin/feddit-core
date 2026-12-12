@@ -2,7 +2,7 @@
 title: Reports, bans and peers
 description: How admins handle the report queue, ban people from the whole instance, and control other instances.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 This page covers three admin tabs: **Reports**, **Bans** and **Peers**.

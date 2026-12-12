@@ -2,7 +2,7 @@
 title: The modlog for admins
 description: What the modlog shows an admin, which entries stay private, and how trusted instances decide whose reasons are shown.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 The modlog (`/modlog`) records moderation and admin actions. Everyone can read its public entries. For what it records and how to read it, see [Modlog](/moderating/modlog/). This page covers what is different for a site admin.

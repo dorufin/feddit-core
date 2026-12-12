@@ -2,7 +2,7 @@
 title: Reverse proxy and trusted proxy
 description: How to put feddit-core behind a reverse proxy and which proxy headers it trusts.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 Run feddit-core behind a reverse proxy that terminates TLS and forwards the whole domain to the web container's port 3000. The web process speaks plain HTTP.

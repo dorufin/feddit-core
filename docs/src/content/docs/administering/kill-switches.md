@@ -25,7 +25,7 @@ The button names follow the switch: **Pause registration** and **Resume registra
 
 ## When to use each
 
-**Registration.** Pause it to stop new accounts at once, for example during a wave of spam sign-ups. People with an invite link cannot sign up while it is paused. To limit how many accounts exist instead, use the account cap. See [Registration and invites](/administering/registration-and-invites/).
+**Registration.** Pause it to stop new accounts at once, for example during a wave of spam sign-ups. People with an invite link cannot sign up while it is paused. Members still sign in. From the next release, an emailed sign-in code is not sent to an address with no account, and Google sign-in for such an address says sign-up is paused. See [Registration and invites](/administering/registration-and-invites/#signing-up-with-email-or-google). To limit how many accounts exist instead, use the account cap. See [Registration and invites](/administering/registration-and-invites/).
 
 **Posting.** Pause it when you need the instance read-only for its own people, for example while you deal with an incident. Members who try to post or comment are refused.
 

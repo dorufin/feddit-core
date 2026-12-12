@@ -2,7 +2,7 @@
 title: Health checks
 description: The health and readiness endpoints, the image's health check, and the federation endpoints to check from outside.
 sidebar:
-  order: 12
+  order: 13
 ---
 
 ## Liveness and readiness

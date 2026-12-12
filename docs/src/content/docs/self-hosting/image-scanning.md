@@ -2,7 +2,7 @@
 title: Image scanning
 description: How uploaded images are scanned before anyone can see them, and the settings that control it.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 Every uploaded image is scanned before it is shown. Nothing serves an image until its scan says it is clean. This page covers the server side; what admins see and decide is in [Media scanning](/administering/media-scanning/).
