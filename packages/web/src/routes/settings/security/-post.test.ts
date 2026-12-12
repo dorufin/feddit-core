@@ -386,3 +386,20 @@ test('the last usable admin is told to make another admin first, before a passwo
     '/settings/security?error=admin.busy&form=totp-off',
   ]);
 });
+
+test('a password found right but refused under core’s admins lock is given back to the throttle', async () => {
+  const refund = vi.fn(async () => {});
+  throttle.attempt.mockResolvedValue({ allowed: true, refund });
+  for (const code of ['admin.last', 'admin.busy']) {
+    core.turnOffTwoFactor.mockRejectedValueOnce(new Error(`auth:${code}`));
+    expect(where(await post({}, { intent: 'totp-off', password: 'right' }))).toEqual([
+      303,
+      `/settings/security?error=${code}&form=totp-off`,
+    ]);
+  }
+  expect(refund).toHaveBeenCalledTimes(2);
+  // A wrong password keeps its count.
+  core.turnOffTwoFactor.mockRejectedValueOnce(new Error('auth:INVALID_PASSWORD'));
+  await post({}, { intent: 'totp-off', password: 'wrong' });
+  expect(refund).toHaveBeenCalledTimes(2);
+});

@@ -38,6 +38,13 @@ export async function takeAdminsLock(t: WriteTx): Promise<boolean> {
   return true;
 }
 
+/** Thrown where a busy admins lock has no refusal of its own to answer with (pre-claim.ts); its callers answer admin.busy. */
+export class AdminsBusy extends Error {
+  constructor() {
+    super('the admins lock is busy; try again');
+  }
+}
+
 /** Postgres's lock_not_available (55P03), wherever the driver wrapped it. */
 function isLockTimeout(error: unknown): boolean {
   for (let cause = error; cause instanceof Error; cause = cause.cause) if ('code' in cause && cause.code === '55P03') return true;

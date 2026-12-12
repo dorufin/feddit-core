@@ -138,9 +138,11 @@ export const Route = createFileRoute('/settings/security/')({
         // A refusal of a form confirmed by an emailed code keeps ?sent=, so its field still says where the code went.
         const sent = (action: keyof typeof codeForm) => ('code' in body && body.intent !== 'totp-verify' ? action : undefined);
         // Errors name their form, so the message shows next to it (?form=).
-        const failed = (error: unknown) => {
+        const failed = async (error: unknown) => {
           const code = authErrorCode(error);
           if (code === undefined) throw error;
+          // Refused for the admins' sake once the password was found right (core's locked section): the try is given back.
+          if (code === 'admin.last' || code === 'admin.busy') await counted?.refund();
           const action = body.intent === 'totp-start' ? 'two-factor-on' : body.intent === 'totp-off' ? 'two-factor-off' : undefined;
           return reply({ error: pageError(code), back: page, keep: { form: body.intent, sent: action && sent(action) } });
         };

@@ -44,8 +44,8 @@ export const Route = createFileRoute('/auth/email')({
         if (body instanceof type.errors) return respond(request, { error: 'link.expired', back: '/auth/email' });
         const proven = await proveByLink({ token: body.token, ip: clientIp(request) });
         if (proven.kind === 'refused') {
-          // Only a spent budget keeps the link for another try; any other refusal means the link is done.
-          const keep = proven.reason === 'rate.limited' ? { token: body.token } : undefined;
+          // Only a spent budget or a busy admins lock keeps the link for another try; any other refusal means the link is done.
+          const keep = proven.reason === 'rate.limited' || proven.reason === 'admin.busy' ? { token: body.token } : undefined;
           return respond(request, { error: proven.reason, back: '/auth/email', keep, cookies: proven.cookies });
         }
         return afterProof(request, proven, '/auth/email');

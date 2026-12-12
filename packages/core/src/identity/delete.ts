@@ -73,11 +73,16 @@ export const deleteAccount = defineMutation({
     if (grant.subject.actorId === grant.actorId) {
       // The last usable admin may not go (last-admin.ts): an admin's deletion is decided under the admins lock, taken first.
       const [own] = await t.db.select({ userId: actors.userId }).from(actors).where(eq(actors.id, grant.actorId));
-      if (own?.userId && (await isAdminAccount(t.db, own.userId))) {
+      const admin = own?.userId ? await isAdminAccount(t.db, own.userId) : false;
+      if (own?.userId && admin) {
         if (!(await takeAdminsLock(t.db))) throw new Refused('account.delete', 'admin.busy');
         if (await isLastUsableAdmin(t.db, own.userId)) throw new Refused('account.delete', 'admin.last');
       }
       await t.db.select({ id: actors.id }).from(actors).where(eq(actors.id, grant.actorId)).for('no key update');
+      // A member took no lock: read the role again now the actor row is held (a grant reads that row, so one
+      // that committed since is seen here and a later one waits). Become an admin meanwhile, they are refused
+      // as busy rather than take the lock out of order; trying again takes the locked path.
+      if (own?.userId && !admin && (await isAdminAccount(t.db, own.userId))) throw new Refused('account.delete', 'admin.busy');
     }
     return deleteAccountRow.within(t, grant, input);
   },

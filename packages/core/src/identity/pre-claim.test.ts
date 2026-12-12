@@ -5,6 +5,7 @@ import { authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedAccount, seedLocalInstance, seedTwoFactor } from '../testing/seed-a.ts';
+import { AdminsBusy, takeAdminsLock } from './last-admin.ts';
 import { claimUnverified } from './pre-claim.ts';
 import { apiTokens } from './tables.ts';
 
@@ -62,4 +63,30 @@ test('the last usable admin is never claimed (a guarded no-op), and a verified a
   const verified = await seedAccount('verified', { role: 'admin' });
   expect(await claim(verified.userId)).toBe(false);
   expect(await login(verified.userId)).toEqual({ role: 'admin', verified: true, twoFactor: false });
+});
+
+test('a verified admin signing in takes no admins lock; an unverified one behind a busy lock is refused as busy', async () => {
+  const rosa = await seedAccount('rosa', { role: 'admin' });
+  await seedTwoFactor(rosa.userId);
+  const squatter = await seedAccount('squatter', { role: 'admin', emailVerified: false });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let taken = () => {};
+  const locked = new Promise<void>((resolve) => (taken = resolve));
+  const holder = writer().transaction(async (t) => {
+    await takeAdminsLock(t);
+    taken();
+    await held;
+  });
+  await locked;
+  try {
+    const started = Date.now();
+    expect(await claim(rosa.userId)).toBe(false);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    await expect(claim(squatter.userId)).rejects.toBeInstanceOf(AdminsBusy);
+    expect(await login(squatter.userId)).toMatchObject({ role: 'admin', verified: false });
+  } finally {
+    release();
+    await holder;
+  }
 });

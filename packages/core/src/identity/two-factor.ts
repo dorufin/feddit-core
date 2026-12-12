@@ -1,7 +1,8 @@
 import { createOTP } from '@better-auth/utils/otp';
+import { PASSWORD_MAX } from '@feddit-core/schema/identity';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { APIError } from 'better-auth/api';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { db } from '../db/read.ts';
 import { authSession, authTwoFactor, authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
@@ -83,8 +84,8 @@ export async function pendingTotp(userId: Uuid, sessionId: Uuid, email: string):
 export async function confirmTotpSetup(userId: Uuid, sessionId: Uuid, headers: Headers, code: string): Promise<string[] | null> {
   const instance = await auth();
   if (!(await ownedSetup(await instance.$context, userId, sessionId))) return null;
-  // Turning two-factor off revokes these (turnOffTwoFactor); should that step have stopped between its two
-  // writes, any left over are revoked here, before two-factor is on again.
+  // Turning two-factor off revokes these in the same transaction (turnOffTwoFactor); revoking again here, before
+  // two-factor is on again, also catches any made since in a session still marked as having passed it.
   await revokeElevatedTokens(userId);
   const { headers: answer } = await instance.api.verifyTOTP({ body: { code }, headers, returnHeaders: true });
   return answer.getSetCookie();
@@ -116,6 +117,8 @@ async function confirmedForOff(
   const account = await context.internalAdapter.findCredentialAccount(request.userId);
   const wrongPassword = () => refusal('INVALID_PASSWORD', 'Invalid password');
   if (typeof confirmation === 'string') {
+    // Longer than any password can be: refused before it is hashed.
+    if (confirmation.length > PASSWORD_MAX) throw wrongPassword();
     if (!account?.password || !(await context.password.verify({ hash: account.password, password: confirmation }))) throw wrongPassword();
     return { password: confirmation };
   }
@@ -145,12 +148,21 @@ export async function turnOffTwoFactor(userId: Uuid, headers: Headers, confirmat
   const lastAdmin = () => refusal('admin.last', 'The last usable admin cannot turn two-factor off');
   if (await lastUsableAdmin(userId)) throw lastAdmin();
   const proof = await confirmedForOff(confirmation, { userId, sessionId: session.session.id });
+  const busy = () => refusal('admin.busy', 'Another admin change is under way');
   await writer().transaction(async (t) => {
-    if (await isAdminAccount(t, userId)) {
-      if (!(await takeAdminsLock(t))) throw refusal('admin.busy', 'Another admin change is under way');
+    const admin = await isAdminAccount(t, userId);
+    if (admin) {
+      if (!(await takeAdminsLock(t))) throw busy();
       if (await isLastUsableAdmin(t, userId)) throw lastAdmin();
     }
-    await t.update(authUser).set({ twoFactorEnabled: false, updatedAt: new Date() }).where(eq(authUser.id, userId));
+    // A member takes no lock, so the write itself re-checks: a grant that committed since the read (it needs
+    // two-factor on, and holds this row while it decides) leaves an admin, whom only the locked path may change.
+    const written = await t
+      .update(authUser)
+      .set({ twoFactorEnabled: false, updatedAt: new Date() })
+      .where(admin ? eq(authUser.id, userId) : and(eq(authUser.id, userId), ne(authUser.role, 'admin')))
+      .returning({ id: authUser.id });
+    if (written.length === 0) throw busy();
     await t.delete(authTwoFactor).where(eq(authTwoFactor.userId, userId));
     await revokeElevatedTokens(userId, t);
   });
@@ -172,6 +184,8 @@ const acceptable = (context: Awaited<Auth['$context']>, password: string) =>
  * better-auth's Set-Cookie values; throws its APIError for a wrong or unacceptable password.
  */
 export async function changePasswordAs(sessionId: Uuid, headers: Headers, passwords: { current: string; next: string }): Promise<string[]> {
+  // A current password longer than any password can be is wrong, refused before it is hashed (here or by better-auth).
+  if (passwords.current.length > PASSWORD_MAX) throw new APIError('BAD_REQUEST', { code: 'INVALID_PASSWORD', message: 'Invalid password' });
   const passed = await sessionPassedTwoFactor(sessionId);
   const instance = await auth();
   const context = await instance.$context;

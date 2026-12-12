@@ -10,6 +10,7 @@ import { lockRow, putRow, randomId, sameHash, secretHash, sixDigits, typedCode }
 import { clearOwnCookie, readOwnCookie, setOwnCookie } from './cookies.ts';
 import { localHandles, loginEmail } from './handles.ts';
 import { sendMail } from './mail.ts';
+import { AdminsBusy } from './last-admin.ts';
 import { settleProof, userByEmail, type Proven } from './proven.ts';
 import { addressKey, attempt, spent } from './throttle.ts';
 
@@ -144,7 +145,8 @@ export async function readEmailChallenge(headers: Headers): Promise<{ input: str
 
 export type ProofRefusal = {
   kind: 'refused';
-  reason: 'code.invalid' | 'code.expired' | 'link.expired' | 'rate.limited';
+  /** admin.busy: claiming an unverified admin's address waited too long for the admins lock (pre-claim.ts); nothing was spent, so try again. */
+  reason: 'code.invalid' | 'code.expired' | 'link.expired' | 'rate.limited' | 'admin.busy';
   cookies: string[];
 };
 
@@ -174,24 +176,26 @@ export async function proveByCode({
   // Silent, per address, so new challenges do not buy more guesses over the day; a right code is refunded below.
   const guess = seen && (await attempt('proof-wrong', { id: seen.email ?? seen.input }));
   const expected = await codeHash(id, typedCode(code));
-  const outcome = await writer().transaction(async (tx): Promise<Proven | ProofRefusal> => {
-    const row = await lockRow(tx, identifier(id));
-    if (!row) return { kind: 'refused', reason: 'code.expired', cookies: cleared };
-    const challenge = Challenge.assert(row.value);
-    if (!challenge.email || !guess?.allowed || !sameHash(challenge.codeHash, expected)) {
-      const wrong = challenge.wrong + 1;
-      if (wrong >= MAX_WRONG) await tx.delete(authVerification).where(eq(authVerification.id, row.id));
-      else
-        await tx
-          .update(authVerification)
-          .set({ value: JSON.stringify({ ...challenge, wrong }) })
-          .where(eq(authVerification.id, row.id));
-      return { kind: 'refused', reason: 'code.invalid', cookies: wrong >= MAX_WRONG ? cleared : [] };
-    }
-    await tx.delete(authVerification).where(eq(authVerification.id, row.id));
-    const proven = await settleProof(tx, { ...proofOf(challenge), email: challenge.email });
-    return { ...proven, cookies: [...cleared, ...proven.cookies] };
-  });
+  const outcome = await settling(() =>
+    writer().transaction(async (tx): Promise<Proven | ProofRefusal> => {
+      const row = await lockRow(tx, identifier(id));
+      if (!row) return { kind: 'refused', reason: 'code.expired', cookies: cleared };
+      const challenge = Challenge.assert(row.value);
+      if (!challenge.email || !guess?.allowed || !sameHash(challenge.codeHash, expected)) {
+        const wrong = challenge.wrong + 1;
+        if (wrong >= MAX_WRONG) await tx.delete(authVerification).where(eq(authVerification.id, row.id));
+        else
+          await tx
+            .update(authVerification)
+            .set({ value: JSON.stringify({ ...challenge, wrong }) })
+            .where(eq(authVerification.id, row.id));
+        return { kind: 'refused', reason: 'code.invalid', cookies: wrong >= MAX_WRONG ? cleared : [] };
+      }
+      await tx.delete(authVerification).where(eq(authVerification.id, row.id));
+      const proven = await settleProof(tx, { ...proofOf(challenge), email: challenge.email });
+      return { ...proven, cookies: [...cleared, ...proven.cookies] };
+    }),
+  );
   if (outcome.kind !== 'refused') await guess?.refund();
   return outcome;
 }
@@ -200,20 +204,32 @@ export async function proveByCode({
  * Checks an emailed link's token (from the link page's POST, in whichever browser opened it).
  * Unknown, used, expired or forged tokens are all link.expired.
  */
+/** A proof's transaction, with a busy admins lock (pre-claim.ts) answered as admin.busy: it rolled back, so the code or link is still good. */
+async function settling(run: () => Promise<Proven | ProofRefusal>): Promise<Proven | ProofRefusal> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof AdminsBusy) return { kind: 'refused', reason: 'admin.busy', cookies: [] };
+    throw error;
+  }
+}
+
 export async function proveByLink({ token, ip }: { token: string; ip: string | null }): Promise<Proven | ProofRefusal> {
   if (!(await attempt('proof-check', { ip })).allowed) return { kind: 'refused', reason: 'rate.limited', cookies: [] };
   const [id = '', secret = ''] = token.trim().split('.');
   const expired: ProofRefusal = { kind: 'refused', reason: 'link.expired', cookies: [] };
   if (!id || !secret) return expired;
   const expected = await linkHash(id, secret);
-  return writer().transaction(async (tx): Promise<Proven | ProofRefusal> => {
-    const row = await lockRow(tx, identifier(id));
-    if (!row) return expired;
-    const challenge = Challenge.assert(row.value);
-    if (!challenge.email || !sameHash(challenge.linkHash, expected)) return expired;
-    await tx.delete(authVerification).where(eq(authVerification.id, row.id));
-    return settleProof(tx, { ...proofOf(challenge), email: challenge.email });
-  });
+  return settling(() =>
+    writer().transaction(async (tx): Promise<Proven | ProofRefusal> => {
+      const row = await lockRow(tx, identifier(id));
+      if (!row) return expired;
+      const challenge = Challenge.assert(row.value);
+      if (!challenge.email || !sameHash(challenge.linkHash, expected)) return expired;
+      await tx.delete(authVerification).where(eq(authVerification.id, row.id));
+      return settleProof(tx, { ...proofOf(challenge), email: challenge.email });
+    }),
+  );
 }
 
 const proofOf = (challenge: Challenge) => ({ via: 'email' as const, google: null, invite: challenge.invite, redirect: challenge.redirect });
