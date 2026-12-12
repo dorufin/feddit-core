@@ -197,6 +197,8 @@ export const routes: readonly PayloadRoute[] = [
   { route: '/admin/peers/', path: '/admin/peers', js: { budget: 228.9, measured: 218.0, on: '2026-11-23' }, admin: true },
   { route: '/modlog/', path: '/modlog', js: { budget: 200.4, measured: 190.8, on: '2026-11-22' } },
   { route: '/admin/reports/', path: '/admin/reports', js: { budget: 228.0, measured: 217.1, on: '2026-11-23' }, admin: true },
+  // 2026-12-12: `/admin/custom-code/` (the Custom code tab) and the API token pages `/settings/api-tokens/` and
+  // `/settings/api-tokens/new` are new pages that, like `/subscribed/`, wait for their figures from the batch's production build.
   { route: '/admin/settings/', path: '/admin/settings', js: { budget: 280.2, measured: 266.8, on: '2026-11-23' }, admin: true },
   { route: '/admin/pages/', path: '/admin/pages', js: { budget: 228.0, measured: 217.1, on: '2026-11-23' }, admin: true },
   {
