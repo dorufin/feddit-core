@@ -69,8 +69,8 @@ export async function seedAdmMember() {
 const resetCustomCode = () => resetSettings(['custom.header', 'custom.footer', 'custom.css']);
 
 /**
- * For the custom code spec: its admin, a moderator of a fresh community who is no admin, and a post in that
- * community, under this run's own names; custom code cleared.
+ * For the custom code spec: its admin, a moderator of a fresh community who is no admin, a member who wrote a post
+ * in that community, and the post, under this run's own names; custom code cleared.
  */
 async function seedCustomCode() {
   await resetCustomCode();
@@ -90,6 +90,7 @@ async function seedCustomCode() {
   return {
     admin: await seedAdmin('adm_code_admin', 'feddit-core-e2e-adm-code-secret-0001'),
     moderator: { name: moderator.name, password: PASSWORD },
+    member: { name: author.name, password: PASSWORD },
     community: { handle: community.name },
     post: { id: post.id },
   };

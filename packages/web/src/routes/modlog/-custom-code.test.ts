@@ -5,7 +5,7 @@ import { customCodeChange } from './-custom-code.ts';
 
 const row = (changes: Record<string, { before: unknown; after: unknown }>) => ({
   action: 'settings.update',
-  details: { public: false, changes },
+  details: { changes },
 });
 const footer = row({ 'custom.footer': { before: '<script>old()</script>', after: '<script>new()</script>' } });
 

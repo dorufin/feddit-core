@@ -16,8 +16,9 @@ import { defineMutation } from '../tx/mutation.ts';
 // site_settings row (custom.header, custom.footer, custom.css), outside the settings contract as Google's row
 // is, so the Settings page, /api/v1 and settings.updated never carry them. Stored exactly as pasted (only CRLF
 // becomes LF), up to 256 KB of UTF-8 each. Any admin with two-factor on (settings.update) changes them; each
-// change is one private modlog row naming the field, with its text before and after. The web server sends them
-// with the pages they apply to (web server/custom-code.ts).
+// change is one public modlog row naming the field, with its text before and after, which only admins are shown
+// (web routes/modlog/-custom-code.ts; the API never sends a row's changes). The web server sends them with the
+// pages they apply to (web server/custom-code.ts).
 
 /**
  * Whether the server sends custom code at all: FEDDIT_CORE_CUSTOM_CODE=off on the web service (deploy/README.md) stops
@@ -90,8 +91,9 @@ export async function customCodeAdmin(
 /**
  * Sets one field under a lock on its row's name, so two admins saving the same field take turns. Writes nothing
  * when the text is what is stored already. A change upserts the row (an emptied field keeps it, so the tab still
- * says who emptied it), writes one modlog row (settings.update, not public) whose `changes` hold the field's
- * key with its text before and after, and emits settings.custom_code_changed.
+ * says who emptied it), writes one public modlog row (settings.update, everyone who reads the modlog sees that the
+ * field changed) whose `changes` hold the field's key with its text before and after, for admins' eyes only, and
+ * emits settings.custom_code_changed.
  */
 export const changeCustomCode = defineMutation({
   action: 'settings.update',
@@ -114,7 +116,7 @@ export const changeCustomCode = defineMutation({
       community: null,
       target: null,
       reason: null,
-      details: { public: false, changes: { [key]: { before, after: input.text } } },
+      details: { changes: { [key]: { before, after: input.text } } },
     });
     await t.emit({ type: 'settings.custom_code_changed', v: 1, field: input.field, actorId: grant.actorId, modlogId });
     return { changed: true };

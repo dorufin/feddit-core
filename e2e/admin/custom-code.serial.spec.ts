@@ -5,14 +5,15 @@ import { seedAdm, signInAdmin } from './support.ts';
 
 // The admin Custom code tab (pick B, three fields) and where the code goes: saved by an admin, in every page it
 // applies to and in none it is kept from, a navigation across that line loading the whole document, hydration
-// unharmed by each kind of snippet, the 256 KB limit, the tab hidden from a moderator, and the before and after for
-// admins only. The code changes every page, so this is a serial spec; it clears the code before and after.
+// unharmed by each kind of snippet, the 256 KB limit, the tab hidden from a moderator, and the modlog row for anyone
+// who reads the modlog with its before and after for admins only. The code changes every page, so this is a serial spec; it clears the code before and after.
 // Every snippet is inline or same-origin, so nothing leaves the test server.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 // Each test loads many whole pages, which the dev server builds on first use.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
-type Seeded = { admin: Admin; moderator: { name: string; password: string }; community: { handle: string }; post: { id: string } };
+type Account = { name: string; password: string };
+type Seeded = { admin: Admin; moderator: Account; member: Account; community: { handle: string }; post: { id: string } };
 
 const header = [
   '<!-- e2e: as a provider hands it over -->',
@@ -58,6 +59,15 @@ const none = { css: 0, cssApplied: '', meta: 0, link: 0, footer: 0, header: 0, f
 /** A signed-out visitor's page. */
 async function visitor(browser: Browser) {
   return (await browser.newContext()).newPage();
+}
+
+/** A page signed in as `account` (no admin). */
+async function signedIn(browser: Browser, account: Account) {
+  const on = await (await browser.newContext()).newPage();
+  await on.goto('/auth/sign-in');
+  await signIn(on, account.name, account.password);
+  await landed(on, '/');
+  return on;
 }
 
 /** At `path` after a click, whether the router moved there or a whole page loaded, and hydrated. */
@@ -220,11 +230,24 @@ test('past 256 KB a field says so: in the browser before posting, and from the s
   await expect(page.getByRole('form', { name: 'CSS', exact: true }).getByRole('textbox')).toHaveValue(css);
 });
 
-test('a moderator sees no Custom code tab, and the modlog row without its before and after', async ({ browser }) => {
-  // The admin's modlog: each change names its field; the entry shows the text before and after.
+test('a moderator sees no Custom code tab', async ({ browser }) => {
+  const moderator = await signedIn(browser, seeded.moderator);
+  await gotoHydrated(moderator, '/admin/reports');
+  const tabs = moderator.getByRole('navigation', { name: 'Admin sections' });
+  await expect(tabs.getByRole('link', { name: 'Reports' })).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Custom code' })).toHaveCount(0);
+  const denied = await moderator.goto('/admin/custom-code');
+  expect(denied?.status()).toBe(403);
+  await expect(moderator.getByRole('textbox')).toHaveCount(0);
+  await moderator.context().close();
+});
+
+test('anyone who reads the modlog sees each change; its before and after only an admin, on the entry', async ({ browser }) => {
+  // The admin's modlog: each change names its field, a public row; the entry shows the text before and after.
   await gotoHydrated(page, '/modlog?action=site');
   const row = page.getByTestId('modlog-entry').filter({ hasText: 'Changed the custom CSS' }).first();
   await expect(row).toBeVisible();
+  await expect(row.getByText('[mods only]')).toHaveCount(0);
   await expect(page.getByTestId('modlog-entry').filter({ hasText: 'Changed the custom header' }).first()).toBeVisible();
   await row.getByRole('link', { name: 'Before and after' }).click();
   await arrived(page, /\/modlog\?entry=/);
@@ -233,23 +256,31 @@ test('a moderator sees no Custom code tab, and the modlog row without its before
   await expect(page.getByTestId('modlog-entry').getByText('Empty', { exact: true })).toBeVisible();
   await expect(page.getByTestId('modlog-entry').locator('.modlog-code')).toHaveText([css]);
 
-  const context = await browser.newContext();
-  const moderator = await context.newPage();
-  await moderator.goto('/auth/sign-in');
-  await signIn(moderator, seeded.moderator.name, seeded.moderator.password);
-  await landed(moderator, '/');
-  await gotoHydrated(moderator, '/admin/reports');
-  const tabs = moderator.getByRole('navigation', { name: 'Admin sections' });
-  await expect(tabs.getByRole('link', { name: 'Reports' })).toBeVisible();
-  await expect(tabs.getByRole('link', { name: 'Custom code' })).toHaveCount(0);
-  const denied = await moderator.goto('/admin/custom-code');
-  expect(denied?.status()).toBe(403);
-  await expect(moderator.getByRole('textbox')).toHaveCount(0);
-  // The entry itself: a settings row is private and names no community, so a moderator who is no admin is not shown
-  // it at all (core modlog/filters.ts), and nothing of its before and after reaches the page.
-  await gotoHydrated(moderator, `/modlog?entry=${entry}`);
-  await expect(moderator.getByTestId('modlog-empty')).toBeVisible();
-  await expect(moderator.getByText('Before and after')).toHaveCount(0);
-  await expect(moderator.locator('.modlog-code')).toHaveCount(0);
-  await context.close();
+  // A signed-out visitor, a member, and a moderator who is no admin: the row with its label, the admin who made it
+  // and the time, in the list and on the entry, and nothing of the code.
+  const readers = [
+    ['visitor', await visitor(browser)],
+    ['member', await signedIn(browser, seeded.member)],
+    ['moderator', await signedIn(browser, seeded.moderator)],
+  ] as const;
+  for (const [who, reader] of readers) {
+    for (const path of ['/modlog?action=site', `/modlog?entry=${entry}`]) {
+      await gotoHydrated(reader, path);
+      const shown = reader.getByTestId('modlog-entry').filter({ hasText: 'Changed the custom CSS' }).first();
+      await expect(shown, `${who} ${path}`).toBeVisible();
+      await expect(shown, `${who} ${path}`).toContainText(`@${seeded.admin.name}`);
+      await expect(shown.locator('time'), `${who} ${path}`).toBeVisible();
+      await expect(shown.getByText('[mods only]'), `${who} ${path}`).toHaveCount(0);
+      await expect(reader.getByText('Before and after'), `${who} ${path}`).toHaveCount(0);
+      await expect(reader.locator('.modlog-code'), `${who} ${path}`).toHaveCount(0);
+      // Nor in the page's data: the served page carries the code itself, once; without that, none of it is left.
+      const html = (await (await reader.request.get(path)).text())
+        .replace(`<style id="pb-custom-css">${css}</style>`, '')
+        .replace(header, '')
+        .replace(footer, '');
+      for (const mark of ['pb-e2e-custom', 'pb-e2e-never', '__pbHeader', '__pbFooter', 'pb-e2e-footer'])
+        expect(html, `${who} ${path}`).not.toContain(mark);
+    }
+    await reader.context().close();
+  }
 });

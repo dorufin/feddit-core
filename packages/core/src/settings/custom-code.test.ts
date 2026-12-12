@@ -5,13 +5,14 @@ import { beforeEach, expect, test } from 'vitest';
 import { db } from '../db/read.ts';
 import { modlog } from '../db/tables/moderation.ts';
 import { outbox } from '../db/tables/outbox.ts';
+import { readModlogPage } from '../modlog/page.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedAccount, seedLocalInstance, seedTwoFactor } from '../testing/seed-a.ts';
 import { changeCustomCodeAs, customCodeAdmin, customCodeSet, readCustomCode } from './custom-code.ts';
 import { readSettingsChecked } from './read.ts';
 
-// Custom code's storage and its one writer: exact text, the 256 KB limit, who may write, and the private modlog
-// row that names the field with its text before and after.
+// Custom code's storage and its one writer: exact text, the 256 KB limit, who may write, and the public modlog
+// row that names the field with its text before and after (which the web page shows to admins only).
 
 let admin: ActingPrincipal;
 let member: ActingPrincipal;
@@ -35,7 +36,7 @@ const lastRow = async () =>
       .limit(1)
   )[0];
 
-test('a save stores the text as pasted, CRLF as LF, and logs one private row naming the field, before and after', async () => {
+test('a save stores the text as pasted, CRLF as LF, and logs one public row naming the field, before and after', async () => {
   expect(await customCodeSet()).toBe(false);
   expect(await changeCustomCodeAs(admin, 'header', header)).toEqual({ ok: true, changed: true });
   const stored = header.replaceAll('\r\n', '\n');
@@ -43,16 +44,19 @@ test('a save stores the text as pasted, CRLF as LF, and logs one private row nam
   expect(await customCodeSet()).toBe(true);
   expect(await lastRow()).toEqual({
     action: 'settings.update',
-    public: false,
-    details: { public: false, changes: { 'custom.header': { before: '', after: stored } } },
+    public: true,
+    details: { changes: { 'custom.header': { before: '', after: stored } } },
   });
+  // Public: a signed-out reader's modlog has the row.
+  const { entries } = await readModlogPage({}, { viewer: null });
+  expect(entries.map(({ action, actorId }) => ({ action, actorId }))).toEqual([{ action: 'settings.update', actorId: admin.actorId }]);
   const [event] = await db().select({ payload: outbox.payload }).from(outbox).where(eq(outbox.type, 'settings.custom_code_changed'));
   expect(event?.payload).toMatchObject({ field: 'header', actorId: admin.actorId });
 
   // The same text again writes nothing; emptying is a change, and keeps who made it.
   expect(await changeCustomCodeAs(admin, 'header', stored)).toEqual({ ok: true, changed: false });
   expect(await changeCustomCodeAs(admin, 'header', '')).toEqual({ ok: true, changed: true });
-  expect((await lastRow())?.details).toEqual({ public: false, changes: { 'custom.header': { before: stored, after: '' } } });
+  expect((await lastRow())?.details).toEqual({ changes: { 'custom.header': { before: stored, after: '' } } });
   expect(await customCodeSet()).toBe(false);
   const view = await customCodeAdmin(admin);
   expect(view.ok && view.fields.header).toEqual({ value: '', changedBy: 'rosa', changedAt: expect.any(String) });

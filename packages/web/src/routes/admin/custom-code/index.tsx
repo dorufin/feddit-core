@@ -27,7 +27,7 @@ import { AccessNotice, SectionTitle } from '../settings/-ui.tsx';
 // header, the footer and the CSS stacked across the column (side by side, a provider's script tag no longer fits
 // a line), each its own plain form with its own Save and who changed it last. A save answers 303 to ?saved=<field> at its form, or back with ?error=<reason>&field=<field>;
 // hydrated, a form past 256 KB says so and posts nothing, keeping what was typed. Any admin with two-factor on
-// (core settings/custom-code.ts); each change is a private modlog row. Where the code goes: server/custom-code.ts.
+// (core settings/custom-code.ts); each change is a public modlog row, its before and after for admins only. Where the code goes: server/custom-code.ts.
 
 const path = adminPaths.customCode;
 const Search = type({ 'saved?': SearchText, 'error?': SearchText, 'field?': SearchText });

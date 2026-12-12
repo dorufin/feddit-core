@@ -68,6 +68,41 @@ test("a member's view, filtered; a ban keeps only the details the page prints", 
   );
 });
 
+test("a custom code change is a public row; its text before and after is not in the API's", async () => {
+  core.readModlogPage.mockResolvedValue({ entries: [], next: null, total: 1, from: 1 });
+  core.describeTargets.mockResolvedValue([
+    {
+      entry: {
+        id: entryId,
+        action: 'settings.update',
+        createdAt: '2026-12-12T09:00:00.000Z',
+        public: true,
+        reason: null,
+        reasonWithheld: false,
+        actorApId: mira.apId,
+        details: { changes: { 'custom.css': { before: '.pb-old {}', after: '.pb-new {}' } } },
+      },
+      relayed: false,
+      staff: false,
+      moderator: { id: mira.id, handle: 'mira', local: true, host: 'feddit.test' },
+      community: null,
+      target: null,
+    },
+  ]);
+  const { body } = await callOperation(operation, { caller, query: {} });
+  const [item] = (body as { items: object[] }).items;
+  expect(item).toEqual({
+    id: entryId,
+    action: 'settings.update',
+    createdAt: '2026-12-12T09:00:00.000Z',
+    public: true,
+    reasonWithheld: false,
+    relayed: false,
+    moderator: { id: mira.id, handle: 'mira@feddit.test', local: true },
+  });
+  expect(JSON.stringify(body)).not.toContain('pb-');
+});
+
 test('an action group the page does not have is refused', async () => {
   const { status } = await callOperation(operation, { caller, query: { action: 'settings' } });
   expect(status).toBe(422);
