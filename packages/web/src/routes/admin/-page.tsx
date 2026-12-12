@@ -21,6 +21,7 @@ const tabs = [
   { key: 'media', href: adminPaths.media },
   { key: 'registration', href: adminPaths.registration },
   { key: 'sign-in', href: adminPaths.signIn },
+  { key: 'custom-code', href: adminPaths.customCode },
 ] as const;
 
 /**

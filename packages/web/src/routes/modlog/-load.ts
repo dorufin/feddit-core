@@ -7,6 +7,7 @@ import { Uuid } from '@feddit-core/schema/ids';
 import type { ModlogFilter } from '@feddit-core/schema/modlog';
 import { createServerFn } from '@tanstack/react-start';
 import { type } from 'arktype';
+import { customCodeChange, type CustomCodeChange, type Reader } from './-custom-code.ts';
 import { pageSession, principalOf } from '../../server/auth.ts';
 import { requestNsfw } from '../c/-gate.ts';
 import { input } from '../../server/input.ts';
@@ -35,27 +36,32 @@ export type LineView = Omit<ModlogLine, 'entry'> & {
   entry: Pick<ModlogLine['entry'], 'id' | 'action' | 'createdAt' | 'public' | 'reason' | 'reasonWithheld' | 'actorApId'> & {
     details: { expiresAt?: string | null; removeContent?: boolean; removedPosts?: number; removedComments?: number };
   };
+  customCode?: CustomCodeChange;
 };
-export type { ModlogTarget };
+export type { CustomCodeChange, ModlogTarget };
 
-const lineView = ({ entry, ...rest }: ModlogLine): LineView => ({
-  ...rest,
-  entry: {
-    id: entry.id,
-    action: entry.action,
-    createdAt: entry.createdAt,
-    public: entry.public,
-    reason: entry.reason,
-    reasonWithheld: entry.reasonWithheld,
-    actorApId: entry.actorApId,
-    details: {
-      ...(entry.details.expiresAt !== undefined && { expiresAt: entry.details.expiresAt }),
-      ...(entry.details.removeContent !== undefined && { removeContent: entry.details.removeContent }),
-      ...(entry.details.removedPosts !== undefined && { removedPosts: entry.details.removedPosts }),
-      ...(entry.details.removedComments !== undefined && { removedComments: entry.details.removedComments }),
+export function lineView({ entry, ...rest }: ModlogLine, reader: Reader): LineView {
+  const customCode = customCodeChange(entry, reader);
+  return {
+    ...rest,
+    ...(customCode && { customCode }),
+    entry: {
+      id: entry.id,
+      action: entry.action,
+      createdAt: entry.createdAt,
+      public: entry.public,
+      reason: entry.reason,
+      reasonWithheld: entry.reasonWithheld,
+      actorApId: entry.actorApId,
+      details: {
+        ...(entry.details.expiresAt !== undefined && { expiresAt: entry.details.expiresAt }),
+        ...(entry.details.removeContent !== undefined && { removeContent: entry.details.removeContent }),
+        ...(entry.details.removedPosts !== undefined && { removedPosts: entry.details.removedPosts }),
+        ...(entry.details.removedComments !== undefined && { removedComments: entry.details.removedComments }),
+      },
     },
-  },
-});
+  };
+}
 
 export type ModlogData = {
   lines: LineView[];
@@ -103,7 +109,7 @@ export const loadModlog = createServerFn({ method: 'GET' })
       labelActors(facets.communities.map((row) => row.id)),
     ]);
     return {
-      lines: lines.map(lineView),
+      lines: lines.map((line) => lineView(line, { admin: viewer?.admin === true, single: Boolean(data.entry) })),
       facets: { ...facets, communities: facets.communities.map((row) => ({ ...row, label: labels.get(row.id) ?? null })) },
       total: page.total,
       from: page.from,

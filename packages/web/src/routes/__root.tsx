@@ -10,6 +10,7 @@ import { useCallback, useEffect, type ReactNode } from 'react';
 import { DEFAULT_LOCALE } from '../i18n/negotiate.ts';
 import { brandLinks, brandMeta } from '../shell/brand-head.ts';
 import { openInRouter, useClientLinks } from '../shell/client-links.ts';
+import { noteCustomCode, reloadAcrossCustomCode } from '../shell/custom-code-boundary.ts';
 import { PageError, PageNotFound } from '../shell/error-page.tsx';
 import { muxLabels, useFieldLabels, useProseLabels } from '../shell/labels.ts';
 import { PrefsProvider } from '../shell/prefs.tsx';
@@ -29,6 +30,9 @@ export const Route = createRootRoute({
   // not ask again.
   loader: () => getRootData(),
   staleTime: Infinity,
+  // While an admin's custom code is set, a move between the pages it applies to and those it is kept from loads the
+  // whole document (shell/custom-code-boundary.ts).
+  beforeLoad: reloadAcrossCustomCode,
   head: ({ loaderData, matches }) => ({
     meta: [
       { charSet: 'utf-8' },
@@ -88,7 +92,7 @@ function useRouterHref(href: string): string {
 }
 
 function RootComponent() {
-  const { locale, prefs, session } = Route.useLoaderData();
+  const { locale, prefs, session, shell } = Route.useLoaderData();
   const router = useRouter();
   const proseLabels = useProseLabels();
   const fieldLabels = useFieldLabels();
@@ -97,6 +101,11 @@ function RootComponent() {
   useForgetKeptAfterChanges();
   useScrollKeptThroughLoading();
   useViewerSync(session?.actorId ?? '');
+  noteCustomCode(
+    Boolean(shell.customCode),
+    (pathname) => router.getMatchedRoutes(pathname)[0].map((route) => route.id),
+    router.state.location.pathname,
+  );
 
   // Shell marker only; the page marker comes from route content (shell/hydration.ts).
   useEffect(() => {

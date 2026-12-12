@@ -2,6 +2,7 @@ import { publicOrigin } from '@feddit-core/core/config';
 import { sidebarCommunities } from '@feddit-core/core/feeds/shell';
 import { unreadCount } from '@feddit-core/core/notifications/unread';
 import { openReportCount } from '@feddit-core/core/reports/count';
+import { customCodeOn, customCodeSet } from '@feddit-core/core/settings/custom-code';
 import { readSetting } from '@feddit-core/core/settings/read';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { SiteBanner } from '@feddit-core/schema/banner';
@@ -38,6 +39,12 @@ export interface ShellData {
   unread: number;
   /** Open reports for the Moderation queue badge (lane REP); null when the viewer moderates nothing and is no admin, and then there is no link. */
   reportCount: number | null;
+  /**
+   * Present (true) only while an admin's custom code is set and sent (core settings/custom-code.ts): the client then
+   * loads the whole document for a navigation that crosses into or out of the pages it applies to
+   * (shell/custom-code-boundary.ts). Absent otherwise, so an instance without custom code sends nothing for it.
+   */
+  customCode?: true;
 }
 
 /** The host of PUBLIC_ORIGIN, the name a site without one goes by. */
@@ -55,12 +62,13 @@ const host = () => URL.parse(publicOrigin() ?? '')?.host ?? '';
  */
 export async function loadShellData(session: SessionView | null): Promise<ShellData> {
   const viewerId = session?.actorId ?? null;
-  const [name, brand, banner, communities, unread] = await Promise.all([
+  const [name, brand, banner, communities, unread, customCode] = await Promise.all([
     readSetting('site.name'),
     readSetting('site.brand'),
     readSetting('site.banner'),
     sidebarCommunities(viewerId),
     unreadCount(viewerId),
+    customCodeOn() && customCodeSet(),
   ]);
   const staff = session !== null && (communities.moderating > 0 || session.siteRole === 'admin');
   const reportCount = staff ? await openReportCount({ actorId: session.actorId, siteRole: session.siteRole }) : null;
@@ -78,5 +86,6 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
     initial: session ? avatarInitial(session.displayName ?? session.name, '') : '',
     unread,
     reportCount,
+    ...(customCode && { customCode: true as const }),
   };
 }

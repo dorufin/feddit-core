@@ -332,4 +332,20 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
+  /* Custom code (custom-code/index.tsx): the three fields stacked across the column, each monospace, not wrapping,
+     scrolling both ways. */
+  .adm-code {
+    align-content: start;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .adm-code__area {
+    font-family: var(--muxui-semantic-typography-mono-font-family);
+    font-size: var(--muxui-semantic-typography-mono-s-font-size);
+    white-space: pre;
+    overflow-wrap: normal;
+    overflow: auto;
+    resize: vertical;
+    tab-size: 2;
+  }
 }

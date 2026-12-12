@@ -83,7 +83,8 @@
     "tab.home": "Home",
     "tab.create": "Create",
     "rail.label": "About this place",
-    "bar.label": "Page"
+    "bar.label": "Page",
+    "admin.tab.custom-code": "Custom code"
   },
   "de": {
     "tagline": "Gemeinschaften im Fediverse.",
@@ -169,6 +170,7 @@
     "tab.home": "Start",
     "tab.create": "Erstellen",
     "rail.label": "Über diesen Ort",
-    "bar.label": "Seite"
+    "bar.label": "Seite",
+    "admin.tab.custom-code": "Eigener Code"
   }
 }

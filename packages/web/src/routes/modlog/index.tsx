@@ -1,4 +1,5 @@
 import { isActionGroup, type ActionGroup } from '@feddit-core/core/modlog/groups';
+import { Disclosure } from '@feddit-core/ui/components/disclosure';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
@@ -12,10 +13,10 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
 import { Rail } from '../../shell/rail.tsx';
-import { commentPath, communityPath, postPath, userPath } from '../../shell/paths.ts';
+import { commentPath, communityPath, modlogEntryPath, postPath, userPath } from '../../shell/paths.ts';
 import { headTitle } from '../../shell/title.ts';
 import { ownHeader, PageHeader } from '../admin/-page.tsx';
-import { loadModlog, modlogEntryValid, type LineView, type ModlogData, type ModlogSearch } from './-load.ts';
+import { loadModlog, modlogEntryValid, type CustomCodeChange, type LineView, type ModlogData, type ModlogSearch } from './-load.ts';
 import { actionKey, banLength } from './-ui/labels.ts';
 import modlogCss from './-ui/modlog.css?url';
 import { placeholders, withNames } from './-ui/rich.tsx';
@@ -261,7 +262,9 @@ function Entry({ line }: { line: LineView }) {
         </Text>
         <Text variant="label">
           {!entry.public && <Marker>{t('modlog', 'marker.private')} </Marker>}
-          {t('modlog', actionKey(entry.action, line.target))}
+          {line.customCode
+            ? t('modlog', `action.settings.custom.${line.customCode.field}`)
+            : t('modlog', actionKey(entry.action, line.target))}
           {length && (
             <>
               ,{' '}
@@ -313,7 +316,42 @@ function Entry({ line }: { line: LineView }) {
           )}
         </Text>
       </div>
+      {line.customCode?.changes && <CustomCodeChanges id={entry.id} changes={line.customCode.changes} />}
     </article>
+  );
+}
+
+/**
+ * A custom code change's text before and after, for admins (modlog/-load.ts customCodeChange): in full on the
+ * entry's own view, and a link to that view in a list.
+ */
+function CustomCodeChanges({ id, changes }: { id: string; changes: NonNullable<CustomCodeChange['changes']> }) {
+  const { t } = useTranslate();
+  if (changes === 'entry')
+    return (
+      <div className="modlog-l2">
+        <Link href={modlogEntryPath(id)}>{t('modlog', 'changes.toggle')}</Link>
+      </div>
+    );
+  const side = (label: string, text: string) => (
+    <div className="modlog-change">
+      <Note>{label}</Note>
+      {text ? (
+        <Text as="div" variant="mono" size="sm" className="modlog-code">
+          {text}
+        </Text>
+      ) : (
+        <Note>{t('modlog', 'changes.empty')}</Note>
+      )}
+    </div>
+  );
+  return (
+    <Disclosure className="modlog-l2 modlog-changes" title={t('modlog', 'changes.toggle')} defaultExpanded>
+      <div className="modlog-diff">
+        {side(t('modlog', 'changes.before'), changes.before)}
+        {side(t('modlog', 'changes.after'), changes.after)}
+      </div>
+    </Disclosure>
   );
 }
 

@@ -26,7 +26,7 @@ const root = getRouteApi('__root__');
 const path = '/admin/settings';
 
 /** A form that posts once: a second submit while the first is on its way is dropped. */
-function useSendOnce() {
+export function useSendOnce() {
   const [sending, setSending] = useState(false);
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     if (sending) event.preventDefault();
