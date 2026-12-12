@@ -7,8 +7,9 @@ import { useTranslate } from '../../i18n/use-translate.ts';
 import finderCss from './-finder.css?url';
 
 // The samples of the finder's and Create post's community field's state pages (-finder-pieces.tsx), loaded only when a
-// state page draws one. The finder's contents are drawn inline (its popup is modal, one at a time), inside a Root and an outlined Card for
-// its surface. Sample content is invented; the words come from the finder's and the composer's catalogues.
+// state page draws one. The finder's contents are drawn inline, as Mux's CommandPalette ships them (its popup is modal,
+// one at a time), inside a Root and an outlined Card standing in for the popup's surface. Sample content is invented;
+// the words come from the finder's and the composer's catalogues.
 
 const joined: FinderRow[] = [
   { id: 'tidepools', title: 'Tide pools', handle: 'tidepools', href: '/c/tidepools' },
@@ -23,9 +24,9 @@ function Finder({ status = 'ready', query = 'tide', rows = true, lookup = null }
   const { t } = useTranslate();
   const [text, setText] = useState(query);
   return (
-    <CommandPalette.Root>
+    <CommandPalette.Root className="pb-finder-sample">
       <link rel="stylesheet" href={finderCss} />
-      <Card.Root variant="outlined" padding="sm" className="pb-finder-sample">
+      <Card.Root variant="outlined" padding="sm">
         <FinderPanel
           query={text}
           onQueryChange={setText}
