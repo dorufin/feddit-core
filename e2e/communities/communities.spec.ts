@@ -360,7 +360,7 @@ test.describe('the community page', () => {
     const rail = moderator.getByRole('complementary', { name: `About Notices ${seed.suffix}` });
     await expect(rail.getByRole('heading').first()).toHaveText('Moderation');
     const panel = rail.getByRole('region', { name: 'Moderation' });
-    await expect(panel.getByRole('link')).toHaveText(['Reports', 'Edit community', 'Modlog']);
+    await expect(panel.getByRole('link')).toHaveText(['Reports', 'Moderators', 'Edit community', 'Modlog']);
     await expect(panel.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', /\/admin\/reports\?community=/);
     await expect(panel.getByRole('link', { name: 'Edit community' })).toHaveAttribute('href', `/c/${restricted.handle}/edit`);
     await expect(panel.getByRole('link', { name: 'Modlog' })).toHaveAttribute('href', /\/modlog\?community=/);
@@ -369,14 +369,14 @@ test.describe('the community page', () => {
     await expect(moderator.getByRole('button', { name: 'Mod tools' })).toBeHidden();
     await expect(moderator.getByTestId('community-moderate')).toHaveCount(0);
 
-    // Where the rail gives way: the same three in the header's Mod tools, which navigate; the About tab's
+    // Where the rail gives way: the same four in the header's Mod tools, which navigate; the About tab's
     // charter leaves the panel to the menu.
     await moderator.setViewportSize({ width: 1000, height: 900 });
     await gotoHydrated(moderator, community(restricted.handle));
     await expect(rail).toBeHidden();
     const tools = moderator.getByRole('button', { name: 'Mod tools' });
     await tools.click();
-    await expect(moderator.getByRole('menuitem')).toHaveText(['Reports', 'Edit community', 'Modlog']);
+    await expect(moderator.getByRole('menuitem')).toHaveText(['Reports', 'Moderators', 'Edit community', 'Modlog']);
     await moderator.getByRole('menuitem', { name: 'Modlog' }).click();
     await moderator.waitForURL(/\/modlog\?community=/);
     await gotoHydrated(moderator, `${community(restricted.handle)}?tab=about`);
@@ -413,7 +413,7 @@ test.describe('the community page', () => {
       await browser.newContext({ javaScriptEnabled: false, storageState: await signed.context().storageState() })
     ).newPage();
     await signed.context().close();
-    const names = ['Reports', 'Edit community', 'Modlog'];
+    const names = ['Reports', 'Moderators', 'Edit community', 'Modlog'];
     for (const [width, path] of [
       [1440, community(restricted.handle)],
       [390, community(restricted.handle)],

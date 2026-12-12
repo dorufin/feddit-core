@@ -29,9 +29,9 @@ test('at 1440 the aside opens with Moderation: its buttons side by side, wrappin
   await gotoHydrated(page, post());
   await expect(rail(page).getByRole('heading').first()).toHaveText('Moderation');
   const remove = moderation(page).getByRole('button', { name: 'Remove post' });
-  const pin = moderation(page).getByRole('button', { name: 'Pin in community' });
+  const lock = moderation(page).getByRole('button', { name: 'Lock post' });
   await expect(moderation(page).getByRole('button', { name: 'Ban author' })).toBeVisible();
-  expect((await remove.boundingBox())!.y).toBe((await pin.boundingBox())!.y);
+  expect((await remove.boundingBox())!.y).toBe((await lock.boundingBox())!.y);
   await expect(modTools(page)).toBeHidden();
   await expect(page.getByTestId('post-moderate')).toHaveCount(0);
 
@@ -75,7 +75,7 @@ test('where the rail gives way (1000, and a phone at 390) Mod tools in the actio
     await gotoHydrated(page, post());
     await expect(rail(page)).toBeHidden();
     await modTools(page).click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Pin in community', 'Ban author']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Lock post', 'Pin in community', 'Ban author']);
     await page.getByRole('menuitem', { name: 'Ban author' }).click();
     await expect(banDialog(page)).toBeVisible();
     await banDialog(page).getByRole('button', { name: 'Cancel' }).click();

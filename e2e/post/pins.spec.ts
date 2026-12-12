@@ -49,12 +49,12 @@ test('a visitor reads the pins in the community’s public modlog', async ({ bro
   await visitor.context().close();
 });
 
-test('where the rail gives way, Mod tools has Pin in community among the rest', async ({ page }) => {
+test('where the rail gives way, Mod tools has Pin in community among the rest, after Lock post', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await signedIn(page, world, world.moderator.name);
   await gotoHydrated(page, post());
   await page.getByRole('button', { name: 'Mod tools' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Pin in community', 'Ban author']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Remove post', 'Lock post', 'Pin in community', 'Ban author']);
 });
 
 test('a member who moderates nothing sees no pin', async ({ page }) => {
