@@ -1,9 +1,9 @@
 /* @generated-from: muxui:theme:feddit
- * @generated-content-sha256: sha256:84ccd58cb2d334b975873d64e77410cb12ab7f13825036a433628f874acc666e
+ * @generated-content-sha256: sha256:18ac86451973eb4aaec8be06a6fbe57b1708e6d6f8f6b54e077d17666cc6b84b
  * token-contract: 10.0.0
  * token-source-sha256: 098d05f1c0b07ccf418cca3d137bbb567a4f99a0e31bddc206c298b317962a4b
  * document-sha256: 2820cdaf938a274dc930bc4e0b65e51f5b376f587730e9bf18fb1d4cf5c3b1b7
- * muxui-commit: 8c6b6101bd532c95be12f91684aaf80cc8b553b3
+ * muxui-commit: 96e2b16660a0937746420cfdd081a45ee531eb6c
  * Do not edit: regenerate from the document on every Mux UI upgrade.
  */
 @layer muxui.tokens, muxui.components, muxui.utilities;
