@@ -56,9 +56,7 @@
        below the field's top. */
     .dir-buttons {
       align-self: flex-start;
-      padding-block-start: calc(
-        var(--muxui-semantic-layout-tight-gap) + var(--muxui-field-label-font-size) * var(--muxui-semantic-typography-label-line-height)
-      ); /* layout */
+      padding-block-start: calc(var(--muxui-semantic-layout-tight-gap) + var(--muxui-field-label-line-height)); /* layout */
     }
   }
   .dir-pending {

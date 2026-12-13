@@ -867,10 +867,10 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
 
 test("the feddit theme sheet is Mux UI's output for its theme.json at the installed release", () => {
   const build = muxBuild();
-  // 0.0.1 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
+  // 0.0.2 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
   expect(build).toEqual({
-    tokenSource: '92ed0089beb15a9fa3955ec5ee09412f169118020a29a202c6a2bb302ca7887e',
-    commit: '1dcfcc5908762b0feae386b590abfccbdd25b007',
+    tokenSource: '098d05f1c0b07ccf418cca3d137bbb567a4f99a0e31bddc206c298b317962a4b',
+    commit: '8c6b6101bd532c95be12f91684aaf80cc8b553b3',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
@@ -892,7 +892,7 @@ test('an inline style may not set a Mux colour token, even to a token', () => {
     'export const A = () => (', // 1
     '  <>', // 2
     "    <div style={{ '--muxui-semantic-surface-raised': 'var(--muxui-semantic-surface-subtle)' }} />", // 3
-    "    <div style={{ '--muxui-component-button-radius': 'var(--muxui-reference-dimension-radius-s)' }} />", // 4: legal
+    "    <div style={{ '--muxui-component-button-radius': 'var(--muxui-reference-dimension-radius-m)' }} />", // 4: legal
     '  </>', // 5
     ');', // 6
   );
@@ -1000,11 +1000,10 @@ test('the guard reads the Mux UI release packages/ui pins, as installed', () => 
 
 test('the Mux token list comes from the installed package', () => {
   const tokens = muxTokens();
-  // 0.0.1 has 1274, as candidates c26 and c27 did: c19 to c23's 1272 (c18's 1267 plus the sheet close button's five
-  // `--muxui-dialog-sheet-close-*` properties) plus c25's `--muxui-semantic-surface-raised-opaque` and c26's
-  // `--muxui-semantic-surface-faint`.
+  // 0.0.2 has 1317: 0.0.1's 1274 less the eleven tokens contract 10 removed (shared line heights, `radius-s`), plus its
+  // per-size line heights, the Banner edges and CommandPalette's phone panel properties.
   // Count again whenever the Mux UI release changes.
-  expect(tokens.size).toBe(1274);
+  expect(tokens.size).toBe(1317);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);
   expect(tokens.has('--muxui-semantic-content-danger')).toBe(false);
   expect(muxTokens()).toBe(tokens);

@@ -225,15 +225,6 @@
       "unit": "px",
       "value": 16
     },
-    "reference.dimension.radius-s": {
-      "relative": {
-        "unit": "rem",
-        "value": 0.75
-      },
-      "type": "dimension",
-      "unit": "px",
-      "value": 12
-    },
     "reference.dimension.radius-xl": {
       "relative": {
         "unit": "rem",
@@ -453,30 +444,10 @@
       "unit": "hex",
       "value": "#818b930d"
     },
-    "semantic.typography.display-line-height": {
-      "type": "number",
-      "unit": "unitless",
-      "value": 1.25
-    },
-    "semantic.typography.heading-line-height": {
-      "type": "number",
-      "unit": "unitless",
-      "value": 1.25
-    },
-    "semantic.typography.label-line-height": {
-      "type": "number",
-      "unit": "unitless",
-      "value": 1.25
-    },
     "semantic.typography.strong-font-weight": {
       "type": "number",
       "unit": "unitless",
       "value": 500
-    },
-    "semantic.typography.title-line-height": {
-      "type": "number",
-      "unit": "unitless",
-      "value": 1.25
     }
   },
   "scale": {
@@ -491,5 +462,5 @@
   },
   "schema": "muxui-theme-authoring-v1",
   "source": "muxui:token:default-theme",
-  "tokenContractVersion": "9.0.0"
+  "tokenContractVersion": "10.0.0"
 }
