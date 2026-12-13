@@ -138,12 +138,6 @@
     text-decoration: none;
   }
 
-  /* The card's "…" stays at its small buttons' size at every width, as they do: the square trigger's phone
-     size (feed-menus.css) is for the feed's rows. Part of that stopgap; it goes with it. */
-  .pb-name-card .pb-feed-menu--small[data-icon-only] {
-    --pb-feed-menu-square: var(--muxui-semantic-control-size-sm);
-  }
-
   /* The status takes no room until an action has something to say, and stays in the page so a change is read out. */
   .pb-name-card__status:empty {
     position: absolute;

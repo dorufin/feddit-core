@@ -39,9 +39,9 @@ function Choice({ choice, current, labels }: { choice: MenuChoice<string>; curre
 }
 
 /**
- * The trigger: the glyph of the choice in force, its name (the phone shows the glyph alone) and a
- * chevron. Mux gap: Menu.Trigger is an unstyled button with no Button variants, so feed-menus.css
- * draws it as a quiet control. Disabled until the page has hydrated: Mux's menus need scripts.
+ * The trigger, a ghost Mux trigger at the bar's medium size: the glyph of the choice in force, its name
+ * and a chevron, or with `iconOnly` the glyph alone (Mux draws it square). Disabled until the page has
+ * hydrated: Mux's menus need scripts.
  */
 function Trigger({
   icon: Icon,
@@ -56,11 +56,18 @@ function Trigger({
   iconOnly?: boolean | undefined;
   children?: ReactNode;
 }) {
+  if (iconOnly) {
+    return (
+      <Menu.Trigger iconOnly aria-label={labels.trigger} disabled={disabled}>
+        {Icon ? <Icon /> : <ChevronDown />}
+      </Menu.Trigger>
+    );
+  }
   return (
-    <Menu.Trigger className="pb-feed-menu" data-icon-only={iconOnly || undefined} aria-label={labels.trigger} disabled={disabled}>
-      {Icon && <Icon className="pb-feed-menu__icon" />}
-      {!iconOnly && <span className="pb-feed-menu__label">{children}</span>}
-      <ChevronDown className="pb-feed-menu__chevron" />
+    <Menu.Trigger variant="ghost" aria-label={labels.trigger} disabled={disabled}>
+      {Icon && <Icon />}
+      {children}
+      <ChevronDown />
     </Menu.Trigger>
   );
 }
@@ -86,6 +93,8 @@ export interface SortMenuProps<Sort extends string, Period extends string, View 
   disabled?: boolean;
   /** The view's choices after the sorts, in a section of their own. */
   viewSection?: ViewSection<View>;
+  /** The trigger is the sort's glyph alone, where the bar has no room for its name. */
+  iconOnly?: boolean;
   className?: string;
 }
 
@@ -103,15 +112,16 @@ export function SortMenu<Sort extends string, Period extends string, View extend
   onChange,
   disabled,
   viewSection,
+  iconOnly,
   className,
 }: SortMenuProps<Sort, Period, View>) {
   const current = sorts.find((choice) => choice.id === sort);
   const currentPeriod = periods.find((choice) => choice.id === period);
   return (
     <Menu.Root className={className}>
-      <Trigger icon={current?.icon} labels={labels} disabled={disabled}>
+      <Trigger icon={current?.icon} labels={labels} disabled={disabled} iconOnly={iconOnly}>
         {current?.label}
-        {sort === periodSort && currentPeriod && <span className="pb-feed-menu__sub"> {currentPeriod.label}</span>}
+        {sort === periodSort && currentPeriod && ` ${currentPeriod.label}`}
       </Trigger>
       <Menu.Popup placement="bottom-end">
         <Menu.List aria-label={labels.group}>
