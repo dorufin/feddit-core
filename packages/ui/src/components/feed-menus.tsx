@@ -67,8 +67,8 @@ function Trigger({
   }
   return (
     <Menu.Trigger variant="ghost" iconOnly="narrow" icon={glyph} aria-label={labels.trigger} disabled={disabled}>
-      {children}
-      <ChevronDown />
+      {/* The chevron goes in the label, which the narrow form hides; a space keeps it off the text (Mux gap: no end icon). */}
+      {children} <ChevronDown />
     </Menu.Trigger>
   );
 }
