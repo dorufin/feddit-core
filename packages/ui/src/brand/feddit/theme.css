@@ -1,8 +1,8 @@
 /* @generated-from: muxui:theme:feddit
- * @generated-content-sha256: sha256:18ac86451973eb4aaec8be06a6fbe57b1708e6d6f8f6b54e077d17666cc6b84b
+ * @generated-content-sha256: sha256:a74b420550c3c4c3fe1b616af175940c28e9a0a649eab8dfab373fd9297e05cb
  * token-contract: 10.0.0
  * token-source-sha256: 098d05f1c0b07ccf418cca3d137bbb567a4f99a0e31bddc206c298b317962a4b
- * document-sha256: 2820cdaf938a274dc930bc4e0b65e51f5b376f587730e9bf18fb1d4cf5c3b1b7
+ * document-sha256: 656fbb4eba5b48d2332b9448a579ac5631e5b6bde5ba62278567d6f82c647f8e
  * muxui-commit: 96e2b16660a0937746420cfdd081a45ee531eb6c
  * Do not edit: regenerate from the document on every Mux UI upgrade.
  */
@@ -283,9 +283,21 @@
   --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 28.6%, #00000000);
   --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 66.7%, #00000000);
   --muxui-semantic-typography-display-color: #2c3439;
+  --muxui-semantic-typography-display-l-line-height: 3.4375rem;
+  --muxui-semantic-typography-display-m-line-height: 3.125rem;
+  --muxui-semantic-typography-display-s-line-height: 2.8125rem;
+  --muxui-semantic-typography-heading-m-line-height: 2.1875rem;
+  --muxui-semantic-typography-heading-s-line-height: 1.875rem;
+  --muxui-semantic-typography-label-l-line-height: 1.5625rem;
+  --muxui-semantic-typography-label-m-line-height: 1.25rem;
+  --muxui-semantic-typography-label-s-line-height: 1.09375rem;
+  --muxui-semantic-typography-label-xs-line-height: 0.9375rem;
   --muxui-semantic-typography-mono-color: #2c3439;
   --muxui-semantic-typography-strong-font-weight: 500;
   --muxui-semantic-typography-text-color: #2c3439;
+  --muxui-semantic-typography-title-l-line-height: 1.875rem;
+  --muxui-semantic-typography-title-m-line-height: 1.71875rem;
+  --muxui-semantic-typography-title-s-line-height: 1.5625rem;
 }
 
 [data-muxui-theme='feddit']:where(:not([data-muxui-color-scheme='dark']))[data-muxui-contrast='more'] {
@@ -562,9 +574,21 @@
   --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 28.6%, #00000000);
   --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 66.7%, #00000000);
   --muxui-semantic-typography-display-color: #2c3439;
+  --muxui-semantic-typography-display-l-line-height: 3.4375rem;
+  --muxui-semantic-typography-display-m-line-height: 3.125rem;
+  --muxui-semantic-typography-display-s-line-height: 2.8125rem;
+  --muxui-semantic-typography-heading-m-line-height: 2.1875rem;
+  --muxui-semantic-typography-heading-s-line-height: 1.875rem;
+  --muxui-semantic-typography-label-l-line-height: 1.5625rem;
+  --muxui-semantic-typography-label-m-line-height: 1.25rem;
+  --muxui-semantic-typography-label-s-line-height: 1.09375rem;
+  --muxui-semantic-typography-label-xs-line-height: 0.9375rem;
   --muxui-semantic-typography-mono-color: #2c3439;
   --muxui-semantic-typography-strong-font-weight: 500;
   --muxui-semantic-typography-text-color: #2c3439;
+  --muxui-semantic-typography-title-l-line-height: 1.875rem;
+  --muxui-semantic-typography-title-m-line-height: 1.71875rem;
+  --muxui-semantic-typography-title-s-line-height: 1.5625rem;
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
@@ -842,9 +866,21 @@
     --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 17.4%, #00000000);
     --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-60) 67.9%, #00000000);
     --muxui-semantic-typography-display-color: #dce1e5;
+    --muxui-semantic-typography-display-l-line-height: 3.4375rem;
+    --muxui-semantic-typography-display-m-line-height: 3.125rem;
+    --muxui-semantic-typography-display-s-line-height: 2.8125rem;
+    --muxui-semantic-typography-heading-m-line-height: 2.1875rem;
+    --muxui-semantic-typography-heading-s-line-height: 1.875rem;
+    --muxui-semantic-typography-label-l-line-height: 1.5625rem;
+    --muxui-semantic-typography-label-m-line-height: 1.25rem;
+    --muxui-semantic-typography-label-s-line-height: 1.09375rem;
+    --muxui-semantic-typography-label-xs-line-height: 0.9375rem;
     --muxui-semantic-typography-mono-color: #dce1e5;
     --muxui-semantic-typography-strong-font-weight: 500;
     --muxui-semantic-typography-text-color: #dce1e5;
+    --muxui-semantic-typography-title-l-line-height: 1.875rem;
+    --muxui-semantic-typography-title-m-line-height: 1.71875rem;
+    --muxui-semantic-typography-title-s-line-height: 1.5625rem;
   }
 
   [data-muxui-theme='feddit']:where(:scope, :not([data-muxui-color-scheme]))[data-muxui-contrast='more'] {
@@ -1121,9 +1157,36 @@
     --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 17.4%, #00000000);
     --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-60) 67.9%, #00000000);
     --muxui-semantic-typography-display-color: #dce1e5;
+    --muxui-semantic-typography-display-l-line-height: 3.4375rem;
+    --muxui-semantic-typography-display-m-line-height: 3.125rem;
+    --muxui-semantic-typography-display-s-line-height: 2.8125rem;
+    --muxui-semantic-typography-heading-m-line-height: 2.1875rem;
+    --muxui-semantic-typography-heading-s-line-height: 1.875rem;
+    --muxui-semantic-typography-label-l-line-height: 1.5625rem;
+    --muxui-semantic-typography-label-m-line-height: 1.25rem;
+    --muxui-semantic-typography-label-s-line-height: 1.09375rem;
+    --muxui-semantic-typography-label-xs-line-height: 0.9375rem;
     --muxui-semantic-typography-mono-color: #dce1e5;
     --muxui-semantic-typography-strong-font-weight: 500;
     --muxui-semantic-typography-text-color: #dce1e5;
+    --muxui-semantic-typography-title-l-line-height: 1.875rem;
+    --muxui-semantic-typography-title-m-line-height: 1.71875rem;
+    --muxui-semantic-typography-title-s-line-height: 1.5625rem;
+  }
+}
+
+@scope ([data-muxui-theme='feddit']) {
+  :where(:scope)[data-muxui-theme='feddit']:is([data-muxui-responsive], [data-muxui-responsive] *), [data-muxui-responsive] {
+    --muxui-semantic-typography-display-l-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-7xl) * 55 / 44), 0.25rem);
+    --muxui-semantic-typography-display-m-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-6xl) * 50 / 40), 0.25rem);
+    --muxui-semantic-typography-display-s-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-5xl) * 45 / 36), 0.25rem);
+    --muxui-semantic-typography-heading-m-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-3xl) * 35 / 28), 0.25rem);
+    --muxui-semantic-typography-heading-s-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-2xl) * 30 / 24), 0.25rem);
+    --muxui-semantic-typography-label-l-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-l) * 25 / 20), 0.25rem);
+    --muxui-semantic-typography-label-m-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-m) * 20 / 16), 0.25rem);
+    --muxui-semantic-typography-title-l-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-2xl) * 30 / 24), 0.25rem);
+    --muxui-semantic-typography-title-m-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-xl) * 27.5 / 22), 0.25rem);
+    --muxui-semantic-typography-title-s-line-height: round(nearest, calc(var(--muxui-reference-dimension-text-l) * 25 / 20), 0.25rem);
   }
 }
 }
