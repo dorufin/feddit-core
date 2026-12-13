@@ -69,7 +69,7 @@
   .pb-tabbar__label {
     color: inherit;
     font-size: var(--muxui-semantic-typography-badge-size);
-    font-weight: var(--muxui-semantic-typography-control-weight);
+    font-weight: var(--muxui-semantic-typography-label-font-weight);
     line-height: var(--muxui-semantic-typography-badge-line-height);
   }
 

@@ -222,7 +222,7 @@
     border-radius: var(--muxui-semantic-shape-pill-radius);
     background: var(--muxui-semantic-action-neutral-background);
     font-size: var(--muxui-semantic-typography-small-size);
-    font-weight: var(--muxui-semantic-typography-control-weight);
+    font-weight: var(--muxui-semantic-typography-label-font-weight);
     font-variant-numeric: tabular-nums;
     text-decoration: none;
   }

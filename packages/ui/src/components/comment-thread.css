@@ -196,7 +196,7 @@
     border-radius: var(--muxui-semantic-shape-pill-radius);
     background: var(--muxui-semantic-action-neutral-background);
     color: var(--muxui-semantic-content-default);
-    font-weight: var(--muxui-semantic-typography-control-weight);
+    font-weight: var(--muxui-semantic-typography-label-font-weight);
     text-decoration: none;
   }
 
