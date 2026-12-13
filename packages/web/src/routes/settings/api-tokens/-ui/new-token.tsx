@@ -161,12 +161,7 @@ function TokenForm({ data, initialError, search }: { data: NewTokenData; initial
         autoComplete="off"
         description={t('tokens', 'form.nameHint')}
       />
-      <RadioGroup
-        label={t('tokens', 'form.can')}
-        name="preset"
-        value={preset}
-        onChange={(id) => choose(presetIds.find((each) => each === id) ?? 'read')}
-      >
+      <RadioGroup label={t('tokens', 'form.can')} name="preset" value={preset} onChange={choose}>
         {offered.map((id) => {
           const locked = id === 'admin' && !adminOpen;
           return (
