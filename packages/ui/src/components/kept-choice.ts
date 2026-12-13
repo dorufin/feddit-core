@@ -35,19 +35,20 @@ export interface ChoiceKind<T> {
  * `kind` reads, shows and compares the control's values. Returns a pair: the `value` to pass on
  * with the `onChange` that keeps it, and apart from them (so rendering reads no ref) a ref for the
  * root element, which the caller's ref also receives (before the caller's own layout effects run).
- * The value is undefined only while there is no default and nothing has been chosen.
+ * The value is undefined only while there is no default and nothing has been chosen. A `value` or `defaultValue`
+ * of null (a radio group's, as React Aria's) is a choice of nothing: controlled with nothing chosen, or starting so.
  */
-export function useKeptChoice<T, E extends Element>(
+export function useKeptChoice<T, E extends Element, V extends T | null = T>(
   {
     value,
     defaultValue,
     onChange,
     locked = false,
-  }: { value: T | undefined; defaultValue: T | undefined; onChange: ((next: T) => void) | undefined; locked?: boolean | undefined },
+  }: { value: V | undefined; defaultValue: V | undefined; onChange: ((next: T) => void) | undefined; locked?: boolean | undefined },
   kind: ChoiceKind<T>,
   callerRef: Ref<E> | undefined,
-): [{ value: T | undefined; onChange: (next: T) => void }, RefObject<E | null>] {
-  const [own, setOwn] = useState(defaultValue);
+): [{ value: T | V | undefined; onChange: (next: T) => void }, RefObject<E | null>] {
+  const [own, setOwn] = useState<T | V | undefined>(defaultValue);
   const controlled = value !== undefined;
   const shown = controlled ? value : own;
   const change = (next: T) => {
@@ -66,8 +67,8 @@ export function useKeptChoice<T, E extends Element>(
     if (!element || client || taken.has(element)) return;
     taken.add(element);
     const showing = kind.read(element);
-    if (showing === undefined || (shown !== undefined && kind.same(showing, shown))) return;
-    if (locked) kind.show(element, shown);
+    if (showing === undefined || (shown != null && kind.same(showing, shown))) return;
+    if (locked) kind.show(element, shown ?? undefined);
     else change(showing);
   }, []);
   useImperativeHandle<E | null, E | null>(callerRef, () => root.current, []);

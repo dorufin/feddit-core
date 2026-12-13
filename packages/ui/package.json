@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@muxui/react": "0.0.2",
+    "@muxui/react": "0.0.3",
     "@feddit-core/schema": "workspace:*",
     "lucide-react": "1.89.0"
   },
