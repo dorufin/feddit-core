@@ -182,8 +182,9 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
         }
         trailing={
           <span className="feed-menus">
-            {/* The sort names itself, and is its glyph alone on a phone (Mux's narrow trigger). */}
-            <SortMenu {...sortProps} className="feed-menus__wide" />
+            {/* The sort names itself where the bar has room, and is its glyph alone on a phone (feed.css). */}
+            <SortMenu {...sortProps} className="feed-menus__wide feed-menus__named" />
+            <SortMenu {...sortProps} iconOnly className="feed-menus__wide feed-menus__glyph" />
             <ViewMenu
               views={viewChoices}
               view={prefs.density}

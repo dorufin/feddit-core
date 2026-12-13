@@ -39,10 +39,9 @@ function Choice({ choice, current, labels }: { choice: MenuChoice<string>; curre
 }
 
 /**
- * The trigger, a ghost Mux trigger at the bar's medium size: the glyph of the choice in force, its name and a
- * chevron, which on a viewport 30rem wide or narrower shows the glyph alone (Mux's `iconOnly="narrow"`, which
- * draws it square); or with `iconOnly` the glyph alone at every width. Disabled until the page has hydrated:
- * Mux's menus need scripts.
+ * The trigger, a ghost Mux trigger at the bar's medium size: the glyph of the choice in force, its name
+ * and a chevron, or with `iconOnly` the glyph alone (Mux draws it square). Disabled until the page has
+ * hydrated: Mux's menus need scripts.
  */
 function Trigger({
   icon: Icon,
@@ -57,16 +56,16 @@ function Trigger({
   iconOnly?: boolean | undefined;
   children?: ReactNode;
 }) {
-  const glyph = Icon ? <Icon /> : <ChevronDown />;
   if (iconOnly) {
     return (
       <Menu.Trigger iconOnly aria-label={labels.trigger} disabled={disabled}>
-        {glyph}
+        {Icon ? <Icon /> : <ChevronDown />}
       </Menu.Trigger>
     );
   }
   return (
-    <Menu.Trigger variant="ghost" iconOnly="narrow" icon={glyph} aria-label={labels.trigger} disabled={disabled}>
+    <Menu.Trigger variant="ghost" aria-label={labels.trigger} disabled={disabled}>
+      {Icon && <Icon />}
       {children}
       <ChevronDown />
     </Menu.Trigger>
@@ -94,7 +93,7 @@ export interface SortMenuProps<Sort extends string, Period extends string, View 
   disabled?: boolean;
   /** The view's choices after the sorts, in a section of their own. */
   viewSection?: ViewSection<View>;
-  /** The trigger is the sort's glyph alone at every width; otherwise it names the sort, glyph alone on a phone. */
+  /** The trigger is the sort's glyph alone, where the bar has no room for its name. */
   iconOnly?: boolean;
   className?: string;
 }

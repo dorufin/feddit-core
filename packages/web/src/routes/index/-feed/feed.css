@@ -56,7 +56,8 @@
   }
 
   .feed-no-script,
-  .feed-menus__narrow {
+  .feed-menus__narrow,
+  .feed-menus__glyph {
     display: none;
   }
 
@@ -89,10 +90,18 @@
     }
   }
 
-  /* The phone's bar is narrow: the feed's glyph gives way to its name. */
+  /* The phone's bar is narrow: the feed's glyph gives way to its name, and the sort's name to its glyph. */
   @media (max-width: 859.98px) {
-    .feed-name__icon {
+    .feed-name__icon,
+    .feed .feed-menus__named {
       display: none;
+    }
+  }
+
+  /* Wider than a narrow phone (where Sort holds the views, above), the glyph-alone sort stands beside View. */
+  @media (min-width: 420px) and (max-width: 859.98px) {
+    .feed .feed-menus__glyph {
+      display: block;
     }
   }
 
