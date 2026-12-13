@@ -36,11 +36,20 @@ const card = (page: Page) => page.locator('.pb-name-card');
 const header = (dialog: Locator) => dialog.locator('.pb-name-card__self');
 const moderators = (dialog: Locator) => dialog.locator('.pb-name-card__mod');
 
-/** Rests the pointer on `name`, coming from outside the list, once its card can open (its code loads after hydration). */
+/**
+ * Rests the pointer on `name`, coming from outside the list, once its card can open (its code loads after hydration).
+ * The last stretch is in steps along the name's line, as a hand moves, and crosses no other link: one jump onto the
+ * name could also enter an open card's safe area in that same move, which Mux UI 0.0.2 answers by keeping the open
+ * card and closing the new one.
+ */
 async function rest(page: Page, name: Locator) {
   await expect(name).toHaveAttribute('aria-haspopup', 'dialog');
+  await name.scrollIntoViewIfNeeded();
   await page.mouse.move(2, 2);
-  await name.hover();
+  const box = (await name.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x - 4, y);
+  await page.mouse.move(box.x + box.width / 2, y, { steps: 8 });
 }
 
 /** Moves the pointer onto `target` in the card, slowly, so it crosses the gap between the name and the card. */
