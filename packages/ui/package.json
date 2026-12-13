@@ -15,9 +15,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@muxui/react": "0.0.1",
+    "@muxui/react": "0.0.2",
     "@feddit-core/schema": "workspace:*",
-    "lucide-react": "1.37.0"
+    "lucide-react": "1.89.0"
   },
   "peerDependencies": {
     "react": "19.2.9",

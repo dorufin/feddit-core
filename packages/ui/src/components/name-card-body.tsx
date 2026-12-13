@@ -42,7 +42,7 @@ function Choice({ icon, label }: { icon: ReactNode; label: string }) {
 export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind }: NameCardMenuProps) {
   return (
     <Menu.Root>
-      <Menu.Trigger className="pb-feed-menu pb-feed-menu--small pb-name-card__more" data-icon-only aria-label={labels.more}>
+      <Menu.Trigger iconOnly size="sm" aria-label={labels.more}>
         <EllipsisIcon />
       </Menu.Trigger>
       <Menu.Popup placement="bottom-end">

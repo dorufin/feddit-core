@@ -93,14 +93,17 @@ export const checkedChoice: ChoiceKind<boolean> = {
   same: Object.is,
 };
 
-/** A radio group: the value of the radio ticked, or undefined when none is (a radio cannot be unticked by hand). */
-export const radioChoice: ChoiceKind<string> = {
-  read: (root) => root.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value,
+/**
+ * A radio group over values of type `T`: the value of the radio ticked, or undefined when none is (a radio
+ * cannot be unticked by hand). The group renders its radios from its own values, so the one ticked is a `T`.
+ */
+export const radioChoice = <T extends string>(): ChoiceKind<T> => ({
+  read: (root) => root.querySelector<HTMLInputElement>('input[type="radio"]:checked')?.value as T | undefined,
   show: (root, value) => {
     for (const radio of radios(root)) radio.checked = radio.value === value;
   },
   same: Object.is,
-};
+});
 
 /** A checkbox group: the values of the boxes ticked, in page order. */
 export const tickedChoice: ChoiceKind<string[]> = {

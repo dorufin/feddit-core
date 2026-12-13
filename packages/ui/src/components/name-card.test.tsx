@@ -104,7 +104,7 @@ test('a community card signed out: name, handle, About, the counts, the moderato
   expect(html.indexOf('pb-name-card__foot')).toBeGreaterThan(html.indexOf('local copy refreshed'));
   expect(html.lastIndexOf('<a ')).toBe(html.indexOf('<a ', html.indexOf('pb-name-card__foot')));
   // Signed out there is no menu.
-  expect(html).not.toContain('pb-name-card__more');
+  expect(html).not.toContain('muxui-menu__root');
 });
 
 test('a community card signed in: the menu across from the picture, Join along the foot, no sign-in way; banned, no foot', () => {

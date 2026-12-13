@@ -359,8 +359,7 @@ export function ModRailPanel({ items, onOpen }: { items: readonly ModItem[]; onO
 
 /**
  * Mod tools: the same items as a menu, shown only where the rail hides (shell.css's `pb-without-rail`) and only
- * with scripts (mod.css). Mux gap: Menu.Trigger has no Button look, so it takes Button's class and attributes, as
- * ButtonLink does.
+ * with scripts (mod.css): a small ghost Mux trigger.
  */
 export function ModMenu({ items, onOpen }: { items: readonly ModItem[]; onOpen: (form: ModForm) => void }) {
   const { t } = useTranslate();
@@ -371,11 +370,9 @@ export function ModMenu({ items, onOpen }: { items: readonly ModItem[]; onOpen: 
     <span className="pb-without-rail">
       <ModStyles />
       <Menu.Root className="mod-menu">
-        <Menu.Trigger className="muxui-button" data-muxui-variant="ghost" data-muxui-size="sm" disabled={!hydrated}>
-          <span className="muxui-button__label">
-            <ShieldIcon aria-hidden="true" />
-            <Text className="mod-menu__label">{t('modlog', 'tools.menu')}</Text>
-          </span>
+        <Menu.Trigger variant="ghost" size="sm" disabled={!hydrated}>
+          <ShieldIcon aria-hidden="true" />
+          {t('modlog', 'tools.menu')}
         </Menu.Trigger>
         <Menu.Popup placement="bottom-start">
           <Menu.List aria-label={t('modlog', 'tools.menu')}>

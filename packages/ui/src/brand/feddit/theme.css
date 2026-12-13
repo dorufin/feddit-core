@@ -1,15 +1,17 @@
 /* @generated-from: muxui:theme:feddit
- * @generated-content-sha256: sha256:0a0e0d19c1eafeaeea28f2f70dd378ca958bf66e1164ebd863507a3d5fdb9d4d
- * token-contract: 9.0.0
- * token-source-sha256: 92ed0089beb15a9fa3955ec5ee09412f169118020a29a202c6a2bb302ca7887e
- * document-sha256: 82bf7fe7c2e952ea8bbcd7f05794f57577dc3def939dc1aae7205470bf4ec9e7
- * muxui-commit: 1dcfcc5908762b0feae386b590abfccbdd25b007
+ * @generated-content-sha256: sha256:84ccd58cb2d334b975873d64e77410cb12ab7f13825036a433628f874acc666e
+ * token-contract: 10.0.0
+ * token-source-sha256: 098d05f1c0b07ccf418cca3d137bbb567a4f99a0e31bddc206c298b317962a4b
+ * document-sha256: 2820cdaf938a274dc930bc4e0b65e51f5b376f587730e9bf18fb1d4cf5c3b1b7
+ * muxui-commit: 8c6b6101bd532c95be12f91684aaf80cc8b553b3
  * Do not edit: regenerate from the document on every Mux UI upgrade.
  */
 @layer muxui.tokens, muxui.components, muxui.utilities;
 
 @layer muxui.tokens {
 [data-muxui-theme='feddit']:where(:not([data-muxui-color-scheme='dark'])):not([data-muxui-contrast='more']) {
+  --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
+  --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
   --muxui-component-button-background: #007ba7;
   --muxui-component-button-foreground: #f7fbfd;
   --muxui-component-button-radius: 1rem;
@@ -92,7 +94,6 @@
   --muxui-reference-dimension-radius-2xl: 3rem;
   --muxui-reference-dimension-radius-l: 1.5rem;
   --muxui-reference-dimension-radius-m: 1rem;
-  --muxui-reference-dimension-radius-s: 0.75rem;
   --muxui-reference-dimension-radius-xl: 2rem;
   --muxui-reference-dimension-radius-xs: 0.5rem;
   --muxui-semantic-action-background: #007ba7;
@@ -263,9 +264,9 @@
   --muxui-semantic-selection-track: #007ba7;
   --muxui-semantic-shape-container-radius: 1.5rem;
   --muxui-semantic-shape-indicator-radius: 0.5rem;
-  --muxui-semantic-shape-option-radius: 0.75rem;
+  --muxui-semantic-shape-option-radius: 1rem;
   --muxui-semantic-shape-overlay-radius: 2rem;
-  --muxui-semantic-shape-radius-s: 0.75rem;
+  --muxui-semantic-shape-radius-s: 1rem;
   --muxui-semantic-shape-radius-xs: 0.5rem;
   --muxui-semantic-surface-background: #ffffff;
   --muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 21.9%, var(--muxui-semantic-surface-background));
@@ -282,16 +283,14 @@
   --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 28.6%, #00000000);
   --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 66.7%, #00000000);
   --muxui-semantic-typography-display-color: #2c3439;
-  --muxui-semantic-typography-display-line-height: 1.25;
-  --muxui-semantic-typography-heading-line-height: 1.25;
-  --muxui-semantic-typography-label-line-height: 1.25;
   --muxui-semantic-typography-mono-color: #2c3439;
   --muxui-semantic-typography-strong-font-weight: 500;
   --muxui-semantic-typography-text-color: #2c3439;
-  --muxui-semantic-typography-title-line-height: 1.25;
 }
 
 [data-muxui-theme='feddit']:where(:not([data-muxui-color-scheme='dark']))[data-muxui-contrast='more'] {
+  --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
+  --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
   --muxui-component-button-background: #007ba7;
   --muxui-component-button-foreground: #f7fbfd;
   --muxui-component-button-radius: 1rem;
@@ -374,7 +373,6 @@
   --muxui-reference-dimension-radius-2xl: 3rem;
   --muxui-reference-dimension-radius-l: 1.5rem;
   --muxui-reference-dimension-radius-m: 1rem;
-  --muxui-reference-dimension-radius-s: 0.75rem;
   --muxui-reference-dimension-radius-xl: 2rem;
   --muxui-reference-dimension-radius-xs: 0.5rem;
   --muxui-semantic-action-background: #007ba7;
@@ -545,9 +543,9 @@
   --muxui-semantic-selection-track: #007ba7;
   --muxui-semantic-shape-container-radius: 1.5rem;
   --muxui-semantic-shape-indicator-radius: 0.5rem;
-  --muxui-semantic-shape-option-radius: 0.75rem;
+  --muxui-semantic-shape-option-radius: 1rem;
   --muxui-semantic-shape-overlay-radius: 2rem;
-  --muxui-semantic-shape-radius-s: 0.75rem;
+  --muxui-semantic-shape-radius-s: 1rem;
   --muxui-semantic-shape-radius-xs: 0.5rem;
   --muxui-semantic-surface-background: #ffffff;
   --muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 21.9%, var(--muxui-semantic-surface-background));
@@ -564,17 +562,15 @@
   --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 28.6%, #00000000);
   --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 66.7%, #00000000);
   --muxui-semantic-typography-display-color: #2c3439;
-  --muxui-semantic-typography-display-line-height: 1.25;
-  --muxui-semantic-typography-heading-line-height: 1.25;
-  --muxui-semantic-typography-label-line-height: 1.25;
   --muxui-semantic-typography-mono-color: #2c3439;
   --muxui-semantic-typography-strong-font-weight: 500;
   --muxui-semantic-typography-text-color: #2c3439;
-  --muxui-semantic-typography-title-line-height: 1.25;
 }
 
 @scope ([data-muxui-color-scheme='dark']) to ([data-muxui-color-scheme]) {
   [data-muxui-theme='feddit']:where(:scope, :not([data-muxui-color-scheme])):not([data-muxui-contrast='more']) {
+    --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
+    --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
     --muxui-component-button-background: #6199b7;
     --muxui-component-button-foreground: #002b3d;
     --muxui-component-button-radius: 1rem;
@@ -657,7 +653,6 @@
     --muxui-reference-dimension-radius-2xl: 3rem;
     --muxui-reference-dimension-radius-l: 1.5rem;
     --muxui-reference-dimension-radius-m: 1rem;
-    --muxui-reference-dimension-radius-s: 0.75rem;
     --muxui-reference-dimension-radius-xl: 2rem;
     --muxui-reference-dimension-radius-xs: 0.5rem;
     --muxui-semantic-action-background: #6199b7;
@@ -828,9 +823,9 @@
     --muxui-semantic-selection-track: #6199b7;
     --muxui-semantic-shape-container-radius: 1.5rem;
     --muxui-semantic-shape-indicator-radius: 0.5rem;
-    --muxui-semantic-shape-option-radius: 0.75rem;
+    --muxui-semantic-shape-option-radius: 1rem;
     --muxui-semantic-shape-overlay-radius: 2rem;
-    --muxui-semantic-shape-radius-s: 0.75rem;
+    --muxui-semantic-shape-radius-s: 1rem;
     --muxui-semantic-shape-radius-xs: 0.5rem;
     --muxui-semantic-surface-background: color-mix(in srgb, var(--muxui-semantic-color-neutral-10) 85%, #000000);
     --muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 10.3%, var(--muxui-semantic-surface-background));
@@ -847,16 +842,14 @@
     --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 17.4%, #00000000);
     --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-60) 67.9%, #00000000);
     --muxui-semantic-typography-display-color: #dce1e5;
-    --muxui-semantic-typography-display-line-height: 1.25;
-    --muxui-semantic-typography-heading-line-height: 1.25;
-    --muxui-semantic-typography-label-line-height: 1.25;
     --muxui-semantic-typography-mono-color: #dce1e5;
     --muxui-semantic-typography-strong-font-weight: 500;
     --muxui-semantic-typography-text-color: #dce1e5;
-    --muxui-semantic-typography-title-line-height: 1.25;
   }
 
   [data-muxui-theme='feddit']:where(:scope, :not([data-muxui-color-scheme]))[data-muxui-contrast='more'] {
+    --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
+    --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
     --muxui-component-button-background: #6199b7;
     --muxui-component-button-foreground: #002b3d;
     --muxui-component-button-radius: 1rem;
@@ -939,7 +932,6 @@
     --muxui-reference-dimension-radius-2xl: 3rem;
     --muxui-reference-dimension-radius-l: 1.5rem;
     --muxui-reference-dimension-radius-m: 1rem;
-    --muxui-reference-dimension-radius-s: 0.75rem;
     --muxui-reference-dimension-radius-xl: 2rem;
     --muxui-reference-dimension-radius-xs: 0.5rem;
     --muxui-semantic-action-background: #6199b7;
@@ -1110,9 +1102,9 @@
     --muxui-semantic-selection-track: #6199b7;
     --muxui-semantic-shape-container-radius: 1.5rem;
     --muxui-semantic-shape-indicator-radius: 0.5rem;
-    --muxui-semantic-shape-option-radius: 0.75rem;
+    --muxui-semantic-shape-option-radius: 1rem;
     --muxui-semantic-shape-overlay-radius: 2rem;
-    --muxui-semantic-shape-radius-s: 0.75rem;
+    --muxui-semantic-shape-radius-s: 1rem;
     --muxui-semantic-shape-radius-xs: 0.5rem;
     --muxui-semantic-surface-background: color-mix(in srgb, var(--muxui-semantic-color-neutral-10) 85%, #000000);
     --muxui-semantic-surface-canvas: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 10.3%, var(--muxui-semantic-surface-background));
@@ -1129,13 +1121,9 @@
     --muxui-semantic-surface-subtle: color-mix(in srgb, var(--muxui-semantic-color-neutral-50) 17.4%, #00000000);
     --muxui-semantic-surface-track: color-mix(in srgb, var(--muxui-semantic-color-neutral-60) 67.9%, #00000000);
     --muxui-semantic-typography-display-color: #dce1e5;
-    --muxui-semantic-typography-display-line-height: 1.25;
-    --muxui-semantic-typography-heading-line-height: 1.25;
-    --muxui-semantic-typography-label-line-height: 1.25;
     --muxui-semantic-typography-mono-color: #dce1e5;
     --muxui-semantic-typography-strong-font-weight: 500;
     --muxui-semantic-typography-text-color: #dce1e5;
-    --muxui-semantic-typography-title-line-height: 1.25;
   }
 }
 }
