@@ -50,6 +50,8 @@ const finder = (page: Page) => page.getByRole('dialog', { name: 'Find a communit
 const field = (page: Page) => finder(page).getByRole('searchbox', { name: 'Find a community' });
 const group = (page: Page, name: string) => finder(page).getByRole('group', { name });
 const rows = (page: Page, name: string) => group(page, name).getByRole('option');
+/** The finder's count of the rows it lists: its own status, beside Mux's Empty (which speaks only while nothing is listed). */
+const count = (page: Page) => finder(page).getByRole('status').and(finder(page).locator(':not(.muxui-command-palette__empty)'));
 /** The row the arrows have reached: the field's active descendant. */
 const highlighted = (page: Page) =>
   field(page).evaluate((input) => document.getElementById(input.getAttribute('aria-activedescendant') ?? '')?.textContent ?? '');
@@ -92,7 +94,7 @@ test('the finder lists only the followed communities the server lets this viewer
   await expect(rows(page, 'Joined')).toHaveText([new RegExp(`^${hidden.asked.title}`), new RegExp(`^${hidden.shown.title}`)]);
   await expect(rows(page, 'Joined').first()).toContainText('request pending');
   await expect(rows(page, 'More communities')).toHaveCount(25);
-  await expect(finder(page).getByRole('status')).toHaveText('27 communities');
+  await expect(count(page)).toHaveText('27 communities');
   for (const name of ['adult', 'walled', 'muted', 'shunned', 'fading'] as const)
     await expect(finder(page).getByRole('option', { name: new RegExp(hidden[name].title) })).toHaveCount(0);
   await page.close();
@@ -106,7 +108,7 @@ test('the link opens the finder, whose rows are in named groups, read as one lis
   await expect(rows(page, 'Joined')).toHaveText([new RegExp(brew.title), new RegExp(`${kiln.title}.*request pending`)]);
   await expect(rows(page, 'More communities')).toHaveText([new RegExp(bake.title), new RegExp(glaze.title)]);
   // The count, politely, once the answer is in.
-  await expect(finder(page).getByRole('status')).toHaveText('4 communities');
+  await expect(count(page)).toHaveText('4 communities');
   // The first row is ready for Enter, and axe reads the finder once the field names it: for a moment after the rows
   // change, Mux UI's palette still names the row that left (pull request 97 lists it for Mux UI).
   await expect.poll(() => highlighted(page)).toContain(brew.title);
@@ -166,7 +168,7 @@ test('a pasted handle is one row, sent to the resolve form only when chosen; one
   await expect(lookup).toHaveText([new RegExp(`Find !${kiln.handle}.*Asks ${cast.host}`)]);
   // The joined community answers to its handle too, above the row.
   await expect(rows(page, 'Joined')).toHaveCount(1);
-  await expect(finder(page).getByRole('status')).toHaveText('1 community, and the handle to find');
+  await expect(count(page)).toHaveText('1 community, and the handle to find');
   expect(posts).toEqual([]);
   await lookup.click();
   await landed(page, `/c/${kiln.handle}`);

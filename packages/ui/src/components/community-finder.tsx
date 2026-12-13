@@ -57,7 +57,7 @@ export interface FinderPanelProps {
    */
   status: 'ready' | 'loading' | 'error';
   onRetry: () => void;
-  /** Read politely whenever it changes: how many communities are shown (the loading line stands in while nothing is). */
+  /** Read politely whenever it changes while rows are shown: how many communities are listed. */
   announcement: string;
   labels: FinderLabels;
   /** The field takes focus when the panel mounts (the popup's); a gallery sample passes false. */
@@ -82,8 +82,8 @@ function Row({ row }: { row: FinderRow }) {
 
 /**
  * The finder's contents: Mux CommandPalette as it ships, with no styling of Feddit's. Its search row, then the results
- * in named groups, Joined, More communities and, last, the typed handle to find; loading, nothing found and a failure
- * are each Mux's Empty. The arrows run through every group as one list and Enter opens the row; Escape empties the
+ * in named groups, Joined, More communities and, last, the typed handle to find. Loading, nothing found and a failure
+ * are the text of one Mux Empty, always mounted (a polite status, so each change is read). The arrows run through every group as one list and Enter opens the row; Escape empties the
  * field, then closes the popup. Renders inside `CommandPalette.Root`: in the popup (CommunityFinder), or inline on a
  * gallery page.
  */
@@ -164,30 +164,32 @@ export function FinderPanel({
           )}
         </CommandPalette.ListBox>
       )}
-      {empty && busy && <CommandPalette.Empty>{labels.loading}</CommandPalette.Empty>}
-      {empty && status === 'ready' && (
-        <CommandPalette.Empty>
-          <Text as="div" variant="label">
-            {labels.noneTitle}
-          </Text>
-          <Text as="div" size="sm" color="muted">
-            {labels.noneBody}
-          </Text>
-        </CommandPalette.Empty>
-      )}
-      {status === 'error' && (
-        <CommandPalette.Empty>
-          <Text as="div" size="sm">
-            {labels.error}
-          </Text>
-          <Button variant="neutral" size="sm" onActivate={onRetry}>
-            {labels.retry}
-          </Button>
-        </CommandPalette.Empty>
-      )}
-      {/* One polite status for the whole panel: the loading line, then how many it shows. */}
+      <CommandPalette.Empty>
+        {status === 'error' ? (
+          <>
+            <Text as="div" size="sm">
+              {labels.error}
+            </Text>
+            <Button variant="neutral" size="sm" onActivate={onRetry}>
+              {labels.retry}
+            </Button>
+          </>
+        ) : empty && busy ? (
+          labels.loading
+        ) : empty ? (
+          <>
+            <Text as="div" variant="label">
+              {labels.noneTitle}
+            </Text>
+            <Text as="div" size="sm" color="muted">
+              {labels.noneBody}
+            </Text>
+          </>
+        ) : null}
+      </CommandPalette.Empty>
+      {/* How many rows are listed, which Empty does not say: it speaks only while nothing is listed. */}
       <Text role="status" className="pb-sr">
-        {busy && empty ? labels.loading : announcement}
+        {empty ? '' : announcement}
       </Text>
     </CommandPalette.Content>
   );
