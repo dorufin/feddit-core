@@ -8,6 +8,7 @@ import { SiteBanner, type SiteBannerContent } from '@feddit-core/ui/components/s
 import { BannerPreviews, WidthPreview } from '@feddit-core/ui/components/site-settings-previews';
 import { Switch } from '@feddit-core/ui/components/switch';
 import { TextField } from '@feddit-core/ui/components/text-field';
+import { getRouteApi } from '@tanstack/react-router';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { AreaField } from '../admin/settings/-ui.tsx';
 import type { Composition } from './-states.tsx';
@@ -60,8 +61,11 @@ function AllTones() {
   );
 }
 
+const root = getRouteApi('__root__');
+
 function Previews() {
   const { t } = useTranslate();
+  const { shell } = root.useLoaderData();
   return (
     <BannerPreviews
       banner={{ ...full, tone: 'custom', colour: '#d6409f', emphasis: 'solid' }}
@@ -70,6 +74,7 @@ function Previews() {
         dark: { caption: t('admin', 'settings.banner.preview.dark'), region: t('admin', 'settings.banner.preview.region.dark') },
       }}
       dismissLabel={t('shell', 'banner.dismiss')}
+      brand={shell.brand}
     />
   );
 }
