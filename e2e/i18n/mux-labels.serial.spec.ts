@@ -29,9 +29,9 @@ test.afterAll(async () => {
 
 const exact = (name: string) => ({ name, exact: true });
 
-/** Signs a world member in through the German form. */
+/** Signs a world member in through the German password form, its own page since sign-in by emailed code. */
 async function signedIn(page: Page, name: string) {
-  await gotoHydrated(page, '/auth/sign-in');
+  await gotoHydrated(page, '/auth/password');
   await page.getByLabel('E-Mail oder Handle').fill(`@${name}`);
   await page.getByLabel('Passwort', { exact: true }).fill(world.password);
   await page.getByRole('button', exact('Anmelden')).click();

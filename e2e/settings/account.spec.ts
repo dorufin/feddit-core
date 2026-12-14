@@ -73,8 +73,13 @@ test('Dark chosen under Appearance on the Account tab applies at once and surviv
   await gotoHydrated(page, '/settings/account');
   const appearance = page.getByRole('main').getByRole('radiogroup', { name: 'Appearance' });
   await expect(appearance.getByRole('radio', { name: 'System' })).toBeChecked();
+  // The choice is stored by a server function's answer (shell/prefs-fn.ts): the reload waits for it.
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && new URL(response.url()).pathname.startsWith('/_serverFn/'),
+  );
   await appearance.getByRole('radio', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');
+  await saved;
   await page.reload();
   await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');

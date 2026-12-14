@@ -139,6 +139,9 @@ test('the tile’s read leaves the feed kept: a post opened from it and Back dra
   const tileReads = reads(page);
   // Home reached in the page: a feed drawn by the first document is not one the router keeps (reads.ts keptHolds).
   await gotoHydrated(page, '/local');
+  // Its own read done first: one still on its way when Home's tile mounts is not asked again (recent-rows.ts).
+  await expect(rows(rail(page))).toHaveCount(1);
+  expect(tileReads).toHaveLength(1);
   await sidebar(page).getByRole('link', { name: 'Home', exact: true }).click();
   await page.waitForURL((url) => url.pathname === '/');
   await expect(rows(rail(page))).toHaveCount(1);
