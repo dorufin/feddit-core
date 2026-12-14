@@ -43,7 +43,8 @@ test('without scripts the refusal comes back to the form with its minutes', asyn
   setPostLimit({ perHour: 30, wait: 2 });
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.goto('/auth/sign-in');
+  // The password form is its own page since sign-in by emailed code (auth/support.ts signIn).
+  await page.goto('/auth/password');
   await page.getByLabel('Email or handle').fill(`@${world.people.banned}`);
   await page.getByLabel('Password', { exact: true }).fill(world.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
