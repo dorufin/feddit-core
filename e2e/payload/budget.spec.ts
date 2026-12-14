@@ -129,6 +129,15 @@ test.describe('the check catches', () => {
     expect(themeSheetProblems(rule('@scope([data-muxui-color-scheme=dark])'), 'feddit')).toEqual([
       'a rule for @scope([data-muxui-color-scheme=dark])',
     ]);
+    // The theme's own responsive type scope (Mux #643), minified, and another theme's.
+    const sizes = (theme: string) =>
+      `@layer muxui.tokens{@scope([data-muxui-theme=${theme}]){:where(:scope)[data-muxui-theme=${theme}]:is([data-muxui-responsive]),[data-muxui-responsive]{--a:1rem}}}`;
+    expect(feddit).toContain("@scope ([data-muxui-theme='feddit']) {");
+    expect(themeSheetProblems(sizes('feddit'), 'feddit')).toEqual([]);
+    expect(themeSheetProblems(sizes('ocean'), 'feddit')).toEqual([
+      'a rule for @scope([data-muxui-theme=ocean])',
+      'a rule for :where(:scope)[data-muxui-theme=ocean]:is([data-muxui-responsive]),[data-muxui-responsive]',
+    ]);
   });
 
   test('a vendor package in an app chunk', () => {

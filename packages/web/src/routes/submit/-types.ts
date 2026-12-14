@@ -115,6 +115,9 @@ export const composerErrors = [
   // The web's own: uploads are switched off (uploads.enabled), core's site.disabled for the upload.
   'upload.disabled',
   'rate.limited',
+  // The post limit (core posts/limit.ts): its messages say in how many minutes the next post can be made.
+  'post.too_soon',
+  'post.hourly_limit',
   'media.unsupported_type',
   'media.invalid_image',
   'media.too_large',

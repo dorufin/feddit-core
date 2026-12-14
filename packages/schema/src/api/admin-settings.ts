@@ -33,6 +33,8 @@ const shapes = {
   'uploads.enabled': siteSettings['uploads.enabled'].schema,
   'communities.member_create': siteSettings['communities.member_create'].schema,
   'registration.cap': siteSettings['registration.cap'].schema,
+  'posting.per_hour': siteSettings['posting.per_hour'].schema,
+  'posting.wait_minutes': siteSettings['posting.wait_minutes'].schema,
   'modlog.trusted_instances': siteSettings['modlog.trusted_instances'].schema,
   'site.name': siteSettings['site.name'].schema,
   'site.description': siteSettings['site.description'].schema,

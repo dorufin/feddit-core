@@ -867,10 +867,10 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
 
 test("the feddit theme sheet is Mux UI's output for its theme.json at the installed release", () => {
   const build = muxBuild();
-  // 0.0.3 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
+  // 0.0.5 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed (0.0.3's).
   expect(build).toEqual({
     tokenSource: '098d05f1c0b07ccf418cca3d137bbb567a4f99a0e31bddc206c298b317962a4b',
-    commit: '96e2b16660a0937746420cfdd081a45ee531eb6c',
+    commit: '7a346e24c3ace0c5f06b5141ddf2df4a69473162',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
@@ -1002,7 +1002,8 @@ test('the Mux token list comes from the installed package', () => {
   const tokens = muxTokens();
   // 0.0.2 has 1317: 0.0.1's 1274 less the eleven tokens contract 10 removed (shared line heights, `radius-s`), plus its
   // per-size line heights, the Banner edges and CommandPalette's phone panel properties. 0.0.3 has 1318: Button's
-  // `--muxui-button-narrow-size` for `iconOnly="narrow"`.
+  // `--muxui-button-narrow-size` for `iconOnly="narrow"`; 0.0.5 adds none (it renames that property `--muxui-button-square-size`, which
+  // `iconOnly="square"` shares, and `trailingIcon` adds none).
   // Count again whenever the Mux UI release changes.
   expect(tokens.size).toBe(1318);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);

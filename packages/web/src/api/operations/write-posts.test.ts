@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { postBudget, resetLimits } from '../limits.ts';
 import { callOperation, tokenCaller } from '../testing.ts';
 
-// The post writes with core's actions, authorize, the link preview and the throttle stubbed.
+// The post writes with core's actions, authorize, the link preview, the throttle and the post limit stubbed.
 
 const core = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -13,12 +13,15 @@ const core = vi.hoisted(() => ({
   updatePostAs: vi.fn(),
   deletePostAs: vi.fn(),
   restorePostAs: vi.fn(),
+  countPost: vi.fn(),
+  refund: vi.fn(),
 }));
 vi.mock('@feddit-core/core/authz/authorize', () => ({ authorize: core.authorize }));
 vi.mock('@feddit-core/core/identity/throttle', () => ({ attempt: core.attempt, budgets: { 'link-preview': { id: { seconds: 600 } } } }));
 vi.mock('@feddit-core/core/links/preview', () => ({ fetchLinkPreview: core.fetchLinkPreview }));
 vi.mock('@feddit-core/core/posts/read', () => ({ readPost: core.readPost }));
 vi.mock('@feddit-core/core/posts/actions', () => core);
+vi.mock('@feddit-core/core/posts/limit', () => ({ countPost: core.countPost }));
 vi.mock('@feddit-core/core/identity/handles', async () => (await import('./_read-testing.ts')).handles);
 vi.mock('../../server/markdown.ts', async () => (await import('./_read-testing.ts')).markdown);
 
@@ -48,6 +51,7 @@ beforeEach(() => {
   core.readPost.mockResolvedValue(page());
   core.createPostAs.mockResolvedValue({ ok: true, id: postId, apId: `https://feddit.test/post/${postId}` });
   core.updatePostAs.mockResolvedValue({ ok: true, changed: true });
+  core.countPost.mockResolvedValue({ ok: true, refund: core.refund });
 });
 
 test('each post write takes posts:write', () => {
@@ -196,4 +200,33 @@ test('delete answers 204, restore the post; their refusals are passed on', async
   core.restorePostAs.mockResolvedValueOnce({ ok: false, reason: 'post.author_required' });
   expect((await callOperation(restore, { caller, params: { id: postId } })).status).toBe(403);
   expect((await callOperation(remove, { caller, params: { id: 'nope' } })).status).toBe(422);
+});
+
+test("a create counts against the site's post limit after the precheck and before any fetch; a post not made gives it back", async () => {
+  core.readPost.mockResolvedValue(page({ url: link }));
+  expect((await callOperation(create, { caller, body: { communityId, url: link } })).status).toBe(201);
+  expect(core.countPost).toHaveBeenCalledWith(caller.principal.actorId);
+  const order = [core.authorize, core.countPost, core.fetchLinkPreview].map((fn) => fn.mock.invocationCallOrder[0]);
+  expect(order).toEqual([...order].sort((a, b) => a! - b!));
+  expect(core.refund).not.toHaveBeenCalled();
+
+  core.createPostAs.mockResolvedValueOnce({ ok: false, reason: 'community.removed' });
+  expect((await callOperation(create, { caller, body: { communityId, title: 'Hi' } })).status).toBe(404);
+  expect(core.refund).toHaveBeenCalledTimes(1);
+
+  for (const fn of Object.values(core)) fn.mockClear();
+  core.countPost.mockResolvedValueOnce({ ok: false, reason: 'post.too_soon', secondsLeft: 90 });
+  const refused = await callOperation(create, { caller, body: { communityId, url: link } });
+  expect([refused.status, (refused.body as { code: string }).code, refused.headers.get('retry-after')]).toEqual([
+    429,
+    'rate.limited',
+    '90',
+  ]);
+  for (const fn of [core.attempt, core.fetchLinkPreview, core.createPostAs]) expect(fn).not.toHaveBeenCalled();
+
+  // A refused account is not counted at all; an edit is no new post.
+  core.authorize.mockResolvedValueOnce({ ok: false, reason: 'community.banned' });
+  expect((await callOperation(create, { caller, body: { communityId, title: 'Hi' } })).status).toBe(403);
+  expect((await callOperation(update, { caller, params: { id: postId }, body: { title: 'Renamed' } })).status).toBe(200);
+  expect(core.countPost).toHaveBeenCalledTimes(1);
 });

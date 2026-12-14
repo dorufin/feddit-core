@@ -445,91 +445,51 @@
       "value": "#818b930d"
     },
     "semantic.typography.display-l-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 3.4375
-      },
       "type": "dimension",
       "unit": "px",
       "value": 55
     },
     "semantic.typography.display-m-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 3.125
-      },
       "type": "dimension",
       "unit": "px",
       "value": 50
     },
     "semantic.typography.display-s-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 2.8125
-      },
       "type": "dimension",
       "unit": "px",
       "value": 45
     },
     "semantic.typography.heading-l-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 2.5
-      },
       "type": "dimension",
       "unit": "px",
       "value": 40
     },
     "semantic.typography.heading-m-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 2.1875
-      },
       "type": "dimension",
       "unit": "px",
       "value": 35
     },
     "semantic.typography.heading-s-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 1.875
-      },
       "type": "dimension",
       "unit": "px",
       "value": 30
     },
     "semantic.typography.label-l-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 1.5625
-      },
       "type": "dimension",
       "unit": "px",
       "value": 25
     },
     "semantic.typography.label-m-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 1.25
-      },
       "type": "dimension",
       "unit": "px",
       "value": 20
     },
     "semantic.typography.label-s-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 1.09375
-      },
       "type": "dimension",
       "unit": "px",
       "value": 17.5
     },
     "semantic.typography.label-xs-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 0.9375
-      },
       "type": "dimension",
       "unit": "px",
       "value": 15
@@ -540,28 +500,16 @@
       "value": 500
     },
     "semantic.typography.title-l-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 1.875
-      },
       "type": "dimension",
       "unit": "px",
       "value": 30
     },
     "semantic.typography.title-m-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 1.71875
-      },
       "type": "dimension",
       "unit": "px",
       "value": 27.5
     },
     "semantic.typography.title-s-line-height": {
-      "relative": {
-        "unit": "rem",
-        "value": 1.5625
-      },
       "type": "dimension",
       "unit": "px",
       "value": 25
