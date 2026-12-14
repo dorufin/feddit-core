@@ -2,6 +2,7 @@ import { attempt } from '@feddit-core/core/identity/throttle';
 import { createReportAs } from '@feddit-core/core/reports/actions';
 import { ReportCategory, mayFederate } from '@feddit-core/core/reports/categories';
 import type { ReportForm } from '@feddit-core/core/reports/form';
+import { storable } from '@feddit-core/core/storable';
 import { Uuid } from '@feddit-core/schema/ids';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
@@ -101,6 +102,7 @@ export const Route = createFileRoute('/report/')({
         const details = (form.details ?? '').replaceAll('\r\n', '\n').trim();
         if (details.length > 2000) return answer(request, cookies, fail('details.too_long', { category }));
         if (category === 'other' && details === '') return answer(request, cookies, fail('details.required', { category }));
+        if (!storable.allows(details)) return answer(request, cookies, fail('form.invalid', { category }));
         const counted = await attempt('report', { ip: clientIp(request), id: session.view.actorId });
         if (!counted.allowed) return answer(request, cookies, fail('rate.limited', { category }));
         const forward = form.forward === 'yes' && mayFederate(category, form.kind === 'actor' ? 'actor' : form.kind);

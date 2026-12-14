@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { db } from '@feddit-core/core/db/read';
 import { comments, posts } from '@feddit-core/core/db/tables/content';
+import { modlog } from '@feddit-core/core/db/tables/moderation';
 import { deletionLedger } from '@feddit-core/core/db/tables/site';
 import { deleteRemoteActor } from '@feddit-core/core/remote/actors';
 import { truncateAll } from '@feddit-core/core/testing/db';
@@ -99,6 +100,14 @@ describe('an author’s own Delete', () => {
     expect((await deliver(own)).stored).toEqual({ state: 'applied', error: null });
     expect(await deletedAt(t1)).not.toBeNull();
     expect(await deletedAt(world.t2.apId)).not.toBeNull();
+  });
+});
+
+describe('a moderator’s removal', () => {
+  test('with a NUL in its reason, which the database cannot store, is applied with the NUL left out', async () => {
+    expect((await deliver(del(hosts.lemmyadmin, t1, { summary: 'sp\u0000am' }))).stored).toEqual({ state: 'applied', error: null });
+    expect((await db().select().from(posts).where(eq(posts.apId, t1)))[0]?.removedAt).not.toBeNull();
+    expect((await db().select().from(modlog)).map((row) => [row.action, row.reason])).toEqual([['mod.remove', 'spam']]);
   });
 });
 
