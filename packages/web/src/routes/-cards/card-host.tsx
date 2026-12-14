@@ -12,7 +12,7 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { errorKey as joinErrorKey } from '../c/-errors.ts';
 import { dateText } from '../c/-format.ts';
-import { useReportDialog } from '../report/-ui/report-control.tsx';
+import { preloadReportDialog, useReportDialog } from '../report/-ui/report-control.tsx';
 import { blockError } from '../settings/blocks/-ui/errors.ts';
 import { sendBlock } from '../settings/blocks/-ui/block-form.tsx';
 import { banHref } from './ban-href.ts';
@@ -124,6 +124,10 @@ function useCardActions(
   const router = useRouter();
   const back = useRouterState({ select: (state) => state.location.href });
   const [status, say] = useStatus();
+  // A signed-in card has the menu with Report in it: its dialog's code loads now, so the dialog opens as Report is chosen.
+  useEffect(() => {
+    if (viewer) preloadReportDialog();
+  }, [viewer]);
   const copy = async (href: string) => say(t('feeds', (await copyLink(absoluteUrl(href))) === 'copied' ? 'row.copied' : 'row.copyFailed'));
   const block = async (id: string, handle: string) => {
     const tab = kind === 'person' ? 'people' : 'communities';

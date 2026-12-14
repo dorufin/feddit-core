@@ -262,7 +262,9 @@ test('Report from a card opens the report dialog for that person, outside the ca
   await expect(card(page)).toHaveCount(0);
   await expect(report).toContainText(seed.people.wren);
   await report.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The pointer stays where Cancel was, which may now be over another row's name: that card may open, this one does not.
+  await expect(report).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: `About @${seed.people.wren}` })).toHaveCount(0);
 });
 
 test('Block from the card: the card closes and the person’s posts leave the feed, as after a Block on a page', async ({ page }) => {

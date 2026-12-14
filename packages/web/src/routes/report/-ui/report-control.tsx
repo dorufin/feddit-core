@@ -9,12 +9,20 @@ import './report.css';
 type Target = { kind: 'post' | 'comment' | 'actor'; id: string };
 export type Loaded = { form: ReportForm } | { reason: RefusalReason };
 
-// The Mux Dialog with the form in it is split out and loaded on the first click: the Dialog and
-// the RadioGroup cost about 48 and 48 kB gzip, which every page that shows this link would
-// otherwise pay. ReportControl awaits the import itself before rendering the lazy component, so a
+// The Mux Dialog with the form in it is split out and loaded on the first click (or earlier, by
+// preloadReportDialog): the Dialog and the RadioGroup cost about 48 and 48 kB gzip, which every
+// page that shows this link would otherwise pay. ReportControl awaits the import itself before rendering the lazy component, so a
 // chunk that fails to load is caught there and never reaches the page's error boundary.
 const loadDialog = () => import('./report-dialog.tsx');
 const ReportDialog = lazy(loadDialog);
+
+/**
+ * Fetches the dialog's code ahead of a show, for a control whose show must open the dialog at
+ * once: a hover card's menu, which closes the card as Report is chosen. With the code still to
+ * load, the menu finishes closing first and puts focus back on its trigger inside the closing
+ * card, which keeps the card open. A failure is left to the show, which falls back to the form page.
+ */
+export const preloadReportDialog = () => void loadDialog().catch(() => {});
 
 // The one control on the page whose dialog is open or on its way. A click on another Report link
 // while the code loads takes over, so two dialogs never mount at once.
