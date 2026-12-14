@@ -4,7 +4,7 @@ import { activityToWire, announceJson } from './activity.ts';
 import { actorFromWire } from './actor.ts';
 import { commentFromNote, IMAGE_TYPE, postFromPage, postToPage } from './content.ts';
 import { fromWire, toWire } from './document.ts';
-import { MappingError } from './json.ts';
+import { jsonWithoutNul, MappingError } from './json.ts';
 import type { PostRecord } from './records.ts';
 import { LEMMY_CONTEXT, PUBLIC } from './vocabulary.ts';
 
@@ -272,7 +272,8 @@ describe('text the database cannot store', () => {
     };
     const post = postFromPage(page);
     expect(post).toMatchObject({ title: 'Acat', contentHtml: '<p>ab</p>', bodyMd: 'ab', altText: 'A cat asleep' });
-    expect(post.raw).toMatchObject({ name: 'Acat', xy: 'z' });
+    expect(post.raw).toMatchObject({ name: 'Acat' });
+    expect(post.raw).not.toHaveProperty('xy');
     expect(hasNul(post)).toBe(false);
   });
 
@@ -316,6 +317,19 @@ describe('text the database cannot store', () => {
       languages: ['de'],
     });
     expect(hasNul(actor)).toBe(false);
+  });
+
+  it('drops keys that contain NUL, at any depth, so they never take the place of another key', () => {
+    const stored = jsonWithoutNul({
+      summary: 'One',
+      [nul('summ|ary')]: 'Two',
+      object: {
+        name: 'Cats',
+        [nul('|name')]: 'Dogs',
+        tag: [{ type: 'Hashtag', name: nul('#c|ats'), [nul('na|me')]: '#dogs' }],
+      },
+    });
+    expect(stored).toEqual({ summary: 'One', object: { name: 'Cats', tag: [{ type: 'Hashtag', name: '#cats' }] } });
   });
 
   it('refuses an id, an address or an account name with one', () => {

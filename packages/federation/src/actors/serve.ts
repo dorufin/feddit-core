@@ -106,14 +106,28 @@ const contentActivities: ReadonlySet<string> = new Set(['Create', 'Update', 'Ann
 /** The object types peers send as posts and comments (the inbox reads the same four). */
 const contentTypes: ReadonlySet<string> = new Set(['Page', 'Article', 'Video', 'Note']);
 
-/** The id of the post or comment an activity carries, through Announce(Create(Page)) and the like; null when it carries none. */
-function carriedContentId(activity: JsonObject): string | null {
+/** The actor types an Update carries when a profile or community changes. */
+const actorTypes: ReadonlySet<string> = new Set(['Person', 'Group', 'Application', 'Service']);
+
+/**
+ * What a Create, Update or Announce of `type` carries, through Announce(Create(Page)) and the like:
+ * the post or comment's id; 'none' for an Update of an actor or an Announce of an activity that
+ * carries no content (a Delete, an Undo, a vote); or 'unknown' for any other shape, which is
+ * served as gone because nothing says whether its content is still shown.
+ */
+function carriedContent(type: string, activity: JsonObject): { id: string } | 'none' | 'unknown' {
+  let carrier = type;
   let node: Json | undefined = activity.object;
-  while (typeof node === 'object' && node !== null && !Array.isArray(node)) {
-    if (typeof node.type === 'string' && contentTypes.has(node.type) && typeof node.id === 'string') return node.id;
+  while (typeof node === 'object' && node !== null && !Array.isArray(node) && typeof node.type === 'string') {
+    if (contentTypes.has(node.type)) return typeof node.id === 'string' ? { id: node.id } : 'unknown';
+    if (carrier === 'Update' && actorTypes.has(node.type)) return 'none';
+    if (carrier !== 'Announce') return 'unknown';
+    if (!contentActivities.has(node.type)) return 'none';
+    if (node.type === 'Announce') return 'unknown';
+    carrier = node.type;
     node = node.object;
   }
-  return null;
+  return 'unknown';
 }
 
 /**
@@ -137,12 +151,13 @@ async function objectDocument(db: Queryable, origin: string, kind: 'post' | 'com
     // A Flag names its reporter and their reason, for the moderators it was sent to only: never served.
     if (!row || row.type === 'Flag') return null;
     const stored = row.raw as JsonObject;
-    // What a Create, Update or Announce carried is gone, never held or no longer shown: so is the
-    // activity, as far as peers can fetch it. The community's Announce of a remote Page or Note is
-    // a local activity too, so authorship does not matter here.
-    const carried = contentActivities.has(row.type) ? carriedContentId(stored) : null;
-    if (carried) {
-      const content = await heldContent(db, carried);
+    // What a Create, Update or Announce carried is gone, never held, no longer shown or cannot be
+    // told: so is the activity, as far as peers can fetch it. The community's Announce of a remote
+    // Page or Note is a local activity too, so authorship does not matter here.
+    const carried = contentActivities.has(row.type) ? carriedContent(row.type, stored) : 'none';
+    if (carried === 'unknown') return tombstone(apId, row.type, null);
+    if (carried !== 'none') {
+      const content = await heldContent(db, carried.id);
       if (!content?.servable) return tombstone(apId, row.type, content?.deletedAt ?? null);
     }
     return { status: 200, json: stored };
