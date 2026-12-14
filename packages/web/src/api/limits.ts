@@ -54,7 +54,7 @@ export const bodyReads = 16;
 /** How long the api.enabled switch is trusted before it is read again. */
 export const SWITCH_TTL_MS = 5000;
 
-/** The most keys each in-memory record holds (budget windows, tokens seen valid). */
+/** The most keys each in-memory record holds (the accounts' budget windows, the addresses', tokens seen valid). */
 export const maxKeys = 10_000;
 
 type Window = { start: number; used: number };
@@ -65,7 +65,11 @@ type Pool = {
   holders: Map<string, number>;
 };
 type State = {
-  windows: Map<string, Window>;
+  /**
+   * Budget windows, most recent last: the accounts' (account and write) apart from the addresses',
+   * so that however many addresses call, none pushes an account's window out of the record.
+   */
+  windows: { account: Map<string, Window>; address: Map<string, Window> };
   pools: Record<SlotPool, Pool>;
   /** Handlers running or waiting, per caller; a caller at none is deleted. */
   callers: Map<string, number>;
@@ -82,7 +86,7 @@ type State = {
 const holder = globalThis as { __fedditCoreApiLimits?: State };
 const state = (): State =>
   (holder.__fedditCoreApiLimits ??= {
-    windows: new Map(),
+    windows: { account: new Map(), address: new Map() },
     pools: { main: { running: 0, queue: [], holders: new Map() }, outbound: { running: 0, queue: [], holders: new Map() } },
     callers: new Map(),
     lookups: 0,
@@ -99,8 +103,12 @@ export function resetLimits(): void {
 /** Where a budget stands after a request, for the RateLimit headers. */
 export type BudgetState = { kind: BudgetKind; allowed: boolean; remaining: number; resetSeconds: number };
 
-function windowOf(key: string, windowSeconds: number, now: number): Window {
-  const { windows } = state();
+/** The record that holds `kind`'s windows. */
+const windowsOf = (kind: BudgetKind) => state().windows[kind === 'address' ? 'address' : 'account'];
+
+function windowOf(kind: BudgetKind, key: string, now: number): Window {
+  const windows = windowsOf(kind);
+  const { windowSeconds } = budgets[kind];
   const current = windows.get(key);
   const window = current && now - current.start < windowSeconds * 1000 ? current : { start: now, used: 0 };
   // Most recent last, so past the cap the oldest key is forgotten (which only loosens its count).
@@ -122,20 +130,20 @@ function stateOf(kind: BudgetKind, window: Window, now: number): BudgetState {
 
 /** Counts one request against `key`; a refused one counts too, so hammering stays refused. */
 export function spend(kind: BudgetKind, key: string, now = Date.now()): BudgetState {
-  const window = windowOf(`${kind}:${key}`, budgets[kind].windowSeconds, now);
+  const window = windowOf(kind, `${kind}:${key}`, now);
   window.used += 1;
   return stateOf(kind, window, now);
 }
 
 /** Gives back one request counted against `key` in its current window; nothing once the window has turned. */
 export function refund(kind: BudgetKind, key: string, now = Date.now()): void {
-  const window = state().windows.get(`${kind}:${key}`);
+  const window = windowsOf(kind).get(`${kind}:${key}`);
   if (window && now - window.start < budgets[kind].windowSeconds * 1000 && window.used > 0) window.used -= 1;
 }
 
 /** Where `key` stands without counting (a preflight, a disabled API). */
 export function peek(kind: BudgetKind, key: string, now = Date.now()): BudgetState {
-  const window = state().windows.get(`${kind}:${key}`);
+  const window = windowsOf(kind).get(`${kind}:${key}`);
   const live = window && now - window.start < budgets[kind].windowSeconds * 1000 ? window : { start: now, used: 0 };
   return { ...stateOf(kind, live, now), allowed: true };
 }

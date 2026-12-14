@@ -2,7 +2,20 @@ import type { TokenPrincipal } from '@feddit-core/core/identity/api-tokens';
 import type { ApiScope } from '@feddit-core/schema/api/scopes';
 import { type } from 'arktype';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { acquireSlot, bodyReads, budgets, cap, lookups, maxKeys, outboundCap, recordLookup, resetLimits, seenValid } from './limits.ts';
+import {
+  acquireSlot,
+  bodyReads,
+  budgets,
+  cap,
+  lookups,
+  maxKeys,
+  outboundCap,
+  peek,
+  recordLookup,
+  resetLimits,
+  seenValid,
+  spend,
+} from './limits.ts';
 import { defineOperation, type ApiOperation } from './operation.ts';
 import { refuse } from './problem.ts';
 import { callOperation, tokenCaller } from './testing.ts';
@@ -838,6 +851,18 @@ test('the record of tokens seen valid expires and is capped, the oldest forgotte
   expect(seenValid('pblp_seen0', now)).toBe(false);
   expect(seenValid('pblp_seen1', now + lookups.rememberMs - 1)).toBe(true);
   expect(seenValid(`pblp_seen${maxKeys}`, now + lookups.rememberMs)).toBe(false);
+});
+
+test("an account's windows are kept however many addresses call, while the addresses' own record is capped", () => {
+  const now = Date.now();
+  spend('account', mira, now);
+  spend('write', mira, now);
+  for (let n = 0; n <= maxKeys; n += 1) spend('address', `address-${n}`, now);
+  expect(peek('account', mira, now).remaining).toBe(budgets.account.limit - 1);
+  expect(peek('write', mira, now).remaining).toBe(budgets.write.limit - 1);
+  // Past the cap the oldest address is forgotten, as before.
+  expect(peek('address', 'address-0', now).remaining).toBe(budgets.address.limit);
+  expect(peek('address', `address-${maxKeys}`, now).remaining).toBe(budgets.address.limit - 1);
 });
 
 test('an operation that throws is a 500 that says nothing of it, and gives its slot back, in either pool', async () => {
