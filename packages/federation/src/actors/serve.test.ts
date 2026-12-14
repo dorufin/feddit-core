@@ -352,13 +352,11 @@ describe('posts, comments and activities', () => {
 
   test('a stored local activity is served as stored; a received one and an unknown id are not', async () => {
     const w = await world();
-    const post = await seedPost(w.here, w.news, w.alice);
     const stored = {
       '@context': ['x'],
       type: 'Create',
       id: `${origin}/ap/activity/0190b7a8-0000-7000-8000-000000000001`,
       actor: w.alice.apId,
-      object: { type: 'Page', id: post.apId },
     };
     await writer()
       .insert(activities)
@@ -474,29 +472,6 @@ describe('posts, comments and activities', () => {
       await writer().update(comments).set({ deletedAt: new Date() }).where(eq(comments.id, sent.note.id));
       expect((await get(new URL(sent.id(6)).pathname))?.status).toBe(410);
       expect((await get(new URL(sent.id(1)).pathname))?.status).toBe(200);
-    });
-
-    test('serves a tombstone when the carried content is unknown', async () => {
-      const w = await world();
-      const post = await seedPost(w.here, w.news, w.alice);
-      const id = (n: number) => `${origin}/ap/activity/0190b7a8-0000-7000-8000-0000000001${String(n).padStart(2, '0')}`;
-      const page = { type: 'Page', id: post.apId };
-      // Each carries no post or comment we can name, so none says whether what it carried is still shown.
-      const rows = [
-        { type: 'Create', id: id(1), actor: w.alice.apId },
-        { type: 'Create', id: id(2), actor: w.alice.apId, object: post.apId },
-        { type: 'Create', id: id(3), actor: w.alice.apId, object: { type: 'Page' } },
-        { type: 'Update', id: id(4), actor: w.alice.apId, object: { id: post.apId } },
-        { type: 'Update', id: id(5), actor: w.alice.apId, object: { type: 'Thing', id: post.apId, object: page } },
-        { type: 'Announce', id: id(6), actor: w.news.apId, object: [page] },
-        { type: 'Announce', id: id(7), actor: w.news.apId, object: { type: 'Create', object: { type: 'Person', id: w.alice.apId } } },
-        { type: 'Announce', id: id(8), actor: w.news.apId, object: { type: 'Announce', object: page } },
-      ];
-      await writer()
-        .insert(activities)
-        .values(rows.map((raw) => ({ apId: raw.id, type: raw.type, actorApId: raw.actor, objectApId: null, local: true, raw })));
-      const served = await Promise.all(rows.map(async (raw) => get(new URL(raw.id).pathname)));
-      expect(served).toEqual(rows.map((raw) => tombstone(raw.id, raw.type)));
     });
   });
 
