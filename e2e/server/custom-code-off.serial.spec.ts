@@ -21,6 +21,9 @@ test('off sends no custom code to any page; on sends it', async ({ request }) =>
   expect(on).toContain(code.header);
   expect(on).toContain(code.footer);
   expect(on).toContain(code.css);
+  // The shell's reload flag, as the page data serializes it. A modlog line's customCode names only the field changed.
+  const reloadFlag = 'customCode:!0';
+  expect(on).toContain(reloadFlag);
 
   const server = await boot(laneDatabase(), { FEDDIT_CORE_CUSTOM_CODE: 'off' });
   try {
@@ -28,7 +31,7 @@ test('off sends no custom code to any page; on sends it', async ({ request }) =>
       const page = await fetch(`${server.origin}${path}`);
       expect(page.status, path).toBe(200);
       const html = await page.text();
-      for (const piece of [code.header, code.footer, code.css, 'pb-custom-css', 'customCode:'])
+      for (const piece of [code.header, code.footer, code.css, 'pb-custom-css', reloadFlag])
         expect(html, `${path}: ${piece}`).not.toContain(piece);
     }
   } finally {

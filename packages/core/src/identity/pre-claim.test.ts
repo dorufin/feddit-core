@@ -89,4 +89,5 @@ test('a verified admin signing in takes no admins lock; an unverified one behind
     release();
     await holder;
   }
-});
+  // The busy claim waits out the whole lockWait (5s), vitest's default timeout.
+}, 30_000);
