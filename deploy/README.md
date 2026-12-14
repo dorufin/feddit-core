@@ -104,7 +104,7 @@ client address and 10 per account in 15 minutes (`google-start`); asking for an 
 confirms an action, 10 per client address an hour and 5 per account in 15 minutes
 (`action-code`), and typing one, 30 per client address and 10 per account in 15 minutes
 (`action-check`). A refused attempt counts too, and an IPv6
-client is counted by its /64. New posts made from the website have their own limit per account,
+client is counted by its /64. New posts, from the website or the API, have their own limit per account,
 which admins set on the Settings page: by default 30 an hour (`post`) and a wait of 2 minutes
 after each (`post-wait`; 0 is no wait). An attempt the limit refuses, or a post that is not
 made, is not counted, and the refusal says in how many minutes the next post can be made. On the hosting panel, staging and production alike, set

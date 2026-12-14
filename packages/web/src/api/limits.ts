@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
 
 // The API's own limits, in memory per process (one web replica): request budgets in fixed
-// five-minute windows, the API's own allowance for creating posts, handler slots of the API's own
-// (apart from the page renders'; those for operations that fetch from other servers apart again),
-// and a bound on token lookups. Action budgets (comments, reports, ...) are core's Postgres
-// throttles, shared with the web forms.
+// five-minute windows, handler slots of the API's own (apart from the page renders'; those for
+// operations that fetch from other servers apart again), and a bound on token lookups. Action
+// budgets (comments, reports, ...) are core's Postgres throttles, shared with the web forms.
 //
 // A request with a valid token counts against its owner's account, so every token of one account
 // draws on one budget and one share of the handler slots, and never against its address, so
@@ -40,9 +39,6 @@ export const outboundCap = { running: 2, queued: 4, waitMs: 2000, perCaller: 1 }
 /** The slot pools: `outbound` for requests that fetch from other servers, `main` for the rest (whose `perCaller` is the caller's share already). */
 const pools = { main: cap, outbound: outboundCap } as const;
 export type SlotPool = keyof typeof pools;
-
-/** Posts one account may create through the API in each window, in memory; no request budget, so not in the RateLimit headers. */
-export const postBudget = { limit: 30, windowSeconds: 60 * 60 } as const;
 
 /**
  * Lookups of a bearer value not seen valid in the last `rememberMs`: `running` at once, at most
@@ -129,14 +125,6 @@ export function spend(kind: BudgetKind, key: string, now = Date.now()): BudgetSt
   const window = windowOf(`${kind}:${key}`, budgets[kind].windowSeconds, now);
   window.used += 1;
   return stateOf(kind, window, now);
-}
-
-/** Counts one post created through the API against the account's `postBudget`, refused ones too; `retryAfter` in seconds. */
-export function spendPost(userId: string, now = Date.now()): { allowed: boolean; retryAfter: number } {
-  const window = windowOf(`post:${userId}`, postBudget.windowSeconds, now);
-  window.used += 1;
-  const retryAfter = Math.max(1, Math.ceil((window.start + postBudget.windowSeconds * 1000 - now) / 1000));
-  return { allowed: window.used <= postBudget.limit, retryAfter };
 }
 
 /** Gives back one request counted against `key` in its current window; nothing once the window has turned. */

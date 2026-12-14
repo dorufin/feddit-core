@@ -2,7 +2,7 @@ import { createPostAs } from '@feddit-core/core/posts/actions';
 import { NewPost as CorePost, normalizeTitle, PostEdit as CoreFields } from '@feddit-core/core/posts/input';
 import { NewPost } from '@feddit-core/schema/api/post-writes';
 import { PostDetail } from '@feddit-core/schema/api/posts';
-import { countSitePost, spendPostBudget } from '../budget.ts';
+import { countSitePost } from '../budget.ts';
 import { defineOperation } from '../operation.ts';
 import { refuse, unwrap } from '../problem.ts';
 import { checkedBy, lineFeeds } from './_write-input.ts';
@@ -19,7 +19,7 @@ export const operation = defineOperation({
   scope: 'posts:write',
   outbound: ({ body }) => linkOf(body) !== null,
   summary:
-    "Create a text post or a link post in a community, at most 30 an hour per account through the API, and within the site's post limit, which the website's composer shares. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
+    "Create a text post or a link post in a community, within the site's post limit, which the website's composer shares. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
   body: NewPost,
   status: 201,
   response: PostDetail,
@@ -36,7 +36,6 @@ export const operation = defineOperation({
       },
       names,
     );
-    spendPostBudget(caller);
     await precheck(caller, { communityId: body.communityId });
     // The site's post limit after the precheck, as the composer counts it; a post not made gives its count back.
     const refund = await countSitePost(caller);
