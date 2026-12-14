@@ -24,6 +24,7 @@ import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin } from '../../../../server/auth.ts';
 import { createMarkdownRenderer } from '../../../../server/markdown.ts';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
+import { readsOnly } from '../../../../shell/kept-pages.ts';
 import { SearchText } from '../../../auth/-route.ts';
 import { accessOf } from '../../settings/-access.ts';
 import { adminHead } from '../../settings/-head.ts';
@@ -84,6 +85,7 @@ const loadEditor = createServerFn({ method: 'GET' })
  * admin may ask; a cross-site, signed-out or refused call answers null.
  */
 const previewPage = createServerFn({ method: 'POST' })
+  .middleware([readsOnly])
   .validator(input(type({ body: 'string <= 50000' })))
   .handler(async ({ data }): Promise<{ html: string } | null> => {
     const session = sameOrigin(getRequest()) ? await pageSession() : null;

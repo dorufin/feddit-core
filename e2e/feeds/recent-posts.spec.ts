@@ -38,6 +38,7 @@ test.beforeAll(() => {
 
 const title = (n: number) => `Recent ${seed.suffix} ${n + 1}`;
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('pb-recent-posts'));
+const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
 const rail = (page: Page) => page.getByRole('complementary', { name: 'About this feed' });
 const tileIn = (scope: ReturnType<Page['getByRole']>) => scope.getByRole('region', { name: 'Recent posts' });
 /** The tile's rows; each opens its post through its one link, named by the title. */
@@ -131,6 +132,35 @@ test('five rows, then Show more for the rest and Show fewer to fold them', async
   await page.waitForURL((url) => url.pathname === '/' && url.search === '');
   await expect(rows(rail(page)).first().getByRole('link')).toHaveAccessibleName(title(2));
   await expect(rows(rail(page)).first()).toContainText('66 points');
+});
+
+test('the tile’s read leaves the feed kept: a post opened from it and Back draws the feed with no request', async ({ page }) => {
+  await open(page, 0);
+  const tileReads = reads(page);
+  // Home reached in the page: a feed drawn by the first document is not one the router keeps (reads.ts keptHolds).
+  await gotoHydrated(page, '/local');
+  await sidebar(page).getByRole('link', { name: 'Home', exact: true }).click();
+  await page.waitForURL((url) => url.pathname === '/');
+  await expect(rows(rail(page))).toHaveCount(1);
+  await expect.poll(() => tileReads.length).toBe(2);
+  // Every other data request from here: the post page's, and none for the feed on the way back.
+  const others: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/_serverFn/') && !tileReads.includes(request)) others.push(request.url());
+  });
+  await rows(rail(page))
+    .getByRole('link', { name: title(0) })
+    .click();
+  await page.waitForURL(`**/post/${seed.posts[0]}`);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: title(0) })).toBeVisible();
+  others.length = 0;
+  await page.goBack();
+  await page.waitForURL((url) => url.pathname === '/' && url.search === '');
+  await expect(page.getByRole('main').getByRole('article').first()).toBeVisible();
+  await expect(page.locator('#pb-main main[aria-busy="true"]')).toHaveCount(0);
+  await expect.poll(() => tileReads.length).toBe(3);
+  await page.waitForTimeout(500);
+  expect(others).toEqual([]);
 });
 
 test('a comment’s own page records its post too', async ({ page }) => {

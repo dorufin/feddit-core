@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
+import { createMiddleware } from '@tanstack/react-start';
 import { useEffect } from 'react';
 
 // The router keeps each page's data a while (router.tsx): a return within KEEP_MS draws it again with no
@@ -24,14 +25,29 @@ export const alwaysFresh = { staleTime: 0, preloadStaleTime: 5_000 } as const;
  */
 export const takesOnce = { preload: false, staleTime: 0 } as const;
 
-/** Whether a request changes something on the server: any of the app's own but a GET, and the post page's visit. */
-function changes(input: RequestInfo | URL, init: RequestInit | undefined): boolean {
+const READS_ONLY = 'x-feddit-core-reads-only';
+/** What a call to a server function marked `readsOnly` carries, and `changes` looks for. */
+export const readsOnlyHeaders = { [READS_ONLY]: '1' };
+
+/**
+ * For a server function that only reads but is a POST, to keep its input out of the address (the Recent posts
+ * tile's ids, a preview's text): `createServerFn({ method: 'POST' }).middleware([readsOnly])`. Its calls are then
+ * not counted as changes, so they leave the kept pages alone; without it, every feed's tile read would drop them.
+ */
+export const readsOnly = createMiddleware({ type: 'function' }).client(({ next }) => next({ headers: readsOnlyHeaders }));
+
+/**
+ * Whether a request changes something on the server: any of the app's own (at `here`'s origin) but a GET, a call
+ * marked `readsOnly`, and the post page's visit.
+ */
+export function changes(input: RequestInfo | URL, init: RequestInit | undefined, here: string): boolean {
   const request = input instanceof Request ? input : null;
   const method = (init?.method ?? request?.method ?? 'GET').toUpperCase();
   if (method === 'GET' || method === 'HEAD') return false;
-  const url = new URL(request?.url ?? String(input), window.location.href);
+  if (new Headers(init?.headers ?? request?.headers).has(READS_ONLY)) return false;
+  const url = new URL(request?.url ?? String(input), here);
   // The visit only moves what is new since the last one (comments/-ui/new-since.tsx), which the post refreshes itself.
-  return url.origin === window.location.origin && !url.pathname.endsWith('/visit');
+  return url.origin === new URL(here).origin && !url.pathname.endsWith('/visit');
 }
 
 /**
@@ -49,7 +65,7 @@ export function useForgetKeptAfterChanges(): void {
     const original = window.fetch;
     window.fetch = async (input, init) => {
       const response = await original(input, init);
-      if (changes(input, init)) {
+      if (changes(input, init, window.location.href)) {
         changed = true;
         router.clearCache();
       }

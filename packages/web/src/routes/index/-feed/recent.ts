@@ -6,6 +6,7 @@ import { type } from 'arktype';
 import { pageSession } from '../../../server/auth.ts';
 import { input } from '../../../server/input.ts';
 import { createMarkdownRenderer } from '../../../server/markdown.ts';
+import { readsOnly } from '../../../shell/kept-pages.ts';
 import { recentMax } from '../../../shell/recent-posts.ts';
 import { feedItem } from './items.ts';
 
@@ -17,10 +18,11 @@ export const RecentIds = type({ '+': 'reject', ids: Uuid.array().atMostLength(re
  * ones the All feed would show this viewer now (core's readPostsById), in the order asked. Any other is left
  * out without a word, so the answer never tells a hidden post from one that does not exist. A POST, so the
  * ids travel in the body: never in an address, and so never in a log line (which names the function alone,
- * server/endpoint.ts). Each row carries only what the tile draws; a sensitive post's picture is not sent,
- * only that it has one (`covered`).
+ * server/endpoint.ts); marked `readsOnly`, so the read leaves the kept pages alone (shell/kept-pages.ts). Each
+ * row carries only what the tile draws; a sensitive post's picture is not sent, only that it has one (`covered`).
  */
 export const loadRecentPosts = createServerFn({ method: 'POST' })
+  .middleware([readsOnly])
   .validator(input(RecentIds))
   .handler(async ({ data }) => {
     const session = await pageSession();
