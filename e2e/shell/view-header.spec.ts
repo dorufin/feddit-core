@@ -10,7 +10,6 @@ test.use({ viewport: { width: 1280, height: 400 } });
 
 test('a page that hydrates with its bar scrolled out of the window still hydrates cleanly', async ({ page }) => {
   const path = await headedPage(page.request);
-  test.skip(!path, 'needs a community in the lane database');
   // A document longer than the frame, without a change to the page's markup, so hydration sees the server's.
   await page.addInitScript(() => {
     const sheet = new CSSStyleSheet();
@@ -25,7 +24,7 @@ test('a page that hydrates with its bar scrolled out of the window still hydrate
     if (route.request().resourceType() === 'script') await gate;
     await route.fallback();
   });
-  await page.goto(path!, { waitUntil: 'commit' });
+  await page.goto(path, { waitUntil: 'commit' });
   await page.locator('#pb-main main h1').waitFor();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const bar = page.locator('#pb-main > .pb-frame-vh');
@@ -43,7 +42,6 @@ test('a page that hydrates with its bar scrolled out of the window still hydrate
 
 test('once the bar is back in the window, a heading under it gives the bar its name', async ({ page }) => {
   const path = await headedPage(page.request);
-  test.skip(!path, 'needs a community in the lane database');
   await page.addInitScript(() => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync('body::after { content: ""; display: block; block-size: 300vh; }');
@@ -56,7 +54,7 @@ test('once the bar is back in the window, a heading under it gives the bar its n
     if (route.request().resourceType() === 'script') await gate;
     await route.fallback();
   });
-  await page.goto(path!, { waitUntil: 'commit' });
+  await page.goto(path, { waitUntil: 'commit' });
   await page.locator('#pb-main main h1').waitFor();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   release();

@@ -396,7 +396,6 @@ test('the right rail a route puts beside its main sits beside the centre, and gi
 test("the view header shows Back once the tab can go back, and the page's name once its heading has scrolled under", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const path = await headedPage(page.request);
-  test.skip(!path, 'needs a community in the lane database');
   await gotoHydrated(page, '/communities');
   const bar = page.getByRole('navigation', { name: 'Page', exact: true });
   await expect(bar.getByRole('button', { name: 'Back' })).toHaveCount(0);

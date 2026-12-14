@@ -181,17 +181,19 @@ test('on a computer every admin tab has the column of Settings and never scrolls
       const context = await browser.newContext({ storageState: session, viewport: { width, height: 900 } });
       await context.addCookies([{ name: 'feddit_core_side', value: side, url: baseURL! }]);
       const page = await context.newPage();
-      /** The page's sideways overflow, the centre column's edges, and whether every row of each list stays in it. */
+      /** The page's sideways overflow, the centre column's edges, its list rows, and whether every one stays in the column. */
       const measure = () =>
         page.evaluate(() => {
           const frame = document.querySelector('#pb-main')!;
           const left = frame.getBoundingClientRect().left;
           const column = parseFloat(getComputedStyle(frame).gridTemplateColumns.split(' ')[0]!) + 2;
+          const rows = [...document.querySelectorAll('main .adm-rows > li')];
           return {
             page: document.scrollingElement!.scrollWidth - window.innerWidth,
             column: { left: Math.round(left), width: Math.round(column) },
             rail: Boolean(frame.querySelector(':scope > .pb-rail')?.getClientRects().length),
-            inside: [...document.querySelectorAll('main .adm-rows > li')].every((row) => {
+            rows: rows.length,
+            inside: rows.every((row) => {
               const box = row.getBoundingClientRect();
               return box.left >= left && box.right <= left + column;
             }),
@@ -203,7 +205,9 @@ test('on a computer every admin tab has the column of Settings and never scrolls
         const at = `${path} at ${width}px, sidebar ${side}`;
         await gotoHydrated(page, path);
         await expect(page.getByRole('button', { name: 'Sidebar', exact: true })).toHaveAttribute('aria-expanded', String(side === 'open'));
-        const geometry = await measure();
+        const { rows, ...geometry } = await measure();
+        // Every list but the site pages' (a table, which may hold nothing) has the beforeAll's seeded rows to measure.
+        if (path !== '/admin/pages') expect(rows, at).toBeGreaterThan(0);
         expect(geometry, at).toEqual({
           page: 0,
           column: { left: geometry.rail ? Math.min(geometry.column.left, column.left) : column.left, width: column.width },

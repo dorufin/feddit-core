@@ -223,8 +223,7 @@ test('a bar the page docks at the foot of the window sits above the bottom bar',
 
 test('a long page name in the top bar is cut short beside the mark, the finder and the menu, never over them', async ({ page }) => {
   const path = await headedPage(page.request);
-  test.skip(!path, 'needs a community in the lane database');
-  await gotoHydrated(page, path!);
+  await gotoHydrated(page, path);
   await page.locator('#pb-main main').evaluate((main) => {
     const spacer = document.createElement('div');
     spacer.style.blockSize = '3000px';
