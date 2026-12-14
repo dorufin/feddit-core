@@ -10,6 +10,7 @@ import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { Text } from '@feddit-core/ui/components/text';
 import { MarkdownEditor } from '@feddit-core/ui/composer/markdown-editor';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -30,6 +31,7 @@ import { carried, clearDraft, holds, readDraft, removeUnscopedDrafts, writeDraft
 import { ErrorText } from './error-text.tsx';
 import { ComposerField } from './field.tsx';
 import { ImageField } from './image-field.tsx';
+import { forgetKept } from '../../../shell/kept-pages.ts';
 import { directoryPaths } from '../../../shell/paths.ts';
 import { useEditorLabels } from './labels.ts';
 
@@ -149,6 +151,7 @@ export function Composer({ data, error: initialError, minutes: initialMinutes, o
   const [progress, setProgress] = useState<number | null>(null);
   const [note, setNote] = useState<'saved' | 'restored' | 'carried' | 'carried-kept' | 'not-saved' | 'taken' | null>(null);
   const enhanced = useHydrated();
+  const router = useRouter();
   const formElement = useRef<HTMLFormElement>(null);
   const panelRequest = useRef(0);
   // What the unmount cleanup needs to know, read at that moment.
@@ -326,6 +329,8 @@ export function Composer({ data, error: initialError, minutes: initialMinutes, o
       if (answer.redirect) {
         finished.current = true;
         forget();
+        // Sent by XMLHttpRequest, which the fetch seam does not see: the post and the feeds are read again.
+        forgetKept(router);
         onDone(answer.redirect);
       } else {
         setError(asComposerError(answer.error) ?? 'generic');

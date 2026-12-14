@@ -1,4 +1,4 @@
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { createMiddleware } from '@tanstack/react-start';
 import { useEffect } from 'react';
 
@@ -50,25 +50,33 @@ export function changes(input: RequestInfo | URL, init: RequestInit | undefined,
   return url.origin === new URL(here).origin && !url.pathname.endsWith('/visit');
 }
 
+/** A change was made since the last navigation resolved: the next one drops what the page left behind. */
+let changed = false;
+
 /**
- * After anything the viewer changes (a form, a vote, a join, a save, a moderation action), the data the router
- * keeps for other pages and its preloads are dropped, so no page returns with what was true before. Every such
- * change goes through `fetch` (the enhanced forms and the server functions alike), so this is one seam for all of
- * them. The page on screen refreshes itself as it did before (router.invalidate() where it changes), but its own
- * data, from before the change, is kept once the reader leaves it, so the next navigation drops what is kept too.
- * A form posted without scripts loads a new document, which starts with nothing kept.
+ * Drops the data the router keeps for other pages and its preloads, now and once the next navigation resolves: what
+ * the page on screen had before the change is kept once the reader leaves it, so that goes too. For a change made
+ * outside `fetch`, which useForgetKeptAfterChanges does not see: the composer's post, sent by XMLHttpRequest.
+ */
+export function forgetKept(router: Pick<AnyRouter, 'clearCache'>): void {
+  changed = true;
+  router.clearCache();
+}
+
+/**
+ * After anything the viewer changes (a form, a vote, a join, a save, a moderation action), the kept pages are
+ * dropped (forgetKept), so no page returns with what was true before. Every such change but the composer's post goes
+ * through `fetch` (the enhanced forms and the server functions alike), so this is one seam for them. The page on
+ * screen refreshes itself as it did before (router.invalidate() where it changes). A form posted without scripts
+ * loads a new document, which starts with nothing kept.
  */
 export function useForgetKeptAfterChanges(): void {
   const router = useRouter();
   useEffect(() => {
-    let changed = false;
     const original = window.fetch;
     window.fetch = async (input, init) => {
       const response = await original(input, init);
-      if (changes(input, init, window.location.href)) {
-        changed = true;
-        router.clearCache();
-      }
+      if (changes(input, init, window.location.href)) forgetKept(router);
       return response;
     };
     const left = router.subscribe('onResolved', () => {
