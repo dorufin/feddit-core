@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { choose, chooseType, communityField, seed, type Seed, setUploads, signedIn } from './support.ts';
+import { choose, chooseType, communityField, composeIn, seed, type Seed, setUploads, signedIn } from './support.ts';
 
 // The Image type: disabled, with its reason, while uploads.enabled is off (the default until
 // scanning is live), and a working upload path behind the switch. The spec flips the switch on
@@ -93,7 +93,7 @@ test('while uploads are off the Image type is disabled, says why, and the server
 test('with uploads on an image is cleaned, stored and posted, and a bad file is refused by reason', async () => {
   setUploads(true);
   const page = await poster.newPage();
-  await gotoHydrated(page, '/submit');
+  await gotoHydrated(page, composeIn(world.communities.open.handle));
   await expect(page.getByRole('radio', { name: 'Image' })).toBeEnabled();
   await choose(page, world.communities.open.handle);
   await chooseType(page, 'Image');
@@ -128,7 +128,7 @@ test('a dropped image stays in the form while other fields change, also after on
   const page = await poster.newPage();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await gotoHydrated(page, '/submit');
+  await gotoHydrated(page, composeIn(world.communities.open.handle));
   await choose(page, world.communities.open.handle);
   await chooseType(page, 'Image');
   await drop(page, 'dropped.png');
@@ -159,7 +159,7 @@ test('a dropped image stays in the form while other fields change, also after on
 test('Browse with an image chosen says the image is not kept before leaving, and stays when declined', async () => {
   setUploads(true);
   const page = await poster.newPage();
-  await gotoHydrated(page, '/submit');
+  await gotoHydrated(page, composeIn(world.communities.open.handle));
   await choose(page, world.communities.open.handle);
   await chooseType(page, 'Image');
   await page.getByLabel('Image file').setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: png() });
@@ -171,7 +171,7 @@ test('Browse with an image chosen says the image is not kept before leaving, and
   await communityField(page).fill('zzzz no such community');
   await page.getByRole('option', { name: 'Browse all communities' }).click();
   await expect.poll(() => asked).toContain('image');
-  expect(page.url()).toMatch(/\/submit$/);
+  expect(page.url()).toMatch(/\/submit\?community=[^&]+$/);
   await expect(page.getByLabel('Image file')).toHaveJSProperty('files.length', 1);
   await page.close();
 });
@@ -180,7 +180,7 @@ test('alt text over 1,000 characters is told beside the field, and the server re
   setUploads(true);
   const message = 'The alt text can have up to 1,000 characters.';
   const page = await poster.newPage();
-  await gotoHydrated(page, '/submit');
+  await gotoHydrated(page, composeIn(world.communities.open.handle));
   await choose(page, world.communities.open.handle);
   await chooseType(page, 'Image');
   await page.getByLabel('Title').fill('A long description');
@@ -192,13 +192,13 @@ test('alt text over 1,000 characters is told beside the field, and the server re
   await expect(alt).toHaveAccessibleDescription(new RegExp(message.replace('.', '\\.')));
   await expect(page.getByRole('alert').filter({ hasText: message })).toHaveCount(1);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(page).toHaveURL(/\/submit$/);
+  await expect(page).toHaveURL(/\/submit\?community=[^&]+$/);
   await page.close();
 
   // Without scripts the server says the same, and was cutting the text short before.
   const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await poster.storageState() });
   const form = await plain.newPage();
-  await form.goto('/submit');
+  await form.goto(composeIn(world.communities.open.handle));
   await choose(form, world.communities.open.handle);
   await chooseType(form, 'Image');
   await form.getByLabel('Title').fill('A long description');
@@ -220,7 +220,7 @@ test('an image posts with scripts off, as a plain form', async ({ browser, baseU
   await page.getByLabel('Password', { exact: true }).fill(world.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL('/');
-  await page.goto('/submit');
+  await page.goto(composeIn(world.communities.open.handle));
   await choose(page, world.communities.open.handle);
   await chooseType(page, 'Image');
   await expect(page.getByLabel('Image file')).toBeVisible();

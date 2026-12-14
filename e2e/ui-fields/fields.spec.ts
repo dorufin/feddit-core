@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { choose, chooseType, seed as seedComposer, signedIn as composerSession } from '../composer/support.ts';
+import { choose, chooseType, composeIn, seed as seedComposer, signedIn as composerSession } from '../composer/support.ts';
 import { seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
 import { toFinish } from '../auth/sign-up-support.ts';
 import { unique } from '../auth/support.ts';
@@ -207,7 +207,7 @@ for (const locale of ['en-US', 'de-DE'] as const) {
     test('the composer’s own message for a malformed link is linked and announced, and goes with the edit', async ({ browser }) => {
       const page = await pageAs(browser, poster, locale);
       const sent = posts(page, '/submit');
-      await gotoHydrated(page, '/submit');
+      await gotoHydrated(page, composeIn(composerCommunity));
       await choose(page, composerCommunity);
       await chooseType(page, 'Link');
       const url = page.locator('input[name="url"]');
