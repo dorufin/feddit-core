@@ -42,7 +42,7 @@ import {
 // The drill on the lane's test database: back it up, record deletions after the backup, restore
 // the backup into a new database and re-apply the exported ledger. pg_dump refuses a server newer
 // than itself, so this skips without client tools of the server's major version (CI's runner
-// image has older ones; LANE-NOTES asks root for postgresql-client-17 there).
+// image has older ones unless postgresql-client-17 is installed there).
 
 const [server] = await db().execute<{ major: string }>(sql`select current_setting('server_version_num')::int / 10000 as major`);
 const major = Number(server?.major);

@@ -24,7 +24,7 @@ import { alignOutbox, outboxProbe, type AlignOptions, type OutboxAlignment } fro
 
 // The backup and restore drill (T&S baseline: a restore drill that re-applies the deletion
 // ledger). A backup is `pg_dump -Fc`; the ledger is also exported on its own, more often than
-// backups (deploy/cutover.md), because a restore loses every row written after its backup,
+// backups, because a restore loses every row written after its backup,
 // ledger rows included. After `pg_restore` into a new database, `reapplyLedger` appends the
 // exported rows the backup lacks (keeping their ids) and then applies every ledger row in id
 // order, so nothing deleted before the incident comes back. Files are written with mode 600.

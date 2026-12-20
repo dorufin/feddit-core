@@ -4,7 +4,7 @@ import { exportBundle, inventory, KeyFile } from './archive.ts';
 import { readJsonFile } from './errors.ts';
 
 // The PieFed archive of feddit.com never leaves the maintainer's machine, so CI skips this.
-// Locally: restore piefed-db.dump into its own database (deploy/cutover.md, step 3) and set
+// Locally: restore piefed-db.dump into its own database and set
 // CUTOVER_ARCHIVE_DB_URL. Nothing is written and no key or address is printed.
 const url = process.env.CUTOVER_ARCHIVE_DB_URL;
 

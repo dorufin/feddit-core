@@ -10,8 +10,8 @@ import { backup, exportLedger } from './drill.ts';
 import { withDeadline } from './deadline.ts';
 import { CutoverError, describe } from './errors.ts';
 
-// The nightly database backup and the hourly ledger export, uploaded to the backup bucket
-// (deploy/backups.md). Each run takes the dump or export with drill.ts, uploads it as
+// The nightly database backup and the hourly ledger export, uploaded to the backup bucket.
+// Each run takes the dump or export with drill.ts, uploads it as
 // backups/<time>.dump or ledger/<time>.json (UTC, so names sort by time), reads it back from the
 // bucket, and only then records it as the last good one in status/<kind>.json. Temporary files
 // are mode 600 in a mode 700 folder and removed whatever the outcome. A Postgres advisory lock
@@ -274,7 +274,7 @@ export async function runOnce(kind: Kind, source: Source, config: BucketConfig, 
     outcome: 'superseded',
     line: `${kind} superseded: ${object} after ${after()}: ${why}; it is not recorded`,
   });
-  const future = 'the recorded run is dated in the future; repair the record by hand (deploy/backups.md)';
+  const future = 'the recorded run is dated in the future; repair the record by hand';
   const stop = options.signal;
   const deadline = new AbortController();
   let lock: Lock | null = null;
@@ -420,7 +420,7 @@ export async function scheduler(
   await refresh();
   try {
     if (!(await bucket.honoursConditions(stopping.signal))) {
-      log('the backup bucket ignores conditional writes: status records are fenced by the lock alone (deploy/backups.md)');
+      log('the backup bucket ignores conditional writes: status records are fenced by the lock alone');
     }
   } catch (error) {
     log(`conditional write check failed: ${describe(error)}`);

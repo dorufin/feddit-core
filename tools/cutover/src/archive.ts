@@ -6,8 +6,8 @@ import { isPeerDomain } from '@feddit-core/core/authz/actions/peers';
 import { Bundle, type Bundle as BundleType } from './bundle.ts';
 import { CutoverError, readJsonFile } from './errors.ts';
 
-// Reading the PieFed 1.8 archive of feddit.com, restored into its own database (deploy/cutover.md,
-// step 3). `inventory` reads counts and public facts only. `export` also reads the columns the
+// Reading the PieFed 1.8 archive of feddit.com, restored into its own database.
+// `inventory` reads counts and public facts only. `export` also reads the columns the
 // import needs, private keys and email addresses among them, and returns them in the bundle for
 // the caller to write with mode 600; nothing here logs a row. Password hashes are never read.
 

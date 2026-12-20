@@ -3,7 +3,7 @@
 // with the reason it has no markup to budget: the inventory test in budget.spec.ts fails
 // until one of the two is done, so a new page cannot slip past the budget unmeasured.
 // Each page carries its own script budget (`js`): what it measured when the budget was set plus
-// 5%, rounded up to 0.1 kB, stored as the number itself. PAYLOAD.md says how to re-measure and
+// 5%, rounded up to 0.1 kB, stored as the number itself. The README says how to re-measure and
 // when to raise one.
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -206,7 +206,7 @@ export const routes: readonly PayloadRoute[] = [
     admin: true,
   },
   { route: '/admin/sign-in/', path: '/admin/sign-in', js: { budget: 244.6, measured: 232.9, on: '2026-12-20' }, admin: true },
-  // The Offer Google sign-in switch brings Mux UI's form fields chunk (PAYLOAD.md), as on /admin/settings.
+  // The Offer Google sign-in switch brings Mux UI's form fields chunk, as on /admin/settings.
   { route: '/admin/sign-in/google/', path: '/admin/sign-in/google', js: { budget: 277.9, measured: 264.6, on: '2026-12-20' }, admin: true },
   {
     route: '/admin/sign-in/bot-check/',

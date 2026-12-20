@@ -61,7 +61,7 @@ database snapshot as the decision itself and by the database's clock:
 1. The database holds a record, under 5 minutes old and for the zone web is configured with, of a
    Cloudflare request that succeeded with the worker's token (a purge or, with nothing to purge,
    a purge of the unused tag `pbm-check` at most every 2 minutes).
-2. No purge has been owed for more than 2 minutes. After a restore (deploy/cutover.md, the
+2. No purge has been owed for more than 2 minutes. After a restore (the
    drill's ledger replay) a purge of everything is owed as late from the start, so web stays
    private until the worker has sent it.
 3. The takedown consumer keeps up: its cursor exists and no outbox event older than 30 s lies

@@ -5,8 +5,8 @@ import { CutoverError, readJsonFile } from './errors.ts';
 
 // The cutover bundle: what `export` reads from the PieFed archive and `import` writes into
 // feddit-core. It holds private keys and email addresses, so it is only ever written with mode 600,
-// outside the repository, and never printed (deploy/cutover.md). No password hashes: the
-// imported accounts sign in through a password reset (LANE-NOTES, the password decision).
+// outside the repository, and never printed. No password hashes: the
+// imported accounts sign in through a password reset (the password decision).
 
 const Key = type({ keyId: 'string', publicKeyPem: 'string', privateKeyPem: 'string' });
 

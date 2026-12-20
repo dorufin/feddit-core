@@ -10,4 +10,4 @@ needs (`"@feddit-core/core": "workspace:*"`), so it resolves them like any works
   and `typecheck` script too when it needs different compiler settings.
 - Tests in `tools/<name>/src/**/*.test.ts` run in the `tools` vitest project against the
   lane's test database, as core's do.
-- Dependency additions go in LANE-NOTES.md, and root regenerates the lockfile.
+- A dependency addition updates `pnpm-lock.yaml` in the same change.

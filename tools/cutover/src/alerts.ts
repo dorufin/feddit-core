@@ -1,7 +1,7 @@
 import { sendMail, type MailMessage } from '@feddit-core/core/identity/mail';
 import { describe } from './errors.ts';
 
-// The overdue mail (deploy/backups.md, "Alerts"): when a kind's last good run is older than its
+// The overdue mail: when a kind's last good run is older than its
 // threshold, mail BACKUP_ALERT_TO, at most once a day per kind. Nothing is stored: the schedule
 // works out "overdue" each tick from the status records, and this keeps, in memory only, when
 // each kind was last mailed (set only by a send that succeeded) and when a failed send may be
@@ -70,7 +70,7 @@ export function mailAlerter(
           `Last failure seen by this service: ${lastFailure ?? 'none'}.`,
           '',
           'Look at the backup service log in the hosting panel, and run `node tools/cutover/src/cli.ts backup-status` in its console.',
-          'deploy/backups.md has the steps. This mail comes at most once a day for each kind while it stays overdue.',
+          'This mail comes at most once a day for each kind while it stays overdue.',
         ].join('\n'),
       };
       inFlight = send(message)

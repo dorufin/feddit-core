@@ -5,7 +5,7 @@ import { AwsClient } from 'aws4fetch';
 import { openPrivate } from './bundle.ts';
 import { CutoverError, formatProblems } from './errors.ts';
 
-// The backup bucket (deploy/backups.md): an S3-compatible bucket of its own, never the media
+// The backup bucket: an S3-compatible bucket of its own, never the media
 // bucket, with a key limited to it. Cloudflare R2 in production, MinIO on staging and in tests.
 // Uploads are multipart from a file on disk, one part in memory at a time, each part signed with
 // its SHA-256 and sent with its MD5 so the bucket refuses a damaged part. The object only exists
@@ -411,8 +411,7 @@ export function backupBucket(config: BucketConfig, options: { partBytes?: number
      * Whether the store honours conditional PUTs, tested on status/conditional-probe.json: a second
      * If-None-Match: * write must be refused, an If-Match with a wrong ETag refused, and one with
      * the current ETag taken. R2 and MinIO do (R2 tested 2026-11-14, with the uncompressed answers
-     * every call asks for); a store that does not weakens the status records' fencing
-     * (deploy/backups.md).
+     * every call asks for); a store that does not weakens the status records' fencing.
      */
     async honoursConditions(signal?: AbortSignal): Promise<boolean> {
       const key = 'status/conditional-probe.json';

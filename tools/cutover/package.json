@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "description": "The feddit.com cutover: inventory and export of the PieFed archive, import into feddit-core, key verification, the backup and restore drill (deploy/cutover.md).",
+  "description": "The feddit.com cutover: inventory and export of the PieFed archive, import into feddit-core, key verification, the backup and restore drill.",
   "scripts": {
     "cutover": "node src/cli.ts"
   },

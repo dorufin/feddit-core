@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
-# The cutover tool as a temporary service inside a hosting panel project (deploy/cutover.md): it
+# The cutover tool as a temporary service inside a hosting panel project: it
 # reaches the project's Postgres on the internal network, so the database is never exposed and
 # no tunnel is opened. Build context is the repository root (the same uploaded archive as web
 # and worker), with this file as the Dockerfile. It runs nothing by itself: the operator runs
 # the commands in its console, and the service is destroyed when the run is done. No bundle,
-# key or secret is ever part of the image. The same image is the long-running `backup` service
-# (deploy/backups.md), whose command is `node tools/cutover/src/cli.ts backup-schedule`.
+# key or secret is ever part of the image. The same image is the long-running `backup` service,
+# whose command is `node tools/cutover/src/cli.ts backup-schedule`.
 FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 CI=true
 RUN corepack enable

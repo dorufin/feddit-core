@@ -23,7 +23,7 @@ import { CutoverError } from './errors.ts';
 import { Bundle, readBundle, rehostBundle, type Bundle as BundleType } from './bundle.ts';
 
 // `import`: the bundle into a feddit-core database, in one transaction, idempotent. The database is
-// migrated without PUBLIC_ORIGIN (deploy/cutover.md), so the local instance row and the instance
+// migrated without PUBLIC_ORIGIN, so the local instance row and the instance
 // actor come from the bundle and keep PieFed's URL and key. Local actors keep their ap_ids,
 // inboxes and keys (imported_at set, so feddit-admin keeps its hyphen); remote communities go
 // through core's remote-actor store; follows land accepted (decision 3). Accounts import without

@@ -21,7 +21,7 @@ import { notPages, routes, unaccounted } from './routes.ts';
 // script fails against each page's own budget (routes.ts), and so do fonts, the vendor
 // placement, the editor's placement and the themes.css rule (budget.ts). The CSS size, and the
 // editor chunk on the composer's signed-out page, are report-only: printed, and noted on the
-// test when over. PAYLOAD.md has the figures and how to re-measure.
+// test when over. The README says how to re-measure.
 //
 // What is measured is compressible bytes: every text file is gzipped here (level 9), as a
 // compressing proxy would send it. Nothing in this repository compresses responses (the Node

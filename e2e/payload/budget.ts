@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
 // Cloudflare does in production (deploy/README.md), so the figures are the compressible bytes
 // a compressing proxy would send, not what the Node server itself sends.
 // The script budget is per page, in routes.ts. css, and the editor chunk on the composer's
-// signed-out page, are still report-only as they were during the Mux UI restyle (PAYLOAD.md).
+// signed-out page, are still report-only as they were during the Mux UI restyle.
 export const budget = {
   /** Mux UI's styles.css alone. */
   css: 65_000,
@@ -38,7 +38,7 @@ export const scriptLimit = ({ budget }: ScriptBudget) => Math.round(budget * 100
 /** What a page over its script budget fails with: the page, the figures, and what to do next. */
 export const scriptOver = (page: string, bytes: number, js: ScriptBudget) =>
   `${page}: React and Mux UI JS is ${(bytes / 1000).toFixed(1)} kB, over its budget of ${js.budget.toFixed(1)} kB (measured ${js.measured.toFixed(1)} kB on ${js.on}). ` +
-  `Find what grew; if the growth is intended, re-measure (PAYLOAD.md) and raise this page's js budget in e2e/payload/routes.ts in the same pull request, with the reason.`;
+  `Find what grew; if the growth is intended, re-measure (the README says how) and raise this page's js budget in e2e/payload/routes.ts in the same pull request, with the reason.`;
 
 export const gzipSize = (body: Buffer) => gzipSync(body, { level: 9 }).length;
 

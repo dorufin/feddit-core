@@ -3,7 +3,7 @@
 feddit-core's federation is tested against three real servers in a local lab: Lemmy 0.19.21, PieFed 1.8.11 and
 Mbin 1.11. The production Docker image (the root `Dockerfile`, no lab switch) runs against them for a full
 round trip, and a rogue peer signs forged activities through the real inbox. This replaces the Fedify spike
-(`spikes/`, kept as history). Plan row B02.
+(Phase 0). Plan row B02.
 
 The lab is in `lab/` (see `lab/README.md`), the scenarios in `tools/interop/`. Nothing here touches the
 internet: the lab network is `internal`, every name is under `.lab.test`, and no container has a route out.

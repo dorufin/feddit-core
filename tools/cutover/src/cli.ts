@@ -10,7 +10,7 @@ import { importBundleFile } from './import.ts';
 import { fetchForRestore, kinds, postgresSource, runOnce, schedule, statusReport, type Kind } from './nightly.ts';
 import { verifyImport } from './verify.ts';
 
-// The cutover tool (deploy/cutover.md has the runbook):
+// The cutover tool:
 //
 //   node tools/cutover/src/cli.ts inventory --archive-db <url>
 //   node tools/cutover/src/cli.ts export --archive-db <url> --out <file> [--admin <name>]... [--archive-dir <dir>] [--replace]
@@ -21,7 +21,7 @@ import { verifyImport } from './verify.ts';
 //   node tools/cutover/src/cli.ts restore --backup <file> --db <new database url> [--ledger <file>]   (refuses an existing database)
 //   node tools/cutover/src/cli.ts drill --db <url> --dir <scratch folder> [--keep] [--backup <file> --ledger <file>]  (restores into a new drill_<time>_<random>)
 //
-// The backup bucket (deploy/backups.md; DATABASE_URL or --db, BACKUP_S3_*, S3_BUCKET; alerts SMTP_URL, MAIL_FROM, BACKUP_ALERT_TO):
+// The backup bucket (DATABASE_URL or --db, BACKUP_S3_*, S3_BUCKET; alerts SMTP_URL, MAIL_FROM, BACKUP_ALERT_TO):
 //
 //   node tools/cutover/src/cli.ts backup-run backup|ledger        one run now: exit 0 ok, 1 failed, 75 another run holds the lock or recorded a newer one
 //   node tools/cutover/src/cli.ts backup-schedule                 the nightly dump and hourly ledger export, until SIGTERM

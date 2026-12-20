@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 // A small path-style S3 for the backup tests, with no network beyond loopback: multipart
 // uploads (checking each part's Content-MD5 as S3 does), whole PUTs, HEAD, GET, ListObjectsV2
 // and a refused DELETE (the backup key has no delete permission). It does not check signatures.
-// Like R2 (measured 2026-11-14, deploy/backups.md), it gzips a GET or HEAD of a JSON object of
+// Like R2 (measured 2026-11-14), it gzips a GET or HEAD of a JSON object of
 // R2_GZIP_BYTES or more when the request accepts gzip: no content-length, a weak ETag.
 // `faults` changes its behaviour mid-test to reproduce what a real store can do.
 
