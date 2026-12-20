@@ -49,8 +49,11 @@ function toggle(spoiler: Element): void {
  * (tabindex, role="button", aria-pressed). A compound one cannot, since a button must not
  * contain a control or another button, so it stays a plain span and gets its own small
  * button inserted before it, which reveals it independently of the links inside.
+ *
+ * `size="sm"` sets the text a step down (Mux's text-s), for prose in an aside's cards beside a page's own text;
+ * its headings, code and table heads step down with it.
  */
-export function Prose({ html, className }: { html: string; className?: string }) {
+export function Prose({ html, size = 'md', className }: { html: string; size?: 'md' | 'sm'; className?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const { revealSpoiler } = useContext(ProseLabelsContext);
   useEffect(() => {
@@ -97,7 +100,7 @@ export function Prose({ html, className }: { html: string; className?: string })
   return (
     <div
       ref={root}
-      className={className ? `pb-prose ${className}` : 'pb-prose'}
+      className={['pb-prose', size === 'sm' && 'pb-prose--sm', className].filter(Boolean).join(' ')}
       onClick={onClick}
       onKeyDown={onKeyDown}
       dangerouslySetInnerHTML={{ __html: html.replace(backArrow, '$1\u2191$2') }}

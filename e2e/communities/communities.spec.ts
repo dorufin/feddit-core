@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { expectAccessible, freshTotp, landed, signIn } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { iconMoves } from '../support/confirm-motion.ts';
@@ -250,6 +250,12 @@ test.describe('the community page', () => {
     await expect(page.locator('.cm-rules > li')).toContainText(['Be civil', 'Stay on topic']);
     await expect(page.locator('.cm-mods')).toContainText('local');
     await expect(rail.getByRole('link', { name: 'Modlog for this community' })).toHaveAttribute('href', /\/modlog\?community=/);
+    // The aside's body text is a step below the page's: the description and a rule's text match the Modlog line (Text size="sm").
+    const fontSize = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).fontSize);
+    const small = await fontSize(page.locator('.cm-modlog'));
+    expect(await fontSize(page.locator('.cm-about p').first())).toBe(small);
+    expect(await fontSize(page.locator('.cm-rule-body p').first())).toBe(small);
+    expect(await fontSize(page.locator('body'))).not.toBe(small);
     await page.waitForLoadState('networkidle');
     expect(log.hydrationProblems()).toEqual([]);
     await expectAccessible(page);

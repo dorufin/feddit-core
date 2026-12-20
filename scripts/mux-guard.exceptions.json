@@ -35,6 +35,13 @@
     "reason": "Prose's stylesheet styles the elements of the sanitised Markdown HTML, which are plain HTML by design (see the prose.tsx exceptions)."
   },
   {
+    "file": "packages/ui/src/components/prose.css",
+    "rule": "css-element-selector",
+    "match": ".pb-prose--sm ",
+    "count": 4,
+    "reason": "Prose's small size steps the same sanitised Markdown HTML's headings, code and table heads down a size."
+  },
+  {
     "file": "packages/ui/src/components/post-row.tsx",
     "rule": "widget-handler",
     "match": "<article onClick>",

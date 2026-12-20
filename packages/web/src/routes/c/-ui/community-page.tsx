@@ -201,7 +201,7 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
       <RailPanel title={t('communities', 'page.about')}>
         <FactList size="xs" items={facts} />
         {data.about ? (
-          <Prose className="cm-about" html={data.about} />
+          <Prose className="cm-about" size="sm" html={data.about} />
         ) : (
           <Text as="p" size="sm" color="muted">
             {t('communities', 'page.noAbout')}
@@ -227,7 +227,7 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
                     <Text as="p" variant="label" size="sm">
                       {rule.title}
                     </Text>
-                    <Prose className="cm-rule-body" html={rule.html} />
+                    <Prose className="cm-rule-body" size="sm" html={rule.html} />
                   </>
                 ) : (
                   <Text as="p" size="sm">
