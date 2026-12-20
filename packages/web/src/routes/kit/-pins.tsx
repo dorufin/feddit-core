@@ -53,6 +53,7 @@ const community = (id: string, name: string, title: string, extra: Partial<Sideb
   pinned: false,
   pinPosition: null,
   initial: title.charAt(0),
+  iconSrc: null,
   ...extra,
 });
 

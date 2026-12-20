@@ -23,8 +23,8 @@ async function world() {
   const alice = await seedActor(here, 'Person', 'alice');
   const bob = await seedActor(here, 'Person', 'bob');
   const mod = await seedActor(here, 'Person', 'mod');
-  const news = await seedActor(here, 'Group', 'news');
-  const tech = await seedActor(lemmy, 'Group', 'tech');
+  const news = await seedActor(here, 'Group', 'news', { iconUrl: 'https://feddit.test/media/news.png' });
+  const tech = await seedActor(lemmy, 'Group', 'tech', { iconUrl: 'https://lemmy.test/pictrs/tech.png' });
   await seedModerator(news, mod);
   const live = await seedPost(here, news, alice);
   const deleted = await seedPost(here, news, alice, { deletedAt: past() });
@@ -97,7 +97,7 @@ describe('thread views', () => {
 });
 
 describe("the shell's communities", () => {
-  test('carry the follow state and no pin', async () => {
+  test('carry the follow state, no pin and the stored picture, a pending follow’s too', async () => {
     const w = await world();
     await writer()
       .insert(follows)
@@ -106,9 +106,18 @@ describe("the shell's communities", () => {
         { followerId: w.alice.id, followeeId: w.tech.id, apId: 'https://feddit.test/follow/2', state: 'pending' },
       ]);
     const mine = await sidebarCommunities(w.alice.id);
-    expect(mine.local).toEqual([expect.objectContaining({ id: w.news.id, followState: 'accepted', pinned: false, pinPosition: null })]);
-    expect(mine.remote).toEqual([expect.objectContaining({ id: w.tech.id, followState: 'pending', pinned: false, pinPosition: null })]);
+    const news = { id: w.news.id, pinned: false, pinPosition: null, iconUrl: 'https://feddit.test/media/news.png' };
+    expect(mine.local).toEqual([expect.objectContaining({ ...news, followState: 'accepted' })]);
+    expect(mine.remote).toEqual([
+      expect.objectContaining({
+        id: w.tech.id,
+        followState: 'pending',
+        pinned: false,
+        pinPosition: null,
+        iconUrl: 'https://lemmy.test/pictrs/tech.png',
+      }),
+    ]);
     const visitor = await sidebarCommunities(null);
-    expect(visitor.local).toEqual([expect.objectContaining({ id: w.news.id, followState: 'none', pinned: false, pinPosition: null })]);
+    expect(visitor.local).toEqual([expect.objectContaining({ ...news, followState: 'none' })]);
   });
 });

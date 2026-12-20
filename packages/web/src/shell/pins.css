@@ -1,5 +1,6 @@
 /* The sidebar's pins (sidebar-communities.tsx): a pending follow's dashed ring, which the folded rail
-   keeps where Mux hides the badge, and a pinned row's menu. Every rule names the sidebar's own classes. */
+   keeps where Mux hides the badge, round the picture or initial and filling the row's icon slot exactly
+   (shell.css), and a pinned row's menu. Every rule names the sidebar's own classes. */
 @layer app {
   .pb-nav__avatar--pending.muxui-avatar {
     outline: 1px dashed var(--muxui-semantic-content-muted);

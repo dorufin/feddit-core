@@ -91,6 +91,25 @@ test.describe('seeded', () => {
     await context.close();
   });
 
+  test('a community’s picture shows in its row, a pending follow’s too, and the initial where there is none', async ({ browser }) => {
+    const seed = seedWorld();
+    const { context, page } = await signedIn(browser, seed);
+    // Elm's picture is this instance's own, Yew's comes through the media proxy (seed-pins.ts): neither host serves it here.
+    const body = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#888"/></svg>';
+    for (const path of ['**/pins-pictures/**', '**/media/proxy/**'])
+      await page.route(path, (route) => route.fulfill({ contentType: 'image/svg+xml', body }));
+    await gotoHydrated(page, '/local');
+    const picture = (title: string) => rows(page, seed).filter({ hasText: title }).locator('.pb-nav__avatar img');
+    await expect(picture('Elm')).toHaveAttribute('src', '/pins-pictures/elm.png');
+    await expect(picture('Yew')).toHaveAttribute('src', /^\/media\/proxy\//);
+    for (const title of ['Elm', 'Yew'])
+      await expect.poll(() => picture(title).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    await expect(rows(page, seed).filter({ hasText: 'Yew' }).locator('.pb-nav__avatar--pending')).toHaveCount(1);
+    await expect(picture('Ash')).toHaveCount(0);
+    await expect(rows(page, seed).filter({ hasText: 'Ash' }).locator('.pb-nav__avatar')).toHaveText('A');
+    await context.close();
+  });
+
   test('the sidebar draws the same rows in the same places with scripts off and once hydrated', async ({ browser }) => {
     const seed = seedWorld();
     const places = async (javaScriptEnabled: boolean) => {
