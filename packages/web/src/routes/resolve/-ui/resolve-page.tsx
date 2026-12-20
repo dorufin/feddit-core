@@ -2,9 +2,8 @@ import { asResolveError, maxLookupLength, type ResolveError } from '@feddit-core
 import { parseLookup } from '@feddit-core/core/resolve/parse';
 import { Button } from '@feddit-core/ui/components/button';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import { useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
@@ -43,15 +42,19 @@ export function ResolvePage({ signedIn, q, error: initial }: { signedIn: boolean
         <EmptyState
           title={t('directory', 'resolve.signIn.title')}
           action={
-            <Link href={`/auth/sign-in?redirect=${encodeURIComponent(directoryPaths.find)}`}>{t('directory', 'resolve.signIn.link')}</Link>
+            <ButtonLink href={`/auth/sign-in?redirect=${encodeURIComponent(directoryPaths.find)}`} variant="neutral" size="sm">
+              {t('directory', 'resolve.signIn.link')}
+            </ButtonLink>
           }
         >
           {t('directory', 'resolve.signIn.body')}
         </EmptyState>
       )}
-      <Text as="p" size="sm">
-        <Link href={directoryPaths.browse}>{t('directory', 'resolve.browse')}</Link>
-      </Text>
+      <div>
+        <ButtonLink href={directoryPaths.browse} variant="neutral">
+          {t('directory', 'resolve.browse')}
+        </ButtonLink>
+      </div>
     </main>
   );
 }

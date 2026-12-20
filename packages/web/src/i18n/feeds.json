@@ -23,7 +23,7 @@
     "empty.subscribed.title": "Your Subscribed feed is empty",
     "empty.subscribed.body": "Follow communities and their posts show up here. Pending follows start to fill it once the other server accepts them.",
     "empty.browse": "Browse communities",
-    "empty.home": "See what is on Home",
+    "empty.home": "Go to Home",
     "empty.local.new.body": "No one on this server has posted yet. Posts from other servers are on Home.",
     "subscribed.signIn.title": "Sign in to see your Subscribed feed",
     "subscribed.signIn.body": "This feed holds the posts of the communities you follow.",
@@ -78,7 +78,7 @@
     "welcome.signUp": "Sign up with an invite",
     "welcome.paused": "Sign-up is paused for now. Already on the fediverse? Follow any community here from your own server by its address, such as {address}.",
     "welcome.paused.noExample": "Sign-up is paused for now. Already on the fediverse? Follow any community here from your own server by its address.",
-    "welcome.open": "Sign-up needs an invite code. Have an account? {signIn}.",
+    "welcome.open": "Sign-up needs an invite code. Have an account?",
     "atom.more": "Read the whole post"
   },
   "de": {
@@ -160,7 +160,7 @@
     "welcome.signUp": "Mit Einladung registrieren",
     "welcome.paused": "Die Registrierung ist gerade pausiert. Schon im Fediverse? Folge jeder Gemeinschaft hier von deinem eigenen Server aus über ihre Adresse, zum Beispiel {address}.",
     "welcome.paused.noExample": "Die Registrierung ist gerade pausiert. Schon im Fediverse? Folge jeder Gemeinschaft hier von deinem eigenen Server aus über ihre Adresse.",
-    "welcome.open": "Für die Registrierung brauchst du einen Einladungscode. Du hast schon ein Konto? {signIn}.",
+    "welcome.open": "Für die Registrierung brauchst du einen Einladungscode. Du hast schon ein Konto?",
     "atom.more": "Den ganzen Beitrag lesen"
   }
 }

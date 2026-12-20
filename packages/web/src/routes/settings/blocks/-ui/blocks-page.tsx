@@ -110,7 +110,7 @@ export function BlocksPage({ data, search, loading }: { data: BlocksData; search
               defaultValue={search.error ? search.q : undefined}
               className="blk-add__field"
             />
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="danger">
               {t('blocks', 'add')}
             </Button>
           </BlockForm>

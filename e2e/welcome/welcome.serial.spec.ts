@@ -103,9 +103,11 @@ test('open: Sign up with an invite first, then Browse communities, and Sign in i
   const section = welcome(page);
   await expect(section.getByRole('link')).toHaveText(['Sign up with an invite', 'Browse communities', 'Sign in']);
   await expect(section.getByRole('link', { name: 'Sign up with an invite' })).toHaveAttribute('href', '/auth/sign-up');
+  // The sentence's lead-in, then Sign in as its own button.
   await expect(section.getByText('Sign-up needs an invite code.', { exact: false })).toHaveText(
-    'Sign-up needs an invite code. Have an account? Sign in.',
+    'Sign-up needs an invite code. Have an account?',
   );
+  await expect(section.getByRole('link', { name: 'Sign in' })).toHaveAttribute('data-muxui-variant', 'neutral');
   await expect(section.getByText('Sign-up is paused', { exact: false })).toHaveCount(0);
   await expectAccessible(page);
 });

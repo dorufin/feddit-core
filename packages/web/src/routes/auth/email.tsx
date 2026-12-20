@@ -1,7 +1,7 @@
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { proveByLink } from '@feddit-core/core/identity/proof';
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -60,9 +60,9 @@ function EmailLink() {
   const { host } = Route.useLoaderData();
   useRouteHydrated();
   const again = (
-    <Text as="p" size="sm">
-      <Link href="/auth/sign-in">{t('auth', 'email.again')}</Link>
-    </Text>
+    <ButtonLink href="/auth/sign-in" variant="neutral">
+      {t('auth', 'email.again')}
+    </ButtonLink>
   );
   return (
     <AuthPage title={t('auth', 'email.title', { host })} state={search.token ? undefined : 'expired'}>
@@ -83,7 +83,7 @@ function EmailLink() {
             </FormActions>
           </>
         ) : (
-          again
+          <div>{again}</div>
         )}
       </AuthForm>
     </AuthPage>

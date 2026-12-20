@@ -10,7 +10,7 @@ import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The empty feeds' ways on, as links drawn as buttons: an empty Subscribed feed's Browse communities and
-// See what is on Home, and an empty Local on a server with no local posts yet, which points to Home. A
+// Go to Home, and an empty Local on a server with no local posts yet, which points to Home. A
 // Local that is empty only for its window (Top of the day) keeps the plain line. It hides every local
 // post while it runs, which every feed reads, so it is a serial spec, and it puts them back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to hide the local posts (DATABASE_URL)');
@@ -41,7 +41,7 @@ test.afterAll(async () => {
 });
 
 /** The empty state's way to Home, as the page draws it. */
-const toHome = (page: Page) => page.locator('.pb-empty-state').getByRole('link', { name: 'See what is on Home' });
+const toHome = (page: Page) => page.locator('.pb-empty-state').getByRole('link', { name: 'Go to Home' });
 
 test('with no local posts, Local points to Home with a button link, in every sort and window', async ({ page }) => {
   for (const path of ['/local', '/local?sort=new', '/local?sort=top&period=day']) {
@@ -55,7 +55,7 @@ test('with no local posts, Local points to Home with a button link, in every sor
   }
 });
 
-test('an empty Subscribed feed offers Browse communities and See what is on Home as button links', async ({ page }) => {
+test('an empty Subscribed feed offers Browse communities and Go to Home as button links', async ({ page }) => {
   const person = await seedAccount(`newsite_${suffix}`);
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${person.name}`, PASSWORD);

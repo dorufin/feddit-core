@@ -366,7 +366,7 @@ export function useOwnComments({
                   {t('comments', 'own.edit')}
                 </ButtonLink>
               )}
-              <ButtonLink href={plainHref({ delete: comment.id }, comment.id)} variant="ghost" size="sm">
+              <ButtonLink href={plainHref({ delete: comment.id }, comment.id)} variant="danger-ghost" size="sm">
                 {t('comments', 'own.delete')}
               </ButtonLink>
             </span>

@@ -55,3 +55,19 @@ test('a custom link component gets to, the classes, the state attributes and the
     '<a data-router="" href="/submit" id="create" class="muxui-button pb-button-link pb-create" aria-current="page" data-muxui-variant="neutral" data-muxui-size="sm"><span class="muxui-button__label">Create post</span></a>',
   );
 });
+
+test('a destructive link takes Mux Button’s danger-neutral and danger-ghost variants', () => {
+  for (const variant of ['danger-neutral', 'danger-ghost'] as const) {
+    const own = attributes(
+      renderToString(
+        <ButtonLink href="/x" variant={variant} size="sm">
+          Remove
+        </ButtonLink>,
+      ),
+    );
+    expect(own).toContain(`data-muxui-variant="${variant}"`);
+    expect(own).toContain('class="muxui-link muxui-button pb-button-link"');
+    // The same variant attribute Mux's Button puts on its button, which its danger styling keys on.
+    expect(attributes(renderToString(<Button variant={variant}>Remove</Button>))).toContain(`data-muxui-variant="${variant}"`);
+  }
+});

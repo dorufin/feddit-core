@@ -1,0 +1,12 @@
+/* LeadIn: the lead-in, then its button, wrapping under it when the line is too narrow. */
+@layer app {
+  .pb-lead-in {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-control-gap);
+  }
+  .pb-lead-in > .muxui-text {
+    margin: 0;
+  }
+}

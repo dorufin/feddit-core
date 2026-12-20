@@ -6,6 +6,7 @@ import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { Group } from '@feddit-core/ui/components/group';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import { ArrowDown, ArrowUp, CloseIcon } from '@feddit-core/ui/components/icons';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -331,7 +332,9 @@ export function CommunityForm({ handle, initial, adminOnly, error }: CommunityFo
             <Button type="submit" variant="primary" pending={busy}>
               {message(creating ? 'form.create' : 'form.save')}
             </Button>
-            <Link href={creating ? '/' : communityPath({ handle })}>{message('form.cancel')}</Link>
+            <ButtonLink href={creating ? '/' : communityPath({ handle })} variant="neutral">
+              {message('form.cancel')}
+            </ButtonLink>
             {creating && adminOnly && <Badge>{message('form.adminOnly')}</Badge>}
             <Text size="sm" color="muted" role="status">
               {dirty ? message('form.dirty') : ''}

@@ -1,7 +1,7 @@
 import { requestEmailProof } from '@feddit-core/core/identity/proof';
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
-import { Text } from '@feddit-core/ui/components/text';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { LeadIn } from '@feddit-core/ui/components/lead-in';
 import { createFileRoute } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useTranslate } from '../../i18n/use-translate.ts';
@@ -68,14 +68,16 @@ function SignIn() {
           />
           <FormActions
             aside={
-              <>
-                <Text as="p" size="sm">
-                  <Link href={withQuery('/auth/password', { redirect: search.redirect })}>{t('auth', 'signIn.usePassword')}</Link>
-                </Text>
-                <Text as="p" size="sm" color="muted">
-                  {t('auth', 'signIn.noAccount')} <Link href="/auth/sign-up">{t('auth', 'signIn.signUp')}</Link>
-                </Text>
-              </>
+              <ButtonLink href={withQuery('/auth/password', { redirect: search.redirect })} variant="neutral">
+                {t('auth', 'signIn.usePassword')}
+              </ButtonLink>
+            }
+            lead={
+              <LeadIn text={t('auth', 'signIn.noAccount')}>
+                <ButtonLink href="/auth/sign-up" variant="neutral">
+                  {t('auth', 'signIn.signUp')}
+                </ButtonLink>
+              </LeadIn>
             }
           >
             <Button type="submit" variant="primary">

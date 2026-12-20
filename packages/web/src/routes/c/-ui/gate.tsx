@@ -3,7 +3,6 @@ import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Card } from '@feddit-core/ui/components/card';
 import { Group } from '@feddit-core/ui/components/group';
-import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Select } from '@feddit-core/ui/components/select';
 import { Text } from '@feddit-core/ui/components/text';
@@ -86,9 +85,9 @@ export function GateNotice({ data, error }: { data: GateData; error?: string | u
     </form>
   );
   const goBackLink = (
-    <Link href="/" onClick={goBack}>
+    <ButtonLink href="/" variant="neutral" onClick={goBack}>
       {t('communities', 'gate.back')}
-    </Link>
+    </ButtonLink>
   );
   const flag = <Badge kind="nsfw">{t('communities', 'gate.flag')}</Badge>;
 
@@ -181,7 +180,9 @@ export function GateNotice({ data, error }: { data: GateData; error?: string | u
       <Body>{t('communities', 'gate.signedOut')}</Body>
       <div className="gate-actions">
         <ButtonLink href={`/auth/sign-in?redirect=${encodeURIComponent(back)}`}>{t('communities', 'gate.signIn')}</ButtonLink>
-        <Link href="/auth/sign-up">{t('communities', 'gate.signUp')}</Link>
+        <ButtonLink href="/auth/sign-up" variant="neutral">
+          {t('communities', 'gate.signUp')}
+        </ButtonLink>
         {goBackLink}
       </div>
     </Panel>

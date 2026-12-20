@@ -12,6 +12,7 @@ import type { DirectoryRow } from '@feddit-core/core/directory/read';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { LeadIn } from '@feddit-core/ui/components/lead-in';
 import { CommunityList, CommunityViewControl, type CommunityListItem, type CommunityView } from '@feddit-core/ui/components/community-list';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
@@ -244,10 +245,11 @@ export function DirectoryPage({
           <Button type="submit">{t('directory', 'directory.search.submit')}</Button>
         </form>
         {data.lookup && (
-          <Text as="p" size="sm" color="muted">
-            {t('directory', 'directory.hint.lookup')}{' '}
-            <Link href={`${directoryPaths.find}?q=${encodeURIComponent(query.q)}`}>{t('directory', 'directory.hint.find')}</Link>
-          </Text>
+          <LeadIn text={t('directory', 'directory.hint.lookup')}>
+            <ButtonLink href={`${directoryPaths.find}?q=${encodeURIComponent(query.q)}`} variant="neutral">
+              {t('directory', 'directory.hint.find')}
+            </ButtonLink>
+          </LeadIn>
         )}
         {error && (
           <Notice tone="danger" role="alert">
@@ -269,7 +271,11 @@ export function DirectoryPage({
             {data.rows.length === 0 ? (
               <EmptyState
                 title={t('directory', 'directory.empty.title')}
-                action={<Link href={directoryPaths.find}>{t('directory', 'directory.empty.find')}</Link>}
+                action={
+                  <ButtonLink href={directoryPaths.find} variant="neutral" size="sm">
+                    {t('directory', 'directory.empty.find')}
+                  </ButtonLink>
+                }
               >
                 {t('directory', 'directory.empty.body')}
               </EmptyState>

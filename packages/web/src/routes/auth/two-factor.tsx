@@ -1,7 +1,7 @@
 import { auth, authErrorCode } from '@feddit-core/core/identity/auth';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 import { type } from 'arktype';
@@ -93,9 +93,9 @@ function TwoFactor() {
         )}
         <FormActions
           aside={
-            <Text as="p" size="sm">
-              <Link href={otherHref}>{t('auth', recovery ? 'twoFactor.useApp' : 'twoFactor.useRecovery')}</Link>
-            </Text>
+            <ButtonLink href={otherHref} variant="neutral">
+              {t('auth', recovery ? 'twoFactor.useApp' : 'twoFactor.useRecovery')}
+            </ButtonLink>
           }
         >
           <Button type="submit" variant="primary">

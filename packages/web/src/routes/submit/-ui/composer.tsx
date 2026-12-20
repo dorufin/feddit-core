@@ -3,7 +3,7 @@ import { normalizeTitle, postTitleMaxLength } from '@feddit-core/core/posts/inpu
 import { markdownMaxLength } from '@feddit-core/schema/markdown';
 import { Button } from '@feddit-core/ui/components/button';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { RadioField } from '@feddit-core/ui/components/radio-field';
 import { RadioGroup } from '@feddit-core/ui/components/radio-group';
@@ -527,9 +527,11 @@ export function Composer({ data, error: initialError, minutes: initialMinutes, o
             </Button>
           )}
           {edit ? (
-            <Link href={`/post/${edit.id}`}>{t('composer', 'actions.cancel')}</Link>
+            <ButtonLink href={`/post/${edit.id}`} variant="ghost">
+              {t('composer', 'actions.cancel')}
+            </ButtonLink>
           ) : (
-            <Button variant="ghost" onActivate={discard} disabled={!enhanced}>
+            <Button variant="danger-ghost" onActivate={discard} disabled={!enhanced}>
               {t('composer', 'actions.discard')}
             </Button>
           )}

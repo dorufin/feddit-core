@@ -66,7 +66,7 @@ export default function RecentPostsPanel({ viewer, reads }: { viewer: string; re
     <RailPanel
       title={t('feeds', 'recent.title')}
       action={
-        <Button variant="ghost" size="sm" onActivate={({ target }) => clearFrom(target)}>
+        <Button variant="danger-ghost" size="sm" onActivate={({ target }) => clearFrom(target)}>
           {t('feeds', 'recent.clear')}
         </Button>
       }

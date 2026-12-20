@@ -157,8 +157,9 @@
   .cm-mod:is(:hover, [data-muxui-state-hovered]) .pb-handle {
     text-decoration: underline;
   }
-  /* The charter's links, in the rail (also the About tab's), are 24px targets (WCAG 2.2, 2.5.8). */
-  .cm-rail .muxui-link {
+  /* The charter's links, in the rail (also the About tab's), are 24px targets (WCAG 2.2, 2.5.8); a
+     ButtonLink keeps Mux's own button size. */
+  .cm-rail .muxui-link:not(.muxui-button) {
     display: inline-flex;
     align-items: center;
     min-block-size: 24px;

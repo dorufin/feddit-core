@@ -295,7 +295,7 @@ function InvitesList({ invites, open }: { invites: InviteRow[]; open: string | u
             ]}
             end={
               invite.status === 'revoked' ? null : (
-                <Button type="submit" form={revokeForm} name="invite" value={invite.id} variant="neutral" size="sm">
+                <Button type="submit" form={revokeForm} name="invite" value={invite.id} variant="danger-neutral" size="sm">
                   {t('invites', 'admin.revoke')}
                 </Button>
               )

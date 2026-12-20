@@ -10,6 +10,8 @@ import type { SignupQuestion } from '@feddit-core/schema/signup-questions';
 import { Button } from '@feddit-core/ui/components/button';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { Group } from '@feddit-core/ui/components/group';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { LeadIn } from '@feddit-core/ui/components/lead-in';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Select } from '@feddit-core/ui/components/select';
@@ -155,9 +157,11 @@ function Finish() {
           <Notice tone="warning" role="alert">
             {t('auth', 'error.signup.expired')}
           </Notice>
-          <Text as="p" size="sm">
-            <Link href={withQuery('/auth/sign-up', { invite: search.invite })}>{t('auth', 'finish.startAgain')}</Link>
-          </Text>
+          <div>
+            <ButtonLink href={withQuery('/auth/sign-up', { invite: search.invite })} variant="neutral">
+              {t('auth', 'finish.startAgain')}
+            </ButtonLink>
+          </div>
         </div>
       </AuthPage>
     );
@@ -272,11 +276,12 @@ function FinishForm({ host, pending, invite, lookup, questions }: Ready) {
         </span>
       </Checkbox>
       <FormActions
-        aside={
-          <Text as="p" size="sm" color="muted">
-            {t('auth', 'finish.notYou')}{' '}
-            <Link href={withQuery('/auth/sign-up', { invite: invite ?? undefined })}>{t('auth', 'finish.startAgain')}</Link>
-          </Text>
+        lead={
+          <LeadIn text={t('auth', 'finish.notYou')}>
+            <ButtonLink href={withQuery('/auth/sign-up', { invite: invite ?? undefined })} variant="neutral">
+              {t('auth', 'finish.startAgain')}
+            </ButtonLink>
+          </LeadIn>
         }
       >
         <Button type="submit" variant="primary">

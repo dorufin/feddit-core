@@ -140,7 +140,7 @@ export function Account({ session, initial }: { session: SessionView; initial: s
 }
 
 /**
- * The account's pages and sign-out as plain links and a form, at the foot of every page for a
+ * The account's pages as ghost ButtonLinks and sign-out as a button, at the foot of every page for a
  * signed-in viewer. Shown only with scripts off (shell.css), where the account menu and the phone
  * drawer cannot open; otherwise it is not displayed, and its form is the one their Sign out submits.
  * Named apart from the You page's own Account list, which it sits under there.
@@ -150,9 +150,9 @@ export function AccountLinks({ session }: { session: SessionView }) {
   return (
     <nav id={accountLinksId} className="pb-account-links" aria-label={t('shell', 'account.links')}>
       {accountPages(session, t).map(({ id, href, label }) => (
-        <Link key={id} className="pb-link-quiet" href={href}>
+        <ButtonLink key={id} href={href} variant="ghost" size="sm">
           {label}
-        </Link>
+        </ButtonLink>
       ))}
       {/* The form stays empty and hidden, as the menu's was: its button is outside it (the form
           attribute), so a page's own `form button[type=submit]` is still the page's only one. */}

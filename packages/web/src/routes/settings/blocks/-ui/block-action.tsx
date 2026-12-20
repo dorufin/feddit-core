@@ -5,8 +5,8 @@ import { BlockForm } from './block-form.tsx';
 /**
  * The Block control of the four action slots (post, comment, profile, community page): one form
  * that adds the block and sends the viewer back to `back`. Stateless: blocking twice changes
- * nothing, so a slot needs no idea of what is already blocked. `link` is the small ghost
- * button of a post or comment row, `button` a profile or community page's.
+ * nothing, so a slot needs no idea of what is already blocked. `link` is the small danger-ghost
+ * button of a post or comment row, `button` a profile or community page's danger-neutral one.
  */
 export function BlockAction({
   kind,
@@ -24,7 +24,7 @@ export function BlockAction({
   return (
     // Every slot is a flex row of actions, so the form is one item in it and needs no style.
     <BlockForm kind={kind} fields={{ intent: 'add', kind, target, back }}>
-      <Button type="submit" variant={look === 'link' ? 'ghost' : 'neutral'} size={look === 'link' ? 'sm' : 'md'}>
+      <Button type="submit" variant={look === 'link' ? 'danger-ghost' : 'danger-neutral'} size={look === 'link' ? 'sm' : 'md'}>
         {label}
       </Button>
     </BlockForm>

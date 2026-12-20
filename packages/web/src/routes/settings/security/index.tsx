@@ -19,7 +19,7 @@ import type { DeviceSession } from '@feddit-core/schema/session';
 import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -362,7 +362,7 @@ function SignInMethods({
             </div>
             {methods.google ? (
               <form method="post" action={page}>
-                <Button type="submit" variant="neutral" size="sm" name="intent" value="google-unlink">
+                <Button type="submit" variant="danger-neutral" size="sm" name="intent" value="google-unlink">
                   {t('settings', 'methods.unlink')}
                 </Button>
               </form>
@@ -385,7 +385,9 @@ function SignInMethods({
               {methods.hasPassword ? t('settings', 'methods.set') : t('settings', 'methods.notSet')}
             </Text>
           </div>
-          <Link href="#sec-password">{methods.hasPassword ? t('settings', 'methods.change') : t('settings', 'methods.add')}</Link>
+          <ButtonLink href="#sec-password" variant="neutral" size="sm">
+            {methods.hasPassword ? t('settings', 'methods.change') : t('settings', 'methods.add')}
+          </ButtonLink>
         </li>
       </ul>
       {linking && (
@@ -408,7 +410,9 @@ function SignInMethods({
             )}
             <div className="settings__actions">
               <GoogleButton size="medium" label={t('settings', 'methods.continueGoogle')} />
-              <Link href={page}>{t('settings', 'methods.cancel')}</Link>
+              <ButtonLink href={page} variant="neutral" size="sm">
+                {t('settings', 'methods.cancel')}
+              </ButtonLink>
             </div>
           </AuthForm>
           {!methods.hasPassword && <SendCodeForm action="link-google" page={page} />}
@@ -447,7 +451,7 @@ function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: Fo
                 <EmailCodeField action="two-factor-off" email={data.email} sent={sent('two-factor-off')} />
               </>
             )}
-            <Button type="submit" variant="danger-neutral" name="intent" value="totp-off">
+            <Button type="submit" variant="danger" name="intent" value="totp-off">
               {t('settings', 'security.turnOff')}
             </Button>
           </AuthForm>
@@ -582,7 +586,9 @@ function RecoveryCodes({ codes, host }: { codes: string[]; host: string }) {
         </Button>
       </div>
       <Checkbox description={t('settings', 'security.savedHint')}>{t('settings', 'security.saved')}</Checkbox>
-      <Link href="/settings/security">{t('settings', 'security.done')}</Link>
+      <div>
+        <ButtonLink href="/settings/security">{t('settings', 'security.done')}</ButtonLink>
+      </div>
     </Card.Root>
   );
 }
@@ -627,7 +633,7 @@ function Sessions({ sessions }: { sessions: DeviceSession[] }) {
               ) : (
                 // The session id rides in the address (the handler reads the query under the form).
                 <form method="post" action={`/settings/security?${new URLSearchParams({ session: session.id })}`}>
-                  <Button type="submit" variant="neutral" size="sm" name="intent" value="revoke">
+                  <Button type="submit" variant="danger-neutral" size="sm" name="intent" value="revoke">
                     {t('settings', 'security.revoke')}
                   </Button>
                 </form>
@@ -638,7 +644,7 @@ function Sessions({ sessions }: { sessions: DeviceSession[] }) {
       </ul>
       {sessions.length > 1 && (
         <form method="post" action="/settings/security">
-          <Button type="submit" variant="neutral" name="intent" value="revoke-others">
+          <Button type="submit" variant="danger" name="intent" value="revoke-others">
             {t('settings', 'security.revokeOthers')}
           </Button>
         </form>

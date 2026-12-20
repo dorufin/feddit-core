@@ -1,8 +1,11 @@
 import { Link, type LinkProps } from '@muxui/react';
 import type { ComponentType, ReactNode } from 'react';
 
-/** The Button variants the app puts on a link. */
-export type ButtonLinkVariant = 'primary' | 'neutral' | 'ghost';
+/**
+ * The Button variants the app puts on a link. `danger-neutral` and `danger-ghost` are for a destructive
+ * action that is a link (a row's Remove without scripts), drawn by Mux's own Button variant styling.
+ */
+export type ButtonLinkVariant = 'primary' | 'neutral' | 'ghost' | 'danger-neutral' | 'danger-ghost';
 export type ButtonLinkSize = 'md' | 'sm';
 
 /** Anchor attributes, as Mux's `Link` takes them; `disabled` and `onActivate` are Mux Link's own and left out. */

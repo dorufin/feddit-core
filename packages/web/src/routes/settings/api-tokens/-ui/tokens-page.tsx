@@ -6,7 +6,6 @@ import { Card } from '@feddit-core/ui/components/card';
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
-import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { absoluteDate, Time } from '@feddit-core/ui/components/time';
@@ -87,7 +86,7 @@ export function TokensPage({ data, search }: { data: TokensData; search: { error
             <EmptyState
               title={t('tokens', 'empty.title')}
               action={
-                <ButtonLink href={newTokenPath} variant="primary">
+                <ButtonLink href={newTokenPath} variant="neutral" size="sm">
                   {t('tokens', 'new')}
                 </ButtonLink>
               }
@@ -221,7 +220,7 @@ function Revoke({ token }: { token: TokenCard }) {
       >
         <Button
           type="submit"
-          variant="neutral"
+          variant="danger-neutral"
           size="sm"
           name="intent"
           value="revoke"
@@ -298,7 +297,9 @@ function ShownOnce({ token, secret }: { token: TokenCard; secret: string }) {
         </Text>{' '}
         {t('tokens', 'once.keep')}
       </Text>
-      <Link href={tokensPath}>{t('tokens', 'once.done')}</Link>
+      <div>
+        <ButtonLink href={tokensPath}>{t('tokens', 'once.done')}</ButtonLink>
+      </div>
     </Card.Root>
   );
 }

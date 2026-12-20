@@ -1,7 +1,7 @@
 import { botCheckStatus } from '@feddit-core/core/identity/bot-check/config';
 import { carriedBotCheck, proveByCode, readEmailChallenge, requestEmailProof } from '@feddit-core/core/identity/proof';
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
@@ -99,9 +99,11 @@ function Check() {
           <Notice tone="warning" role="alert">
             {t('auth', `error.${endedBy(asFormError(search.error))}`)}
           </Notice>
-          <Text as="p" size="sm">
-            <Link href={start}>{t('auth', 'check.startAgain')}</Link>
-          </Text>
+          <div>
+            <ButtonLink href={start} variant="neutral">
+              {t('auth', 'check.startAgain')}
+            </ButtonLink>
+          </div>
         </div>
       </AuthPage>
     );
@@ -134,11 +136,9 @@ function Check() {
                 {t('auth', 'check.resend')}
               </Button>
               {challenge.purpose === 'sign-in' && (
-                <Text as="p" size="sm">
-                  <Link href={withQuery('/auth/password', { redirect: search.redirect, via: 'check' })}>
-                    {t('auth', 'check.usePassword')}
-                  </Link>
-                </Text>
+                <ButtonLink href={withQuery('/auth/password', { redirect: search.redirect, via: 'check' })} variant="ghost" size="sm">
+                  {t('auth', 'check.usePassword')}
+                </ButtonLink>
               )}
             </>
           }

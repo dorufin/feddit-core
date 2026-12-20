@@ -1,5 +1,5 @@
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { DEFAULT_LOCALE } from '../../../i18n/negotiate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -86,9 +86,9 @@ function CommunityNotFound({ handle }: { handle: string }) {
         title={t('communities', 'page.notFound.title')}
         action={
           handle.includes('@') ? (
-            <Link href={`${directoryPaths.find}?${new URLSearchParams({ q: `!${handle}` })}`}>
+            <ButtonLink href={`${directoryPaths.find}?${new URLSearchParams({ q: `!${handle}` })}`} variant="neutral" size="sm">
               {t('communities', 'page.notFound.resolve')}
-            </Link>
+            </ButtonLink>
           ) : undefined
         }
       >

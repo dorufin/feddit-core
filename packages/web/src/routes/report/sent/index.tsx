@@ -1,9 +1,11 @@
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { Handle } from '@feddit-core/ui/components/handle';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { rich } from '../../auth/-ui/form.tsx';
 import { privateResponses } from '../../../server/auth.ts';
 import { loadSentReport } from '../-load.ts';
 import { hostList } from '../-ui/hosts.ts';
@@ -47,13 +49,19 @@ function Sent() {
             ? t('reports', 'sent.promise.forwarded', { hosts: hostList(locale, sent.forwardedTo) })
             : t('reports', 'sent.promise')}
         </Text>
+        {/* The button says "Block this person"; this line names them. */}
+        {sent.blockHandle && (
+          <Text as="p" className="rp-text">
+            {rich(t('reports', 'sent.blockLead'), { handle: <Handle prefix="@" handle={sent.blockHandle} /> })}
+          </Text>
+        )}
         <div className="rp-buttons">
+          <ButtonLink href={sent.back}>{t('reports', 'sent.done')}</ButtonLink>
           {sent.blockHandle && (
-            <Link href={`/settings/blocks?person=${encodeURIComponent(sent.blockHandle)}`}>
-              {t('reports', 'sent.block', { handle: `@${sent.blockHandle}` })}
-            </Link>
+            <ButtonLink href={`/settings/blocks?person=${encodeURIComponent(sent.blockHandle)}`} variant="danger-neutral">
+              {t('reports', 'sent.block')}
+            </ButtonLink>
           )}
-          <Link href={sent.back}>{t('reports', 'sent.done')}</Link>
         </div>
       </div>
     </main>

@@ -37,42 +37,25 @@
     align-items: baseline;
     gap: var(--muxui-semantic-layout-tight-gap);
   }
-  /* A link beside a field's label, in the form's alert or at the end of the form is a 24px target (WCAG 2.2,
-     2.5.8), as the shared pieces' links are. */
+  /* A link beside a field's label or in the form's alert is a 24px target (WCAG 2.2, 2.5.8), as the shared
+     pieces' links are. */
   .auth-field__head .muxui-link,
-  .auth-form [role='alert'] .muxui-link,
-  .auth-actions__aside .muxui-link {
+  .auth-form [role='alert'] .muxui-link {
     display: inline-flex;
     align-items: center;
     max-inline-size: 100%;
     min-block-size: 24px;
   }
-  /* The end of a form (FormActions): its other ways out at the start, its submit at the end, over a rule. */
+  /* The end of a form (FormActions): its submit, then its other ways on, grouped at the start over a rule. */
   .auth-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--muxui-semantic-layout-group-gap);
     padding-block-start: var(--muxui-semantic-layout-group-gap);
     border-block-start: 1px solid var(--muxui-semantic-border-faint);
   }
-  .auth-actions__aside {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-content-gap);
-    min-inline-size: 0;
-  }
-  .auth-actions__aside :where(.muxui-text) {
-    margin: 0;
-  }
-  .auth-actions__main {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--muxui-semantic-layout-group-gap);
-    margin-inline-start: auto;
-  }
-  .auth-actions__main form {
+  .auth-actions > form {
     display: contents;
   }
   /* A sign-up question, and its Where? box under a choice (questions.tsx). */

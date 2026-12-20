@@ -4,6 +4,7 @@ import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -223,12 +224,14 @@ function BansPage({
                 date(ban.createdAt),
               ]}
               end={
-                <Link
+                <ButtonLink
                   href={`${adminPaths.bans}?${new URLSearchParams({ lift: ban.person.id })}#ban-lift`}
+                  variant="neutral"
+                  size="sm"
                   aria-label={t('bans', 'liftFor', { handle: `@${ban.person.handle}` })}
                 >
                   {t('bans', 'lift')}
-                </Link>
+                </ButtonLink>
               }
             >
               <Text as="p" size="sm" color={ban.reason ? undefined : 'muted'}>
