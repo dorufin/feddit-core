@@ -90,10 +90,14 @@ test('a page that holds a token the site does not fill cannot publish, and the a
   await page.waitForURL(/error=page.unresolved_tokens/);
   await expect(page.getByRole('alert').getByRole('listitem')).toHaveText([
     '{{OPERATOR_NAME}}',
-    '{{JURISDICTION}}',
+    '{{OPERATOR_DESCRIPTION}}',
     '{{CONTACT_EMAIL}}',
     '{{POSTAL_ADDRESS}}',
+    '{{HOSTING_PROVIDER_AND_LOCATION}}',
+    '{{PIEFED_ARCHIVE_LOCATION}}',
     '{{PIEFED_ARCHIVE_DELETE_DATE}}',
+    '{{JURISDICTION}}',
+    '{{PRIVACY_LAW_COVERAGE}}',
   ]);
 });
 

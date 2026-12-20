@@ -185,6 +185,77 @@ function Settings() {
             maxLength={80}
             autoComplete="off"
           />
+          <TextField
+            label={t('admin', 'settings.operator.description')}
+            description={t('admin', 'settings.operator.description.hint')}
+            {...field('operator.description')}
+            defaultValue={values['operator.description']}
+            maxLength={120}
+            autoComplete="off"
+          />
+          <TextField
+            label={t('admin', 'settings.operator.hosting')}
+            description={t('admin', 'settings.operator.hosting.hint')}
+            {...field('operator.hosting')}
+            defaultValue={values['operator.hosting']}
+            maxLength={200}
+            autoComplete="off"
+          />
+          <TextField
+            label={t('admin', 'settings.operator.archive')}
+            description={t('admin', 'settings.operator.archive.hint')}
+            {...field('operator.archive_location')}
+            defaultValue={values['operator.archive_location']}
+            maxLength={200}
+            autoComplete="off"
+          />
+        </section>
+        <section className="adm-section" aria-labelledby="settings-legal">
+          <SectionTitle id="settings-legal">{t('admin', 'settings.legal')}</SectionTitle>
+          <Text as="p" color="muted">
+            {t('admin', 'settings.legal.hint')}
+          </Text>
+          <AreaField
+            label={t('admin', 'settings.legal.privacyLaw')}
+            hint={t('admin', 'settings.legal.privacyLaw.hint')}
+            error={field('legal.privacy_law_coverage').errorMessage}
+            name="legal.privacy_law_coverage"
+            defaultValue={values['legal.privacy_law_coverage']}
+            maxLength={2000}
+            rows={4}
+          />
+          <TextField
+            label={t('admin', 'settings.legal.safetyLaw')}
+            description={t('admin', 'settings.legal.safetyLaw.hint')}
+            {...field('legal.online_safety_law')}
+            defaultValue={values['legal.online_safety_law']}
+            maxLength={300}
+            autoComplete="off"
+          />
+          <TextField
+            label={t('admin', 'settings.legal.regulator')}
+            description={t('admin', 'settings.legal.regulator.hint')}
+            {...field('legal.online_safety_regulator')}
+            defaultValue={values['legal.online_safety_regulator']}
+            maxLength={300}
+            autoComplete="off"
+          />
+          <TextField
+            label={t('admin', 'settings.legal.ageGuidance')}
+            description={t('admin', 'settings.legal.ageGuidance.hint')}
+            {...field('legal.age_assurance_guidance')}
+            defaultValue={values['legal.age_assurance_guidance']}
+            maxLength={300}
+            autoComplete="off"
+          />
+          <TextField
+            label={t('admin', 'settings.legal.ageLaw')}
+            description={t('admin', 'settings.legal.ageLaw.hint')}
+            {...field('legal.age_restriction_law')}
+            defaultValue={values['legal.age_restriction_law']}
+            maxLength={300}
+            autoComplete="off"
+          />
         </section>
         <section className="adm-section" aria-labelledby="settings-registration">
           <SectionTitle id="settings-registration">{t('admin', 'settings.registration')}</SectionTitle>

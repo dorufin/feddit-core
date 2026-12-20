@@ -29,11 +29,22 @@ const operator = {
   'operator.name': 'Test Operator',
   'operator.address': 'Main Street 1\n10115 Berlin',
   'operator.jurisdiction': 'Berlin',
+  'operator.description': 'an individual resident in Germany',
+  'operator.hosting': 'Example Hosting in Finland',
+  'operator.archive_location': 'an offline disk in Berlin',
+  'legal.privacy_law_coverage': 'Our privacy law applies.\nWe follow it.',
+  'legal.online_safety_law': '[the Safety Act](https://law.test/act)',
+  'legal.online_safety_regulator': '[the regulator](https://regulator.test/report)',
+  'legal.age_assurance_guidance': 'the regulator says a declaration is not enough',
+  'legal.age_restriction_law': '[the Age Act, s 2](https://law.test/age)',
   'contact.email': 'hello@feddit.test',
 } as const;
 const draft = {
   title: 'Community rules',
-  bodyMd: 'Run by {{OPERATOR_NAME}} at {{POSTAL_ADDRESS}}, {{JURISDICTION}}. Write to {{CONTACT_EMAIL}}. Effective {{EFFECTIVE_DATE}}.',
+  bodyMd:
+    'Run by {{OPERATOR_NAME}}, {{OPERATOR_DESCRIPTION}}, at {{POSTAL_ADDRESS}}, {{JURISDICTION}}. Hosted by {{HOSTING_PROVIDER_AND_LOCATION}}; ' +
+    'the archive is on {{PIEFED_ARCHIVE_LOCATION}}. Write to {{CONTACT_EMAIL}}. Effective {{EFFECTIVE_DATE}}. ' +
+    'Clocks: {{ONLINE_SAFETY_LAW}}; complaints: {{ONLINE_SAFETY_REGULATOR}}; {{AGE_ASSURANCE_GUIDANCE}}; age law: {{AGE_RESTRICTION_LAW}}.\n\n{{PRIVACY_LAW_COVERAGE}}',
 };
 const rules = { slug: 'rules', language: 'en' };
 
@@ -153,7 +164,11 @@ describe('publishPage', () => {
       slug: 'rules',
       language: 'en',
       title: 'Community rules',
-      bodyMd: `Run by Test Operator at Main Street 1, 10115 Berlin, Berlin. Write to hello@feddit.test. Effective ${today}.`,
+      bodyMd:
+        'Run by Test Operator, an individual resident in Germany, at Main Street 1, 10115 Berlin, Berlin. Hosted by Example Hosting in Finland; ' +
+        `the archive is on an offline disk in Berlin. Write to hello@feddit.test. Effective ${today}. ` +
+        'Clocks: [the Safety Act](https://law.test/act); complaints: [the regulator](https://regulator.test/report); ' +
+        'the regulator says a declaration is not enough; age law: [the Age Act, s 2](https://law.test/age).\n\nOur privacy law applies.\nWe follow it.',
       publishedBy: people.admin.id,
     });
     expect(revision?.bodyMd).not.toMatch(/\{\{/);

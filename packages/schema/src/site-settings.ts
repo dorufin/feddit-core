@@ -35,6 +35,22 @@ const definitions = {
   'operator.name': { schema: type('string <= 120'), default: '' },
   'operator.address': { schema: type('string <= 300'), default: '' },
   'operator.jurisdiction': { schema: type('string <= 80'), default: '' },
+  /** Who the operator is, as the terms say it: "an individual resident in …", or a company and where it is registered. */
+  'operator.description': { schema: type('string <= 120'), default: '' },
+  /** Where the application and database run: the hosting provider and its country. */
+  'operator.hosting': { schema: type('string <= 200'), default: '' },
+  /** Where the archive of a previous instance is kept until it is deleted (the privacy policy). */
+  'operator.archive_location': { schema: type('string <= 200'), default: '' },
+  /** The operator's own laws, as the legal pages cite them (Markdown): whether its privacy law applies, a paragraph. */
+  'legal.privacy_law_coverage': { schema: type('string <= 2000'), default: '' },
+  /** The online-safety law behind the moderation policy's removal deadlines, such as a link to the act. */
+  'legal.online_safety_law': { schema: type('string <= 300'), default: '' },
+  /** Where people can complain to the online-safety regulator, such as the regulator's name linked to its form. */
+  'legal.online_safety_regulator': { schema: type('string <= 300'), default: '' },
+  /** The regulator's view of self-declared age, as a clause the under-16 policy quotes. */
+  'legal.age_assurance_guidance': { schema: type('string <= 300'), default: '' },
+  /** The age-restriction law the under-16 policy cites, such as a link to its section. */
+  'legal.age_restriction_law': { schema: type('string <= 300'), default: '' },
   /** The published contact point (legal pages, the statement of reasons' review route). */
   'contact.email': { schema: type("string.email | ''"), default: '' },
   /** Kill switch for new posts and comments by local people; remote content keeps arriving. */

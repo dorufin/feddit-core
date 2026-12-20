@@ -15,7 +15,21 @@ const files = readdirSync(folder).sort();
 const text = (file: string) => readFileSync(join(folder, file), 'utf8');
 
 /** The tokens publishing fills from the operator's settings and the date. */
-const filled = ['{{OPERATOR_NAME}}', '{{POSTAL_ADDRESS}}', '{{JURISDICTION}}', '{{CONTACT_EMAIL}}', '{{EFFECTIVE_DATE}}'];
+const filled = [
+  '{{OPERATOR_NAME}}',
+  '{{POSTAL_ADDRESS}}',
+  '{{JURISDICTION}}',
+  '{{OPERATOR_DESCRIPTION}}',
+  '{{HOSTING_PROVIDER_AND_LOCATION}}',
+  '{{PIEFED_ARCHIVE_LOCATION}}',
+  '{{PRIVACY_LAW_COVERAGE}}',
+  '{{ONLINE_SAFETY_LAW}}',
+  '{{ONLINE_SAFETY_REGULATOR}}',
+  '{{AGE_ASSURANCE_GUIDANCE}}',
+  '{{AGE_RESTRICTION_LAW}}',
+  '{{CONTACT_EMAIL}}',
+  '{{EFFECTIVE_DATE}}',
+];
 /** The one fact unknown until cutover day, which the operator writes into the privacy policy then. */
 const kept = '{{PIEFED_ARCHIVE_DELETE_DATE}}';
 

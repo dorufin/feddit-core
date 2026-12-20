@@ -17,7 +17,20 @@ import { seedActor } from './seed.ts';
 
 /** The settings the Settings spec saves, and those the Pages spec fills: back to their contract defaults (a missing row is the default). */
 const savedBySettingsSpec = ['site.name', 'site.description', 'modlog.trusted_instances', 'remote_nsfw.accepted'] as const;
-const filledByPagesSpec = ['operator.name', 'operator.address', 'operator.jurisdiction', 'contact.email'] as const;
+const filledByPagesSpec = [
+  'operator.name',
+  'operator.address',
+  'operator.jurisdiction',
+  'operator.description',
+  'operator.hosting',
+  'operator.archive_location',
+  'legal.privacy_law_coverage',
+  'legal.online_safety_law',
+  'legal.online_safety_regulator',
+  'legal.age_assurance_guidance',
+  'legal.age_restriction_law',
+  'contact.email',
+] as const;
 
 async function resetSettings(keys: readonly string[]): Promise<void> {
   await writer()

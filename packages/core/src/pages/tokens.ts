@@ -6,6 +6,22 @@ export type TokenValues = {
   OPERATOR_NAME: string;
   POSTAL_ADDRESS: string;
   JURISDICTION: string;
+  /** Who the operator is ("an individual resident in …"). */
+  OPERATOR_DESCRIPTION: string;
+  /** The hosting provider and its country. */
+  HOSTING_PROVIDER_AND_LOCATION: string;
+  /** Where a previous instance's archive is kept until it is deleted. */
+  PIEFED_ARCHIVE_LOCATION: string;
+  /** Whether the operator's privacy law applies: a paragraph. */
+  PRIVACY_LAW_COVERAGE: string;
+  /** The online-safety law behind the moderation policy's removal deadlines. */
+  ONLINE_SAFETY_LAW: string;
+  /** Where people can complain to the online-safety regulator. */
+  ONLINE_SAFETY_REGULATOR: string;
+  /** The regulator's view of self-declared age, as a clause. */
+  AGE_ASSURANCE_GUIDANCE: string;
+  /** The age-restriction law the under-16 policy cites. */
+  AGE_RESTRICTION_LAW: string;
   CONTACT_EMAIL: string;
   /** UTC `YYYY-MM-DD` of the moment of publishing. */
   EFFECTIVE_DATE: string;

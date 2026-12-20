@@ -8,7 +8,20 @@ import { oneLine, fillTokens, utcDate } from './tokens.ts';
 import { pages } from './tables.ts';
 
 /** The setting keys that fill the tokens. */
-const operatorKeys = ['operator.name', 'operator.address', 'operator.jurisdiction', 'contact.email'] as const;
+const operatorKeys = [
+  'operator.name',
+  'operator.address',
+  'operator.jurisdiction',
+  'operator.description',
+  'operator.hosting',
+  'operator.archive_location',
+  'legal.privacy_law_coverage',
+  'legal.online_safety_law',
+  'legal.online_safety_regulator',
+  'legal.age_assurance_guidance',
+  'legal.age_restriction_law',
+  'contact.email',
+] as const;
 
 /** The operator's details as stored (the contract default when a row is missing), read FOR SHARE in key order under `lock` so a change to them waits for a publish in flight. */
 async function operatorDetails(db: Queryable, lock: boolean) {
@@ -28,6 +41,14 @@ async function operatorDetails(db: Queryable, lock: boolean) {
     name: read('operator.name'),
     address: read('operator.address'),
     jurisdiction: read('operator.jurisdiction'),
+    description: read('operator.description'),
+    hosting: read('operator.hosting'),
+    archiveLocation: read('operator.archive_location'),
+    privacyLawCoverage: read('legal.privacy_law_coverage'),
+    onlineSafetyLaw: read('legal.online_safety_law'),
+    onlineSafetyRegulator: read('legal.online_safety_regulator'),
+    ageAssuranceGuidance: read('legal.age_assurance_guidance'),
+    ageRestrictionLaw: read('legal.age_restriction_law'),
     email: read('contact.email'),
   };
 }
@@ -57,6 +78,15 @@ export async function prepareRevision(
     OPERATOR_NAME: operator.name,
     POSTAL_ADDRESS: oneLine(operator.address),
     JURISDICTION: operator.jurisdiction,
+    OPERATOR_DESCRIPTION: operator.description,
+    HOSTING_PROVIDER_AND_LOCATION: operator.hosting,
+    PIEFED_ARCHIVE_LOCATION: operator.archiveLocation,
+    // A paragraph of its own in the privacy policy, so its line breaks stay; the others sit inside a sentence.
+    PRIVACY_LAW_COVERAGE: operator.privacyLawCoverage.trim(),
+    ONLINE_SAFETY_LAW: oneLine(operator.onlineSafetyLaw),
+    ONLINE_SAFETY_REGULATOR: oneLine(operator.onlineSafetyRegulator),
+    AGE_ASSURANCE_GUIDANCE: oneLine(operator.ageAssuranceGuidance),
+    AGE_RESTRICTION_LAW: oneLine(operator.ageRestrictionLaw),
     CONTACT_EMAIL: operator.email,
     EFFECTIVE_DATE: utcDate(now),
   };
