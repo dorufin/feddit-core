@@ -1,0 +1,152 @@
+/* The sidebar editor (shell/sidebar-editor/editor.tsx; mocks A and C): its list beside the preview, its rows, and its
+   dialogs' icon grid. Layout only; colour, type and shape come from Mux components and tokens. Linked by the admin
+   Sidebar route, so no other page carries it. */
+@layer app {
+  /* The list beside the preview; the preview goes under the list on a narrow page. */
+  .se-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--muxui-semantic-layout-section-gap);
+    align-items: start;
+  }
+
+  @container (max-width: 44rem) {
+    .se-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .se-split__list,
+  .se-split__preview,
+  .se-editor {
+    display: grid;
+    gap: var(--muxui-semantic-layout-group-gap);
+    min-inline-size: 0;
+  }
+
+  .se-split__preview {
+    justify-items: start;
+  }
+
+  .se-preview {
+    border: 1px solid var(--muxui-semantic-border-subtle);
+    border-radius: var(--muxui-semantic-shape-container-radius);
+    overflow: hidden;
+  }
+
+  /* The preview is the sidebar as drawn, at its own height rather than the window's. */
+  .se-preview > .se-preview__side {
+    block-size: auto;
+    min-block-size: 0;
+    position: static;
+  }
+
+  /* The list: one row a line, a section's rows indented under its heading. */
+  .se-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .se-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    padding-block: var(--muxui-semantic-layout-dense-gap);
+    border-block-end: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .se-row[data-depth='1'] {
+    padding-inline-start: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .se-row[data-kind='section'] {
+    padding-block-start: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .se-row__name {
+    display: flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+  }
+
+  .se-row__text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+  }
+
+  .se-row__icon,
+  .se-row__ext,
+  .se-row__moves,
+  .se-picker__glyph {
+    display: inline-flex;
+  }
+
+  /* A hidden row's name is struck through as well as marked Hidden. */
+  .se-row[data-hidden] .se-row__text > .muxui-text:first-child {
+    text-decoration: line-through;
+  }
+
+  .se-empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    padding-block: var(--muxui-semantic-layout-dense-gap);
+    padding-inline-start: var(--muxui-semantic-layout-inset-large);
+    border-block-end: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .se-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .se-save__note {
+    margin-inline-end: auto;
+  }
+
+  /* The dialogs: a link's fields and its icon grid, Delete at the start of the actions. */
+  .se-dialog {
+    inline-size: min(100%, 32rem);
+  }
+
+  .se-form {
+    display: grid;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .se-dialog__delete {
+    margin-inline-end: auto;
+  }
+
+  .se-picker {
+    display: grid;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .se-picker__head,
+  .se-picker__chosen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .se-picker__grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--muxui-semantic-layout-dense-gap);
+    max-block-size: 12rem;
+    overflow: auto;
+  }
+}

@@ -99,6 +99,7 @@ test('the admin signs in with a TOTP code and creates an invite', async ({ page 
   await expect(tabs.getByRole('link')).toHaveText([
     'Settings',
     'Pages',
+    'Sidebar',
     'Reports',
     'Bans',
     'Peers',

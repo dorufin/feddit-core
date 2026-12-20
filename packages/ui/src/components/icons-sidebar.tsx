@@ -60,6 +60,7 @@ import {
   MessageSquare,
   MessagesSquare,
   Mic,
+  Minus,
   Moon,
   Mountain,
   Music,
@@ -224,3 +225,6 @@ export const sidebarIcons = Object.fromEntries(Object.entries(glyphs).map(([name
   SidebarIconName,
   ComponentType<SidebarIconProps>
 >;
+
+/** The sidebar editor's Add divider. */
+export const MinusIcon = icon(Minus);
