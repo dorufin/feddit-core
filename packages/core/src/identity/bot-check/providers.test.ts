@@ -28,14 +28,26 @@ function noAnswer(name: 'TimeoutError' | 'TypeError') {
 }
 afterEach(() => setBotCheckFetch(undefined));
 
-const request: VerifyRequest = { token: 'token-1', ip: '203.0.113.9', userAgent: 'Test/1', hostname: 'a.feddit-core.test', action: 'signup' };
+const request: VerifyRequest = {
+  token: 'token-1',
+  ip: '203.0.113.9',
+  userAgent: 'Test/1',
+  hostname: 'a.feddit-core.test',
+  action: 'signup',
+};
 const sent = () => new URLSearchParams(calls[0]?.body);
 
 describe('Cloudflare Turnstile', () => {
   const keys = { siteKey: '0x4AAAAAAAsite', secret: '0x4AAAAAAAsecret' };
 
   test('a pass names this hostname and the sign-up action; the request carries the address and an idempotency key', async () => {
-    answer(200, { success: true, hostname: 'a.feddit-core.test', action: 'signup', challenge_ts: '2026-12-19T00:00:00Z', 'error-codes': [] });
+    answer(200, {
+      success: true,
+      hostname: 'a.feddit-core.test',
+      action: 'signup',
+      challenge_ts: '2026-12-19T00:00:00Z',
+      'error-codes': [],
+    });
     expect(await turnstile.verify(request, keys)).toEqual({ ok: true });
     expect(calls[0]?.url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify');
     expect(Object.fromEntries(sent())).toMatchObject({ secret: keys.secret, response: 'token-1', remoteip: '203.0.113.9' });

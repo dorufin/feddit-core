@@ -28,7 +28,9 @@ export const votes: Group = {
             select v.value from votes v join actors a on a.id = v.voter_id
             where v.post_id = ${stored.id} and a.ap_id = ${voter}`.then((rows) => rows[0]?.value);
         const heldVote = async (expected: number | undefined) =>
-          waitFor(`feddit-core to hold ${peer.name}'s vote ${expected}`, async () => (await peerVote()) === expected, { timeoutMs: 30_000 });
+          waitFor(`feddit-core to hold ${peer.name}'s vote ${expected}`, async () => (await peerVote()) === expected, {
+            timeoutMs: 30_000,
+          });
 
         // Into feddit-core: Like, Dislike, then Undo.
         let started = new Date();

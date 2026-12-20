@@ -71,29 +71,29 @@ runner ──▶ feddit-core-db ◀── feddit-core-web ◀─┐
 exact signature is in the code and a different failure is a `fail`), `pending(<lane>)` (waits for a lane that
 has not merged).
 
-| Id     | What                                                                                                                                                                                          | Peers                      |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| Id     | What                                                                                                                                                                                              | Peers                      |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | F1     | A peer's user follows `!lab@feddit-core.lab.test`; Accept arrives (Mbin through `/f/inbox`)                                                                                                       | all                        |
 | F2     | A feddit-core user follows a community on the peer: pending, Accept, accepted; backfill done; moderators mirrored; Undo(Follow)                                                                   | all                        |
-| F3     | Slow tier: an unanswered Follow is sent again at 5 and 15 minutes under fresh ids                                                                                                             | rogue                      |
-| P1     | Text and link post, edit, delete show, change and vanish on the peer                                                                                                                          | all                        |
-| P2, P3 | A peer's post is stored once and relayed to the other peers; PieFed serves `/activities/...`                                                                                                  | all                        |
-| C1, C2 | Comments both ways, threaded, edited, deleted                                                                                                                                                 | all                        |
-| V1     | Like, Dislike and Undo both ways; Mbin's boost arrives as `announce.bare_iri`                                                                                                                 | all                        |
-| V2     | A rogue follower posing as Mastodon gets `Announce(Page)`, peers get `Announce(Create(Page))`, never both to one inbox; the post's delete sends it `Undo(Announce)` and the author's `Delete` | rogue, all                 |
-| V2/F5  | A Lemmy admin's site ban of a Lemmy user with `removeData` takes the local community's boost of that user's post back from the Mastodon-like follower                                         | rogue, Lemmy               |
-| V2/F3  | A post naming a Mastodon-like person who follows nothing, then removed by a moderator, reaches that person as the author's `Create`, then the author's `Delete`                               | rogue                      |
-| N1     | A remote NSFW post: `content.nsfw_rejected`                                                                                                                                                   | all                        |
-| M1     | Remove, restore, lock, feature, community ban and unban, moderator add and remove, both directions                                                                                            | all                        |
-| Z1     | The authorization matrix N0 to N15 from the rogue through the real inbox (reasons as in `matrix.test.ts`)                                                                                     | rogue                      |
-| B1     | A Dislike for an older post: `target.missing`, the missing-object job fetches it, the vote applies once                                                                                       | Lemmy, PieFed              |
-| H1     | WebFinger by name and URL, NodeInfo, 410 Tombstones, an inbox URL with a query, signed GET                                                                                                    | feddit-core                    |
+| F3     | Slow tier: an unanswered Follow is sent again at 5 and 15 minutes under fresh ids                                                                                                                 | rogue                      |
+| P1     | Text and link post, edit, delete show, change and vanish on the peer                                                                                                                              | all                        |
+| P2, P3 | A peer's post is stored once and relayed to the other peers; PieFed serves `/activities/...`                                                                                                      | all                        |
+| C1, C2 | Comments both ways, threaded, edited, deleted                                                                                                                                                     | all                        |
+| V1     | Like, Dislike and Undo both ways; Mbin's boost arrives as `announce.bare_iri`                                                                                                                     | all                        |
+| V2     | A rogue follower posing as Mastodon gets `Announce(Page)`, peers get `Announce(Create(Page))`, never both to one inbox; the post's delete sends it `Undo(Announce)` and the author's `Delete`     | rogue, all                 |
+| V2/F5  | A Lemmy admin's site ban of a Lemmy user with `removeData` takes the local community's boost of that user's post back from the Mastodon-like follower                                             | rogue, Lemmy               |
+| V2/F3  | A post naming a Mastodon-like person who follows nothing, then removed by a moderator, reaches that person as the author's `Create`, then the author's `Delete`                                   | rogue                      |
+| N1     | A remote NSFW post: `content.nsfw_rejected`                                                                                                                                                       | all                        |
+| M1     | Remove, restore, lock, feature, community ban and unban, moderator add and remove, both directions                                                                                                | all                        |
+| Z1     | The authorization matrix N0 to N15 from the rogue through the real inbox (reasons as in `matrix.test.ts`)                                                                                         | rogue                      |
+| B1     | A Dislike for an older post: `target.missing`, the missing-object job fetches it, the vote applies once                                                                                           | Lemmy, PieFed              |
+| H1     | WebFinger by name and URL, NodeInfo, 410 Tombstones, an inbox URL with a query, signed GET                                                                                                        | feddit-core                |
 | S1     | Instance-wide ban both ways: a feddit-core site ban refuses the peer user's post as `auth.site_banned` and its Block and Undo reach the peer; a peer's ban of its own user applies here and lifts | all                        |
 | S2     | Account deletion: feddit-core's reaches each peer with `removeData: false`; a Lemmy deletion with and without content gives a `remote.actor_deleted` ledger row                                   | all                        |
 | S3     | `Update(Group)`: a feddit-core edit (the editor's Update, announced) shows on the peer, a peer's edit applies, a stranger's is `actor.update_unauthorized`                                        | all                        |
-| R1     | Flag in (opens a report here) and out (a forwarded report reaches the peer; Lemmy lists it)                                                                                                   | all                        |
-| D1     | The production delivery schedule and recovery after a SIGKILL of the worker                                                                                                                   | Lemmy, PieFed, Mbin, rogue |
-| X1     | A new author's burst of posts, measured once and pinned                                                                                                                                       | all                        |
+| R1     | Flag in (opens a report here) and out (a forwarded report reaches the peer; Lemmy lists it)                                                                                                       | all                        |
+| D1     | The production delivery schedule and recovery after a SIGKILL of the worker                                                                                                                       | Lemmy, PieFed, Mbin, rogue |
+| X1     | A new author's burst of posts, measured once and pinned                                                                                                                                           | all                        |
 
 D1 in detail: a 400 is final at attempt 1; a 503 stays pending and the retry is about 10 s later; a redirect
 is refused and not followed; an actor whose inbox is a private or loopback address is refused at the door
@@ -113,38 +113,38 @@ and Mbin 1.11.0, from `make reset`:
   takes a Service actor (a bot) as a person, so Mbin's bot user can be banned.
 - The run before the interop fixes (tag `w3-fixes`): 67 pass, 0 fail, 9 known, 6 n/a, 6 pending.
 
-| Scenario                                                           | Lemmy    | PieFed        | Mbin     | Other           |
-| ------------------------------------------------------------------ | -------- | ------------- | -------- | --------------- |
-| F1 follow in, Accept                                               | pass     | pass          | pass     |                 |
-| F2 follow out, backfill, moderators, Undo                          | pass     | pass          | pass     |                 |
-| F3 Follow resend at 5 and 15 min (slow tier, not rerun)            |          |               |          | rogue: pass     |
-| P1 post, edit, delete                                              | pass     | pass          | pass     |                 |
-| P2 peer post stored once, relayed                                  | pass     | pass          | pass     |                 |
-| P3 peer post shown to the others                                   | pass     | pass          | pass     |                 |
-| C1 comments into feddit-core                                           | pass     | pass          | pass     |                 |
-| C2 comments out of feddit-core                                         | pass     | pass          | pass     |                 |
-| V1 votes both ways                                                 | pass     | pass          | pass     |                 |
-| V2 Mastodon-like follower, Undo(Announce) and Delete               |          |               |          | rogue: pass     |
-| V2/F5 a Lemmy site ban with removeData withdraws the boost         |          |               |          | rogue: pass     |
-| V2/F3 a mentioned Mastodon-like person gets the author's Delete    |          |               |          | rogue: pass     |
-| N1 remote NSFW post refused                                        | pass     | pass          | pass     |                 |
-| M1/out feddit-core moderation shown on the peer                        | pass     | pass          | known    |                 |
-| M1/in the peer's moderation applied                                | pass     | known         | known    |                 |
-| M1/remote remote moderator add and remove                          | pass     | pass          | n/a      |                 |
-| Z1 authorization matrix N0 to N15                                  |          |               |          | rogue: 16 pass  |
-| B1 Dislike for an older post                                       | pass     | pass          | n/a      |                 |
+| Scenario                                                           | Lemmy    | PieFed        | Mbin     | Other               |
+| ------------------------------------------------------------------ | -------- | ------------- | -------- | ------------------- |
+| F1 follow in, Accept                                               | pass     | pass          | pass     |                     |
+| F2 follow out, backfill, moderators, Undo                          | pass     | pass          | pass     |                     |
+| F3 Follow resend at 5 and 15 min (slow tier, not rerun)            |          |               |          | rogue: pass         |
+| P1 post, edit, delete                                              | pass     | pass          | pass     |                     |
+| P2 peer post stored once, relayed                                  | pass     | pass          | pass     |                     |
+| P3 peer post shown to the others                                   | pass     | pass          | pass     |                     |
+| C1 comments into feddit-core                                       | pass     | pass          | pass     |                     |
+| C2 comments out of feddit-core                                     | pass     | pass          | pass     |                     |
+| V1 votes both ways                                                 | pass     | pass          | pass     |                     |
+| V2 Mastodon-like follower, Undo(Announce) and Delete               |          |               |          | rogue: pass         |
+| V2/F5 a Lemmy site ban with removeData withdraws the boost         |          |               |          | rogue: pass         |
+| V2/F3 a mentioned Mastodon-like person gets the author's Delete    |          |               |          | rogue: pass         |
+| N1 remote NSFW post refused                                        | pass     | pass          | pass     |                     |
+| M1/out feddit-core moderation shown on the peer                    | pass     | pass          | known    |                     |
+| M1/in the peer's moderation applied                                | pass     | known         | known    |                     |
+| M1/remote remote moderator add and remove                          | pass     | pass          | n/a      |                     |
+| Z1 authorization matrix N0 to N15                                  |          |               |          | rogue: 16 pass      |
+| B1 Dislike for an older post                                       | pass     | pass          | n/a      |                     |
 | H1 WebFinger, NodeInfo, tombstones, inbox with a query, signed GET |          |               |          | feddit-core: 5 pass |
-| S1/out feddit-core site-bans a peer's user                             | pass     | pass          | pass     |                 |
-| S1/in the peer site-bans its own user                              | pass     | known         | n/a      |                 |
-| S2/out feddit-core account deleted                                     | pass     | pass          | pass     |                 |
-| S2/in a Lemmy account deleted, content kept and removed            | pass (2) | n/a           | n/a      |                 |
-| S3/out feddit-core edits the community                                 | pass     | pass          | pass     |                 |
-| S3/in the peer edits its community                                 | pass     | pass          | pass     |                 |
-| S3/unauthorized a stranger's Update(Group)                         | pass     | pass          | pass     |                 |
-| R1/in a peer's Flag opens a report                                 | pass     | pass          | pass     |                 |
-| R1/out a forwarded report reaches the peer                         | pass     | pass          | pass     |                 |
+| S1/out feddit-core site-bans a peer's user                         | pass     | pass          | pass     |                     |
+| S1/in the peer site-bans its own user                              | pass     | known         | n/a      |                     |
+| S2/out feddit-core account deleted                                 | pass     | pass          | pass     |                     |
+| S2/in a Lemmy account deleted, content kept and removed            | pass (2) | n/a           | n/a      |                     |
+| S3/out feddit-core edits the community                             | pass     | pass          | pass     |                     |
+| S3/in the peer edits its community                                 | pass     | pass          | pass     |                     |
+| S3/unauthorized a stranger's Update(Group)                         | pass     | pass          | pass     |                     |
+| R1/in a peer's Flag opens a report                                 | pass     | pass          | pass     |                     |
+| R1/out a forwarded report reaches the peer                         | pass     | pass          | pass     |                     |
 | D1 delivery schedule, SIGKILL of the worker                        |          |               |          | feddit-core: 8 pass |
-| X1 new author's six posts                                          | pass (6) | pass (4 to 5) | pass (6) |                 |
+| X1 new author's six posts                                          | pass (6) | pass (4 to 5) | pass (6) |                     |
 
 `known` entries and what they mean (the exact signature is in the scenario code):
 

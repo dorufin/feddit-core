@@ -82,7 +82,11 @@ module.exports = {
       severity: 'error',
       from: { path: '^packages/web/' },
       to: {
-        path: [...npm('postgres|drizzle-orm|drizzle-kit'), '^packages/core/src/(db|tx|testing)/', '^@feddit-core/core/(db|tx|testing)(/|$)'],
+        path: [
+          ...npm('postgres|drizzle-orm|drizzle-kit'),
+          '^packages/core/src/(db|tx|testing)/',
+          '^@feddit-core/core/(db|tx|testing)(/|$)',
+        ],
       },
     },
     {
@@ -105,7 +109,10 @@ module.exports = {
         'The writable pool is for core/db, core/tx, core/outbox, test support and better-auth (core/identity, lane A). Everything else writes through a mutation.',
       severity: 'error',
       from: { pathNot: ['^packages/core/src/(db|tx|outbox|identity)/', '^packages/core/src/lifecycle\\.ts$', ...testSupport] },
-      to: { path: ['^packages/core/src/db/(write|pools)\\.ts$', '^@feddit-core/core/db/(write|pools)$'], dependencyTypesNot: ['type-only'] },
+      to: {
+        path: ['^packages/core/src/db/(write|pools)\\.ts$', '^@feddit-core/core/db/(write|pools)$'],
+        dependencyTypesNot: ['type-only'],
+      },
     },
     {
       name: 'core-tx-access',

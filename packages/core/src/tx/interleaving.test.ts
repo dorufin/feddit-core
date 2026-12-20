@@ -112,11 +112,7 @@ describe('recheck refreshes the principal', () => {
     );
     const avery = await seedActor(instance, 'Person', 'Avery', { userId: user!.id });
     const target = await seedActor(instance, 'Person', 'spammer');
-    const decision = await authorize(
-      'mod.site_ban',
-      { kind: 'local', actorId: avery.id, siteRole: 'admin' },
-      { targetActorId: target.id },
-    );
+    const decision = await authorize('mod.site_ban', { kind: 'local', actorId: avery.id, siteRole: 'admin' }, { targetActorId: target.id });
     if (!decision.ok) throw new Error(decision.reason);
     return { user: user!, avery, grant: decision.grant };
   }

@@ -104,7 +104,10 @@ test('refuses a bundle for another host unless --rehearsal-host names the target
   );
   expect(() => planImport(bundle, { publicOrigin: testOrigin, rehearsalHost: 'feddit.test' })).toThrow(/bundle's own host/);
 
-  const report = await importBundle(bundle, { publicOrigin: 'https://staging.feddit-core.test', rehearsalHost: 'staging.feddit-core.test' });
+  const report = await importBundle(bundle, {
+    publicOrigin: 'https://staging.feddit-core.test',
+    rehearsalHost: 'staging.feddit-core.test',
+  });
   expect(report.origin).toBe('https://staging.feddit-core.test');
   const local = await db().select({ apId: actors.apId }).from(actors).where(eq(actors.local, true)).orderBy(actors.apId);
   expect(local.map((row) => row.apId)).toEqual([

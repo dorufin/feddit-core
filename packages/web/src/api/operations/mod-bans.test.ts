@@ -5,7 +5,9 @@ import { callOperation, tokenCaller } from '../testing.ts';
 const core = vi.hoisted(() => ({ banAs: vi.fn(), unbanAs: vi.fn(), readCommunityBans: vi.fn() }));
 vi.mock('@feddit-core/core/bans/service', () => ({ banAs: core.banAs, unbanAs: core.unbanAs }));
 vi.mock('@feddit-core/core/moderation/community-bans', () => ({ readCommunityBans: core.readCommunityBans }));
-vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () => ({ origin: 'https://feddit.test', host: 'feddit.test' }) }));
+vi.mock('@feddit-core/core/identity/handles', () => ({
+  localHandles: async () => ({ origin: 'https://feddit.test', host: 'feddit.test' }),
+}));
 
 const { operation: list } = await import('./mod-list-community-bans.ts');
 const { operation: ban } = await import('./mod-ban-person.ts');

@@ -3,7 +3,9 @@ import { callOperation, tokenCaller } from '../testing.ts';
 
 const core = vi.hoisted(() => ({ readModeratorModlog: vi.fn() }));
 vi.mock('@feddit-core/core/modlog/moderator', () => core);
-vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () => ({ origin: 'https://feddit.test', host: 'feddit.test' }) }));
+vi.mock('@feddit-core/core/identity/handles', () => ({
+  localHandles: async () => ({ origin: 'https://feddit.test', host: 'feddit.test' }),
+}));
 
 const { encodeCursor } = await import('@feddit-core/core/modlog/filters');
 const { operation } = await import('./mod-list-modlog.ts');

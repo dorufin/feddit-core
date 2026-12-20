@@ -44,7 +44,9 @@ describe('the render cap in the server chain', () => {
     expect(actor.status).toBe(200);
     expect(await actor.json()).toEqual({ type: 'Person' });
 
-    const signedIn = await fetch(new Request(`${origin}/u/someone@lemmy.test`, { headers: { cookie: 'feddit-core.session_token=abc.def' } }));
+    const signedIn = await fetch(
+      new Request(`${origin}/u/someone@lemmy.test`, { headers: { cookie: 'feddit-core.session_token=abc.def' } }),
+    );
     expect(signedIn.status).toBe(200);
     expect((await fetch(new Request(`${origin}/healthz`))).status).toBe(200);
 

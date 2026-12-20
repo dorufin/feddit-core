@@ -132,7 +132,9 @@ test("a visitor's dark mode switch changes the scheme, and it is stored", async 
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'light');
-  await expect.poll(async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value).toContain('scheme=light');
+  await expect
+    .poll(async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value)
+    .toContain('scheme=light');
 });
 
 test('"system" follows the operating system before the first paint', async ({ browser, baseURL }) => {

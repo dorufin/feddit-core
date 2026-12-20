@@ -228,7 +228,9 @@ test('the recovery code download holds exactly the codes on the page, and its ob
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download .txt' }).click();
   const download = await downloaded;
-  expect(download.suggestedFilename()).toBe(`${new URL(process.env.PUBLIC_ORIGIN ?? 'https://disc.feddit-core.test').host}-recovery-codes.txt`);
+  expect(download.suggestedFilename()).toBe(
+    `${new URL(process.env.PUBLIC_ORIGIN ?? 'https://disc.feddit-core.test').host}-recovery-codes.txt`,
+  );
   const text = await readFile(await download.path(), 'utf8');
   const host = download.suggestedFilename().replace(/-recovery-codes\.txt$/, '');
   expect(text).toBe(`${host} recovery codes\n\n${codes.join('\n')}\n`);

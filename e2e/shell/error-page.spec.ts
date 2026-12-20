@@ -109,7 +109,12 @@ test.describe('when the root loader fails', () => {
     const [port, database] = await Promise.all([freePort(), freePort()]);
     const { CI: _ci, TEST: _test, ...env } = process.env;
     const child = spawn(process.execPath, [join(import.meta.dirname, '../../packages/web/.output/server/index.mjs')], {
-      env: { ...env, HOST: '127.0.0.1', PORT: String(port), DATABASE_URL: `postgres://feddit-core:feddit-core@127.0.0.1:${database}/feddit-core` },
+      env: {
+        ...env,
+        HOST: '127.0.0.1',
+        PORT: String(port),
+        DATABASE_URL: `postgres://feddit-core:feddit-core@127.0.0.1:${database}/feddit-core`,
+      },
       stdio: 'ignore',
     });
     const origin = `http://127.0.0.1:${port}`;

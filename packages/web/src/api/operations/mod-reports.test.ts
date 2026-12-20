@@ -14,7 +14,9 @@ vi.mock('@feddit-core/core/reports/actions', () => ({
   routeReportsAs: core.routeReportsAs,
   removeFromReportAs: core.removeFromReportAs,
 }));
-vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () => ({ origin: 'https://feddit.test', host: 'feddit.test' }) }));
+vi.mock('@feddit-core/core/identity/handles', () => ({
+  localHandles: async () => ({ origin: 'https://feddit.test', host: 'feddit.test' }),
+}));
 
 const { operation: list } = await import('./mod-list-reports.ts');
 const { operation: get } = await import('./mod-get-report.ts');

@@ -64,7 +64,7 @@ the UI, which renders HTML.
 | `/ap/post/<id>`, `/ap/comment/<id>`              | Page and Note; `410` with a Tombstone once not servable (below)                                                                                          |
 | `/ap/activity/<id>`                              | An activity we sent, as stored; a Create, Update or Announce of content that is not servable is a `410` Tombstone                                        |
 | `/.well-known/webfinger`                         | `acct:<name>@<host>`, an actor URL or its page; Lemmy's link set                                                                                         |
-| `/.well-known/nodeinfo`, `/nodeinfo/2.0`, `2.1`  | Software `feddit-core`, `openRegistrations: false`, usage (cached a minute)                                                                                  |
+| `/.well-known/nodeinfo`, `/nodeinfo/2.0`, `2.1`  | Software `feddit-core`, `openRegistrations: false`, usage (cached a minute)                                                                              |
 | `/inbox` and every actor's `/inbox`              | POST only, to `receiveInbound`                                                                                                                           |
 
 An actor is served at the URLs its row advertises: a Person has no `featured`, and an

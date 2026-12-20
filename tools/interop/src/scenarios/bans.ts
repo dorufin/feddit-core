@@ -70,7 +70,8 @@ export const bans: Group = {
       const pieFedSoftware: KnownDefect | undefined =
         peer.name === 'piefed'
           ? {
-              explanation: 'PieFed 1.8.11 sends a site ban only to piefed, pylova, lemmy and mbin instances, so feddit-core never hears of it',
+              explanation:
+                'PieFed 1.8.11 sends a site ban only to piefed, pylova, lemmy and mbin instances, so feddit-core never hears of it',
               signature: `no inbox row for Block from ${peer.actorUri(peer.admin)}`,
             }
           : undefined;

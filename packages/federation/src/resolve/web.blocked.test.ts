@@ -1,7 +1,14 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { parseLookup } from '@feddit-core/core/resolve/parse';
 import { truncateAll } from '@feddit-core/core/testing/db';
-import { actorDocument, nodeInfoRoutes, rsaKeys, seedLocalInstance, stubFetch, webfingerAnswer } from '@feddit-core/core/testing/seed-fed-a';
+import {
+  actorDocument,
+  nodeInfoRoutes,
+  rsaKeys,
+  seedLocalInstance,
+  stubFetch,
+  webfingerAnswer,
+} from '@feddit-core/core/testing/seed-fed-a';
 import { forgetNodeInfoFailures } from '../nodeinfo/client.ts';
 import { lemmy, lemmyPage } from '../remote-fetch/test-support.ts';
 import { resolveLookup } from './web.ts';

@@ -94,7 +94,8 @@ async function stored(apId: string): Promise<(ResolvedActor & { fetchedAt: Date 
 // (a refresh, a smaller maxAgeMs) does not join it: it would get back the copy it meant to
 // replace. (Another process racing is fine: the store's upsert ends with one row.) On globalThis
 // because the web build can hold two copies of a module.
-const running = ((globalThis as { __fedditCoreActorResolves?: Map<string, Promise<ResolvedActor>> }).__fedditCoreActorResolves ??= new Map());
+const running = ((globalThis as { __fedditCoreActorResolves?: Map<string, Promise<ResolvedActor>> }).__fedditCoreActorResolves ??=
+  new Map());
 
 const inflightKey = (apId: string, { refresh, maxAgeMs }: ResolveOptions): string =>
   `${apId} ${refresh ? 'refresh' : (maxAgeMs ?? actorMaxAgeMs)}`;

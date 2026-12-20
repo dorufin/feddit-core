@@ -40,7 +40,8 @@ export const posts: Group = {
         );
         const shown = await postOnPeer(side, side.labOnPeer, created.apId);
         if (shown.title !== text) throw new Error(`title ${JSON.stringify(shown.title)}`);
-        if (!shown.body?.includes('Hello from') || !shown.body.includes('feddit-core')) throw new Error(`body ${JSON.stringify(shown.body)}`);
+        if (!shown.body?.includes('Hello from') || !shown.body.includes('feddit-core'))
+          throw new Error(`body ${JSON.stringify(shown.body)}`);
         const author = `${ctx.community.apId.replace(/\/ap\/c\..*/, '')}`;
         if (!shown.creatorApId.startsWith(author)) throw new Error(`creator ${shown.creatorApId}`);
 

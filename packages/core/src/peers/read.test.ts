@@ -15,11 +15,11 @@ test('every known peer is listed with its people and controls; a new peer has it
   await seedActor(lemmy, 'Person', 'wasp');
   await seedActor(lemmy, 'Person', 'hornet');
   await seedActor(lemmy, 'Group', 'lab');
-  expect(
-    await updatePeerAs(admin(avery.id), 'lemmy.test', { media: 'quarantined', inboxPaused: true, reason: 'Spam wave' }),
-  ).toMatchObject({
-    ok: true,
-  });
+  expect(await updatePeerAs(admin(avery.id), 'lemmy.test', { media: 'quarantined', inboxPaused: true, reason: 'Spam wave' })).toMatchObject(
+    {
+      ok: true,
+    },
+  );
   expect(await updatePeerAs(admin(avery.id), 'feddit.test', { blocked: true })).toEqual({ ok: false, reason: 'peer.local_instance' });
   expect(await updatePeerAs(admin(avery.id), 'nope', { blocked: true })).toEqual({ ok: false, reason: 'peer.invalid_domain' });
   const listed = await listPeers(admin(avery.id));

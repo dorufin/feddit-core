@@ -159,7 +159,9 @@ test('a two-factor setup shows its key until confirmed, then the recovery codes 
   const sessionId = (await currentSession(cookies))!.sessionId;
   await startTotpSetup(sessionId, mira.userId, cookies, mira.password);
   const pending = await pendingTotp(mira.userId, sessionId, mira.email);
-  expect(pending?.uri).toMatch(/^otpauth:\/\/totp\/a\.feddit-core\.test:mira%40example\.test\?secret=[A-Z2-7]+&issuer=a\.feddit-core\.test/);
+  expect(pending?.uri).toMatch(
+    /^otpauth:\/\/totp\/a\.feddit-core\.test:mira%40example\.test\?secret=[A-Z2-7]+&issuer=a\.feddit-core\.test/,
+  );
   expect(pending?.key).toMatch(/^[A-Z2-7]{32,}$/);
 
   const secret = Buffer.from(base32Decode(pending!.key)).toString();

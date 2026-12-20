@@ -115,12 +115,12 @@ importers:
 
   packages/ui:
     dependencies:
-      '@muxui/react':
-        specifier: 0.0.6
-        version: 0.0.6(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       '@feddit-core/schema':
         specifier: workspace:*
         version: link:../schema
+      '@muxui/react':
+        specifier: 0.0.6
+        version: 0.0.6(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       lucide-react:
         specifier: 1.89.0
         version: 1.89.0(@types/react@19.2.17)(react@19.2.9)

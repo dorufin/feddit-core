@@ -40,9 +40,13 @@ export const matrix: Group = {
     const remoteOrigin = side ? side.peer.origin : 'https://lemmy.lab.test';
 
     // T1 is a local post, T2 a post in a remote community feddit-core follows. The rogue's group is followed too.
-    const t1 = await fedditCore.createPost('alice', community.id, { title: tag(ctx, 'Z1 T1', { name: 'rogue' }), bodyMd: 'Target in !lab.' });
+    const t1 = await fedditCore.createPost('alice', community.id, {
+      title: tag(ctx, 'Z1 T1', { name: 'rogue' }),
+      bodyMd: 'Target in !lab.',
+    });
     ctx.ledger.add({ kind: 'object', side: 'feddit-core', user: 'alice', type: 'post', apId: t1.apId });
-    const t2 = side && side.peer.name !== 'mbin' ? (await peerOwnPostInFedditCore(ctx, side, tag(ctx, 'Z1 T2', side.peer))).post.apId : null;
+    const t2 =
+      side && side.peer.name !== 'mbin' ? (await peerOwnPostInFedditCore(ctx, side, tag(ctx, 'Z1 T2', side.peer))).post.apId : null;
     const remoteCommunity = side?.remote.apId ?? null;
     await fedditCore.followRemote('alice', fake).catch(() => undefined);
     await sleep(2_000);

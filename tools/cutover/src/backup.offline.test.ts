@@ -408,8 +408,12 @@ describe('runs', () => {
     const scope = (url: string) => postgresSource(url).scope();
     expect(scope('postgres://u:hunter2@db.internal:5432/feddit-core')).toMatch(/^[0-9a-f]{12}$/);
     expect(scope('postgres://other:pw@db.internal/feddit-core')).toBe(scope('postgres://u:hunter2@db.internal:5432/feddit-core'));
-    expect(scope('postgres://u:hunter2@db.internal:5432/feddit_core_b')).not.toBe(scope('postgres://u:hunter2@db.internal:5432/feddit-core'));
-    expect(scope('postgres://u:hunter2@db2.internal:5432/feddit-core')).not.toBe(scope('postgres://u:hunter2@db.internal:5432/feddit-core'));
+    expect(scope('postgres://u:hunter2@db.internal:5432/feddit_core_b')).not.toBe(
+      scope('postgres://u:hunter2@db.internal:5432/feddit-core'),
+    );
+    expect(scope('postgres://u:hunter2@db2.internal:5432/feddit-core')).not.toBe(
+      scope('postgres://u:hunter2@db.internal:5432/feddit-core'),
+    );
   });
 
   test('a temporary root that is not a private folder of this user is refused', async () => {

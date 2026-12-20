@@ -6,7 +6,14 @@ import { comments, posts } from '@feddit-core/core/db/tables/content';
 import { writer } from '@feddit-core/core/db/write';
 import { parseLookup } from '@feddit-core/core/resolve/parse';
 import { truncateAll } from '@feddit-core/core/testing/db';
-import { actorDocument, nodeInfoRoutes, rsaKeys, seedLocalInstance, stubFetch, webfingerAnswer } from '@feddit-core/core/testing/seed-fed-a';
+import {
+  actorDocument,
+  nodeInfoRoutes,
+  rsaKeys,
+  seedLocalInstance,
+  stubFetch,
+  webfingerAnswer,
+} from '@feddit-core/core/testing/seed-fed-a';
 import { seedCommunityRemoval } from '@feddit-core/core/testing/seed-az';
 import { BlockedDestinationError } from '../actors/safe-fetch.ts';
 import { listCommunities } from '@feddit-core/core/directory/read';
