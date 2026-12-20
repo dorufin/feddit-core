@@ -70,7 +70,6 @@
   }
   /* The rail's link to Find a community, a 24px target (WCAG 2.2, 2.5.8). */
   .dir-rail-note .muxui-link,
-  .dir-signin,
   .dir-new {
     display: inline-flex;
     align-items: center;
