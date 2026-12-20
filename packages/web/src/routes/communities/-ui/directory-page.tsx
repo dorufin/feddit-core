@@ -16,7 +16,7 @@ import { CommunityList, CommunityViewControl, type CommunityListItem, type Commu
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle, handleHost } from '@feddit-core/ui/components/handle';
-import { LogInIcon } from '@feddit-core/ui/components/icons';
+import { LogInIcon, PlusIcon } from '@feddit-core/ui/components/icons';
 import { JoinButton } from '@feddit-core/ui/components/join-button';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
@@ -210,9 +210,11 @@ export function DirectoryPage({
             />
           )}
           {data.offerCreate && (
-            <Link href={newCommunityPath} className="dir-new">
+            // Mux UI: a link, since it goes to a page, in Button's look, as the rows' Sign in to join.
+            <ButtonLink href={newCommunityPath} variant="neutral" size="sm">
+              <PlusIcon />
               {t('directory', 'directory.new')}
-            </Link>
+            </ButtonLink>
           )}
           {/* Not in the view header, as in the mock: on a phone the bar has no room beside the drawer's button. */}
           <CommunityViewControl

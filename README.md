@@ -72,7 +72,7 @@ Node 24 (`.nvmrc`), pnpm 10 (`packageManager`), Docker for the local services.
 
 ```sh
 pnpm install
-docker compose up -d --wait        # Postgres 17 on 18432, MinIO on 18490/18491, Mailpit on 18425/18426
+docker compose up -d --no-recreate --wait   # Postgres 17 on 18432, MinIO on 18490/18491, Mailpit on 18425/18426
 lane_env=$(sh scripts/lane.sh g0) && eval "$lane_env"   # a named local environment: database, port, test database, S3; stops on failure
 pnpm dev                           # pnpm gen, then the dev server on $PORT
 ```

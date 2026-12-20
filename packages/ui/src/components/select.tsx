@@ -35,7 +35,7 @@ export interface SelectProps {
 /**
  * A labelled select, built on Mux UI's native select: the browser's own menu, which works on a
  * first tap before hydration and costs 1 kB gzip. Its popup-based Select costs about 60 kB, so
- * it is not offered; lane notes say how to ask for it where a custom list is worth that.
+ * it is not offered; add it only where a custom list is worth that cost.
  */
 export function Select({
   label,

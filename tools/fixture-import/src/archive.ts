@@ -324,7 +324,7 @@ export function archiveFailures(report: Pick<ArchiveReport, 'unmappable' | 'undo
   return [...report.unmappable.map((line) => `unmappable ${line}`), ...report.undocumented.map((line) => `undocumented ${line}`)];
 }
 
-/** The schema deltas the archive shows, as a Markdown table (for the lane notes). */
+/** The schema deltas the archive shows, as a Markdown table the CLI prints. */
 export function deltasTable(report: ArchiveReport): string {
   const lines = [
     `Archive subset: ${report.documents} documents (${[...report.bySoftware].map(([label, count]) => `${count} ${label}`).join(', ')}).`,

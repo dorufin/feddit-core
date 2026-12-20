@@ -64,6 +64,7 @@
   }
 
   .pb-prose blockquote {
+    margin-inline: var(--muxui-semantic-layout-inset-small);
     padding-block: var(--muxui-semantic-layout-inset-tiny);
     padding-inline: var(--muxui-semantic-layout-inset-small);
     border-inline-start: 0.25rem solid var(--muxui-semantic-color-color-40);
