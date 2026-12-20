@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { expectAccessible, freshTotp, landed, signIn } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { iconMoves } from '../support/confirm-motion.ts';
@@ -250,6 +250,12 @@ test.describe('the community page', () => {
     await expect(page.locator('.cm-rules > li')).toContainText(['Be civil', 'Stay on topic']);
     await expect(page.locator('.cm-mods')).toContainText('local');
     await expect(rail.getByRole('link', { name: 'Modlog for this community' })).toHaveAttribute('href', /\/modlog\?community=/);
+    // The aside's body text is a step below the page's: the description and a rule's text match the Modlog line (Text size="sm").
+    const fontSize = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).fontSize);
+    const small = await fontSize(page.locator('.cm-modlog'));
+    expect(await fontSize(page.locator('.cm-about p').first())).toBe(small);
+    expect(await fontSize(page.locator('.cm-rule-body p').first())).toBe(small);
+    expect(await fontSize(page.locator('body'))).not.toBe(small);
     await page.waitForLoadState('networkidle');
     expect(log.hydrationProblems()).toEqual([]);
     await expectAccessible(page);
@@ -318,6 +324,20 @@ test.describe('the community page', () => {
       await expect(link).toHaveAccessibleName(`@${name}@${remote.host}`);
       await expect(link.locator('.muxui-avatar[aria-hidden="true"]')).toHaveCount(1);
     }
+    // Beside the page, and on the About tab where the rail gives way, each role and note sits under its handle, never across it.
+    for (const width of [1440, 1280, 390]) {
+      if (width < 1440) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoHydrated(page, `${community(remote.handle)}?tab=about`);
+      }
+      for (const index of [0, 1, 2]) {
+        const handle = (await mods.nth(index).locator('.pb-handle').boundingBox())!;
+        const note = (await mods.nth(index).locator('.cm-mod__note').boundingBox())!;
+        expect(note.y, `note ${index} at ${width}px`).toBeGreaterThanOrEqual(handle.y + handle.height - 1);
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoHydrated(page, community(remote.handle));
     await expect(stat(page, 'Posts held locally')).toHaveText('1');
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();

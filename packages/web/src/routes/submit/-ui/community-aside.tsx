@@ -16,14 +16,18 @@ function RulesBody({ panel }: { panel: CommunityPanel }) {
   const { t } = useTranslate();
   return (
     <>
-      {panel.summary && <Text as="p">{panel.summary}</Text>}
+      {panel.summary && (
+        <Text as="p" size="sm">
+          {panel.summary}
+        </Text>
+      )}
       {panel.sensitive && (
-        <Text as="p" color="muted">
+        <Text as="p" size="sm" color="muted">
           {t('composer', 'panel.sensitive')}
         </Text>
       )}
       {panel.restricted && (
-        <Text as="p" color="muted">
+        <Text as="p" size="sm" color="muted">
           {t('composer', 'panel.restricted')}
         </Text>
       )}
@@ -32,29 +36,33 @@ function RulesBody({ panel }: { panel: CommunityPanel }) {
           <Text as="h3" variant="label" size="md">
             {t('composer', 'panel.warning')}
           </Text>
-          <Text as="p">{panel.warning}</Text>
+          <Text as="p" size="sm">
+            {panel.warning}
+          </Text>
         </>
       )}
       <Text as="h3" variant="label" size="md">
         {t('composer', 'panel.rules')}
       </Text>
       {panel.rules.length === 0 ? (
-        <Text as="p" color="muted">
+        <Text as="p" size="sm" color="muted">
           {t('composer', 'panel.noRules')}
         </Text>
       ) : (
         <ol className="cmp__rules">
           {panel.rules.map(({ title, html }, index) => (
             <li key={`${index}-${title}`} className="cmp__rule">
-              <Text as="p" variant="label" size="md">
+              <Text as="p" variant="label" size="sm">
                 {title}
               </Text>
-              {html && <Prose html={html} />}
+              {html && <Prose size="sm" html={html} />}
             </li>
           ))}
         </ol>
       )}
-      <Link href={panel.href}>{t('composer', 'panel.more')}</Link>
+      <Text as="p" size="sm" className="cmp__more">
+        <Link href={panel.href}>{t('composer', 'panel.more')}</Link>
+      </Text>
     </>
   );
 }
@@ -67,7 +75,7 @@ export function CommunityAside({ panel, loading }: { panel: CommunityPanel | nul
       <Card.Root variant="outlined" padding="md">
         {panel === null ? (
           <Card.Body>
-            <Text as="p" color="muted">
+            <Text as="p" size="sm" color="muted">
               {loading ? t('composer', 'panel.loading') : t('composer', 'panel.choose')}
             </Text>
           </Card.Body>
@@ -98,7 +106,7 @@ export function CommunityRules({ panel, loading }: { panel: CommunityPanel | nul
   if (panel === null)
     return (
       <RailPanel className="cmp__panel">
-        <Text as="p" color="muted">
+        <Text as="p" size="sm" color="muted">
           {loading ? t('composer', 'panel.loading') : t('composer', 'panel.choose')}
         </Text>
       </RailPanel>

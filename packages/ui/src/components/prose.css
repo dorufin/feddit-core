@@ -311,4 +311,31 @@
   .pb-prose .hljs-strong {
     font-weight: var(--muxui-semantic-typography-heading-weight);
   }
+
+  /* Small (Prose size="sm"): the text at text-s, and each part a step below its usual size. Mux has no title
+     size under title-s, so headings below the first take the text-m pair. Last, so it outranks the rules
+     above at the same specificity. */
+  .pb-prose--sm {
+    font-size: var(--muxui-semantic-typography-text-s-font-size);
+    line-height: var(--muxui-semantic-typography-text-s-line-height);
+  }
+
+  .pb-prose--sm :is(h1, h2, h3, h4, h5, h6) {
+    font-size: var(--muxui-semantic-typography-text-m-font-size);
+    line-height: var(--muxui-semantic-typography-text-m-line-height);
+  }
+
+  .pb-prose--sm h1 {
+    font-size: var(--muxui-semantic-typography-title-s-font-size);
+    line-height: var(--muxui-semantic-typography-title-s-line-height);
+  }
+
+  .pb-prose--sm :is(code, pre) {
+    font-size: var(--muxui-semantic-typography-mono-xs-font-size);
+    line-height: var(--muxui-semantic-typography-mono-xs-line-height);
+  }
+
+  .pb-prose--sm :is(th, section.footnotes) {
+    font-size: var(--muxui-semantic-typography-text-xs-font-size);
+  }
 }

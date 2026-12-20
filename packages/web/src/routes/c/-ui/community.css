@@ -132,8 +132,9 @@
     column-gap: var(--muxui-semantic-layout-tight-gap);
     overflow-wrap: anywhere;
   }
-  /* Out-specifies the rail's inline-flex links below. */
-  .cm-mods .cm-mod.muxui-link {
+  /* Out-specifies the rail's inline-flex links below, including a `:not()` on them (three classes): as an
+     inline-flex box the link drops out of the subgrid and its handle overlaps the role and note. */
+  .cm-mods > li > .cm-mod.muxui-link {
     display: grid;
     grid-column: 1 / -1;
     grid-row: 1 / -1;
