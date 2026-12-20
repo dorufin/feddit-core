@@ -12,11 +12,11 @@ export interface EmptyStateProps extends Omit<ComponentPropsWithoutRef<'div'>, '
   level?: 1 | 2 | 3;
 }
 
-/** Nothing to show yet: a Mux title, a muted line and an optional action, centred in the column. */
+/** Nothing to show yet: a heading one step under the smallest title (Mux label md, the title's weight), a muted line and an optional action, centred in the column. */
 export function EmptyState({ title, children, action, level = 2, className, ...rest }: EmptyStateProps) {
   return (
     <div {...rest} className={['pb-empty-state', className].filter(Boolean).join(' ')}>
-      <Text as={`h${level}`} variant="title" size="sm">
+      <Text as={`h${level}`} variant="label" size="md">
         {title}
       </Text>
       {children != null && (
