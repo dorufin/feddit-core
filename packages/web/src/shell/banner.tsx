@@ -4,20 +4,20 @@ import { leave } from '@feddit-core/ui/motion/leave.ts';
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslate } from '../i18n/use-translate.ts';
+import { pageNames } from './browser-names.ts';
 
 // The site banner's slot in the frame (shell.tsx): the published `site.banner`, unless this browser
 // dismissed its revision. The dismissal is a cookie of the shell's own, read by the root loader, so the
 // server leaves a dismissed banner out and hydration moves nothing; a new revision shows it again.
 
-export const bannerCookieName = 'feddit_core_banner';
-
 /** The revision this browser dismissed, from a Cookie header; null when there is none. */
 export function parseBannerCookie(cookieHeader: string | null | undefined): number | null {
+  const name = pageNames().banner;
   const raw = cookieHeader
     ?.split(';')
     .map((pair) => pair.trim())
-    .find((pair) => pair.startsWith(`${bannerCookieName}=`))
-    ?.slice(bannerCookieName.length + 1);
+    .find((pair) => pair.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
   return raw && /^\d{1,9}$/.test(raw) ? Number(raw) : null;
 }
 
@@ -25,7 +25,7 @@ const oneYear = 365 * 24 * 60 * 60;
 
 function store(revision: number | null) {
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${bannerCookieName}=${revision ?? ''}; Path=/; Max-Age=${revision === null ? 0 : oneYear}; SameSite=Lax${secure}`;
+  document.cookie = `${pageNames().banner}=${revision ?? ''}; Path=/; Max-Age=${revision === null ? 0 : oneYear}; SameSite=Lax${secure}`;
 }
 
 // What this page did since it loaded (dismissed it, or showed it again from the admin form), over the

@@ -7,10 +7,11 @@
 // Rows are never kept here. In session storage, so a return through the router after a reload elsewhere (the post
 // opened) finds it too.
 
+import { pageNames } from '../../../shell/browser-names.ts';
+
 /** `post` names the row (its post), not the page opened from it. */
 export type Place = { post: string; offset: number };
 
-const storageKey = 'feddit-core.feed-places';
 /** A reader goes back this many entries at most; the oldest is let go past it. */
 const kept = 50;
 
@@ -19,7 +20,7 @@ let places: Map<string, Place> | null = null;
 function load(): Map<string, Place> {
   if (places) return places;
   try {
-    places = new Map(JSON.parse(sessionStorage.getItem(storageKey) ?? '[]') as [string, Place][]);
+    places = new Map(JSON.parse(sessionStorage.getItem(pageNames().feedPlaces) ?? '[]') as [string, Place][]);
   } catch {
     places = new Map();
   }
@@ -28,7 +29,7 @@ function load(): Map<string, Place> {
 
 function save(all: Map<string, Place>) {
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify([...all]));
+    sessionStorage.setItem(pageNames().feedPlaces, JSON.stringify([...all]));
   } catch {
     // Storage full or blocked: the place lasts while this page does.
   }

@@ -9,6 +9,7 @@ import { db } from '../db/read.ts';
 import { authAccount, authSession, authTwoFactor, authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { logLine } from '../log-line.ts';
+import { authKeyLabel, siteNames } from '../site-names.ts';
 import { sendMail } from './mail.ts';
 import { sessionTwoFactorMarker } from './session-two-factor.ts';
 import { signInCompletion } from './sign-in-plugin.ts';
@@ -59,7 +60,7 @@ function createAuth(origin: string) {
     }),
     advanced: {
       database: { generateId: () => uuidv7() },
-      cookiePrefix: 'feddit-core',
+      cookiePrefix: siteNames().cookiePrefix,
       useSecureCookies: origin.startsWith('https://'),
       // Reset mail goes out detached (better-auth logs a failure), so a reset request answers
       // as fast for an address with an account as for one without: no timing tells them apart.
@@ -164,12 +165,12 @@ export function auth(): Promise<Auth> {
 }
 
 /**
- * A key for `purpose`, derived from the auth secret (HMAC-SHA-256 of the purpose), so what it
- * keys means nothing without the secret and no two purposes share a key.
+ * A key for `purpose`, derived from the auth secret (HMAC-SHA-256 of the purpose under AUTH_KEY_LABEL,
+ * site-names.ts), so what it keys means nothing without the secret and no two purposes share a key.
  */
 export async function derivedKey(purpose: string): Promise<Buffer> {
   const { secret } = await (await auth()).$context;
-  return createHmac('sha256', secret).update(`feddit-core:${purpose}`).digest();
+  return createHmac('sha256', secret).update(`${authKeyLabel()}:${purpose}`).digest();
 }
 
 /** The code a better-auth APIError carries (body.code, such as INVALID_CODE), or undefined. */

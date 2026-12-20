@@ -9,6 +9,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanst
 import { useCallback, useEffect, type ReactNode } from 'react';
 import { DEFAULT_LOCALE } from '../i18n/negotiate.ts';
 import { brandLinks, brandMeta } from '../shell/brand-head.ts';
+import { adoptCookiePrefix } from '../shell/browser-names.ts';
 import { openInRouter, useClientLinks } from '../shell/client-links.ts';
 import { noteCustomCode, reloadAcrossCustomCode } from '../shell/custom-code-boundary.ts';
 import { PageError, PageNotFound } from '../shell/error-page.tsx';
@@ -63,6 +64,8 @@ type RootData = ReturnType<typeof Route.useLoaderData>;
  */
 function RootDocument({ children }: { children: ReactNode }) {
   const data: RootData | undefined = Route.useLoaderData();
+  // Before anything under the document renders: the names the page gives its own cookies and storage keys.
+  if (data) adoptCookiePrefix(data.cookiePrefix);
   const scheme = data?.prefs.scheme ?? 'system';
   return (
     // suppressHydrationWarning: for the 'system' scheme the inline script may already have

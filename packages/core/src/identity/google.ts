@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { authUser } from '../db/tables/auth.ts';
 import { writer, type WriteTx } from '../db/write.ts';
 import { logLine } from '../log-line.ts';
+import { authKeyLabel } from '../site-names.ts';
 import { confirmAction, type Confirmation } from './action-code.ts';
 import { putRow, randomId, takeRow } from './codes.ts';
 import { clearOwnCookie, readOwnCookie, setOwnCookie } from './cookies.ts';
@@ -38,7 +39,7 @@ const State = type({
   sessionId: 'string | null',
 });
 
-const identifier = (state: string) => `feddit-core-google:${state}`;
+const identifier = (state: string) => `${authKeyLabel()}-google:${state}`;
 
 export type GoogleStart = { ip: string | null; redirect?: string | null } & (
   | { intent: 'sign-in'; invite?: string | null }

@@ -8,6 +8,7 @@ import { eq, like } from 'drizzle-orm';
 import { db } from '../db/read.ts';
 import { authTwoFactor, authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
+import { authKeyLabel } from '../site-names.ts';
 import { endOtherSessions } from './session-two-factor.ts';
 
 // Who a TOTP setup in progress belongs to (B07 A2). better-auth keeps one two-factor row per
@@ -25,11 +26,11 @@ export type SetupKeys = { secret: string; secretConfig: Parameters<typeof symmet
 /** How long a started setup stays on offer to its session; after that, starting again makes a new key. */
 const setupMs = 60 * 60_000;
 
-const ownerPrefix = (userId: Uuid) => `feddit-core-totp-setup:${userId}:`;
+const ownerPrefix = (userId: Uuid) => `${authKeyLabel()}-totp-setup:${userId}:`;
 
 /** HMAC of the authenticator key under the auth secret: names the secret, reveals nothing of it. */
 const fingerprint = (keys: SetupKeys, key: string) =>
-  createHmac('sha256', keys.secret).update(`feddit-core:totp-setup:${key}`).digest('base64url');
+  createHmac('sha256', keys.secret).update(`${authKeyLabel()}:totp-setup:${key}`).digest('base64url');
 
 /** The base32 key an authenticator URI carries: what the page shows, and the fingerprint's input. */
 const keyOfUri = (uri: string) => new URL(uri).searchParams.get('secret') ?? '';
@@ -80,7 +81,7 @@ export async function clearSetupOwners(userId: Uuid): Promise<void> {
 }
 
 /** Where the session a confirmation hands out finds its one-time reveal of the recovery codes. */
-export const revealKey = (sessionId: Uuid) => `feddit-core-recovery-codes:${sessionId}`;
+export const revealKey = (sessionId: Uuid) => `${authKeyLabel()}-recovery-codes:${sessionId}`;
 
 /** better-auth's endpoints that accept a second-factor code. */
 const verifyPaths = new Set(['/two-factor/verify-totp', '/two-factor/verify-backup-code', '/two-factor/verify-otp']);

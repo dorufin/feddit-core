@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { AGE_GATE_COOKIE } from '../../server/auth.ts';
+import { cookieNames } from '@feddit-core/core/site-names';
 import { communityPost } from './-intents.ts';
 
 // The handler's own logic, with its session, lookups and the core mutation stubbed.
@@ -10,7 +10,7 @@ vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () =>
 vi.mock('../../server/auth.ts', async (original) => ({
   ...(await original<typeof import('../../server/auth.ts')>()),
   formSession: async () => ({ session: { view: { actorId: '019a0000-0000-7000-8000-000000000002', siteRole: 'user' }, setCookies: [] } }),
-  ageGateCookie: async () => `${AGE_GATE_COOKIE}=1; Path=/`,
+  ageGateCookie: async () => `${cookieNames().ageGate}=1; Path=/`,
 }));
 
 beforeEach(() => {
@@ -30,12 +30,12 @@ test('an under-16 answer sets the 24 hour cookie, and a browser that has it may 
   expect([first.status, first.headers.get('location'), first.headers.get('set-cookie')]).toEqual([
     303,
     '/c/adults',
-    `${AGE_GATE_COOKIE}=1; Path=/`,
+    `${cookieNames().ageGate}=1; Path=/`,
   ]);
   expect(declareAgeAs).toHaveBeenCalledTimes(1);
 
   declareAgeAs.mockResolvedValue({ ok: true, created: true });
-  const retry = await declare(`${AGE_GATE_COOKIE}=1`);
+  const retry = await declare(`${cookieNames().ageGate}=1`);
   expect([retry.status, retry.headers.get('location'), retry.headers.get('set-cookie')]).toEqual([303, '/c/adults', null]);
   expect(declareAgeAs).toHaveBeenCalledTimes(1);
 });

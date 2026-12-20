@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { pageNames } from './browser-names.ts';
 
 // Whether the sidebar is open or folded into its icon rail (Commons). The viewer's choice is kept in a
 // cookie of the shell's own, so the server draws the page with it and a reload moves nothing. Until
@@ -15,8 +16,6 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
  */
 export const WIDE_AT = 1289;
 
-export const sideCookieName = 'feddit_core_side';
-
 /** The viewer's choice ('open' or 'rail'), else how the window was when last seen ('narrow', or '' for wide). */
 export type SideCookie = 'open' | 'rail' | 'narrow' | '';
 
@@ -25,11 +24,12 @@ const chosen = (value: SideCookie) => value === 'open' || value === 'rail';
 
 /** The cookie's value, read from a Cookie header; anything else is ''. */
 export function parseSideCookie(cookieHeader: string | null | undefined): SideCookie {
+  const name = pageNames().side;
   const raw = cookieHeader
     ?.split(';')
     .map((pair) => pair.trim())
-    .find((pair) => pair.startsWith(`${sideCookieName}=`))
-    ?.slice(sideCookieName.length + 1);
+    .find((pair) => pair.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
   return raw === 'open' || raw === 'rail' || raw === 'narrow' ? raw : '';
 }
 
@@ -39,7 +39,7 @@ export const foldedFor = (value: SideCookie) => value === 'rail' || value === 'n
 /** Stores the value for a year ('' clears it). A display choice only, so the page writes it itself. */
 function store(value: SideCookie) {
   const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${sideCookieName}=${value}; Path=/; Max-Age=${value ? oneYear : 0}; SameSite=Lax${secure}`;
+  document.cookie = `${pageNames().side}=${value}; Path=/; Max-Age=${value ? oneYear : 0}; SameSite=Lax${secure}`;
 }
 
 /**
@@ -82,14 +82,13 @@ export type SideSection = 'moderation' | 'communities' | 'site';
 // Which sections the viewer folded, remembered in this browser (Commons) as their names, space-separated.
 // The server and hydration draw every section open, so no section is closed before its button works and
 // none is closed with scripts off; a remembered fold applies just after hydration.
-const sectionsKey = 'feddit_core_side_closed';
 const sectionListeners = new Set<() => void>();
 // This page's latest choice wins over storage, so a fold holds even where storage refuses it.
 let folded: string | undefined;
 const readSections = () => {
   if (folded !== undefined) return folded;
   try {
-    return localStorage.getItem(sectionsKey) ?? '';
+    return localStorage.getItem(pageNames().sideSections) ?? '';
   } catch {
     return '';
   }
@@ -109,7 +108,7 @@ export function useSectionFolds(): { isOpen: (section: SideSection) => boolean; 
     else next.add(section);
     folded = [...next].join(' ');
     try {
-      localStorage.setItem(sectionsKey, folded);
+      localStorage.setItem(pageNames().sideSections, folded);
     } catch {
       // Storage refused: the fold holds until the page is reloaded.
     }

@@ -1,6 +1,8 @@
 import type { Uuid } from '@feddit-core/schema/ids';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { chooseNsfw, hideNsfw, nsfwOnceMax, nsfwSetCookies, parseNsfwChoice } from './gate.ts';
+
+afterEach(() => vi.unstubAllEnvs());
 
 const id = (n: number) => `018f0000-0000-7000-8000-${String(n).padStart(12, '0')}` as Uuid;
 
@@ -37,5 +39,15 @@ describe('the Hide NSFW cookies', () => {
       'feddit_core_nsfw=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0',
       'feddit_core_nsfw_once=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0',
     ]);
+  });
+
+  test('COOKIE_PREFIX names both', () => {
+    vi.stubEnv('COOKIE_PREFIX', 'example-site');
+    expect(nsfwSetCookies({ always: true, once: [id(1)] }, false).map((cookie) => cookie.split('=')[0])).toEqual([
+      'example_site_nsfw',
+      'example_site_nsfw_once',
+    ]);
+    expect(parseNsfwChoice(`example_site_nsfw=show; example_site_nsfw_once=${id(1)}`)).toEqual({ always: true, once: [id(1)] });
+    expect(parseNsfwChoice('feddit_core_nsfw=show')).toEqual(hideNsfw);
   });
 });

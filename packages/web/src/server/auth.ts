@@ -2,6 +2,7 @@ import { auth } from '@feddit-core/core/identity/auth';
 import { currentSession, type CurrentSession } from '@feddit-core/core/identity/session';
 import { attempt } from '@feddit-core/core/identity/throttle';
 import { lookupInvite } from '@feddit-core/core/registration/invites';
+import { cookieNames } from '@feddit-core/core/site-names';
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { InviteLookup } from '@feddit-core/schema/invite';
 import type { SessionView } from '@feddit-core/schema/session';
@@ -212,17 +213,16 @@ export async function signedOutCookies(): Promise<string[]> {
  * Sign-up's 16+ gate: an under-16 answer blocks sign-up from this browser for 24 hours
  * (decision 2026-11-08). A reasonable step, not a control: clearing cookies removes it.
  */
-export const AGE_GATE_COOKIE = 'feddit-core.age_gate';
 
 /** Secure whenever better-auth's own cookies are (an https instance origin). */
 export async function ageGateCookie(): Promise<string> {
   const { authCookies } = await (await auth()).$context;
   const secure = authCookies.sessionToken.attributes.secure ? '; Secure' : '';
-  return `${AGE_GATE_COOKIE}=1; Path=/; Max-Age=${24 * 60 * 60}; HttpOnly; SameSite=Lax${secure}`;
+  return `${cookieNames().ageGate}=1; Path=/; Max-Age=${24 * 60 * 60}; HttpOnly; SameSite=Lax${secure}`;
 }
 
 export function ageGated(request: Request): boolean {
-  return (request.headers.get('cookie') ?? '').split(/;\s*/).includes(`${AGE_GATE_COOKIE}=1`);
+  return (request.headers.get('cookie') ?? '').split(/;\s*/).includes(`${cookieNames().ageGate}=1`);
 }
 
 const hasControlCharacter = (text: string) => [...text].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f);

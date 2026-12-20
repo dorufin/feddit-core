@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/read.ts';
 import { authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
+import { authKeyLabel } from '../site-names.ts';
 import { auth } from './auth.ts';
 import { lockRow, putRow, sameHash, secretHash, sixDigits, typedCode } from './codes.ts';
 import { localHandles } from './handles.ts';
@@ -23,7 +24,7 @@ const MAX_WRONG = 5;
 
 const Stored = type({ userId: 'string', codeHash: 'string', wrong: 'number' });
 
-const identifier = (sessionId: Uuid, action: ActionCodeAction) => `feddit-core-action:${sessionId}:${action}`;
+const identifier = (sessionId: Uuid, action: ActionCodeAction) => `${authKeyLabel()}-action:${sessionId}:${action}`;
 const codeHash = (sessionId: Uuid, action: ActionCodeAction, code: string) => secretHash('action-code', `${sessionId}:${action}:${code}`);
 
 const what: Record<ActionCodeAction, string> = {

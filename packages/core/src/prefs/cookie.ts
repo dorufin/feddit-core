@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import { cookieNames } from '../site-names.ts';
 
 // Display preferences for the MVP live in one cookie, so a request renders the chosen density
 // and colour scheme on the server with no flash. A per-account copy would need an authz
@@ -13,17 +14,16 @@ export type Prefs = typeof Prefs.infer;
 
 export const defaultPrefs: Prefs = { density: 'classic', scheme: 'system' };
 
-export const prefsCookieName = 'feddit_core_prefs';
-
 const oneYear = 365 * 24 * 60 * 60;
 
 /** The cookie's value, read from a Cookie header; a missing cookie or a bad field falls back to its default. */
 export function parsePrefs(cookieHeader: string | null | undefined): Prefs {
+  const name = cookieNames().prefs;
   const raw = cookieHeader
     ?.split(';')
     .map((pair) => pair.trim())
-    .find((pair) => pair.startsWith(`${prefsCookieName}=`))
-    ?.slice(prefsCookieName.length + 1);
+    .find((pair) => pair.startsWith(`${name}=`))
+    ?.slice(name.length + 1);
   // The value is a query string (density=card&scheme=black); it is never URL-decoded further than that.
   const fields = new URLSearchParams(raw ?? '');
   const density = Density(fields.get('density'));
@@ -37,5 +37,5 @@ export function parsePrefs(cookieHeader: string | null | undefined): Prefs {
 /** A Set-Cookie value that stores `prefs` for a year. HttpOnly: only the server reads it. */
 export function prefsSetCookie(prefs: Prefs, { secure }: { secure: boolean }): string {
   const value = new URLSearchParams({ density: prefs.density, scheme: prefs.scheme }).toString();
-  return `${prefsCookieName}=${value}; Path=/; Max-Age=${oneYear}; SameSite=Lax; HttpOnly${secure ? '; Secure' : ''}`;
+  return `${cookieNames().prefs}=${value}; Path=/; Max-Age=${oneYear}; SameSite=Lax; HttpOnly${secure ? '; Secure' : ''}`;
 }

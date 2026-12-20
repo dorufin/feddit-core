@@ -1,5 +1,6 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
+import { authKeyLabel } from '../site-names.ts';
 import { auth } from './auth.ts';
 
 // A value for one session's next page view, then gone: how a form's result that must be shown
@@ -7,7 +8,7 @@ import { auth } from './auth.ts';
 // and so in browser history. Kept in better-auth's verification table for ten minutes at most,
 // encrypted with the auth secret.
 
-const identifier = (sessionId: Uuid, name: string) => `feddit-core-flash:${name}:${sessionId}`;
+const identifier = (sessionId: Uuid, name: string) => `${authKeyLabel()}-flash:${name}:${sessionId}`;
 
 export async function putFlash(sessionId: Uuid, name: string, value: string): Promise<void> {
   const { internalAdapter, secretConfig } = await (await auth()).$context;

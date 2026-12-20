@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { defaultPrefs, parsePrefs, prefsSetCookie } from './cookie.ts';
+
+afterEach(() => vi.unstubAllEnvs());
 
 test('a missing cookie reads as the defaults', () => {
   expect(parsePrefs(undefined)).toEqual(defaultPrefs);
@@ -22,4 +24,13 @@ test('an invalid field falls back alone, whatever else is in the cookie', () => 
 
 test('Secure is left off only when asked', () => {
   expect(prefsSetCookie(defaultPrefs, { secure: false })).not.toContain('Secure');
+});
+
+test('COOKIE_PREFIX names the cookie', () => {
+  vi.stubEnv('COOKIE_PREFIX', 'example-site');
+  expect(prefsSetCookie(defaultPrefs, { secure: true })).toMatch(/^example_site_prefs=density=classic&scheme=system; /);
+  expect(parsePrefs('example_site_prefs=density=card&scheme=dark; feddit_core_prefs=density=compact')).toEqual({
+    density: 'card',
+    scheme: 'dark',
+  });
 });

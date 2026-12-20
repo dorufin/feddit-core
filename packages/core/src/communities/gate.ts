@@ -1,9 +1,11 @@
 import { Uuid } from '@feddit-core/schema/ids';
+import { cookieNames } from '../site-names.ts';
 
 // Hide NSFW as two per-browser cookies (decision COMM 2; no account setting, action or event).
-// Absent means hide. `feddit_core_nsfw=show` is "Show always" (a year); `feddit_core_nsfw_once` lists the
-// communities opened with "Show once" and lasts until the browser closes. Both are HttpOnly,
-// SameSite=Lax and Secure on https. Pure, so core's readPost and web's routes share one codec.
+// Absent means hide. `<prefix>_nsfw=show` is "Show always" (a year); `<prefix>_nsfw_once` lists the
+// communities opened with "Show once" and lasts until the browser closes (names from COOKIE_PREFIX,
+// site-names.ts). Both are HttpOnly, SameSite=Lax and Secure on https. Core's readPost and web's
+// routes share this one codec.
 
 /** What this browser chose to show. Declared viewers only: the age declaration is checked apart. */
 export type NsfwChoice = { always: boolean; once: readonly Uuid[] };
@@ -13,8 +15,6 @@ export const hideNsfw: NsfwChoice = { always: false, once: [] };
 /** For feeds and an author's own edit page, where the per-post cover or the author's right decides. */
 export const showNsfw: NsfwChoice = { always: true, once: [] };
 
-export const NSFW_ALWAYS_COOKIE = 'feddit_core_nsfw';
-export const NSFW_ONCE_COOKIE = 'feddit_core_nsfw_once';
 /** Most communities one browser can hold open at once; a longer cookie is ignored whole. */
 export const nsfwOnceMax = 10;
 
@@ -30,10 +30,11 @@ function cookieValue(header: string | null, name: string): string | null {
 
 /** The choice a Cookie header carries; anything malformed counts as absent (hide). */
 export function parseNsfwChoice(header: string | null): NsfwChoice {
-  const raw = cookieValue(header, NSFW_ONCE_COOKIE);
+  const { nsfwAlways, nsfwOnce } = cookieNames();
+  const raw = cookieValue(header, nsfwOnce);
   const ids = raw ? raw.split(',') : [];
   const once = ids.length > 0 && ids.length <= nsfwOnceMax && ids.every((id) => Uuid.allows(id)) ? (ids as Uuid[]) : [];
-  return { always: cookieValue(header, NSFW_ALWAYS_COOKIE) === 'show', once };
+  return { always: cookieValue(header, nsfwAlways) === 'show', once };
 }
 
 export type NsfwIntent = 'once' | 'always' | 'hide';
@@ -49,9 +50,10 @@ export function chooseNsfw(current: NsfwChoice, intent: NsfwIntent, communityId:
 /** Set-Cookie values that store `choice`; a part that is off is expired in the browser. */
 export function nsfwSetCookies(choice: NsfwChoice, secure: boolean): string[] {
   const flags = `Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`;
+  const { nsfwAlways, nsfwOnce } = cookieNames();
   return [
-    choice.always ? `${NSFW_ALWAYS_COOKIE}=show; ${flags}; Max-Age=${year}` : `${NSFW_ALWAYS_COOKIE}=; ${flags}; Max-Age=0`,
-    choice.once.length > 0 ? `${NSFW_ONCE_COOKIE}=${choice.once.join(',')}; ${flags}` : `${NSFW_ONCE_COOKIE}=; ${flags}; Max-Age=0`,
+    choice.always ? `${nsfwAlways}=show; ${flags}; Max-Age=${year}` : `${nsfwAlways}=; ${flags}; Max-Age=0`,
+    choice.once.length > 0 ? `${nsfwOnce}=${choice.once.join(',')}; ${flags}` : `${nsfwOnce}=; ${flags}; Max-Age=0`,
   ];
 }
 

@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { localInstance } from '../db/local-instance.ts';
 import { db } from '../db/read.ts';
+import { cookieNames } from '../site-names.ts';
 import { derivedKey } from './auth.ts';
 
 // Our own short-lived cookies for the sign-in steps better-auth does not run: the emailed
@@ -17,7 +18,7 @@ async function secure(): Promise<boolean> {
 }
 
 async function fullName(name: OwnCookie): Promise<string> {
-  return `${(await secure()) ? '__Secure-' : ''}feddit-core.${name}`;
+  return `${(await secure()) ? '__Secure-' : ''}${cookieNames().own(name)}`;
 }
 
 async function signature(name: OwnCookie, value: string): Promise<string> {
