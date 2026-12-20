@@ -1,4 +1,4 @@
-import { changeSidebarAs } from '@feddit-core/core/settings/sidebar';
+import { changeSidebarAs, sidebarAdmin } from '@feddit-core/core/settings/sidebar';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -17,3 +17,10 @@ export const saveSidebarLayout = createServerFn({ method: 'POST' })
     if (!session) return { ok: false, reason: 'auth.required' } as const;
     return changeSidebarAs(principalOf(session.view), data.layout);
   });
+
+/** The stored layout (null for the default) for the sidebar's own editor, for an admin whose session passed two-factor. */
+export const loadSidebarLayout = createServerFn({ method: 'GET' }).handler(async () => {
+  const session = sameOrigin(getRequest()) ? await pageSession() : null;
+  if (!session) return { ok: false, reason: 'auth.required' } as const;
+  return sidebarAdmin(principalOf(session.view));
+});

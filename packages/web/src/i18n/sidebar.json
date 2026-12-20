@@ -83,7 +83,16 @@
     "leave.body.other": "Your {count} changes stay as a draft in this tab until you save or discard them.",
     "leave.stay": "Stay",
     "leave.go": "Leave",
-    "empty.section": "Nothing here yet. Readers see it once it has a link."
+    "empty.section": "Nothing here yet. Readers see it once it has a link.",
+    "add": "Add",
+    "row.up": "Move up",
+    "row.down": "Move down",
+    "edit": "Edit sidebar",
+    "inline.title": "Editing the sidebar",
+    "inline.admins": "Admins only",
+    "inline.open": "Open in settings",
+    "inline.loading": "Loading the sidebar",
+    "inline.loadFailed": "The sidebar could not be loaded. Try again."
   },
   "de": {
     "builtin.communityList": "Deine Gemeinschaften",
@@ -169,6 +178,15 @@
     "leave.body.other": "Deine {count} Änderungen bleiben als Entwurf in diesem Tab, bis du sie speicherst oder verwirfst.",
     "leave.stay": "Bleiben",
     "leave.go": "Gehen",
-    "empty.section": "Noch nichts hier. Leser sehen ihn, sobald er einen Link hat."
+    "empty.section": "Noch nichts hier. Leser sehen ihn, sobald er einen Link hat.",
+    "add": "Hinzufügen",
+    "row.up": "Nach oben",
+    "row.down": "Nach unten",
+    "edit": "Seitenleiste bearbeiten",
+    "inline.title": "Seitenleiste bearbeiten",
+    "inline.admins": "Nur für Admins",
+    "inline.open": "In den Einstellungen öffnen",
+    "inline.loading": "Die Seitenleiste wird geladen",
+    "inline.loadFailed": "Die Seitenleiste konnte nicht geladen werden. Versuch es noch einmal."
   }
 }

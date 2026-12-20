@@ -8,7 +8,7 @@ import { loadShellData } from '../../../shell/data.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { adminPaths } from '../../../shell/paths.ts';
 import { SidebarEditor } from '../../../shell/sidebar-editor/editor.tsx';
-import editorCss from './-editor.css?url';
+import editorCss from '../../../shell/sidebar-editor/editor.css?url';
 import type { SidebarContent } from '../../../shell/sidebar.tsx';
 import { adminPending } from '../-pending.tsx';
 import { accessOf } from '../settings/-access.ts';

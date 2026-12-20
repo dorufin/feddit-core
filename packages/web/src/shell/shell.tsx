@@ -1,5 +1,6 @@
 import type { SessionView } from '@feddit-core/schema/session';
 import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { EdgeToggle } from '@feddit-core/ui/components/edge-toggle';
 import {
   LogInIcon,
@@ -23,9 +24,11 @@ import { servedBrandPack } from './brand-head.ts';
 import { Brand } from './brand.tsx';
 import type { ShellData } from './data.ts';
 import { TopHeader } from './header.tsx';
-import { directoryPaths, feedPaths, inboxPath, reportQueuePath } from './paths.ts';
+import { adminPaths, directoryPaths, feedPaths, inboxPath, reportQueuePath } from './paths.ts';
 import { useSideFold } from './side-state.ts';
 import { Navigation } from './sidebar.tsx';
+import { EditSidebarFoot, SidebarInlineEditor } from './sidebar-edit.tsx';
+import { useSidebarEditing } from './sidebar-editor/inline-state.ts';
 import { PhoneTabs } from './tab-bar.tsx';
 import { ThemeToggle } from './theme-toggle.tsx';
 import { DefaultViewHeader, FrameContext } from './view-header.tsx';
@@ -178,6 +181,12 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
       <Brand siteName={shell.siteName} pack={servedBrandPack(shell.brand)} className="pb-drawer-brand" />
       <Navigation session={session} shell={shell} pathname={pathname} extra={account} />
       <div className="pb-app__drawer-foot">
+        {/* No room for the editor in the drawer: Edit sidebar opens the settings page. */}
+        {session?.siteRole === 'admin' && (
+          <ButtonLink href={adminPaths.sidebar} variant="neutral" size="sm">
+            {t('sidebar', 'edit')}
+          </ButtonLink>
+        )}
         {/* A signed-in person chooses the scheme under Appearance on the Account settings tab. */}
         {session ? (
           <Button type="submit" form={signOutFormId} variant="neutral" size="sm">
@@ -225,6 +234,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const drawer = useDrawerKey();
   useTapAgainForTop(drawer.close);
   const fold = useSideFold(side);
+  // An admin's sidebar can turn into its editor (sidebar-edit.tsx); folded, it shows the rail as ever.
+  const admin = session?.siteRole === 'admin';
+  const editing = useSidebarEditing();
+  const inPlace = admin && editing && !fold.collapsed;
   const pack = servedBrandPack(shell.brand);
   // The banner, rechecked when a tab comes back after a while (site-look.ts).
   const look = useSiteLook(useMemo(() => ({ banner: shell.banner }), [shell.banner]));
@@ -250,13 +263,18 @@ export function Shell({ children }: { children: ReactNode }) {
               labels={{ name: t('shell', 'sidebar.label'), collapse: t('shell', 'side.collapse'), expand: t('shell', 'side.expand') }}
             />
             <Sidebar.Root className="pb-side" aria-label={t('shell', 'sidebar.label')}>
-              <Navigation session={session} shell={shell} pathname={pathname} foldable />
+              {inPlace ? (
+                <SidebarInlineEditor siteName={shell.siteName} />
+              ) : (
+                <Navigation session={session} shell={shell} pathname={pathname} foldable />
+              )}
               {/* A visitor's light and dark switch, at the foot open or folded; a signed-in person chooses on Account settings. */}
               {!session && (
                 <Sidebar.Footer className="pb-side__theme">
                   <ThemeToggle />
                 </Sidebar.Footer>
               )}
+              {admin && !inPlace && <EditSidebarFoot folded={fold.collapsed} />}
             </Sidebar.Root>
           </div>
           <div className="pb-app__page">

@@ -75,16 +75,20 @@ function rowsOf(layout: SidebarLayout): Row[] {
 /**
  * The editor: every row and section of `layout` in the sidebar's order, a section's rows indented under its heading.
  * Each row has Move up, Move down and Options (Edit, Hide or Show, Delete for an admin's own); under the list, Add
- * link, Add section and Add divider. Every change goes through `change`, onto the draft.
+ * link, Add section and Add divider. `narrow`, in the sidebar's place, moves Move up and Move down into Options and
+ * makes the three one Add menu. Every change goes through `change`, onto the draft.
  */
 export function SidebarEditorList({
   layout,
   change,
   siteName,
+  narrow = false,
 }: {
   layout: SidebarLayout;
   change: (edit: (layout: SidebarLayout) => SidebarLayout) => void;
   siteName: string;
+  /** In the sidebar's place: Move up and Move down in each row's Options, and Add as one menu. */
+  narrow?: boolean;
 }) {
   const { t } = useTranslate();
   const [open, setOpen] = useState<Open | null>(null);
@@ -124,7 +128,8 @@ export function SidebarEditorList({
     const before = find(layout, id);
     const after = find(next, id);
     change((from) => moved(from, id, direction) ?? from);
-    focusAfter.current = { id, direction };
+    // In Options, the menu gives focus back to its button, which stays with the row.
+    if (!narrow) focusAfter.current = { id, direction };
     if (!after) return;
     const name = nameOf(id);
     const place = { name, place: after.index + 1, total: after.size };
@@ -238,7 +243,7 @@ export function SidebarEditorList({
   };
 
   return (
-    <div className="se-editor">
+    <div className="se-editor" data-narrow={narrow || undefined}>
       <ol className="se-list" aria-label={t('sidebar', 'list.label')}>
         {rows.map((row) => (
           <EditorRow
@@ -256,26 +261,49 @@ export function SidebarEditorList({
             onToggleHidden={() => toggleHidden(row.key)}
             onDelete={() => setOpen({ kind: 'delete', id: row.key })}
             onAddLink={() => setOpen({ kind: 'link', group: row.key })}
+            narrow={narrow}
           />
         ))}
       </ol>
       <Text size="sm" color="muted" className="se-live" aria-live="polite" aria-atomic="true">
         {status}
       </Text>
-      <div className="se-add">
-        <Button id={addLinkId} variant="neutral" size="sm" onActivate={() => setOpen({ kind: 'link', group: topGroup })}>
-          <PlusIcon />
-          {t('sidebar', 'add.link')}
-        </Button>
-        <Button variant="neutral" size="sm" onActivate={() => setOpen({ kind: 'section' })}>
-          <HeadingIcon />
-          {t('sidebar', 'add.section')}
-        </Button>
-        <Button variant="neutral" size="sm" onActivate={addDivider}>
-          <MinusIcon />
-          {t('sidebar', 'add.divider')}
-        </Button>
-      </div>
+      {narrow ? (
+        <Menu.Root>
+          <Menu.Trigger id={addLinkId} variant="neutral" size="sm" className="se-add__menu">
+            <PlusIcon />
+            {t('sidebar', 'add')}
+          </Menu.Trigger>
+          <Menu.Popup placement="top-start">
+            <Menu.List aria-label={t('sidebar', 'add')}>
+              <Menu.Item id="link" textValue={t('sidebar', 'add.link')} onAction={() => setOpen({ kind: 'link', group: topGroup })}>
+                {t('sidebar', 'add.link')}
+              </Menu.Item>
+              <Menu.Item id="section" textValue={t('sidebar', 'add.section')} onAction={() => setOpen({ kind: 'section' })}>
+                {t('sidebar', 'add.section')}
+              </Menu.Item>
+              <Menu.Item id="divider" textValue={t('sidebar', 'add.divider')} onAction={addDivider}>
+                {t('sidebar', 'add.divider')}
+              </Menu.Item>
+            </Menu.List>
+          </Menu.Popup>
+        </Menu.Root>
+      ) : (
+        <div className="se-add">
+          <Button id={addLinkId} variant="neutral" size="sm" onActivate={() => setOpen({ kind: 'link', group: topGroup })}>
+            <PlusIcon />
+            {t('sidebar', 'add.link')}
+          </Button>
+          <Button variant="neutral" size="sm" onActivate={() => setOpen({ kind: 'section' })}>
+            <HeadingIcon />
+            {t('sidebar', 'add.section')}
+          </Button>
+          <Button variant="neutral" size="sm" onActivate={addDivider}>
+            <MinusIcon />
+            {t('sidebar', 'add.divider')}
+          </Button>
+        </div>
+      )}
       {dialog()}
     </div>
   );
@@ -296,6 +324,7 @@ function EditorRow({
   onToggleHidden,
   onDelete,
   onAddLink,
+  narrow,
 }: {
   row: Row;
   name: string;
@@ -306,6 +335,7 @@ function EditorRow({
   onToggleHidden: () => void;
   onDelete: () => void;
   onAddLink: () => void;
+  narrow: boolean;
 }) {
   const { t } = useTranslate();
   const item = 'entry' in row ? row.entry : row.section;
@@ -349,28 +379,30 @@ function EditorRow({
             {item.hidden && <Badge tone="neutral">{t('sidebar', 'badge.hidden')}</Badge>}
           </span>
         </span>
-        <span className="se-row__moves">
-          <IconButton
-            id={moveId(row.key, 'up')}
-            variant="ghost"
-            size="sm"
-            disabled={!canUp}
-            aria-label={t('sidebar', 'row.moveUp', { name })}
-            onActivate={() => onMove('up')}
-          >
-            <ChevronUpIcon />
-          </IconButton>
-          <IconButton
-            id={moveId(row.key, 'down')}
-            variant="ghost"
-            size="sm"
-            disabled={!canDown}
-            aria-label={t('sidebar', 'row.moveDown', { name })}
-            onActivate={() => onMove('down')}
-          >
-            <ChevronDown />
-          </IconButton>
-        </span>
+        {!narrow && (
+          <span className="se-row__moves">
+            <IconButton
+              id={moveId(row.key, 'up')}
+              variant="ghost"
+              size="sm"
+              disabled={!canUp}
+              aria-label={t('sidebar', 'row.moveUp', { name })}
+              onActivate={() => onMove('up')}
+            >
+              <ChevronUpIcon />
+            </IconButton>
+            <IconButton
+              id={moveId(row.key, 'down')}
+              variant="ghost"
+              size="sm"
+              disabled={!canDown}
+              aria-label={t('sidebar', 'row.moveDown', { name })}
+              onActivate={() => onMove('down')}
+            >
+              <ChevronDown />
+            </IconButton>
+          </span>
+        )}
         <Menu.Root>
           <Menu.Trigger iconOnly size="sm" variant="ghost" aria-label={t('sidebar', 'row.options', { name })}>
             <EllipsisIcon />
@@ -380,6 +412,16 @@ function EditorRow({
               {editable && (
                 <Menu.Item id="edit" textValue={t('sidebar', 'row.edit')} onAction={onEdit}>
                   {t('sidebar', 'row.edit')}
+                </Menu.Item>
+              )}
+              {narrow && (
+                <Menu.Item id="up" textValue={t('sidebar', 'row.up')} disabled={!canUp} onAction={() => onMove('up')}>
+                  {t('sidebar', 'row.up')}
+                </Menu.Item>
+              )}
+              {narrow && (
+                <Menu.Item id="down" textValue={t('sidebar', 'row.down')} disabled={!canDown} onAction={() => onMove('down')}>
+                  {t('sidebar', 'row.down')}
                 </Menu.Item>
               )}
               <Menu.Item id="hide" textValue={t('sidebar', item.hidden ? 'row.show' : 'row.hide')} onAction={onToggleHidden}>
@@ -412,6 +454,35 @@ function EditorRow({
 /** Waits out what is left of MIN_PENDING_MS since `started`. */
 const heldFrom = (started: number) => new Promise((resolve) => setTimeout(resolve, Math.max(0, MIN_PENDING_MS - (Date.now() - started))));
 
+/** What Save stores for `layout`: null, which takes the stored layout away, when it is the default. */
+export const toSave = (layout: SidebarLayout): SidebarLayout | null =>
+  changeCount(mergeSidebarLayout(null), layout) === 0 ? null : layout;
+
+/**
+ * Storing for the editor, on the settings page or in the sidebar: `store` saves `layout` (null restores the default),
+ * pending (`busy`) for MIN_PENDING_MS at least, and answers whether it was saved. Once saved, the page's data comes
+ * again with it, and then the draft goes: kept, it would come back the next time that same layout is the saved one
+ * (Save, then Restore default, on a site that had none).
+ */
+export function useSidebarStore(draft: { discard: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<'save' | 'restore' | null>(null);
+  const store = async (layout: SidebarLayout | null, kind: 'save' | 'restore'): Promise<boolean> => {
+    if (busy) return false;
+    setBusy(kind);
+    const started = Date.now();
+    const answer = await saveSidebarLayout({ data: { layout } }).catch(() => ({ ok: false }) as const);
+    await heldFrom(started);
+    if (answer.ok) {
+      await router.invalidate();
+      draft.discard();
+    }
+    setBusy(null);
+    return answer.ok;
+  };
+  return { busy, store };
+}
+
 /**
  * The settings page's editor: the list beside the preview, then what is unsaved with Save, Discard changes and
  * Restore default. Save stores the draft for everyone (a draft that is the default takes the stored layout away);
@@ -428,10 +499,9 @@ export function SidebarEditor({
   contents: Record<PreviewViewer, SidebarContent>;
 }) {
   const { t, locale } = useTranslate();
-  const router = useRouter();
   const merged = useMemo(() => mergeSidebarLayout(saved), [saved]);
   const draft = useSidebarDraft(merged);
-  const [busy, setBusy] = useState<'save' | 'restore' | null>(null);
+  const { busy, store } = useSidebarStore(draft);
   const [notice, setNotice] = useState<'saved' | 'restored' | 'failed' | null>(null);
   const [restoring, setRestoring] = useState(false);
   const changes = draft.changes;
@@ -448,27 +518,11 @@ export function SidebarEditor({
     draft.change(edit);
   };
 
-  /** Stores `layout`, or the default with null; says how it went. */
-  const store = async (layout: SidebarLayout | null, kind: 'save' | 'restore') => {
-    if (busy) return;
-    setBusy(kind);
+  const done = (kind: 'save' | 'restore') => async (layout: SidebarLayout | null) => {
     setNotice(null);
-    const started = Date.now();
-    const answer = await saveSidebarLayout({ data: { layout } }).catch(() => ({ ok: false }) as const);
-    await heldFrom(started);
-    // The saved layout comes back with the page's data, then the draft goes: kept, it would come back the next time
-    // that same layout is the saved one (Save, then Restore default, on a site that had none).
-    if (answer.ok) {
-      await router.invalidate();
-      draft.discard();
-    }
-    setBusy(null);
+    const ok = await store(layout, kind);
     setRestoring(false);
-    setNotice(answer.ok ? (kind === 'save' ? 'saved' : 'restored') : 'failed');
-  };
-  const save = () => {
-    const isDefault = changeCount(mergeSidebarLayout(null), draft.layout) === 0;
-    void store(isDefault ? null : draft.layout, 'save');
+    setNotice(ok ? (kind === 'save' ? 'saved' : 'restored') : 'failed');
   };
 
   return (
@@ -500,7 +554,12 @@ export function SidebarEditor({
         <Button variant="neutral" onActivate={() => draft.discard()} disabled={changes === 0 || busy !== null}>
           {t('sidebar', 'discard')}
         </Button>
-        <Button variant="primary" onActivate={save} disabled={changes === 0 && busy !== 'save'} pending={busy === 'save'}>
+        <Button
+          variant="primary"
+          onActivate={() => void done('save')(toSave(draft.layout))}
+          disabled={changes === 0 && busy !== 'save'}
+          pending={busy === 'save'}
+        >
           {t('sidebar', 'save')}
         </Button>
       </div>
@@ -510,7 +569,7 @@ export function SidebarEditor({
           body={t('sidebar', 'restore.body')}
           action={t('sidebar', 'restore')}
           pending={busy === 'restore'}
-          onConfirm={() => void store(null, 'restore')}
+          onConfirm={() => void done('restore')(null)}
           onClose={() => setRestoring(false)}
         />
       )}

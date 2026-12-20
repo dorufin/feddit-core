@@ -1,6 +1,6 @@
-/* The sidebar editor (shell/sidebar-editor/editor.tsx; mocks A and C): its list beside the preview, its rows, and its
-   dialogs' icon grid. Layout only; colour, type and shape come from Mux components and tokens. Linked by the admin
-   Sidebar route, so no other page carries it. */
+/* The sidebar editor (editor.tsx; mocks A, B and C): its list beside the preview, its rows, its dialogs' icon grid, and
+   the same list in the sidebar's place (inline.tsx). Layout only; colour, type and shape come from Mux components and
+   tokens. Linked by the admin Sidebar route and by the inline editor when it loads, so no other page carries it. */
 @layer app {
   /* The list beside the preview; below 1100px, where the page beside the tabs is too narrow for both, the preview
      goes under the list. */
@@ -143,17 +143,78 @@
     gap: var(--muxui-semantic-layout-tight-gap);
   }
 
-  .se-picker__grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--muxui-semantic-layout-dense-gap);
+  /* The icon grid wraps, and scrolls in a box of its own: Mux draws the chosen button's fill and text on layers placed
+     over the group, so the group keeps its full height and the text layer wraps as the buttons do. */
+  .se-picker__scroll {
     max-block-size: 12rem;
     overflow: auto;
   }
 
-  /* Each choice keeps its own width: No icon on one line, the icons square. */
-  .se-picker__grid > .muxui-toggle-button {
+  .se-picker__grid,
+  .se-picker__grid > .muxui-toggle-button-group__motion-foreground {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  .se-picker__grid .muxui-toggle-button {
     flex: none;
     white-space: nowrap;
+  }
+
+  /* In the sidebar's place (inline.tsx): a heading, the list in its narrow form, and its actions at the foot. */
+  .se-inline {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-block-size: 0;
+    block-size: 100%;
+  }
+
+  .se-inline__head,
+  .se-inline__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    padding: var(--muxui-semantic-layout-inset-small);
+  }
+
+  /* Clear of the fold toggle on the sidebar's edge beside it. */
+  .se-inline__head {
+    justify-content: space-between;
+    padding-inline-end: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .se-inline__body {
+    min-block-size: 0;
+    overflow: auto;
+    padding-inline: var(--muxui-semantic-layout-inset-small);
+  }
+
+  .se-inline__foot {
+    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
+  }
+
+  .se-inline__end {
+    display: flex;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    margin-inline-start: auto;
+  }
+
+  /* Narrow, a row is its name and Options; a section's rows keep a small indent. */
+  .se-editor[data-narrow] .se-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 0;
+    border-block-end: 0;
+  }
+
+  .se-editor[data-narrow] .se-row[data-depth='1'],
+  .se-editor[data-narrow] .se-empty {
+    padding-inline-start: var(--muxui-semantic-layout-inset-small);
+  }
+
+  .se-editor[data-narrow] .se-list,
+  .se-editor[data-narrow] .se-empty {
+    border: 0;
   }
 }

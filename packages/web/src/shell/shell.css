@@ -265,7 +265,7 @@
      neutral-10 (neutral-14 dark) with a neutral-20 edge. Mux reads a hook for each colour but declares
      neither, so the guard knows them as no token: the colours are set on the parts. */
   .pb-side,
-  .pb-side > :is(.pb-side__foot, .pb-side__theme) {
+  .pb-side > :is(.pb-side__foot, .pb-side__theme, .pb-side__edit) {
     background: var(--muxui-semantic-surface-background);
   }
 

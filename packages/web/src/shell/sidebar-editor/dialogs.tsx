@@ -62,28 +62,30 @@ function IconPicker({ value, onChange }: { value: SidebarIconName | null; onChan
         onChange={setQuery}
         size="sm"
       />
-      <ToggleButtonGroup
-        aria-labelledby={labelId}
-        size="sm"
-        selectionMode="single"
-        disallowEmptySelection
-        selectedIds={[value ?? 'none']}
-        onSelectionChange={(ids) => {
-          const [id] = ids;
-          if (id !== undefined) onChange(isSidebarIconName(id) ? id : null);
-        }}
-        className="se-picker__grid"
-      >
-        <ToggleButton id="none">{t('sidebar', 'icon.none')}</ToggleButton>
-        {shown.map((name) => {
-          const Icon = sidebarIcons[name];
-          return (
-            <ToggleButton key={name} id={name} aria-label={spoken(name)}>
-              <Icon />
-            </ToggleButton>
-          );
-        })}
-      </ToggleButtonGroup>
+      <div className="se-picker__scroll">
+        <ToggleButtonGroup
+          aria-labelledby={labelId}
+          size="sm"
+          selectionMode="single"
+          disallowEmptySelection
+          selectedIds={[value ?? 'none']}
+          onSelectionChange={(ids) => {
+            const [id] = ids;
+            if (id !== undefined) onChange(isSidebarIconName(id) ? id : null);
+          }}
+          className="se-picker__grid"
+        >
+          <ToggleButton id="none">{t('sidebar', 'icon.none')}</ToggleButton>
+          {shown.map((name) => {
+            const Icon = sidebarIcons[name];
+            return (
+              <ToggleButton key={name} id={name} aria-label={spoken(name)}>
+                <Icon />
+              </ToggleButton>
+            );
+          })}
+        </ToggleButtonGroup>
+      </div>
       {shown.length === 0 && (
         <Text size="sm" color="muted">
           {t('sidebar', 'icon.empty')}

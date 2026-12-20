@@ -73,6 +73,8 @@ test('with no layout saved, every reader gets the sidebar as shipped', async ({ 
     '/terms',
     '/instances',
   ]);
+  // Edit sidebar is for admins only.
+  await expect(page.getByRole('button', { name: 'Edit sidebar' })).toHaveCount(0);
   await page.context().close();
   await gotoHydrated(admin, '/');
   expect((await columnLinks(admin)).map(({ href }) => href)).toEqual([
@@ -256,6 +258,9 @@ test('a move past a section edge says the section; leaving with a draft asks fir
 test("a member is refused the page and the server refuses the member's save", async ({ browser }) => {
   expect(saveRequest, 'the admin saved through a server function').toBeDefined();
   const reader = await member(browser);
+  await gotoHydrated(reader, '/');
+  await expect(reader.getByRole('button', { name: 'Edit sidebar' })).toHaveCount(0);
+  await expect(reader.locator('a[href="/admin/sidebar"]')).toHaveCount(0);
   const response = await reader.goto(editor);
   expect(response?.status()).toBe(403);
   await expect(reader.getByTestId('sidebar-editor-row')).toHaveCount(0);
@@ -269,6 +274,56 @@ test("a member is refused the page and the server refuses the member's save", as
   await gotoHydrated(out, '/');
   await expect(out.locator('.pb-app__side a[href="/volunteer"]')).toHaveCount(1);
   await out.context().close();
+});
+
+test('an admin edits the sidebar in its own place: moves a row by keyboard from its Options, saves, and sees it', async () => {
+  await gotoHydrated(admin, '/');
+  const edit = admin.locator('.pb-app__side').getByRole('button', { name: 'Edit sidebar' });
+  await edit.click();
+  const inline = admin.getByTestId('sidebar-inline-editor');
+  await expect(inline.getByTestId('sidebar-editor-row').first()).toBeVisible();
+  // The rows' own Move buttons are in Options here.
+  await expect(inline.getByRole('button', { name: /^Move .* up$/ })).toHaveCount(0);
+  const options = inline.getByRole('button', { name: 'Options for Subscribed', exact: true });
+  await options.focus();
+  await admin.keyboard.press('Enter');
+  const menu = admin.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: 'Move up' })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Move up' }).focus();
+  await admin.keyboard.press('Enter');
+  await expect(inline.locator('.se-live')).toHaveText('Subscribed, position 2 of 6');
+  await expect(options).toBeFocused();
+  await expect(inline.getByTestId('sidebar-inline-unsaved')).toHaveText('1 unsaved change');
+  const save = inline.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(save).toHaveAttribute('aria-busy', 'true');
+  await expect(inline).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  expect((await columnLinks(admin)).slice(0, 3).map(({ label }) => label)).toEqual(['Local', 'Subscribed', 'Start']);
+
+  // Cancel drops the draft.
+  await edit.click();
+  await inline.getByRole('button', { name: 'Options for Local', exact: true }).click();
+  await admin.getByRole('menuitem', { name: 'Hide' }).click();
+  await inline.getByRole('button', { name: 'Cancel' }).click();
+  await expect(inline).toHaveCount(0);
+  await gotoHydrated(admin, editor);
+  await expect(admin.getByTestId('sidebar-unsaved')).toHaveCount(0);
+
+  // Folded into the rail, and in the phone drawer, Edit sidebar opens the settings page.
+  const origin = new URL(admin.url()).origin;
+  await admin.context().addCookies([{ name: 'feddit_core_side', value: 'rail', url: origin }]);
+  await gotoHydrated(admin, '/');
+  await expect(admin.locator('.pb-side__edit a[href="/admin/sidebar"]')).toHaveAttribute('aria-label', 'Edit sidebar');
+  await admin.context().addCookies([{ name: 'feddit_core_side', value: 'open', url: origin }]);
+  await admin.setViewportSize({ width: 390, height: 844 });
+  await gotoHydrated(admin, '/');
+  await admin.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(admin.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: 'Edit sidebar' })).toHaveAttribute(
+    'href',
+    '/admin/sidebar',
+  );
+  await admin.setViewportSize({ width: 1280, height: 720 });
 });
 
 test('Restore default, after a danger confirmation, brings back the sidebar as shipped', async ({ browser }) => {
