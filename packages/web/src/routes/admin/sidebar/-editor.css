@@ -149,4 +149,10 @@
     max-block-size: 12rem;
     overflow: auto;
   }
+
+  /* Each choice keeps its own width: No icon on one line, the icons square. */
+  .se-picker__grid > .muxui-toggle-button {
+    flex: none;
+    white-space: nowrap;
+  }
 }
