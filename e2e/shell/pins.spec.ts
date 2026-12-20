@@ -77,8 +77,10 @@ test.describe('seeded', () => {
     await gotoHydrated(page, '/local');
     expect(await titles(page, seed)).toEqual(['Elm', 'Yew', 'Birch', 'Ash', 'Cedar', 'Damson']);
     const side = page.locator('.pb-side');
-    // One divider, between Birch (the last pin) and Ash (the first of the rest).
-    const divider = side.locator('li.muxui-sidebar__nav-divider, li[role="separator"]');
+    // One divider in the Communities section, between Birch (the last pin) and Ash (the first of the rest); the
+    // others part the sidebar's groups.
+    const communities = side.locator('.muxui-sidebar__section').filter({ hasText: seed.suffix });
+    const divider = communities.locator('li.muxui-sidebar__nav-divider, li[role="separator"]');
     await expect(divider).toHaveCount(1);
     const yew = rows(page, seed).filter({ hasText: 'Yew' });
     await expect(yew).toContainText('Pending');
