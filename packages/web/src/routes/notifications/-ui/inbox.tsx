@@ -263,9 +263,9 @@ function SignedInbox({ data, search, loading }: { data: Signed; search: InboxSea
             onSubmit={(event) => void bulkSubmit(event, 'all')}
             className="pb-inbox__all"
           >
-            {/* Its name in the small Button's own type (label, sm), which a bare Text (body) would enlarge. On a phone it gives
-                way to the icon (inbox.css); the name stays for assistive technology. */}
-            <Button type="submit" variant="ghost" size="sm" disabled={data.unread === 0} pending={bulk === 'all'}>
+            {/* The bar's control size (md); its name in Mux's control label type (label, sm), which a bare Text (body) would
+                enlarge. On a phone it gives way to the icon (inbox.css); the name stays for assistive technology. */}
+            <Button type="submit" variant="ghost" disabled={data.unread === 0} pending={bulk === 'all'}>
               <CheckCheckIcon aria-hidden="true" />
               <Text variant="label" size="sm" className="pb-inbox__all-label">
                 {t('notifications', 'markAllRead')}

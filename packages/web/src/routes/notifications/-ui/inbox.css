@@ -28,7 +28,7 @@
     /* The icon alone: as wide as the small button is tall. */
     .pb-inbox__all .muxui-button {
       justify-content: center;
-      min-inline-size: var(--muxui-control-size-sm);
+      min-inline-size: var(--muxui-control-size-md);
     }
   }
 }
