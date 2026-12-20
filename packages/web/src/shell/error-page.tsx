@@ -1,6 +1,6 @@
 import { Button } from '@feddit-core/ui/components/button';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { rootRouteId, useMatch, useRouter } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
@@ -34,7 +34,9 @@ export function PageNotFound() {
   const t = useShellText();
   return (
     <Problem title={t('notFound.title')} body={t('notFound.body')}>
-      <Link href="/">{t('notFound.home')}</Link>
+      <ButtonLink href="/" variant="neutral" size="sm">
+        {t('notFound.home')}
+      </ButtonLink>
     </Problem>
   );
 }
@@ -64,10 +66,12 @@ export function PageError() {
   };
   return (
     <Problem title={t('error.title')} body={t('error.body')}>
-      <Button variant="neutral" size="sm" disabled={!hydrated || trying} onActivate={() => void retry()}>
+      <Button variant="primary" size="sm" disabled={!hydrated || trying} onActivate={() => void retry()}>
         {t('error.retry')}
       </Button>
-      <Link href="/">{t('notFound.home')}</Link>
+      <ButtonLink href="/" variant="neutral" size="sm">
+        {t('notFound.home')}
+      </ButtonLink>
     </Problem>
   );
 }

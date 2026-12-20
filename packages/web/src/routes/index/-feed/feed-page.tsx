@@ -30,7 +30,6 @@ import {
   ViewCompactIcon,
   type IconProps,
 } from '@feddit-core/ui/components/icons';
-import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { PostRow, type Density } from '@feddit-core/ui/components/post-row';
@@ -613,7 +612,11 @@ export function FeedCards({
       {data.signIn ? (
         <EmptyState
           title={t('feeds', data.feed === 'subscribed' ? 'subscribed.signIn.title' : 'moderating.signIn.title')}
-          action={<Link href={`/auth/sign-in?redirect=${encodeURIComponent(path)}`}>{t('feeds', 'signIn.link')}</Link>}
+          action={
+            <ButtonLink href={`/auth/sign-in?redirect=${encodeURIComponent(path)}`} variant="neutral" size="sm">
+              {t('feeds', 'signIn.link')}
+            </ButtonLink>
+          }
         >
           {t('feeds', data.feed === 'subscribed' ? 'subscribed.signIn.body' : 'moderating.signIn.body')}
         </EmptyState>
@@ -649,7 +652,13 @@ export function FeedCards({
               onRetry={retry}
               sentinelRef={sentinel}
               endRef={end}
-              fallback={nextHref && <Link href={nextHref}>{t('feeds', 'next')}</Link>}
+              fallback={
+                nextHref && (
+                  <ButtonLink href={nextHref} variant="neutral">
+                    {t('feeds', 'next')}
+                  </ButtonLink>
+                )
+              }
             />
           )}
         </>

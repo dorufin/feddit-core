@@ -73,7 +73,13 @@ export function CommunityPage({
   const empty = (
     <EmptyState
       title={t('communities', 'page.empty.title')}
-      action={data.canPost ? <Link href={composeHref}>{t('communities', 'page.empty.first')}</Link> : undefined}
+      action={
+        data.canPost ? (
+          <ButtonLink href={composeHref} variant="neutral" size="sm">
+            {t('communities', 'page.empty.first')}
+          </ButtonLink>
+        ) : undefined
+      }
     >
       {t('communities', data.strip ? 'page.empty.remote' : 'page.empty.body')}
     </EmptyState>
@@ -241,7 +247,13 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
       </RailPanel>
       <RailPanel
         title={t('communities', 'page.moderators')}
-        action={data.canManageModerators ? <Link href={moderatorsPath(data.handle)}>{t('communities', 'mods.manage')}</Link> : undefined}
+        action={
+          data.canManageModerators ? (
+            <ButtonLink href={moderatorsPath(data.handle)} variant="ghost" size="sm">
+              {t('communities', 'mods.manage')}
+            </ButtonLink>
+          ) : undefined
+        }
       >
         {data.moderators.length === 0 ? (
           <Text as="p" size="sm" color="muted">

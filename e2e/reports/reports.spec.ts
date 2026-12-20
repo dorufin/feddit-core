@@ -38,7 +38,8 @@ test.describe('the report form', () => {
     await expect(page).toHaveURL(/\/report\/sent\?n=\d+/);
     await expect(page.getByRole('heading', { name: /^Report #\d+ sent$/ })).toBeVisible();
     await expect(page.getByText('A moderator or admin will review it. The person you reported will not learn who you are.')).toBeVisible();
-    await expect(page.getByRole('link', { name: `Block @${seed.author.name}` })).toHaveAttribute(
+    await expect(page.getByText(`You can also block @${seed.author.name}, so you no longer see what they post.`)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Block this person' })).toHaveAttribute(
       'href',
       `/settings/blocks?person=${seed.author.name}`,
     );

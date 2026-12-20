@@ -1,4 +1,5 @@
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { LeadIn } from '@feddit-core/ui/components/lead-in';
 import { Handle } from '@feddit-core/ui/components/handle';
 import {
   BookOpenIcon,
@@ -9,7 +10,6 @@ import {
   WaypointsIcon,
   type IconProps,
 } from '@feddit-core/ui/components/icons';
-import { Link } from '@feddit-core/ui/components/link';
 import { Text } from '@feddit-core/ui/components/text';
 import { getRouteApi } from '@tanstack/react-router';
 import { useId, type ComponentType, type ReactNode } from 'react';
@@ -88,9 +88,12 @@ export function Welcome({ welcome }: { welcome: WelcomeData }) {
               {t('feeds', 'welcome.browse')}
             </ButtonLink>
           </div>
-          <Text as="p" size="sm">
-            {withPart(t('feeds', 'welcome.open'), 'signIn', <Link href="/auth/sign-in">{signInLabel}</Link>)}
-          </Text>
+          {/* The sentence's lead-in, then Sign in as its button. */}
+          <LeadIn text={t('feeds', 'welcome.open')}>
+            <ButtonLink href="/auth/sign-in" variant="neutral">
+              {signInLabel}
+            </ButtonLink>
+          </LeadIn>
         </>
       ) : (
         <>

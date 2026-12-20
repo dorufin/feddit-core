@@ -29,6 +29,7 @@
 @import '@feddit-core/ui/components/pager.css';
 @import '@feddit-core/ui/components/fact-list.css';
 @import '@feddit-core/ui/components/empty-state.css';
+@import '@feddit-core/ui/components/lead-in.css';
 @import '@feddit-core/ui/components/linked-disclosure.css';
 /* The feed lane's header menus, list end and row actions. */
 @import '@feddit-core/ui/components/feed-menus.css';

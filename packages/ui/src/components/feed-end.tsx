@@ -29,7 +29,7 @@ export interface FeedEndProps {
   sentinelRef?: Ref<HTMLDivElement>;
   /** The end itself, a focus target (Retry parks focus on it; Skip lands on it when nothing follows). */
   endRef?: Ref<HTMLDivElement>;
-  /** Beside Retry: the real next-page link, which still works when the batch would not load. */
+  /** Beside Retry: the real next page as a `neutral` `ButtonLink`, which still works when the batch would not load. */
   fallback?: ReactNode;
 }
 
@@ -46,7 +46,7 @@ export function FeedEnd({ state, density, labels, onRetry, sentinelRef, endRef, 
         <div className="pb-feed-end__failed">
           <Text>{labels.failed}</Text>
           <span className="pb-feed-end__actions">
-            <Button variant="neutral" onActivate={onRetry}>
+            <Button variant="primary" onActivate={onRetry}>
               {labels.retry}
             </Button>
             {fallback}

@@ -3,6 +3,7 @@ import { readEmailChallenge } from '@feddit-core/core/identity/proof';
 import { signInWithPassword } from '@feddit-core/core/identity/sign-in';
 import { Button } from '@feddit-core/ui/components/button';
 import { Input } from '@feddit-core/ui/components/input';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -122,11 +123,9 @@ function Password() {
         />
         <FormActions
           aside={
-            <Text as="p" size="sm">
-              <Link href={typed === null ? signIn : withQuery('/auth/check', { redirect: search.redirect })}>
-                {t('auth', 'password.emailCode')}
-              </Link>
-            </Text>
+            <ButtonLink href={typed === null ? signIn : withQuery('/auth/check', { redirect: search.redirect })} variant="neutral">
+              {t('auth', 'password.emailCode')}
+            </ButtonLink>
           }
         >
           <Button type="submit" variant="primary">

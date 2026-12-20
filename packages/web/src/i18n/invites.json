@@ -59,7 +59,7 @@
     "landing.limitedTitle": "Too many invite codes tried",
     "landing.limitedBody": "Wait an hour, then open the link you were sent again.",
     "landing.someone": "the person who sent it",
-    "landing.otherCode": "Sign up with another invite",
+    "landing.otherCode": "Use another invite",
     "landing.signIn": "Sign in",
     "admin.settingsLink": "Registration settings"
   },
@@ -123,7 +123,7 @@
     "landing.limitedTitle": "Zu viele Einladungscodes ausprobiert",
     "landing.limitedBody": "Warte eine Stunde und öffne dann den Link, den du bekommen hast, erneut.",
     "landing.someone": "die Person, die sie geschickt hat",
-    "landing.otherCode": "Mit einer anderen Einladung registrieren",
+    "landing.otherCode": "Andere Einladung verwenden",
     "landing.signIn": "Anmelden",
     "admin.settingsLink": "Registrierungseinstellungen"
   }

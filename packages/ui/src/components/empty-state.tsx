@@ -6,7 +6,10 @@ export interface EmptyStateProps extends Omit<ComponentPropsWithoutRef<'div'>, '
   title: ReactNode;
   /** One line saying why it is empty or what to do. */
   children?: ReactNode;
-  /** One facade `Button` or `Link`, or a few side by side. */
+  /**
+   * One `Button` or `ButtonLink`, never a text `Link`: a single action is `neutral` `sm`. A few side by side
+   * keep one primary.
+   */
   action?: ReactNode;
   /** The heading level in the page outline (1 when the state is the whole page); it does not change the look. */
   level?: 1 | 2 | 3;

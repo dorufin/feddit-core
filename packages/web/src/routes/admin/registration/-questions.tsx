@@ -5,7 +5,6 @@ import { Card } from '@feddit-core/ui/components/card';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import { ArrowDown, ArrowUp } from '@feddit-core/ui/components/icons';
 import { Input } from '@feddit-core/ui/components/input';
-import { Link } from '@feddit-core/ui/components/link';
 import { Text } from '@feddit-core/ui/components/text';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -132,7 +131,9 @@ export function QuestionsSection({ questions, site }: { questions: SignupQuestio
                 {t('admin', 'questions.add')}
               </ButtonLink>
             )}
-            <Link href={answersPath}>{t('admin', 'questions.seeAnswers')}</Link>
+            <ButtonLink href={answersPath} variant="neutral">
+              {t('admin', 'questions.seeAnswers')}
+            </ButtonLink>
           </div>
         </>
       )}

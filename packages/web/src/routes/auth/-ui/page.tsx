@@ -18,15 +18,19 @@ export function AuthPage({ title, state, children }: { title: string; state?: st
 }
 
 /**
- * The end of a form: its other ways out at the start ("No account? Sign up"), its submit at the end, over
- * a rule (the mock's `.a-form__actions`). On a phone the two wrap onto their own rows.
+ * The end of a form, over a rule: its submit first, then its other ways on (`aside`) as buttons, `neutral`
+ * at the submit's size, all grouped at the start; on a phone they wrap. `lead` goes under the row: a
+ * lead-in sentence and its button (LeadIn), as "No account?" then Sign up with an invite.
  */
-export function FormActions({ aside, children }: { aside?: ReactNode; children?: ReactNode }) {
+export function FormActions({ aside, lead, children }: { aside?: ReactNode; lead?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="auth-actions">
-      {aside && <div className="auth-actions__aside">{aside}</div>}
-      {children && <div className="auth-actions__main">{children}</div>}
-    </div>
+    <>
+      <div className="auth-actions">
+        {children}
+        {aside}
+      </div>
+      {lead}
+    </>
   );
 }
 

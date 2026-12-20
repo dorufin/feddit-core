@@ -1,6 +1,7 @@
 import { insertSpoiler } from '@feddit-core/core/markdown/toolbar';
 import { bioMax, displayNameMax } from '@feddit-core/core/profiles/input';
 import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -134,7 +135,9 @@ export function EditForm({ data, saved, error: initial }: { data: EditData; save
         <Button type="submit" variant="primary" disabled={overName || overBio || busy}>
           {t('profiles', 'edit.save')}
         </Button>
-        <Link href={path}>{t('profiles', 'edit.cancel')}</Link>
+        <ButtonLink href={path} variant="neutral">
+          {t('profiles', 'edit.cancel')}
+        </ButtonLink>
       </div>
     </form>
   );

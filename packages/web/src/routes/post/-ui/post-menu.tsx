@@ -1,7 +1,11 @@
 import type { PostView } from '@feddit-core/schema/views';
 import { MoreTriggerIcon } from '@feddit-core/ui/components/feed-row-actions';
-import { BookmarkIcon, FlagIcon, UserXIcon } from '@feddit-core/ui/components/icons';
+import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { Dialog } from '@feddit-core/ui/components/dialog';
+import { BookmarkIcon, FlagIcon, PencilIcon, Trash2Icon, UserXIcon } from '@feddit-core/ui/components/icons';
 import { Menu } from '@feddit-core/ui/components/menu';
+import { Notice } from '@feddit-core/ui/components/notice';
 import { markConfirm, type useSaveConfirm } from '@feddit-core/ui/components/save-confirm.ts';
 import { Text } from '@feddit-core/ui/components/text';
 import { useToast } from '@feddit-core/ui/components/toast';
@@ -9,6 +13,7 @@ import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
+import { openInRouter } from '../../../shell/client-links.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
 import { useReportDialog } from '../../report/-ui/report-control.tsx';
 import { failureKey, requestSave } from '../../saved/-ui/save-request.ts';
@@ -18,12 +23,14 @@ import { PostBlock } from './actions/block.tsx';
 import { postMenuActions } from './actions/menu-actions.ts';
 import { PostReport } from './actions/report.tsx';
 import { PostSave } from './actions/save.tsx';
+import { ActionForm, sendPostAction } from './action-form.tsx';
+import { errorKey, type PostError } from './errors.ts';
 import { MIN_PENDING_MS } from './follow-thread.tsx';
 
-// A post's More menu at the end of its view header: Save (Saved once saved), Report and Block, for a signed-in
-// viewer, each as its form below the post does without scripts. The menu needs scripts, so the trigger is hidden
-// without them (post.css) and disabled until the page has hydrated; the forms stand in for it (PostMenuFallback),
-// hidden whenever scripts run, so nothing moves as the page hydrates.
+// A post's More menu at the end of its view header: Save (Saved once saved), Report and Block, then the author's
+// Edit and Delete, apart, for a signed-in viewer, each as its form below the post does without scripts. The
+// menu needs scripts, so the trigger is hidden without them (post.css) and disabled until the page has hydrated;
+// the forms stand in for it (PostMenuFallback), hidden whenever scripts run, so nothing moves as the page hydrates.
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -43,7 +50,9 @@ function Choice({ icon, label }: { icon: ReactNode; label: string }) {
  * quick one does not flicker). Then Save answers as a feed row's menu does (`confirm`, the page's, which the
  * byline's Saved marker reads too): the trigger shows the bookmark for a moment, a polite status says what
  * changed, and the page's data reloads. A refusal, Save's or Block's, comes in a toast, since the menu has closed.
- * Nothing when the viewer has none of the three.
+ * Edit opens the post's edit page. Delete asks in a dialog first, as a comment's does, and sends what the form
+ * under the post sent before (intent delete); a refusal stays in the dialog, and once deleted, focus goes to the
+ * tombstone's Restore. Nothing when the viewer has none of these.
  */
 export function PostMenu({
   post,
@@ -67,6 +76,10 @@ export function PostMenu({
   const sending = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const after = useRef<(() => void) | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<PostError>();
+  const restoreNext = useRef(false);
   useEffect(() => {
     if (open || !after.current) return;
     const run = after.current;
@@ -74,9 +87,59 @@ export function PostMenu({
     trigger.current?.focus({ preventScroll: true });
     run();
   }, [open]);
+  // After a delete the page shows the tombstone, and the trigger may have gone with the menu's last item: its Restore takes focus.
+  useEffect(() => {
+    if (!restoreNext.current || asking) return;
+    const restore = document.querySelector<HTMLElement>('.post-own button');
+    if (!restore) return;
+    restore.focus();
+    restoreNext.current = false;
+  }, [asking, post]);
 
   const shown = postMenuActions(post, actions, withheld);
-  if (shown.length === 0) return null;
+  const own = shown.filter((action) => action === 'edit' || action === 'delete');
+  const others = shown.filter((action) => action !== 'edit' && action !== 'delete');
+
+  const remove = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(undefined);
+    const [refused] = await Promise.all([sendPostAction(actions.back, new URLSearchParams({ intent: 'delete' })), wait(MIN_PENDING_MS)]);
+    if (refused) {
+      setDeleteError(refused);
+      setDeleting(false);
+      return;
+    }
+    await router.invalidate();
+    restoreNext.current = true;
+    setDeleting(false);
+    setAsking(false);
+  };
+  const dialog = asking && (
+    <Dialog
+      open
+      onOpenChange={(next) => !next && !deleting && setAsking(false)}
+      title={t('posts', 'delete.ask')}
+      actions={
+        <>
+          <Button variant="neutral" onActivate={() => setAsking(false)} disabled={deleting}>
+            {t('modlog', 'panel.cancel')}
+          </Button>
+          <Button variant="danger" onActivate={() => void remove()} pending={deleting} aria-busy={deleting || undefined}>
+            {t('posts', 'delete.confirm')}
+          </Button>
+        </>
+      }
+    >
+      <Text as="p">{t('posts', 'delete.askBody')}</Text>
+      {deleteError && (
+        <Notice tone="danger" role="alert">
+          {t('posts', errorKey(deleteError))}
+        </Notice>
+      )}
+    </Dialog>
+  );
+  if (shown.length === 0) return dialog || null;
 
   /** An item's choice: run once the menu has closed and focus is back on the trigger (the effect above). */
   const choose = (action: () => Promise<void>) => {
@@ -174,6 +237,26 @@ export function PostMenu({
                 <Choice icon={<UserXIcon className="pb-feed-menu__choice-icon" />} label={t('blocks', 'action.person')} />
               </Menu.Item>
             )}
+            {own.length > 0 && others.length > 0 && <Menu.Separator />}
+            {own.includes('edit') && (
+              <Menu.Item id="edit" textValue={t('posts', 'action.edit')} onAction={() => openInRouter(router, `/submit?edit=${post.id}`)}>
+                <Choice icon={<PencilIcon className="pb-feed-menu__choice-icon" />} label={t('posts', 'action.edit')} />
+              </Menu.Item>
+            )}
+            {own.includes('delete') && (
+              <Menu.Item
+                id="delete"
+                textValue={t('posts', 'action.delete')}
+                onAction={() =>
+                  choose(async () => {
+                    setDeleteError(undefined);
+                    setAsking(true);
+                  })
+                }
+              >
+                <Choice icon={<Trash2Icon className="pb-feed-menu__choice-icon" />} label={t('posts', 'action.delete')} />
+              </Menu.Item>
+            )}
           </Menu.List>
         </Menu.Popup>
       </Menu.Root>
@@ -181,13 +264,15 @@ export function PostMenu({
         {confirm.said}
       </Text>
       {report.dialog}
+      {dialog}
     </>
   );
 }
 
 /**
- * The same three as plain forms and a link, under the post, for a browser without scripts (Save's form comes
- * back to `saveBack`, the page as the reader has it). Hidden whenever scripts run (post.css) and gone once the
+ * The same as plain forms and links, under the post, for a browser without scripts (Save's form comes back to
+ * `saveBack`, the page as the reader has it). The author's Edit and Delete are buttons too, after the others, as
+ * in the menu: Delete posts at once, without the menu's question. Hidden whenever scripts run (post.css) and gone once the
  * page has hydrated, as the moderation forms are (modlog/-ui/mod-tools.tsx).
  */
 export function PostMenuFallback({
@@ -202,12 +287,20 @@ export function PostMenuFallback({
   saveBack: string;
 }) {
   const hydrated = useHydrated();
-  if (hydrated || postMenuActions(post, actions, withheld).length === 0) return null;
+  const { t } = useTranslate();
+  const shown = postMenuActions(post, actions, withheld);
+  if (hydrated || shown.length === 0) return null;
   return (
     <div className="post-menu-fallback">
       <PostSave post={post} withheld={withheld} back={saveBack} />
       <PostReport {...actions} />
       <PostBlock {...actions} />
+      {shown.includes('edit') && (
+        <ButtonLink href={`/submit?edit=${post.id}`} variant="neutral" size="sm">
+          {t('posts', 'action.edit')}
+        </ButtonLink>
+      )}
+      {shown.includes('delete') && <ActionForm action={actions.back} intent="delete" label={t('posts', 'action.delete')} />}
     </div>
   );
 }

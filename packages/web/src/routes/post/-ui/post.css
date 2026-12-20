@@ -150,7 +150,7 @@
     user-select: all;
   }
 
-  /* The author's own actions and the moderate slot, and Save, Report and Block without scripts: forms and links. */
+  /* The author's Restore and the moderate slot, and the More menu's actions without scripts: forms and buttons. */
   .post-manage,
   .post-menu-fallback,
   .post-own,
@@ -199,8 +199,8 @@
     }
   }
 
-  /* With scripts the menu has Save, Report and Block, and the moderation forms give way to the aside and Mod tools:
-     a row with nothing else (no Edit or Delete) shows only where the aside gives way to Mod tools (shell.css). */
+  /* With scripts the menu has Save, Report, Block, Edit and Delete, and the moderation forms give way to the aside and
+     Mod tools: a row with nothing else (no Restore) shows only where the aside gives way to Mod tools (shell.css). */
   @media (scripting: enabled) {
     .post-menu-fallback,
     .post-manage:not(:has(.post-own)) {

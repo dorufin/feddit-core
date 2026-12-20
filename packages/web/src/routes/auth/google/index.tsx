@@ -1,7 +1,7 @@
 import { googleEnabled, startGoogle } from '@feddit-core/core/identity/google';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { LeadIn } from '@feddit-core/ui/components/lead-in';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { type } from 'arktype';
@@ -69,9 +69,11 @@ function GoogleOutcome() {
               {t('auth', errorKey(error))}
             </Notice>
           )}
-          <Text as="p" size="sm">
-            <Link href="/settings/security">{t('auth', 'google.backToSettings')}</Link>
-          </Text>
+          <div>
+            <ButtonLink href="/settings/security" variant="neutral">
+              {t('auth', 'google.backToSettings')}
+            </ButtonLink>
+          </div>
         </div>
       </AuthPage>
     );
@@ -82,12 +84,16 @@ function GoogleOutcome() {
           <Notice tone="warning" role="alert">
             {t('auth', 'google.paused')}
           </Notice>
-          <Text as="p" size="sm" color="muted">
-            {t('auth', 'google.otherAddress')} <Link href={signIn}>{t('auth', 'google.signInWithThat')}</Link>
-          </Text>
-          <Text as="p" size="sm">
-            <Link href="/">{t('auth', 'paused.back')}</Link>
-          </Text>
+          <LeadIn text={t('auth', 'google.otherAddress')}>
+            <ButtonLink href={signIn} variant="neutral">
+              {t('auth', 'google.signInWithThat')}
+            </ButtonLink>
+          </LeadIn>
+          <div>
+            <ButtonLink href="/" variant="neutral">
+              {t('auth', 'paused.back')}
+            </ButtonLink>
+          </div>
         </div>
       </AuthPage>
     );
@@ -106,9 +112,11 @@ function GoogleOutcome() {
             <GoogleButton label={t('auth', 'signIn.google')} />
           </form>
         )}
-        <Text as="p" size="sm">
-          <Link href={otherWay}>{t('auth', 'google.otherWay')}</Link>
-        </Text>
+        <div>
+          <ButtonLink href={otherWay} variant="neutral">
+            {t('auth', 'google.otherWay')}
+          </ButtonLink>
+        </div>
       </div>
     </AuthPage>
   );

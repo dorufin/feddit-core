@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { openInRouter } from '../../../shell/client-links.ts';
 import type { ContentActionProps, ProfileActionProps } from '../../-actions/props.ts';
-import { BanFields, ModStyles, Panel, PanelDialog, ReasonFields, type Intent } from './panels.tsx';
+import { BanFields, destructive, ModStyles, Panel, PanelDialog, ReasonFields, type Intent } from './panels.tsx';
 import { placeholders, withNames } from './rich.tsx';
 
 /*
@@ -341,7 +341,7 @@ export function ModRailPanel({ items, onOpen }: { items: readonly ModItem[]; onO
           ) : (
             <Button
               key={item.id}
-              variant="neutral"
+              variant={destructive(item.intent) ? 'danger-neutral' : 'neutral'}
               size="sm"
               className="mod-rail__open"
               aria-haspopup="dialog"

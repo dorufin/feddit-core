@@ -3,6 +3,7 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { BidiText, Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -265,13 +266,13 @@ function ModeratorItem({
         {row.removable &&
           !confirming &&
           (hydrated ? (
-            <Button size="sm" variant="ghost" aria-haspopup="dialog" aria-label={label} onActivate={() => onRemove(row)}>
+            <Button size="sm" variant="danger-ghost" aria-haspopup="dialog" aria-label={label} onActivate={() => onRemove(row)}>
               {t('communities', 'mods.remove')}
             </Button>
           ) : (
-            <Link href={`${page}?remove=${row.id}#mod-${row.id}`} aria-label={label}>
+            <ButtonLink href={`${page}?remove=${row.id}#mod-${row.id}`} variant="danger-ghost" size="sm" aria-label={label}>
               {t('communities', 'mods.remove')}
-            </Link>
+            </ButtonLink>
           ))}
       </span>
       {row.removable && confirming && (
@@ -281,10 +282,12 @@ function ModeratorItem({
             {withNames(t('communities', 'mods.remove.confirm', placeholders({ person })), { person })}
           </Text>
           <span className="cm-modrow__confirm-actions">
-            <Button type="submit" variant="primary" size="sm">
+            <Button type="submit" variant="danger" size="sm">
               {t('communities', 'mods.remove')}
             </Button>
-            <Link href={page}>{t('communities', 'mods.cancel')}</Link>
+            <ButtonLink href={page} variant="neutral" size="sm">
+              {t('communities', 'mods.cancel')}
+            </ButtonLink>
           </span>
         </form>
       )}
@@ -341,7 +344,7 @@ function RemoveDialog({
           <Button variant="neutral" disabled={busy} onActivate={() => change(false)}>
             {t('communities', 'mods.cancel')}
           </Button>
-          <Button type="submit" form={formId} variant="primary" pending={busy}>
+          <Button type="submit" form={formId} variant="danger" pending={busy}>
             {t('communities', 'mods.remove')}
           </Button>
         </>

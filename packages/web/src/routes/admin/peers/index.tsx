@@ -5,6 +5,7 @@ import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { BidiText } from '@feddit-core/ui/components/handle';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -192,7 +193,13 @@ function PeerControls({ peer }: { peer: PeerRow }) {
             <Button type="submit" name="intent" value={peer.inboxPaused ? 'resume' : 'pause'} variant="neutral" size="sm">
               {t('peers', peer.inboxPaused ? 'resume' : 'pause')}
             </Button>
-            <Button type="submit" name="intent" value={peer.blocked ? 'unblock' : 'block'} variant="neutral" size="sm">
+            <Button
+              type="submit"
+              name="intent"
+              value={peer.blocked ? 'unblock' : 'block'}
+              variant={peer.blocked ? 'neutral' : 'danger-neutral'}
+              size="sm"
+            >
               {t('peers', peer.blocked ? 'unblock' : 'block')}
             </Button>
           </div>
@@ -230,7 +237,7 @@ function Peers() {
       <PeerForm initialError={error} className="peers-add">
         <TextField name="domain" label={t('peers', 'blockHost')} placeholder={t('peers', 'hostPlaceholder')} required />
         <TextField name="reason" label={t('peers', 'reason')} maxLength={10000} />
-        <Button type="submit" name="intent" value="block" variant="primary">
+        <Button type="submit" name="intent" value="block" variant="danger">
           {t('peers', 'block')}
         </Button>
       </PeerForm>
@@ -250,13 +257,15 @@ function Peers() {
                 peer.lastHeardAt ? t('peers', 'heard', { date: date(peer.lastHeardAt) }) : t('peers', 'neverHeard'),
               ]}
               end={
-                <Link
+                <ButtonLink
                   href={`${adminPaths.peers}?${new URLSearchParams({ peer: peer.domain })}#peer-controls`}
+                  variant="neutral"
+                  size="sm"
                   aria-label={t('peers', 'controlsFor', { host: peer.domain })}
                   className="peers-controls-link"
                 >
                   {t('peers', 'controls')}
-                </Link>
+                </ButtonLink>
               }
             >
               {peer.reason && (

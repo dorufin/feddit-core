@@ -238,7 +238,7 @@
     "media.hash.category": "Kategorie",
     "media.hash.reason": "Grund",
     "media.hash.reasonPlaceholder": "Grund, wird im Protokoll gespeichert",
-    "media.hash.submit": "Hinzufügen und Treffer unter Quarantäne stellen",
+    "media.hash.submit": "Treffer in Quarantäne stellen",
     "media.hash.empty": "Noch keine gesperrten Hashes.",
     "media.hash.remove": "Entfernen",
     "media.hash.addedBy": "hinzugefügt am {date} von {who}",

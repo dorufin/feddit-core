@@ -1,9 +1,7 @@
 import { takeFlash } from '@feddit-core/core/identity/flash';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
-import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { type } from 'arktype';
@@ -61,9 +59,9 @@ function SignedIn() {
         </Notice>
         <FormActions
           aside={
-            <Text as="p" size="sm">
-              <Link href="/settings/security">{t('auth', 'signedIn.addPassword')}</Link>
-            </Text>
+            <ButtonLink href="/settings/security" variant="neutral">
+              {t('auth', 'signedIn.addPassword')}
+            </ButtonLink>
           }
         >
           <ButtonLink href={next}>{t('auth', 'signedIn.continue')}</ButtonLink>

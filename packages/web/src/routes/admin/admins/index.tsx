@@ -238,7 +238,7 @@ function Row({ admin, mine, date, others }: { admin: Admin; mine: boolean; date:
       end={
         !last && (
           <ButtonLink
-            variant="neutral"
+            variant="danger-neutral"
             size="sm"
             href={`${adminPaths.admins}?${new URLSearchParams({ remove: person.id })}#admin-remove`}
             aria-label={mine ? undefined : t('admins', 'removeFor', { handle })}

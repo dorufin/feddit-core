@@ -1,7 +1,7 @@
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { LeadIn } from '@feddit-core/ui/components/lead-in';
 import { TabColumn } from '@feddit-core/ui/components/tab-column';
-import { Text } from '@feddit-core/ui/components/text';
 import type { Scheme } from '@feddit-core/ui/theme/root';
 import { useId, useState, type ReactNode } from 'react';
 import authCss from '../auth/-ui/auth.css?url';
@@ -49,15 +49,17 @@ function SampleField({ disabled, refused }: { disabled?: boolean; refused?: bool
   );
 }
 
-/** The end of a form: another way out at the start, the submit at the end. */
+/** The end of a form: the submit, then another way on under it as a lead-in and its button. */
 function Actions({ disabled, pending }: { disabled?: boolean; pending?: boolean }) {
   return (
     <Styled page="auth-page">
       <FormActions
-        aside={
-          <Text as="p" size="sm" color="muted">
-            No account? <Link href="/auth/sign-up">Sign up with an invite</Link>
-          </Text>
+        lead={
+          <LeadIn text="No account?">
+            <ButtonLink href="/auth/sign-up" variant="neutral">
+              Sign up with an invite
+            </ButtonLink>
+          </LeadIn>
         }
       >
         <Button variant="primary" disabled={disabled} pending={pending}>

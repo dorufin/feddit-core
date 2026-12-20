@@ -91,7 +91,8 @@ function Pages() {
   const seed = canSeed && (
     <form method="post" action={path}>
       <Input.Input type="hidden" name="intent" value="seed" />
-      <Button type="submit" variant={empty ? 'primary' : 'neutral'}>
+      {/* Alone in the empty state it is that state's one action, neutral sm. */}
+      <Button type="submit" variant="neutral" size={empty ? 'sm' : 'md'}>
         {t('admin', 'pages.seed')}
       </Button>
     </form>

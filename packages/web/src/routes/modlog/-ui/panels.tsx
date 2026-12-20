@@ -113,7 +113,11 @@ type PanelForm = {
   children: ReactNode;
 };
 
-const submitVariant = (intent: Intent) => (/(^|_)un/.test(intent) || intent === 'restore' ? 'neutral' : 'primary');
+/** Remove and the bans take something away: a danger variant, as Mux's split for destructive actions. */
+export const destructive = (intent: Intent) => intent === 'remove' || intent === 'ban' || intent === 'site_ban';
+/** The panel's submit is its group's main action: danger when destructive, neutral when it undoes, else primary. */
+const submitVariant = (intent: Intent) =>
+  destructive(intent) ? 'danger' : /(^|_)un/.test(intent) || intent === 'restore' ? 'neutral' : 'primary';
 
 /** How long a submit button shows it is pending at least, from the press: a quicker answer would only flicker it. */
 const MIN_PENDING_MS = 1000;

@@ -1,5 +1,5 @@
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { PostRow } from '@feddit-core/ui/components/post-row';
@@ -102,7 +102,11 @@ export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: s
             <EmptyState
               title={t('saves', 'empty.title')}
               className="saved-after"
-              action={<Link href={feedPaths.home}>{t('saves', 'empty.home')}</Link>}
+              action={
+                <ButtonLink href={feedPaths.home} variant="neutral" size="sm">
+                  {t('saves', 'empty.home')}
+                </ButtonLink>
+              }
             >
               {t('saves', 'empty.body')}
             </EmptyState>

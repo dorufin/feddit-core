@@ -22,9 +22,10 @@
     margin: 0;
   }
 
-  /* A link in the heading row or among the facts is a 24px target (WCAG 2.2, 2.5.8). */
-  .pb-panel__head .muxui-link,
-  .pb-panel .pb-facts .muxui-link {
+  /* A link in the heading row or among the facts is a 24px target (WCAG 2.2, 2.5.8). A ButtonLink is a
+     `.muxui-link` too and keeps Mux's own button size. */
+  .pb-panel__head .muxui-link:not(.muxui-button),
+  .pb-panel .pb-facts .muxui-link:not(.muxui-button) {
     display: inline-flex;
     align-items: center;
     max-inline-size: 100%;

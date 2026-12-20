@@ -4,7 +4,7 @@ import { Card } from '@feddit-core/ui/components/card';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { FieldAlert } from '@feddit-core/ui/components/field-problem';
 import { Input } from '@feddit-core/ui/components/input';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { BidiText } from '@feddit-core/ui/components/handle';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Quote } from '@feddit-core/ui/components/quote';
@@ -168,7 +168,9 @@ export function ReportFormView({
             {t('reports', 'form.cancel')}
           </Button>
         ) : (
-          <Link href={back}>{t('reports', 'form.cancel')}</Link>
+          <ButtonLink href={back} variant="neutral">
+            {t('reports', 'form.cancel')}
+          </ButtonLink>
         )}
       </div>
     </form>

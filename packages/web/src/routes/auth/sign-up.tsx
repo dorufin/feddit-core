@@ -6,9 +6,9 @@ import { requestEmailProof } from '@feddit-core/core/identity/proof';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { Email } from '@feddit-core/schema/identity';
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { LeadIn } from '@feddit-core/ui/components/lead-in';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -119,12 +119,12 @@ function Paused() {
       <Notice tone="warning" role="status">
         {t('auth', 'paused.body')}
       </Notice>
-      <Text as="p" size="sm" color="muted">
-        {t('auth', 'signUp.haveAccount')} <Link href="/auth/sign-in">{t('auth', 'signUp.signIn')}</Link>
-      </Text>
-      <Text as="p" size="sm">
-        <Link href="/">{t('auth', 'paused.back')}</Link>
-      </Text>
+      <HaveAccount />
+      <div>
+        <ButtonLink href="/" variant="neutral">
+          {t('auth', 'paused.back')}
+        </ButtonLink>
+      </div>
     </div>
   );
 }
@@ -139,10 +139,20 @@ function Unavailable({ google }: { google: boolean }) {
       <Notice tone="warning" role="status">
         {t('auth', 'botCheck.unavailable')}
       </Notice>
-      <Text as="p" size="sm" color="muted">
-        {t('auth', 'signUp.haveAccount')} <Link href="/auth/sign-in">{t('auth', 'signUp.signIn')}</Link>
-      </Text>
+      <HaveAccount />
     </div>
+  );
+}
+
+/** "Already have an account?" then Sign in: under the form, or in its place when there is none. */
+function HaveAccount() {
+  const { t } = useTranslate();
+  return (
+    <LeadIn text={t('auth', 'signUp.haveAccount')}>
+      <ButtonLink href="/auth/sign-in" variant="neutral">
+        {t('auth', 'signUp.signIn')}
+      </ButtonLink>
+    </LeadIn>
   );
 }
 
@@ -155,15 +165,14 @@ function SignUpDoor({ google, check }: { google: boolean; check: BotCheckClient 
   const { t } = useTranslate();
   const search = Route.useSearch();
   const bot = useBotCheck(check);
-  const haveAccount = (
-    <Text as="p" size="sm" color="muted">
-      {t('auth', 'signUp.haveAccount')} <Link href="/auth/sign-in">{t('auth', 'signUp.signIn')}</Link>
-    </Text>
-  );
   return (
     <div className="auth-form">
       {google && <GoogleDoor label={t('auth', 'signIn.google')} or={t('auth', 'signIn.or')} invite={search.invite} />}
-      {check && <BotCheckNoScript>{haveAccount}</BotCheckNoScript>}
+      {check && (
+        <BotCheckNoScript>
+          <HaveAccount />
+        </BotCheckNoScript>
+      )}
       <AuthForm
         action="/auth/sign-up"
         label={t('auth', 'signUp.title')}
@@ -182,7 +191,7 @@ function SignUpDoor({ google, check }: { google: boolean; check: BotCheckClient 
           hint={t('auth', 'signUp.emailHint')}
         />
         {check && <BotCheckSlot container={bot.container} />}
-        <FormActions aside={haveAccount}>
+        <FormActions lead={<HaveAccount />}>
           <Button type="submit" variant="primary">
             {t('auth', 'signUp.continue')}
           </Button>

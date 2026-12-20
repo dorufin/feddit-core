@@ -2,6 +2,7 @@ import { isActionGroup, type ActionGroup } from '@feddit-core/core/modlog/groups
 import { Disclosure } from '@feddit-core/ui/components/disclosure';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { RailLinks } from '@feddit-core/ui/components/rail-links';
@@ -125,7 +126,13 @@ function ModlogPage() {
             {data.lines.length === 0 ? (
               <EmptyState
                 title={filtered ? t('modlog', 'noMatch') : t('modlog', 'empty')}
-                action={filtered && <Link href="/modlog">{t('modlog', 'clearFilters')}</Link>}
+                action={
+                  filtered && (
+                    <ButtonLink href="/modlog" variant="neutral" size="sm">
+                      {t('modlog', 'clearFilters')}
+                    </ButtonLink>
+                  )
+                }
                 data-testid="modlog-empty"
               />
             ) : (

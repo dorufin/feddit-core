@@ -190,7 +190,7 @@ function Decision({ row }: { row: QuarantineRow }) {
                 onChange={field('note')}
               />
               <div>
-                <Button type="submit" name="intent" value="confirm" variant="primary">
+                <Button type="submit" name="intent" value="confirm" variant="danger">
                   {t('mediascan', 'media.confirm.submit')}
                 </Button>
               </div>
@@ -458,7 +458,7 @@ export function Hashes({ rows, value }: { rows: HashRow[]; value: string | undef
           label={t('mediascan', 'media.hash.reason')}
           placeholder={t('mediascan', 'media.hash.reasonPlaceholder')}
         />
-        <Button type="submit" name="intent" value="add-hash" variant="primary">
+        <Button type="submit" name="intent" value="add-hash" variant="danger">
           {t('mediascan', 'media.hash.submit')}
         </Button>
       </form>

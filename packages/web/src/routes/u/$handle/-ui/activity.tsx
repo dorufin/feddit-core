@@ -1,6 +1,7 @@
 import { CommentMoreMenu } from '@feddit-core/ui/components/comment-thread';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { Handle } from '@feddit-core/ui/components/handle';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Pager } from '@feddit-core/ui/components/pager';
@@ -74,7 +75,9 @@ function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileD
         {view.contentHtml && <Prose html={view.contentHtml} className="prof-comment-text" />}
         {/* A div: the slots hold forms and menus, which a <p> cannot contain (the parser would close it). */}
         <div className="prof-comment-actions">
-          <Link href={commentPath(post.id, view.id)}>{t('profiles', 'comment.reply')}</Link>
+          <ButtonLink href={commentPath(post.id, view.id)} variant="ghost" size="sm">
+            {t('profiles', 'comment.reply')}
+          </ButtonLink>
           {slot && (
             <>
               <CommentReport {...slot} />

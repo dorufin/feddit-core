@@ -60,8 +60,7 @@
     user-select: none;
     pointer-events: none;
   }
-  /* WCAG 2.2 target size: a link standing alone in a cell is at least 24px tall. */
-  .rq-open,
+  /* WCAG 2.2 target size: a link standing alone in a cell is at least 24px tall (Reporters and details). */
   .rq-toggle {
     display: inline-flex;
     align-items: center;

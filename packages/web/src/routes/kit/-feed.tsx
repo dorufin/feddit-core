@@ -10,7 +10,7 @@ import {
   ViewClassicIcon,
   ViewCompactIcon,
 } from '@feddit-core/ui/components/icons';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useDensityLabels } from '../../shell/labels.ts';
@@ -93,7 +93,11 @@ function End({ state }: { state: FeedEndState }) {
         density="classic"
         labels={{ failed: t('feeds', 'more.failed'), retry: t('feeds', 'more.retry'), end: t('feeds', 'end') }}
         onRetry={() => undefined}
-        fallback={<Link href="/?cursor=sample">{t('feeds', 'next')}</Link>}
+        fallback={
+          <ButtonLink href="/?cursor=sample" variant="neutral">
+            {t('feeds', 'next')}
+          </ButtonLink>
+        }
       />
       {/* At the end of a list opened at a later page (an address with a cursor), the way back to its first. */}
       {state === 'end' && <Pager aria-label={t('feeds', 'pages.label')} first={{ href: '/', label: t('feeds', 'first') }} />}

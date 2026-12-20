@@ -3,10 +3,14 @@ import type { ContentActionProps } from '../../../-actions/props.ts';
 import { reportable } from '../../../report/-ui/reportable.ts';
 import { isWithheld } from '../../-withheld.ts';
 
-// Which of Save, Report and Block a signed-in viewer has on the post: the header's More menu
+// Which of Save, Report, Block, Edit and Delete a signed-in viewer has on the post: the header's More menu
 // (post-menu.tsx) and the forms that stand in for it without scripts read the same rules.
 
-export type PostMenuAction = 'save' | 'report' | 'block';
+export type PostMenuAction = 'edit' | 'delete' | 'save' | 'report' | 'block';
+
+/** The author's own Edit and Delete: on their live post (a deleted one has Restore under it instead, a removed one nothing). */
+export const ownable = ({ author, viewer, removed, deleted }: Pick<ContentActionProps, 'author' | 'viewer' | 'removed' | 'deleted'>) =>
+  author.id === viewer.actorId && !removed && !deleted;
 
 /** Save, or Unsave: hidden on a withheld post (deleted, or removed for this viewer) unless it is saved, so a save can still be dropped. */
 export const savable = (post: Pick<PostView, 'saved'>, withheld: boolean) => !withheld || post.saved === true;
@@ -21,5 +25,6 @@ export function postMenuActions(post: Pick<PostView, 'saved'>, props: ContentAct
   if (savable(post, withheld)) shown.push('save');
   if (reportable(props)) shown.push('report');
   if (blockable(props)) shown.push('block');
+  if (ownable(props)) shown.push('edit', 'delete');
   return shown;
 }

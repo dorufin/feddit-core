@@ -233,7 +233,7 @@ test('a session signed in elsewhere can be revoked', async ({ page, browser }) =
   await sessions.filter({ hasNotText: 'THIS DEVICE' }).first().getByRole('button', { name: 'Revoke' }).click();
   await landed(page, '/settings/security');
   await expect(sessions).toHaveCount(before - 1);
-  await page.getByRole('button', { name: 'Sign out all other sessions' }).click();
+  await page.getByRole('button', { name: 'Sign out other sessions' }).click();
   await landed(page, '/settings/security');
   await expect(sessions).toHaveCount(1);
 

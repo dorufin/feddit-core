@@ -1,6 +1,7 @@
 import type { QueueGroup, QueueSubject } from '@feddit-core/core/reports/read';
 import type { QueueTab } from '@feddit-core/core/reports/scope';
 import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Handle } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkedDisclosure } from '@feddit-core/ui/components/linked-disclosure';
@@ -32,20 +33,33 @@ const targetValue = (group: QueueGroup) => `${group.target.kind}:${group.target.
 
 /**
  * A link that shows or hides part of a row. Without JavaScript it is a link to the queue with the
- * part shown; hydrated, a plain click toggles it in the browser and nothing is stored.
+ * part shown; hydrated, a plain click toggles it in the browser and nothing is stored. `button` draws
+ * it as a ghost sm ButtonLink, for the quote's line, where Open sits beside it.
  */
-function Toggle({ shown, href, onToggle, children }: { shown: boolean; href: string; onToggle: () => void; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-expanded={shown}
-      className="rq-toggle"
-      onClick={(event: MouseEvent<HTMLElement>) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        onToggle();
-      }}
-    >
+function Toggle({
+  shown,
+  href,
+  onToggle,
+  button = false,
+  children,
+}: {
+  shown: boolean;
+  href: string;
+  onToggle: () => void;
+  button?: boolean;
+  children: ReactNode;
+}) {
+  const onClick = (event: MouseEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onToggle();
+  };
+  return button ? (
+    <ButtonLink href={href} variant="ghost" size="sm" aria-expanded={shown} onClick={onClick}>
+      {children}
+    </ButtonLink>
+  ) : (
+    <Link href={href} aria-expanded={shown} className="rq-toggle" onClick={onClick}>
       {children}
     </Link>
   );
@@ -212,7 +226,7 @@ function Content({ group, view }: { group: QueueGroup; view: QueueView }) {
           </Text>
         )}
         {quote && (
-          <Toggle shown={shown} href={queueHref(view, { show: shown ? null : group.key })} onToggle={() => setShown(!shown)}>
+          <Toggle shown={shown} href={queueHref(view, { show: shown ? null : group.key })} onToggle={() => setShown(!shown)} button>
             {shown ? t('reports', 'queue.hide') : t('reports', 'queue.show')}
           </Toggle>
         )}
@@ -227,9 +241,9 @@ function Content({ group, view }: { group: QueueGroup; view: QueueView }) {
           </Text>
         )}
         {open && (
-          <Link href={open} className="rq-open">
+          <ButtonLink href={open} variant="ghost" size="sm">
             {t('reports', 'queue.open')}
-          </Link>
+          </ButtonLink>
         )}
       </div>
     </div>

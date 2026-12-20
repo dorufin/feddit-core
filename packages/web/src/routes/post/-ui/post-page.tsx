@@ -37,10 +37,10 @@ import { PostPills } from './post-pills.tsx';
 import { isWithheld } from '../-withheld.ts';
 
 // The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
-// the author's own actions and the moderate slot for MODF, for a signed-in viewer; a moderator's tools pin it
-// too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series. Follow
-// thread is the view header's bell (follow-thread.tsx), and Save, Report and Block are in the More menu at the
-// header's end (post-menu.tsx), as forms under the pills without scripts. A saved post says so in its byline. The NSFW gate
+// the author's Restore on their deleted post and the moderate slot for MODF, for a signed-in viewer; a moderator's
+// tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series.
+// Follow thread is the view header's bell (follow-thread.tsx), and Save, Report, Block and the author's Edit and
+// Delete are in the More menu at the header's end (post-menu.tsx), as forms under the pills without scripts. A saved post says so in its byline. The NSFW gate
 // replaces the post (GateNotice, from the loader's `kind: 'gate'`), and tombstone states withhold their
 // content in core (readPost); this only lays out what it was given.
 
@@ -244,16 +244,11 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               share={!withheld}
             />
             {actions && <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} saveBack={saveBack} />}
-            {((isAuthor && !post.removed) || modForms.length > 0) && (
+            {((isAuthor && post.deleted && !post.removed) || modForms.length > 0) && (
               <div className="post-manage">
-                {isAuthor && !post.removed && (
+                {isAuthor && post.deleted && !post.removed && (
                   <Group className="post-own" aria-label={t('posts', 'action.you')}>
-                    {!post.deleted && <Link href={`/submit?edit=${post.id}`}>{t('posts', 'action.edit')}</Link>}
-                    {post.deleted ? (
-                      <ActionForm action={back} intent="restore" label={t('posts', 'action.restore')} />
-                    ) : (
-                      <ActionForm action={back} intent="delete" label={t('posts', 'action.delete')} />
-                    )}
+                    <ActionForm action={back} intent="restore" label={t('posts', 'action.restore')} />
                   </Group>
                 )}
                 {actions && (

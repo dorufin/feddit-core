@@ -1,6 +1,6 @@
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { SaveFormView } from '../saved/-ui/save-form.tsx';
@@ -88,7 +88,14 @@ function RowForm({ saved = false }: { saved?: boolean }) {
 function Empty() {
   const { t } = useTranslate();
   return (
-    <EmptyState title={t('saves', 'empty.title')} action={<Link href="/">{t('saves', 'empty.home')}</Link>}>
+    <EmptyState
+      title={t('saves', 'empty.title')}
+      action={
+        <ButtonLink href="/" variant="neutral" size="sm">
+          {t('saves', 'empty.home')}
+        </ButtonLink>
+      }
+    >
       {t('saves', 'empty.body')}
     </EmptyState>
   );

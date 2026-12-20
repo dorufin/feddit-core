@@ -1,6 +1,6 @@
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -62,8 +62,12 @@ function InviteLanding() {
     <FormActions
       aside={
         <>
-          <Link href="/auth/sign-up">{t('invites', 'landing.otherCode')}</Link>
-          <Link href="/auth/sign-in">{t('invites', 'landing.signIn')}</Link>
+          <ButtonLink href="/auth/sign-up" variant="neutral">
+            {t('invites', 'landing.otherCode')}
+          </ButtonLink>
+          <ButtonLink href="/auth/sign-in" variant="neutral">
+            {t('invites', 'landing.signIn')}
+          </ButtonLink>
         </>
       }
     />
@@ -81,9 +85,9 @@ function InviteLanding() {
             <Text as="p">{t('invites', 'landing.validAbout', { host })}</Text>
             <FormActions
               aside={
-                <Text as="p" size="sm">
-                  <Link href="/auth/sign-in">{t('invites', 'landing.haveAccount')}</Link>
-                </Text>
+                <ButtonLink href="/auth/sign-in" variant="neutral">
+                  {t('invites', 'landing.haveAccount')}
+                </ButtonLink>
               }
             >
               <form method="get" action="/auth/sign-up">

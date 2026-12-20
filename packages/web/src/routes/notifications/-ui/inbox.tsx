@@ -86,7 +86,7 @@ export function Inbox({ data, search, loading }: { data: InboxData; search: Inbo
           <EmptyState
             title={t('notifications', 'signedOut')}
             action={
-              <ButtonLink variant="primary" href="/auth/sign-in?redirect=%2Fnotifications">
+              <ButtonLink variant="neutral" size="sm" href="/auth/sign-in?redirect=%2Fnotifications">
                 {t('notifications', 'signIn')}
               </ButtonLink>
             }

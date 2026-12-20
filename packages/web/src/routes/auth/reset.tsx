@@ -3,7 +3,7 @@ import { attempt } from '@feddit-core/core/identity/throttle';
 import { resetPasswordWithToken } from '@feddit-core/core/identity/two-factor';
 import { PASSWORD_MAX, PASSWORD_MIN } from '@feddit-core/schema/identity';
 import { Button } from '@feddit-core/ui/components/button';
-import { Link } from '@feddit-core/ui/components/link';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
@@ -95,9 +95,9 @@ function Reset() {
         <Field label={t('auth', 'reset.email')} name="email" type="email" required autoComplete="email" />
         <FormActions
           aside={
-            <Text as="p" size="sm">
-              <Link href="/auth/sign-in">{t('auth', 'reset.back')}</Link>
-            </Text>
+            <ButtonLink href="/auth/sign-in" variant="neutral">
+              {t('auth', 'reset.back')}
+            </ButtonLink>
           }
         >
           <Button type="submit" variant="primary">
