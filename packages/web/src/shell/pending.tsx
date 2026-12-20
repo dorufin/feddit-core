@@ -1,4 +1,5 @@
 import { FeedSkeleton, InboxSkeleton, RailSkeleton, ThreadSkeleton } from '@feddit-core/ui/skeleton/skeletons';
+import { Text } from '@feddit-core/ui/components/text';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../i18n/use-translate.ts';
 import { usePrefs } from './prefs.tsx';
@@ -85,12 +86,19 @@ export function InboxListPending() {
   );
 }
 
-/** The inbox's notices, under its bar (Mark all read comes with them). */
+/** The inbox's notices, under its bar with its name as the page's h1, as the loaded inbox has it (Mark all read comes with the notices). */
 export function InboxPending() {
   const { t } = useTranslate();
   return (
     <Pending className="pb-inbox">
-      <ViewHeader root quiet />
+      <ViewHeader
+        root
+        title={
+          <Text as="h1" variant="label" className="pb-frame-vh__title">
+            {t('notifications', 'title')}
+          </Text>
+        }
+      />
       <div className="pb-page pb-inbox__body">
         <InboxSkeleton label={t('shell', 'loading.inbox')} />
       </div>

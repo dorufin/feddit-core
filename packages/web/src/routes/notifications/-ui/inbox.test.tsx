@@ -12,7 +12,7 @@ vi.mock('@tanstack/react-router', () => ({
   useRouter: () => ({ invalidate: async () => {} }),
 }));
 vi.mock('../../../shell/hydration.ts', () => ({ useRouteHydrated: () => {} }));
-vi.mock('../../../shell/view-header.tsx', () => ({ useHeadingInView: () => false, ViewHeader: () => null }));
+vi.mock('../../../shell/view-header.tsx', () => ({ ViewHeader: () => null }));
 
 const { NoticeRow } = await import('./inbox.tsx');
 

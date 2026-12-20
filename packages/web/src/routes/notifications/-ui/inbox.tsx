@@ -19,12 +19,11 @@ import { leave, useGone } from '@feddit-core/ui/motion/leave.ts';
 import { getRouteApi, rootRouteId, useLocation, useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { useViewState } from '../../../shell/kept-page.ts';
-import { commentPath, communityPath, inboxPath, modlogEntryPath } from '../../../shell/paths.ts';
-import { useHeadingInView, ViewHeader } from '../../../shell/view-header.tsx';
+import { commentPath, communityPath, modlogEntryPath } from '../../../shell/paths.ts';
+import { ViewHeader } from '../../../shell/view-header.tsx';
 import { asCommentError, errorKey } from '../../post/$id/comments/-ui/errors.ts';
 import { noticeTarget } from './target.ts';
 import type { InboxData, InboxNotice } from '../-load.ts';
@@ -33,8 +32,8 @@ import { ReplyDrafts, useReplyDraft } from './drafts.tsx';
 import { NoticeGroups } from './groups.tsx';
 import { MarkedStatus, undoButtonId } from './marked.tsx';
 
-// The inbox (notifications-list), in Commons' layout: its own view header holding Mark all read, the
-// title with the unread count, the filter tabs with their unread badges, and one InboxRow per notice. Everything is a
+// The inbox (notifications-list), in Commons' layout: its own view header holding its name (the page's h1)
+// and Mark all read, the filter tabs with their unread badges, and one InboxRow per notice. Everything is a
 // plain form or link, so it works without scripts; once hydrated the forms post by fetch and the page
 // reloads its data (router.invalidate), so the header's badge follows. A form's fields ride in its
 // action's address (inboxAction), so a row's form holds only its Mux submit Button. A reply or mention
@@ -44,44 +43,23 @@ type Signed = Extract<InboxData, { signedIn: true }>;
 
 const badgeText = (count: number) => (count >= unreadCap ? `${unreadCap - 1}+` : String(count));
 
-/** Where the filter links' badges come from: the group's unread count; All and Unread show the total. */
+/** Where the filter links' badges come from: the group's unread count; Unread shows the total, and All none (it would repeat Unread's). */
 function unreadFor(filter: InboxFilter, inbox: Signed): number {
-  if (filter === 'all' || filter === 'unread') return inbox.unread;
+  if (filter === 'all') return 0;
+  if (filter === 'unread') return inbox.unread;
   return inbox.unreadByGroup[filter];
 }
 
 const errorKeys = ['auth.required', 'auth.site_banned', 'notification.not_yours', 'target.not_found', 'invalid'] as const;
 
-/**
- * The page's title: the h1 and, beside it, the unread count. It heads the page; the view header shows the
- * page's name once the h1 has scrolled under it (InboxHeader).
- */
-function Title({ unread }: { unread?: number }) {
-  const { t, locale } = useTranslate();
-  return (
-    <div className="pb-inbox__name">
-      <Text as="h1" variant="heading" size="sm" className="pb-inbox__h1">
-        {t('notifications', 'title')}
-      </Text>
-      {unread !== undefined && (
-        <Text size="sm" color="muted">
-          {unread > 0 ? translatePlural(locale, 'notifications', 'unread', unread) : t('notifications', 'allRead')}
-        </Text>
-      )}
-    </div>
-  );
-}
-
-/** The inbox's view header: its name, once the page's h1 has scrolled under it, and `trailing`. */
+/** The inbox's view header: its name as the page's h1, centred in the bar as Saved's is, and `trailing`. */
 function InboxHeader({ trailing }: { trailing?: ReactNode }) {
   const { t } = useTranslate();
-  const quiet = useHeadingInView(inboxPath);
   return (
     <ViewHeader
       root
-      quiet={quiet}
       title={
-        <Text variant="label" truncate className="pb-frame-vh__title">
+        <Text as="h1" variant="label" className="pb-frame-vh__title">
           {t('notifications', 'title')}
         </Text>
       }
@@ -105,7 +83,6 @@ export function Inbox({ data, search, loading }: { data: InboxData; search: Inbo
       <main className="pb-inbox">
         <InboxHeader />
         <div className="pb-page pb-inbox__body">
-          <Title />
           <EmptyState
             title={t('notifications', 'signedOut')}
             action={
@@ -286,16 +263,18 @@ function SignedInbox({ data, search, loading }: { data: Signed; search: InboxSea
             onSubmit={(event) => void bulkSubmit(event, 'all')}
             className="pb-inbox__all"
           >
-            {/* On a phone its name gives way to its icon (inbox.css); the name stays for assistive technology. */}
+            {/* Its name in the small Button's own type (label, sm), which a bare Text (body) would enlarge. On a phone it gives
+                way to the icon (inbox.css); the name stays for assistive technology. */}
             <Button type="submit" variant="ghost" size="sm" disabled={data.unread === 0} pending={bulk === 'all'}>
               <CheckCheckIcon aria-hidden="true" />
-              <Text className="pb-inbox__all-label">{t('notifications', 'markAllRead')}</Text>
+              <Text variant="label" size="sm" className="pb-inbox__all-label">
+                {t('notifications', 'markAllRead')}
+              </Text>
             </Button>
           </form>
         }
       />
       <div className="pb-page pb-inbox__body">
-        <Title unread={data.unread} />
         <MarkedStatus
           search={search}
           page={page}
@@ -310,6 +289,7 @@ function SignedInbox({ data, search, loading }: { data: Signed; search: InboxSea
         )}
         <LinkTabs
           aria-label={t('notifications', 'filters')}
+          align="center"
           items={inboxFilters.map((key) => {
             const unread = unreadFor(key, data);
             return {
