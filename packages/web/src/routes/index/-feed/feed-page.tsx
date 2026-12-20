@@ -26,7 +26,6 @@ import {
   SortOldIcon,
   SortTopIcon,
   ViewCardIcon,
-  ViewClassicIcon,
   ViewCompactIcon,
   type IconProps,
 } from '@feddit-core/ui/components/icons';
@@ -60,6 +59,8 @@ import type { FeedItem } from './items.ts';
 import { loadFeed, type FeedData } from './load.ts';
 import { feedTitleKeys, type FeedRoute } from './names.ts';
 import { dropPlace, keepPlace, scrolledSinceTraversal, takePlace } from './places.ts';
+import { RowJoin } from './row-join.tsx';
+import { usePhone, useRowReportBlock } from './row-menu.ts';
 import { grow, isGrowth, isReading, noReads, onScreen, readsNow, subscribeReads } from './reads.ts';
 import { depth, feedHref, resolveFeedSearch, type FeedPosition, type FeedSearch } from './search.ts';
 import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, withVotes } from './votes.ts';
@@ -73,7 +74,7 @@ import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, 
 const root = getRouteApi('__root__');
 
 const sortIcons: Record<Sort, ComponentType<IconProps>> = { hot: FlameIcon, new: SortNewIcon, old: SortOldIcon, top: SortTopIcon };
-const viewIcons: Record<Density, ComponentType<IconProps>> = { card: ViewCardIcon, classic: ViewClassicIcon, compact: ViewCompactIcon };
+const viewIcons: Record<Density, ComponentType<IconProps>> = { card: ViewCardIcon, compact: ViewCompactIcon };
 
 /** `welcome` is drawn between the view header and the posts (the home page's signed-out welcome, routes/index/-welcome). */
 export function FeedPage({
@@ -682,11 +683,11 @@ export function FeedCards({
 
 /**
  * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
- * arrows and the score back) and, with `actions`, Share and the menu with Copy link, whose result a
- * polite status beside them says for a few seconds.
+ * arrows and the score back) and, with `actions`, Share and the menu with Save, Copy link, Report and Block
+ * (row-menu.ts), Copy link's result said by a polite status beside them for a few seconds.
  */
 function FeedRow({
-  row: { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now },
+  row: { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now, standing },
   density,
   signedIn,
   actions,
@@ -706,6 +707,9 @@ function FeedRow({
   const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
   const [status, say] = useStatus();
   const save = useRowSave(post);
+  const more = useRowReportBlock(post);
+  // Compact on a phone draws no Share in the row (post-row.css): it is in the menu, after Copy link.
+  const shareInMenu = usePhone() && density === 'compact';
   const link = () => absoluteUrl(postPath(post.id));
   const copy = async () => say(t('feeds', (await copyLink(link())) === 'copied' ? 'row.copied' : 'row.copyFailed'));
   const share = async () => {
@@ -739,15 +743,24 @@ function FeedRow({
       communityInitial={communityInitial}
       savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}
       onShare={actions ? () => void share() : undefined}
-      actions={
+      // Only where the page sent a standing: signed in, and not Subscribed, Moderating or the community's own page.
+      join={standing && <RowJoin community={post.community} standing={standing} />}
+      corner={
         actions && (
-          <FeedRowActions
-            labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
-            onCopy={() => void copy()}
-            status={status}
-            disabled={!hydrated}
-            save={signedIn && !post.deleted ? save : undefined}
-          />
+          <>
+            <FeedRowActions
+              labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
+              onCopy={() => void copy()}
+              status={status}
+              disabled={!hydrated}
+              save={signedIn && !post.deleted ? save : undefined}
+              share={shareInMenu ? { label: postLabels.share, run: () => void share() } : undefined}
+              report={more.report}
+              block={more.block}
+              busy={more.busy}
+            />
+            {more.dialog}
+          </>
         )
       }
     />

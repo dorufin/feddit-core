@@ -42,6 +42,13 @@ export function usePostCardLabels(): PostCardLabels {
     share: t('ui', 'post.share'),
     hide: t('ui', 'post.hide'),
     cover: { hidden: t('ui', 'cover.hidden'), show: t('ui', 'cover.show') },
+    expand: {
+      showPicture: t('ui', 'post.expand.showPicture'),
+      hidePicture: t('ui', 'post.expand.hidePicture'),
+      showText: t('ui', 'post.expand.showText'),
+      hideText: t('ui', 'post.expand.hideText'),
+      none: t('ui', 'post.expand.none'),
+    },
   };
 }
 
@@ -85,7 +92,6 @@ export function useDensityLabels(): DensityControlLabels {
   return {
     group: t('ui', 'density.group'),
     card: t('ui', 'density.card'),
-    classic: t('ui', 'density.classic'),
     compact: t('ui', 'density.compact'),
   };
 }

@@ -52,7 +52,7 @@ export const Route = createFileRoute('/kit/')({
   component: Kit,
 });
 
-const densities: readonly Density[] = ['card', 'classic', 'compact'];
+const densities: readonly Density[] = ['card', 'compact'];
 const tabSamples = ['Posts', 'Comments', 'About'];
 
 // Toasts need a provider above the page that raises them; the shell has none, because Mux
@@ -201,7 +201,7 @@ function KitPage() {
         <div data-testid="kit-withheld">
           <PostCard
             post={posts.withheld}
-            density="classic"
+            density="compact"
             hrefs={hrefs(posts.withheld)}
             labels={postLabels}
             locale={locale}

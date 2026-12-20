@@ -42,10 +42,9 @@ function Meta() {
 
 type Row = 'text' | 'link' | 'image';
 const cardRows: readonly Row[] = ['image', 'link', 'text', 'image'];
-const classicRows: readonly boolean[] = [true, false, true, true, false, true];
 const compactWidths: readonly Width[] = [90, 60, 80, 70, 90, 50, 80, 60];
 
-/** A feed's rows in the viewer's density: Card (pictures, link lines, excerpts), Classic (thumbnails), Compact (title lines). */
+/** A feed's rows in the viewer's density: Card (pictures, link lines, excerpts), Compact (a tile and a title line). */
 export function FeedSkeleton({ density, label }: { density: Density; label?: string }) {
   return (
     <Group label={label}>
@@ -80,29 +79,16 @@ export function FeedSkeleton({ density, label }: { density: Density; label?: str
             <Actions />
           </div>
         ))}
-      {density === 'classic' &&
-        classicRows.map((thumb, index) => (
-          <div key={index} className="pb-post" data-density="classic">
-            <Meta />
-            <div className="pb-post__body">
-              <div className="pb-skel__lines pb-skel__title">
-                <SkelLine kind="title" />
-                <SkelLine kind="title" width={50} />
-              </div>
-              {thumb && (
-                <div className="pb-post__aside">
-                  <SkelBlock ratio="thumb" />
-                </div>
-              )}
-            </div>
-            <Actions />
-          </div>
-        ))}
       {density === 'compact' &&
         compactWidths.map((width, index) => (
           <div key={index} className="pb-post" data-density="compact">
+            <div className="pb-post__tile">
+              <SkelBlock ratio="thumb" />
+            </div>
             <Meta />
-            <SkelLine kind="label" width={width} />
+            <div className="pb-post__body">
+              <SkelLine kind="label" width={width} />
+            </div>
             <Actions />
           </div>
         ))}

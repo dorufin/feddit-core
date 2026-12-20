@@ -12,7 +12,6 @@ test.setTimeout(240_000);
 
 const compositions: Record<string, { states: string[] }> = {
   'post-row-card': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
-  'post-row-classic': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
   'post-row-compact': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
   'post-row-sensitive': { states: ['rest', 'selected', 'disabled', 'pending', 'hover', 'focus', 'pressed'] },
   'vote-pill': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
@@ -39,13 +38,17 @@ const phone = async (page: Page, baseURL: string, scheme: 'light' | 'dark' = 'li
 
 test('on a phone every control in a post row action row is at least a 24px target', async ({ page, baseURL }) => {
   await phone(page, baseURL!);
-  for (const density of ['card', 'classic', 'compact']) {
+  for (const density of ['card', 'compact']) {
     await gotoHydrated(page, `/kit/post-row-${density}`);
     const boxes = await page
       .locator('[data-kit-state] .pb-post__actions')
       .locator('button, a')
+      // Compact on a phone draws no Share in the row (the page puts it in the row's menu).
       .evaluateAll((nodes) =>
-        nodes.map((node) => node.getBoundingClientRect()).map(({ width, height }) => Math.round(Math.min(width, height))),
+        nodes
+          .filter((node) => node.checkVisibility())
+          .map((node) => node.getBoundingClientRect())
+          .map(({ width, height }) => Math.round(Math.min(width, height))),
       );
     expect(boxes.length, density).toBeGreaterThan(0);
     expect(
@@ -77,7 +80,7 @@ test('the cover keeps the concealed content out of the page until Show, then mov
   const rest = page.locator('[data-kit-state="rest"]');
   await expect(rest.locator('[data-kit-concealed]')).toHaveCount(0);
   await expect(rest.getByRole('link')).toHaveCount(0);
-  const show = rest.getByRole('button', { name: 'Show' });
+  const show = rest.getByRole('button', { name: 'Show', exact: true });
   await show.focus();
   await page.keyboard.press('Enter');
   await expect(rest.getByRole('link', { name: 'Concealed link' })).toBeVisible();
@@ -85,7 +88,7 @@ test('the cover keeps the concealed content out of the page until Show, then mov
   await page.keyboard.press('Tab');
   await expect(rest.getByRole('link', { name: 'Concealed link' })).toBeFocused();
   // Not eligible: Show stays, disabled. Pending: Show says so.
-  await expect(page.locator('[data-kit-state="disabled"]').getByRole('button', { name: 'Show' })).toBeDisabled();
+  await expect(page.locator('[data-kit-state="disabled"]').getByRole('button', { name: 'Show', exact: true })).toBeDisabled();
   await expect(page.locator('[data-kit-state="pending"] [data-muxui-state-pending]')).toHaveCount(1);
 });
 
@@ -97,7 +100,7 @@ test('on a phone Show is at least a 24px target, in a covered slot and in place 
   for (const path of ['/kit/nsfw-cover', '/kit/post-row-sensitive']) {
     await gotoHydrated(page, path);
     const rest = page.locator('[data-kit-state="rest"]');
-    const box = (await rest.getByRole('button', { name: 'Show' }).boundingBox())!;
+    const box = (await rest.getByRole('button', { name: 'Show', exact: true }).boundingBox())!;
     expect(Math.min(box.width, box.height), path).toBeGreaterThanOrEqual(24);
     // Nothing in the cover spills out of it.
     const spill = await rest.locator('.pb-cover').evaluate((cover) => {
@@ -133,7 +136,7 @@ test('the skeleton hosts are inert: no control, nothing named but the one status
 });
 
 test('a row keeps its links separate in every density: title, community, author and comments, none inside another', async ({ page }) => {
-  for (const density of ['card', 'classic', 'compact']) {
+  for (const density of ['card', 'compact']) {
     await gotoHydrated(page, `/kit/post-row-${density}`);
     const row = page.locator('[data-kit-state="rest"] article');
     await expect(row.locator('a a'), density).toHaveCount(0);

@@ -6,6 +6,7 @@ import { type } from 'arktype';
 import { pageSession } from '../../../server/auth.ts';
 import { createMarkdownRenderer } from '../../../server/markdown.ts';
 import { feedItem, type FeedItem } from './items.ts';
+import { withStandings } from './standings.ts';
 import { feedRoutes, routeFeed } from './names.ts';
 import { input } from '../../../server/input.ts';
 
@@ -51,7 +52,12 @@ export const loadFeed = createServerFn({ method: 'GET' })
     const renderer = await createMarkdownRenderer();
     // Home and Local show Pinned for their own pins, a site admin's; Subscribed and Moderating a community's, as before.
     const sitePins = feed === 'all' || feed === 'local';
-    const items = page.items.map((post) => feedItem(post, renderer.image, sitePins ? post.featuredLocal : post.featured));
+    // Subscribed and Moderating rows draw no Join (every community there is the viewer's), so they need no standings.
+    const joinable = feed !== 'subscribed' && feed !== 'moderating';
+    const items = await withStandings(
+      page.items.map((post) => feedItem(post, renderer.image, sitePins ? post.featuredLocal : post.featured)),
+      joinable ? (viewer?.actorId ?? null) : null,
+    );
     return { ...base, signIn: false, items, next: page.next, noLocalPosts: await noLocalPosts(data, feed, items.length, viewer) };
   });
 

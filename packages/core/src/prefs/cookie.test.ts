@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { defaultPrefs, parsePrefs, prefsSetCookie } from './cookie.ts';
+import { defaultPrefs, parsePrefs, Prefs, prefsSetCookie } from './cookie.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -17,9 +17,14 @@ test('a stored choice survives the round trip through Set-Cookie', () => {
 
 test('an invalid field falls back alone, whatever else is in the cookie', () => {
   expect(parsePrefs('feddit_core_prefs=density=card&scheme=neon')).toEqual({ density: 'card', scheme: 'system' });
-  expect(parsePrefs('feddit_core_prefs=density=%00&scheme=dark')).toEqual({ density: 'classic', scheme: 'dark' });
+  expect(parsePrefs('feddit_core_prefs=density=%00&scheme=dark')).toEqual({ density: 'card', scheme: 'dark' });
   expect(parsePrefs('feddit_core_prefs=density=card&density=compact&scheme=light').density).toBe('card');
   expect(parsePrefs('feddit_core_prefs=')).toEqual(defaultPrefs);
+});
+
+test('a stored Classic reads as Compact, the one view it became', () => {
+  expect(parsePrefs('feddit_core_prefs=density=classic&scheme=dark')).toEqual({ density: 'compact', scheme: 'dark' });
+  expect(Prefs({ density: 'classic', scheme: 'light' })).toEqual({ density: 'compact', scheme: 'light' });
 });
 
 test('Secure is left off only when asked', () => {
@@ -28,7 +33,7 @@ test('Secure is left off only when asked', () => {
 
 test('COOKIE_PREFIX names the cookie', () => {
   vi.stubEnv('COOKIE_PREFIX', 'example-site');
-  expect(prefsSetCookie(defaultPrefs, { secure: true })).toMatch(/^example_site_prefs=density=classic&scheme=system; /);
+  expect(prefsSetCookie(defaultPrefs, { secure: true })).toMatch(/^example_site_prefs=density=card&scheme=system; /);
   expect(parsePrefs('example_site_prefs=density=card&scheme=dark; feddit_core_prefs=density=compact')).toEqual({
     density: 'card',
     scheme: 'dark',

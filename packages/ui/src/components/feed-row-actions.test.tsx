@@ -57,3 +57,18 @@ test('a save’s answer: the trigger’s bookmark and a polite status; Saved is 
   expect(refused).toMatch(/lucide-ellipsis/);
   expect(refused).not.toContain('data-confirm');
 });
+
+// A report dialog on its way or a block in flight makes the trigger busy, as a save does.
+test('busy makes the trigger busy without a save', () => {
+  const html = renderToStaticMarkup(
+    <FeedRowActions
+      labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
+      onCopy={() => undefined}
+      status=""
+      report={{ label: 'Report', run: () => undefined }}
+      block={{ label: 'Block', run: () => undefined }}
+      busy
+    />,
+  );
+  expect(/<button[^>]*aria-label="More actions for Tea"[^>]*>/.exec(html)?.[0]).toContain('aria-busy="true"');
+});

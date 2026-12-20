@@ -139,16 +139,10 @@
   }
 
   .pb-post__title .muxui-link {
-    /* Inline, so a long title wraps with the domain after it. Mux gap: Link has no inline mode. */
+    /* Inline, so a long title wraps as text does. Mux gap: Link has no inline mode. */
     display: inline;
     font-weight: inherit;
     line-height: inherit;
-  }
-
-  .pb-post__domain {
-    margin-inline-start: var(--muxui-semantic-layout-tight-gap);
-    font-weight: var(--muxui-semantic-typography-text-font-weight);
-    overflow-wrap: anywhere;
   }
 
   .pb-post__excerpt {
@@ -176,7 +170,9 @@
     display: block;
     overflow: hidden;
     aspect-ratio: 16 / 9;
-    border-radius: var(--muxui-semantic-shape-option-radius);
+    /* A thumbnail (Card's beside a link, Compact's tile) one step under an option's corner; a wide picture keeps the
+       container's, below. */
+    border-radius: var(--muxui-semantic-shape-radius-xs);
     background: var(--muxui-semantic-surface-subtle);
   }
 
@@ -205,18 +201,6 @@
     grid-row: auto;
   }
 
-  /* Classic: a smaller thumbnail beside the title; the cover takes the thumbnail's place. */
-  .pb-post[data-density='classic'] .pb-post__aside,
-  .pb-post[data-density='classic'] .pb-post__concealed {
-    grid-column: 2;
-    grid-row: 1;
-    inline-size: calc(var(--muxui-semantic-control-size-lg) * 2.2);
-  }
-
-  .pb-post[data-density='classic'] .pb-post__thumb {
-    aspect-ratio: 4 / 3;
-  }
-
   /* The action row: the vote pill, the comments count, the post's other actions. */
   .pb-post__actions {
     display: flex;
@@ -226,28 +210,12 @@
     margin-block-start: var(--muxui-semantic-layout-dense-gap);
   }
 
-  .pb-post__comments {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
-    min-block-size: var(--muxui-semantic-control-size-sm);
-    padding-inline: var(--muxui-semantic-layout-inset-small);
-    border-radius: var(--muxui-semantic-shape-pill-radius);
-    background: var(--muxui-semantic-action-neutral-background);
-    font-size: var(--muxui-semantic-typography-label-s-font-size);
-    font-weight: var(--muxui-semantic-typography-label-font-weight);
-    line-height: var(--muxui-semantic-typography-label-s-line-height);
-    font-variant-numeric: tabular-nums;
-    text-decoration: none;
+  /* Card: A fixed 0.5rem between the block above (the title, the picture, the excerpt or the link line) and
+     the action row: the row's gap and this margin together, as Compact's. */
+  .pb-post[data-density='card'] > .pb-post__actions {
+    margin-block-start: calc(0.5rem - var(--muxui-semantic-layout-tight-gap)); /* layout */
   }
 
-  .pb-post__comments:hover {
-    background: var(--muxui-semantic-action-neutral-background-hover);
-    text-decoration: none;
-  }
-
-  .pb-post__comments svg,
   .pb-post__action svg {
     flex: none;
     inline-size: var(--muxui-semantic-typography-label-m-font-size);
@@ -267,56 +235,156 @@
     }
   }
 
-  /* Compact: tighter, a smaller title, and a plain action row. */
+  /* The row's corner, at the meta line's end in both views: the status that says what Copy link or Share did, Join
+     (for a community the viewer has not joined) and the row's menu. The corner's own box gives way, so each takes
+     its own cell in the row's grid; on a phone the status takes a line of its own under the action row. */
+  .pb-post__corner {
+    display: contents;
+  }
+
+  .pb-post__corner > * {
+    grid-area: more;
+    align-self: start;
+    justify-self: end;
+    margin-inline-start: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  .pb-post__corner > .pb-post__join {
+    grid-area: join;
+    margin-inline-start: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .pb-post__corner > .pb-feed-row-status {
+    grid-area: status;
+    align-self: center;
+    margin-inline-start: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  /* Card: the meta line with the corner at its end; the body and the action row across. A grid in place of the
+     column, with the same gap. */
+  .pb-post[data-density='card'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      'meta status join more'
+      'body body body body'
+      'actions actions actions actions';
+    column-gap: 0;
+    row-gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .pb-post[data-density='card'] > .pb-post__meta {
+    grid-area: meta;
+    align-self: center;
+  }
+
+  .pb-post[data-density='card'] > .pb-post__body {
+    grid-area: body;
+  }
+
+  .pb-post[data-density='card'] > .pb-post__actions {
+    grid-area: actions;
+  }
+
+  /* Compact: tighter. The tile at the start (4:3, 104 by 78), and beside it the meta line with the corner at its end,
+     the title (wrapping whole) and the action row; what the expand toggle opened across the row under them. A
+     fixed 1rem between the tile and the text (Mux's tokens near it are fluid), as the tile's margin inside a column
+     1rem wider than the tile, since a column gap would also part Join from the menu; half the row's inline padding. */
   .pb-post[data-density='compact'] {
-    gap: var(--muxui-semantic-layout-dense-gap);
+    display: grid;
+    grid-template-columns: calc(var(--muxui-semantic-control-size-lg) * 2.6 + 1rem) minmax(0, 1fr) auto auto auto; /* layout */
+    grid-template-areas:
+      'tile meta status join more'
+      'tile title title title title'
+      'tile actions actions actions actions'
+      'open open open open open';
+    column-gap: 0;
+    row-gap: var(--muxui-semantic-layout-dense-gap);
+    align-items: center;
+    align-content: start;
     padding-block: var(--muxui-semantic-layout-inset-small);
+    padding-inline: calc(var(--muxui-semantic-layout-inset-large) / 2);
   }
 
-  .pb-post[data-density='compact'] .pb-post__actions {
-    margin-block-start: 0;
-  }
-
-  .pb-post[data-density='compact'] .pb-post__comments {
-    background: transparent;
-    padding-inline: var(--muxui-semantic-layout-dense-gap);
-  }
-
-  .pb-post[data-density='compact'] .pb-post__comments:hover {
-    background: var(--muxui-semantic-action-neutral-background);
-  }
-
-  /* One line: the title text truncates, never the link's domain, which is how a reader judges
-     where the link goes. The domain keeps its width up to the row less 6em, so some of the title
-     always shows; only a domain longer than that wraps, inside itself. */
-  .pb-post[data-density='compact'] .pb-post__title {
-    display: flex;
-    align-items: baseline;
-    column-gap: var(--muxui-semantic-layout-tight-gap);
+  .pb-post[data-density='compact'] > .pb-post__tile {
+    position: relative;
+    grid-area: tile;
+    align-self: start;
     min-inline-size: 0;
-    white-space: nowrap;
+    margin-inline-end: 1rem; /* layout */
   }
 
-  .pb-post[data-density='compact'] .pb-post__title > * {
-    flex: none;
-    margin: 0;
+  .pb-post[data-density='compact'] > .pb-post__meta {
+    grid-area: meta;
   }
 
-  .pb-post[data-density='compact'] .pb-post__title .muxui-link {
-    flex: 0 1 auto;
-    /* A 24px target (WCAG 2.2, 2.5.8) though the line is shorter. */
-    min-block-size: 24px;
+  .pb-post[data-density='compact'] > .pb-post__body {
+    display: block;
+    grid-area: title;
+  }
+
+  /* A fixed 0.5rem between the title and the action row: the row gap and this margin together. */
+  .pb-post[data-density='compact'] > .pb-post__actions {
+    grid-area: actions;
+    margin-block-start: calc(0.5rem - var(--muxui-semantic-layout-dense-gap)); /* layout */
+  }
+
+  .pb-post[data-density='compact'] > .pb-post__open {
+    grid-area: open;
+    margin-block-start: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  /* The tile: the picture cropped to 4:3, or the post kind's glyph centred on the thumbnail's own fill (also inside
+     a sensitive post's cover once shown). */
+  .pb-post__tile .pb-post__thumb {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 3;
+  }
+
+  /* A sensitive tile's cover, at the thumbnail's corner. */
+  .pb-post__tile .pb-cover[data-size='thumb'] {
+    border-radius: var(--muxui-semantic-shape-radius-xs);
+  }
+
+  .pb-post__glyph {
+    display: inline-flex;
+  }
+
+  .pb-post__glyph svg {
+    inline-size: 1.5em;
+    block-size: 1.5em;
+  }
+
+  /* A link's domain on the tile, at its bottom start, cut short with an ellipsis when it is longer than the tile. */
+  .pb-post__tile-domain {
+    position: absolute;
+    inset-inline-start: var(--muxui-semantic-layout-dense-gap);
+    inset-block-end: var(--muxui-semantic-layout-dense-gap);
+    max-inline-size: calc(100% - 2 * var(--muxui-semantic-layout-dense-gap));
+    overflow: hidden;
+  }
+
+  .pb-post__tile-domain > :last-child {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .pb-post[data-density='compact'] .pb-post__domain {
-    max-inline-size: calc(100% - 6em);
-    white-space: normal;
+  /* The comments count in full ("148 comments") where there is room; the number alone on a phone. */
+  .pb-post[data-density='compact'] .pb-post__action-short {
+    display: none;
   }
 
-  /* A phone: the share label folded into its name, its icon alone. */
+  /* The expand toggle needs scripts: gone without them, where the title opens the post. */
+  @media (scripting: none) {
+    .pb-post__expand {
+      display: none;
+    }
+  }
+
+  /* A phone: the action labels folded into their names, the icons alone. */
   @media (max-width: 859.98px) {
     .pb-post {
       padding-inline: var(--muxui-semantic-layout-inset-medium);
@@ -326,12 +394,40 @@
       inline-size: calc(var(--muxui-semantic-control-size-lg) * 2.2);
     }
 
-    .pb-post[data-density='classic'] .pb-post__aside,
-    .pb-post[data-density='classic'] .pb-post__concealed {
-      inline-size: calc(var(--muxui-semantic-control-size-lg) * 1.8);
+    /* Card on a phone: the status on a line of its own under the action row. */
+    .pb-post[data-density='card'] {
+      grid-template-areas:
+        'meta meta join more'
+        'body body body body'
+        'actions actions actions actions'
+        'status status status status';
     }
 
-    .pb-post__comments,
+    /* Compact on a phone: the tile at 72 by 54, half the phone's row padding, and the status on a line of its own.
+       Share is in the menu (the page puts it there), so the action row keeps one line. */
+    .pb-post[data-density='compact'] {
+      grid-template-columns: calc(var(--muxui-semantic-control-size-lg) * 1.8 + 1rem) minmax(0, 1fr) auto auto auto; /* layout */
+      grid-template-areas:
+        'tile meta meta join more'
+        'tile title title title title'
+        'tile actions actions actions actions'
+        'tile status status status status'
+        'open open open open open';
+      padding-inline: calc(var(--muxui-semantic-layout-inset-medium) / 2);
+    }
+
+    .pb-post__corner > .pb-feed-row-status {
+      justify-self: end;
+    }
+
+    .pb-post[data-density='compact'] .pb-post__share {
+      display: none;
+    }
+
+    .pb-post[data-density='compact'] .pb-post__action-short {
+      display: inline;
+    }
+
     .pb-post__action {
       justify-content: center;
     }

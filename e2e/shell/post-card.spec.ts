@@ -15,7 +15,8 @@ test('a thumbnail the page did not resolve is neither shown nor requested', asyn
 
   const card = page.getByTestId('kit-withheld').locator('article');
   await expect(card.locator('img')).toHaveCount(0);
-  await expect(card.locator('.pb-post__thumb')).toHaveCount(0);
+  // Compact's tile shows the post kind's glyph in the picture's place.
+  await expect(card.locator('.pb-post__thumb .pb-post__glyph svg')).toHaveCount(1);
   expect(requested.filter((url) => url.includes('tracker.example'))).toEqual([]);
 
   // Every picture in the gallery comes from a resolved source: a data URI here, or this origin.

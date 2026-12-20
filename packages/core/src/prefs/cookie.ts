@@ -5,14 +5,15 @@ import { cookieNames } from '../site-names.ts';
 // and colour scheme on the server with no flash. A per-account copy would need an authz
 // action and an event type; it is not built.
 
-const Density = type("'card' | 'classic' | 'compact'");
+// 'classic' is an old cookie's value: Classic and Compact became one view, Compact, so it reads (and is stored) as compact.
+const Density = type("'card' | 'classic' | 'compact'").pipe((density) => (density === 'classic' ? 'compact' : density));
 const Scheme = type("'system' | 'light' | 'dark' | 'black'");
 
 /** The feed density and the colour scheme ('black' is an old cookie's value: the choice is gone and it renders as dark). */
 export const Prefs = type({ density: Density, scheme: Scheme });
 export type Prefs = typeof Prefs.infer;
 
-export const defaultPrefs: Prefs = { density: 'classic', scheme: 'system' };
+export const defaultPrefs: Prefs = { density: 'card', scheme: 'system' };
 
 const oneYear = 365 * 24 * 60 * 60;
 

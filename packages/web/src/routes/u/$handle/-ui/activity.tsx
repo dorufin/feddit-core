@@ -25,6 +25,7 @@ import type { ContentActionProps, SlotViewer } from '../../../-actions/props.ts'
 import type { ProfileData, ProfileEntry } from '../-load.ts';
 import { profileHref, type ProfileView } from '../-search.ts';
 import type { ReactNode } from 'react';
+import { RowJoin } from '../../../index/-feed/row-join.tsx';
 
 type Comment = Extract<ProfileEntry, { kind: 'comment' }>;
 
@@ -174,6 +175,7 @@ export function Activity({ data, path, search, loading }: { data: ProfileData; p
                       authorInitial={entry.item.authorInitial}
                       communityAvatarSrc={entry.item.communityAvatarSrc}
                       communityInitial={entry.item.communityInitial}
+                      join={entry.item.standing && <RowJoin community={entry.item.post.community} standing={entry.item.standing} />}
                     />
                   </li>
                 ) : (

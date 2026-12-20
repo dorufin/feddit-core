@@ -15,7 +15,7 @@ export interface FeedMenuLabels {
   group: string;
   /** Read after the current choice, since Mux's Menu has no checked items yet: "current". */
   current: string;
-  /** The trigger's name, with what is chosen: "Sort: Top, Week", "View: Classic". */
+  /** The trigger's name, with what is chosen: "Sort: Top, Week", "View: Compact". */
   trigger: string;
 }
 
@@ -194,7 +194,7 @@ export interface ViewMenuProps<View extends string> {
   className?: string;
 }
 
-/** A feed's view (Card, Classic, Compact) as Commons' header menu: the trigger is the view's glyph alone. */
+/** A feed's view (Card, Compact) as Commons' header menu: the trigger is the view's glyph alone. */
 export function ViewMenu<View extends string>({ views, view, labels, onChange, disabled, className }: ViewMenuProps<View>) {
   const current = views.find((choice) => choice.id === view);
   return (

@@ -16,6 +16,7 @@ import { usePrefs } from '../../../shell/prefs.tsx';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
+import { RowJoin } from '../../index/-feed/row-join.tsx';
 import { castVoteFn } from '../../post/-vote.ts';
 import type { SavedData, SavedItem } from '../-load.ts';
 import { failureKey } from './save-request.ts';
@@ -164,7 +165,7 @@ function SavedRow({
   const { t, locale } = useTranslate();
   const { prefs } = usePrefs();
   const toast = useToast();
-  const { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial } = item;
+  const { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, standing } = item;
   return (
     <PostRow
       post={post}
@@ -187,6 +188,7 @@ function SavedRow({
           throw error;
         }
       }}
+      join={standing && <RowJoin community={post.community} standing={standing} />}
       actions={<SaveForm postId={post.id} title={post.title} saved back={back} inList onDone={() => onRemoved(post.id)} />}
     />
   );

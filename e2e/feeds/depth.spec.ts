@@ -980,7 +980,7 @@ test("a Card's link to another of the feed's posts makes the card the place, not
 });
 
 /** Picks a view from the View menu, and waits until it is stored. */
-async function view(page: Page, density: 'Card' | 'Classic') {
+async function view(page: Page, density: 'Card' | 'Compact') {
   const stored = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/_serverFn/'));
   await page.getByRole('button', { name: /^View: / }).click();
   await page.getByRole('menuitem', { name: density, exact: true }).click();
@@ -1025,8 +1025,8 @@ const picturesOf = (page: Page, titles: string[]) =>
     titles,
   );
 
-/** The pictures of `titles` once they have all loaded: each whole in a 16:9 box in Card, cropped to a 4:3 thumbnail in Classic. */
-async function picturesLoaded(page: Page, titles: string[], density: 'Card' | 'Classic') {
+/** The pictures of `titles` once they have all loaded: each whole in a 16:9 box in Card, cropped to Compact's 4:3 tile. */
+async function picturesLoaded(page: Page, titles: string[], density: 'Card' | 'Compact') {
   await expect.poll(async () => (await picturesOf(page, titles)).every((picture) => picture.loaded)).toBe(true);
   const expected = density === 'Card' ? { loaded: true, fit: 'contain', ratio: 1.78 } : { loaded: true, fit: 'cover', ratio: 1.33 };
   expect(await picturesOf(page, titles)).toEqual(titles.map(() => expected));
@@ -1069,7 +1069,7 @@ test('a picture that comes after its row is drawn moves no row, in the views tha
   const shown = [title(2), title(3), title(4)];
   run('picture', 'true', ...shown);
   try {
-    for (const density of ['Card', 'Classic'] as const) {
+    for (const density of ['Card', 'Compact'] as const) {
       await gotoHydrated(page, '/subscribed?sort=new');
       await view(page, density);
       pictures.hold();

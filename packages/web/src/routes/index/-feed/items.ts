@@ -1,3 +1,4 @@
+import type { CommunityStanding } from '@feddit-core/core/communities/standing';
 import { isImageContentType } from '@feddit-core/core/media/image-src';
 import type { ImageContent } from '@feddit-core/core/media/image-src';
 import type { ProxyOptions } from '@feddit-core/core/media/proxy-url';
@@ -16,6 +17,8 @@ export type FeedItem = {
   authorInitial: string;
   communityAvatarSrc: string | null;
   communityInitial: string;
+  /** The viewer's standing with the post's community, for the row's Join (standings.ts); absent signed out. */
+  standing?: CommunityStanding;
 };
 
 /** The address up to the host, or null when it is not an absolute one. */

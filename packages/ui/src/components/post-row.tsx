@@ -1,10 +1,13 @@
 import type { PostView } from '@feddit-core/schema/views';
+import { Badge as MuxBadge } from '@muxui/react';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
+import { ButtonLink } from './button-link.tsx';
 import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
-import { CommentsIcon, ShareIcon } from './icons.tsx';
+import { IconButton } from './icon-button.tsx';
+import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, ShareIcon, TextIcon } from './icons.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { LinkPreview } from './link-preview.tsx';
@@ -15,7 +18,7 @@ import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
 
-export type Density = 'card' | 'classic' | 'compact';
+export type Density = 'card' | 'compact';
 
 export interface PostRowLabels {
   vote: VoteControlLabels;
@@ -39,6 +42,8 @@ export interface PostRowLabels {
   /** Covers a sensitive post's media again once it was shown. */
   hide: string;
   cover: NsfwCoverLabels;
+  /** Compact's expand toggle, named for what it does: open or close the post's picture or text, or nothing to open. */
+  expand: { showPicture: string; hidePicture: string; showText: string; hideText: string; none: string };
 }
 
 export interface PostRowHrefs {
@@ -90,8 +95,12 @@ export interface PostRowProps {
   voteDisabled?: boolean;
   /** Shows the share action when given. */
   onShare?: () => void;
-  /** More controls at the end of the action row (a row menu, Save). */
+  /** More controls at the end of the action row (a Saved row's Unsave). */
   actions?: ReactNode;
+  /** The row's menu, in its top right corner at the meta line's end. */
+  corner?: ReactNode;
+  /** Join, before `corner`, on a row whose community the viewer has not joined. */
+  join?: ReactNode;
   /** Leaves the community out of the meta line, on the community's own page. */
   hideCommunity?: boolean;
   /** The viewer's Saved marker in the meta line, after the age (PostMeta's `marker`). */
@@ -201,15 +210,17 @@ const rowPress = (event: MouseEvent<HTMLElement>) =>
   !window.getSelection()?.toString();
 
 /**
- * One post in a feed, in one of three densities with the same parts in the same order: the meta
- * line (PostMeta, with the flags after the age), the title, the media and the action row (vote, comments,
- * share outside Compact, `actions`). Card adds the picture or link line and a text post's excerpt; Classic a
- * thumbnail beside the title; Compact is the meta, the title and a plain action row. The vote
- * keeps its place in the tree in every density, so switching never remounts it (an optimistic
- * vote stays). A press on the row's own space opens the post through its title link, so text stays
- * selectable and the title is the one way in for the keyboard. A sensitive post's media and
- * excerpt sit under an NsfwCover until shown. The server decides what a viewer receives; this
- * only renders it.
+ * One post in a feed, in Card or Compact. Both have a corner at the meta line's end (Join, then `corner`, the row's
+ * menu); `actions` end the action row. Card: the meta line (PostMeta, with the flags after the age), the title, the media (a picture, or a link
+ * line with its picture beside it, or a text post's excerpt) and the action row (vote, comments, Share). Compact: a
+ * 4:3 tile at the start (the picture, or the Text or Link glyph, a link's domain on it), then in a column of their
+ * own beside it the meta line, the title (wrapping whole) and a quiet action row led by the expand toggle. On a
+ * phone Compact's row has no Share: the page puts it in the row's menu. The expand toggle opens the post's picture
+ * or excerpt under the row; nothing is fetched until it opens. The vote keeps its
+ * place in the tree in both, so switching never remounts it (an optimistic vote stays). A press on the row's own
+ * space opens the post through its title link, so text stays selectable and the title is the one way in for the
+ * keyboard. A sensitive post's media and excerpt sit under an NsfwCover until shown (Compact's tile under
+ * Classic's small cover). The server decides what a viewer receives; this only renders it.
  */
 export function PostRow({
   post,
@@ -226,6 +237,8 @@ export function PostRow({
   voteDisabled,
   onShare,
   actions,
+  corner,
+  join,
   hideCommunity,
   savedMarker,
   cover = {},
@@ -233,6 +246,7 @@ export function PostRow({
   now,
 }: PostRowProps) {
   const [ownRevealed, setOwnRevealed] = useState(cover.revealed ?? false);
+  const [expanded, setExpanded] = useState(false);
   const hydrated = useHydrated();
   const revealed = cover.onRevealedChange ? (cover.revealed ?? false) : ownRevealed;
   const setRevealed = cover.onRevealedChange ?? setOwnRevealed;
@@ -243,11 +257,14 @@ export function PostRow({
   const picture = gone ? null : thumbnailSrc;
   const title = post.removed ? labels.removed : post.deleted ? labels.deleted : post.title;
   const titleId = useId();
+  const openId = useId();
   const card = density === 'card';
-  const compact = density === 'compact';
-  // Only what the density shows can be concealed: a Compact row and a text post in Classic have no media.
-  const media = compact ? null : card ? cardMedia() : picture ? thumbnail(hrefs.post) : null;
-  const hidden = sensitive && !revealed && media !== null;
+  const compact = !card;
+  const excerpt = kind === 'text' && !gone ? post.excerpt : null;
+  // What Compact's expand toggle opens: an image post's picture, or a text post's excerpt; a link has nothing.
+  const opens = kind === 'image' && picture ? 'picture' : excerpt ? 'text' : null;
+  const media = card ? cardMedia() : null;
+  const hidden = sensitive && !revealed && (card ? media !== null : picture !== null || opens !== null);
 
   function thumbnail(href: string, fit: 'cover' | 'contain' = 'cover') {
     // A second way in for pointer users: out of the tab order and hidden from assistive
@@ -259,17 +276,20 @@ export function PostRow({
     );
   }
 
-  function cardMedia() {
-    const excerpt = kind === 'text' && post.excerpt && !gone && (
+  function excerptText() {
+    return (
       <Text as="p" size="sm" className="pb-post__excerpt">
-        {post.excerpt}
+        {excerpt}
       </Text>
     );
+  }
+
+  function cardMedia() {
     const wide = kind === 'image' && picture;
     if (!excerpt && !picture && !domain) return null;
     return (
       <>
-        {excerpt}
+        {excerpt && excerptText()}
         {picture && (
           <div className={wide ? 'pb-post__media' : 'pb-post__aside'}>
             {thumbnail(kind === 'link' ? post.url! : hrefs.post, wide ? 'contain' : 'cover')}
@@ -277,6 +297,77 @@ export function PostRow({
         )}
         {domain && !wide && <LinkPreview className="pb-post__link" href={post.url} domain={domain} />}
       </>
+    );
+  }
+
+  /**
+   * Compact's tile: the picture, or the post kind's glyph on the thumbnail's own fill; a link's domain on it. A
+   * sensitive post's picture sits under Classic's cover, at the tile's size, with its Show.
+   */
+  function tile() {
+    // Beside the picture's link rather than in it, so it keeps Mux's own colours (forced colours too); hidden from
+    // assistive technology with the tile, as the title names the domain. Soft, not the mock's solid, until Mux's fix
+    // ships: a solid Badge keeps its own text colour under forced colours.
+    const badge = kind === 'link' && domain && !(sensitive && picture && !revealed) && (
+      <MuxBadge variant="soft" tone="neutral" icon={<ExternalLinkIcon />} className="pb-post__tile-domain" aria-hidden="true">
+        <bdi dir="ltr">{neutraliseBidi(domain)}</bdi>
+      </MuxBadge>
+    );
+    return (
+      <>
+        {tileCover()}
+        {badge}
+      </>
+    );
+  }
+
+  function tileCover() {
+    if (sensitive && picture)
+      return (
+        <NsfwCover
+          size="thumb"
+          revealed={revealed}
+          onReveal={() => setRevealed(true)}
+          eligible={cover.eligible ?? true}
+          pending={cover.pending}
+          labels={labels.cover}
+        >
+          {tileLink()}
+        </NsfwCover>
+      );
+    return tileLink();
+  }
+
+  function tileLink() {
+    const Glyph = kind === 'link' ? LinkIcon : kind === 'image' ? ImageIcon : TextIcon;
+    return (
+      <Link className="pb-post__thumb" href={hrefs.post} tabIndex={-1} aria-hidden="true">
+        {picture ? (
+          <Image src={picture} alt="" loading="lazy" decoding="async" fit="cover" className="pb-post__picture" />
+        ) : (
+          <Text size="md" color="muted" className="pb-post__glyph">
+            <Glyph />
+          </Text>
+        )}
+      </Link>
+    );
+  }
+
+  /** What the expand toggle opened, Card's picture block or the excerpt, under the cover while it is concealed. */
+  function opened() {
+    const content = opens === 'picture' ? <div className="pb-post__media">{thumbnail(hrefs.post, 'contain')}</div> : excerptText();
+    if (!sensitive) return content;
+    return (
+      <NsfwCover
+        className="pb-post__concealed"
+        revealed={revealed}
+        onReveal={() => setRevealed(true)}
+        eligible={cover.eligible ?? true}
+        pending={cover.pending}
+        labels={labels.cover}
+      >
+        {content}
+      </NsfwCover>
     );
   }
 
@@ -304,6 +395,20 @@ export function PostRow({
     );
   };
 
+  const comments = new Intl.NumberFormat(locale).format(post.counts.comments);
+  const expandLabel =
+    opens === null
+      ? labels.expand.none
+      : opens === 'picture'
+        ? expanded
+          ? labels.expand.hidePicture
+          : labels.expand.showPicture
+        : expanded
+          ? labels.expand.hideText
+          : labels.expand.showText;
+
+  // Both densities render the same slots in the same order (a density's own parts are `false` in the other), so
+  // the vote, Join and the row's menu keep their place in the tree when the view changes.
   return (
     // The row's press is a pointer shortcut to its title link, which the keyboard reaches itself.
     <article
@@ -317,6 +422,7 @@ export function PostRow({
       data-hidden={hidden || undefined}
       onClick={open}
     >
+      {compact && <div className="pb-post__tile">{tile()}</div>}
       <PostMeta
         post={post}
         hrefs={hrefs}
@@ -331,15 +437,23 @@ export function PostRow({
       >
         {flags}
       </PostMeta>
+      {(join || corner) && (
+        // The corner, after the meta line in the page order and at its end in both views: Join, then the row's menu.
+        <div className="pb-post__corner">
+          {join}
+          {corner}
+        </div>
+      )}
 
       <div className="pb-post__body">
-        <Text as={`h${headingLevel}`} id={titleId} variant="label" size={compact ? 'sm' : 'md'} className="pb-post__title">
+        <Text as={`h${headingLevel}`} id={titleId} variant="label" size="md" className="pb-post__title">
           <Link className="pb-link-quiet" href={hrefs.post}>
             {/* A title from another server is isolated, its directional controls removed. */}
             <BidiText text={title} />
           </Link>
-          {domain && !card && (
-            <Text size="xs" color="muted" className="pb-post__domain">
+          {compact && domain && kind === 'link' && (
+            // The tile's domain is hidden from assistive technology with the tile, so the title says it.
+            <Text size="xs" className="pb-post__domain pb-sr">
               {/* The domain comes from the post's link: isolated and left to right, like a handle's host. */}
               <bdi dir="ltr">({neutraliseBidi(domain)})</bdi>
             </Text>
@@ -349,7 +463,6 @@ export function PostRow({
           (sensitive ? (
             <NsfwCover
               className="pb-post__concealed"
-              size={card ? 'slot' : 'thumb'}
               revealed={revealed}
               onReveal={() => setRevealed(true)}
               eligible={cover.eligible ?? true}
@@ -358,18 +471,32 @@ export function PostRow({
             >
               {media}
             </NsfwCover>
-          ) : card ? (
-            media
           ) : (
-            <div className="pb-post__aside">{media}</div>
+            media
           ))}
       </div>
 
       <div className="pb-post__actions">
+        {compact && (
+          // A script's action: disabled until the page has hydrated (and so without scripts), and for good where
+          // there is nothing to open, so the vote keeps its place in every row.
+          <IconButton
+            variant="ghost"
+            size="sm"
+            className="pb-post__expand"
+            aria-label={expandLabel}
+            aria-expanded={opens ? expanded : undefined}
+            aria-controls={opens ? openId : undefined}
+            disabled={!opens || !hydrated}
+            onActivate={() => setExpanded((was) => !was)}
+          >
+            {expanded ? <CollapseIcon /> : <ExpandIcon />}
+          </IconButton>
+        )}
         <VoteControl
           className="pb-post__vote"
           orientation="horizontal"
-          variant={compact ? 'plain' : 'pill'}
+          variant="pill"
           score={post.counts.upvotes - post.counts.downvotes}
           myVote={post.myVote}
           onVote={onVote}
@@ -379,19 +506,27 @@ export function PostRow({
           label={labels.voteOn ? labels.voteOn(neutraliseBidi(title)) : `${labels.vote.group}: ${neutraliseBidi(title)}`}
           locale={locale}
         />
-        <Link className="pb-post__comments pb-link-quiet" href={hrefs.post} aria-label={labels.comments(post.counts.comments)}>
+        <ButtonLink
+          href={hrefs.post}
+          variant={card ? 'neutral' : 'ghost'}
+          size="sm"
+          className="pb-post__action pb-post__comments"
+          aria-label={labels.comments(post.counts.comments)}
+        >
           <CommentsIcon />
-          <span>{new Intl.NumberFormat(locale).format(post.counts.comments)}</span>
-        </Link>
-        {sensitive && revealed && media && (
+          {/* Compact names the count in full where there is room ("148 comments"), the number alone on a phone. */}
+          <span className={compact ? 'pb-post__action-short' : undefined}>{comments}</span>
+          {compact && <span className="pb-post__action-label">{labels.comments(post.counts.comments)}</span>}
+        </ButtonLink>
+        {sensitive && revealed && (card ? media : opens) && (
           <Button variant="neutral" size="sm" className="pb-post__action" onActivate={() => setRevealed(false)}>
             {labels.hide}
           </Button>
         )}
-        {onShare && !compact && (
+        {onShare && (
           // A script's action: disabled until the page has hydrated, and gone without scripts (post-row.css).
           <Button
-            variant="neutral"
+            variant={card ? 'neutral' : 'ghost'}
             size="sm"
             className="pb-post__action pb-post__share"
             aria-label={labels.share}
@@ -404,6 +539,12 @@ export function PostRow({
         )}
         {actions}
       </div>
+      {compact && (
+        // Always in the page, so the toggle's aria-controls names it; empty until opened, so nothing loads before.
+        <div id={openId} className="pb-post__open" hidden={!expanded}>
+          {expanded && opens && opened()}
+        </div>
+      )}
     </article>
   );
 }
