@@ -42,6 +42,10 @@ if [ -n "$project" ] && [ -z "$user" ]; then
   echo "lane.sh: FEDDIT_DEV_PROJECT is set but DEV_SERVICE_USER is not; set both (compose.yaml says why)" >&2
   exit 1
 fi
+if [ -z "$project" ] && [ -n "$user" ]; then
+  echo "lane.sh: DEV_SERVICE_USER is set but FEDDIT_DEV_PROJECT is not; set both (compose.yaml says why)" >&2
+  exit 1
+fi
 FEDDIT_DEV_PROJECT=${project:-feddit-core-dev}
 DEV_SERVICE_USER=${user:-feddit-core}
 export FEDDIT_DEV_PROJECT DEV_SERVICE_USER

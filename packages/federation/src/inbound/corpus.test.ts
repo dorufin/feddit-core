@@ -12,8 +12,8 @@ import { resetKeyFetchBudget } from './throttle.ts';
 // inbound and peer-log entries, in the order they were captured), run through the pipeline in
 // a world built from the same captures (lab-live, with the spike's instance as ours). Each is
 // applied or skipped with a recorded reason; none fails, none is left pending, and each
-// ends as corpus.expected.ts says. The test prints the table the lane notes quote when
-// CORPUS_REPORT=1.
+// ends as corpus.expected.ts says. With CORPUS_REPORT=1 the test also prints a table: per
+// software and activity shape, how many were applied and how many skipped for each reason.
 
 const sequence = (id: string) => Number(/-(\d{4})-/.exec(id)?.[1] ?? 0);
 

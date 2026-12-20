@@ -1,4 +1,4 @@
-// The figures the edge cache rests on, and what each one bounds (lane notes, "Round 4").
+// The figures the edge cache rests on, and what each one bounds.
 //
 // What the application bounds. A public answer is decided by one consistent read taken after
 // the image bytes are in hand (public.ts); its deadline clock B (web's monotonic clock) starts

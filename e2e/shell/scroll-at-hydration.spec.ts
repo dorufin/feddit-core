@@ -136,7 +136,7 @@ test('a link opens its page at the top, and back and forward return to where eac
 
 test('a position kept at hydration is where Back returns to, with no scroll after it', async ({ page }) => {
   // The post page, whose height is final as it renders. (Back to a deep place on the feed or the
-  // directory lands short whenever the reader scrolled, on main as well: in the lane notes.)
+  // directory lands short whenever the reader scrolled, a known limit this test leaves out.)
   const post = `/post/${world.posts.author}`;
   const scripts = await holdScripts(page);
   await page.goto(post, { waitUntil: 'commit' });
