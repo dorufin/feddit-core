@@ -19,6 +19,7 @@ import { FactList } from '@feddit-core/ui/components/fact-list';
 import { FeedEnd, FeedSkip, type FeedEndState } from '@feddit-core/ui/components/feed-end';
 import { SortMenu, ViewMenu, type MenuChoice } from '@feddit-core/ui/components/feed-menus';
 import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
+import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
 import {
   FlameIcon,
   HouseIcon,
@@ -710,7 +711,7 @@ function FeedRow({
   const { t, locale } = useTranslate();
   const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
   const [status, say] = useStatus();
-  const save = useRowSave(post, say);
+  const save = useRowSave(post);
   const link = () => absoluteUrl(postPath(post.id));
   const copy = async () => say(t('feeds', (await copyLink(link())) === 'copied' ? 'row.copied' : 'row.copyFailed'));
   const share = async () => {
@@ -742,6 +743,7 @@ function FeedRow({
       authorInitial={authorInitial}
       communityAvatarSrc={communityAvatarSrc}
       communityInitial={communityInitial}
+      savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}
       onShare={actions ? () => void share() : undefined}
       actions={
         actions && (

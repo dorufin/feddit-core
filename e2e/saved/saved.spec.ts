@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { expectAccessible, landed, signIn, signOut } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
@@ -35,11 +35,19 @@ const titleLinks = (page: Page) => page.locator('.saved-list .pb-post__title a')
 const titles = (page: Page) => titleLinks(page).allTextContents();
 /** The post page's More menu in its view header (post-menu.tsx). */
 const postMenu = (page: Page) => page.getByRole('navigation', { name: 'Page' }).getByRole('button', { name: /^More actions for / });
-/** Opens the post page's More menu and reads its Save item: Save, or Unsave once saved. */
+/** Opens the post page's More menu and reads its Save item: Save, or Saved (named "Saved, Unsave") once saved. */
 async function saveItem(page: Page) {
   await postMenu(page).click();
-  return page.getByRole('menuitem', { name: /^(Save|Unsave)$/ });
+  return page.getByRole('menuitem', { name: /^(Save|Saved, Unsave)$/ });
 }
+/** The byline's Saved marker, on the post page or in a feed row. */
+const marker = (scope: Page | Locator) => scope.locator('.pb-post__meta .pb-saved-marker');
+/** The confirm motions running now on an element's icon (confirm-motion.css). */
+const moves = (target: Locator) =>
+  target
+    .locator('svg')
+    .first()
+    .evaluate((icon) => icon.getAnimations().map((animation) => (animation as CSSAnimation).animationName));
 
 async function signedIn(page: Page, name: string) {
   await gotoHydrated(page, '/auth/sign-in');
@@ -127,7 +135,7 @@ test('Unsave removes the row in place, moves focus to the next title and says so
   expect(await titles(page)).not.toContain(title(20));
 });
 
-test('Save in the post page’s More menu: the trigger is busy, then a toast says Saved., the menu reads Unsave, and the post is first on the Saved page', async ({
+test('Save in the post page’s More menu: the trigger is busy, then shows the bookmark, the byline says Saved, the menu reads Saved, and the post is first on the Saved page', async ({
   page,
 }) => {
   await signedIn(page, seed.owner);
@@ -142,6 +150,7 @@ test('Save in the post page’s More menu: the trigger is busy, then a toast say
     await route.continue();
   });
   await expect(postMenu(page)).toHaveAccessibleName(`More actions for ${title(23)}`);
+  await expect(marker(page)).toHaveCount(0);
   await (await saveItem(page)).click();
   // The menu closes and gives focus back to its trigger, which is busy while the save is out.
   await expect(postMenu(page)).toBeFocused();
@@ -150,28 +159,72 @@ test('Save in the post page’s More menu: the trigger is busy, then a toast say
   await postMenu(page).click({ force: true });
   await expect(page.getByRole('menu')).toHaveCount(0);
   release();
-  await expect(page.locator('.muxui-toast').getByRole('alert')).toContainText('Saved.');
+  // The spinner gives way to the filled bookmark, which drops in, and goes back to the ellipsis after a moment.
+  await expect(postMenu(page)).toHaveAttribute('data-confirm', 'on');
   await expect(postMenu(page)).not.toHaveAttribute('aria-busy');
+  await expect(postMenu(page).locator('.lucide-bookmark')).toHaveAttribute('fill', 'currentColor');
+  // The polite status says it, for screen readers only; no toast.
+  await expect(page.locator('.post-menu ~ [role="status"].pb-sr')).toHaveText('Saved.');
+  await expect(page.locator('.muxui-toast')).toHaveCount(0);
+  // The byline's marker appears with the same motion.
+  await expect(marker(page)).toContainText('Saved');
+  await expect.poll(() => moves(marker(page))).toEqual(['pb-confirm-on']);
+  await expect(postMenu(page).locator('.lucide-ellipsis')).toBeVisible();
+  await expect(postMenu(page)).not.toHaveAttribute('data-confirm');
   expect(posts).toBe(1);
-  await expect(await saveItem(page)).toHaveText('Unsave');
+  await expect(await saveItem(page)).toHaveAccessibleName('Saved, Unsave');
+  await expect(page.getByRole('menuitem', { name: 'Saved, Unsave' })).toHaveText('Saved');
   await page.keyboard.press('Escape');
   await page.unroute('**/saved');
+  // Loaded again, the marker is there from the server, still.
+  await gotoHydrated(page, `/post/${postId}`);
+  await expect(marker(page)).toContainText('Saved');
+  expect(await moves(marker(page))).toEqual([]);
 
   await gotoHydrated(page, '/saved');
   expect((await titles(page))[0]).toBe(title(23));
 });
 
-test('Save in a feed row’s menu, then Unsave from the same menu', async ({ page }) => {
+test('Save in a feed row’s menu, then Saved unsaves from the same menu: the trigger and the byline answer, a refusal toasts', async ({
+  page,
+}) => {
   await signedIn(page, seed.owner);
   // The Subscribed feed holds only the seeded community, so the post is on its first page.
   await gotoHydrated(page, '/subscribed?sort=new');
   const row = page.locator('.feed-list > li').filter({ hasText: title(24) });
-  await row.getByRole('button', { name: `More actions for ${title(24)}` }).click();
-  await page.getByRole('menuitem', { name: 'Save' }).click();
-  await expect(row.locator('.pb-feed-row-status')).toHaveText('Saved.');
-  await row.getByRole('button', { name: `More actions for ${title(24)}` }).click();
-  await page.getByRole('menuitem', { name: 'Unsave' }).click();
-  await expect(row.locator('.pb-feed-row-status')).toHaveText('Removed from Saved.');
+  const more = row.getByRole('button', { name: `More actions for ${title(24)}` });
+  const status = row.locator('[role="status"].pb-sr');
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+  await expect(more).toHaveAttribute('data-confirm', 'on');
+  await expect(status).toHaveText('Saved.');
+  await expect(marker(row)).toContainText('Saved');
+  await expect(row.locator('.pb-feed-row-status')).toHaveText('');
+  await expect(page.locator('.muxui-toast')).toHaveCount(0);
+  await expect(more).not.toHaveAttribute('data-confirm');
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Saved, Unsave' }).click();
+  await expect(more).toHaveAttribute('data-confirm', 'off');
+  await expect(status).toHaveText('Removed from Saved.');
+  await expect(marker(row)).toHaveCount(0);
+
+  // A refusal comes in a toast, leaves the item as it was and plays nothing.
+  await expect(more).not.toHaveAttribute('data-confirm');
+  await page.route('**/saved', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'auth.required' }) })
+      : route.fallback(),
+  );
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.muxui-toast').getByRole('alert')).toContainText('Sign in to save posts.');
+  await expect(more).not.toHaveAttribute('aria-busy');
+  await expect(more).not.toHaveAttribute('data-confirm');
+  await expect(marker(row)).toHaveCount(0);
+  await more.click();
+  await expect(page.getByRole('menuitem', { name: 'Save', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.unroute('**/saved');
 });
 
 test('a second account sees none of the first account’s saves and cannot remove them', async ({ browser, baseURL }) => {
@@ -199,7 +252,7 @@ test('a second account sees none of the first account’s saves and cannot remov
   // This account's one save, unsaved on its Saved page: the empty state follows, and focus is on its link.
   await gotoHydrated(page, `/post/${seed.posts.saved[2]}`);
   await (await saveItem(page)).click();
-  await expect(page.locator('.muxui-toast')).toContainText('Saved.');
+  await expect(page.locator('.post-menu ~ [role="status"].pb-sr')).toHaveText('Saved.');
   await gotoHydrated(page, '/saved');
   expect(await titles(page)).toEqual([title(3)]);
   await page.getByRole('button', { name: `Unsave ${title(3)}` }).click();
@@ -211,9 +264,9 @@ test('a second account sees none of the first account’s saves and cannot remov
   // The first account's saves are still there.
   const owner = await contextFor(browser, baseURL!, seed.owner);
   await gotoHydrated(owner.page, `/post/${seed.posts.saved[0]}`);
-  await expect(await saveItem(owner.page)).toHaveText('Unsave');
+  await expect(await saveItem(owner.page)).toHaveAccessibleName('Saved, Unsave');
   await gotoHydrated(owner.page, `/post/${seed.posts.saved[2]}`);
-  await expect(await saveItem(owner.page)).toHaveText('Unsave');
+  await expect(await saveItem(owner.page)).toHaveAccessibleName('Saved, Unsave');
   await owner.context.close();
 });
 
@@ -221,9 +274,12 @@ test('with scripts off, Save and Unsave are plain forms that come back to their 
   const { context, page } = await contextFor(browser, baseURL!, seed.owner, false);
   const postId = seed.posts.unsaved[1]!;
   await page.goto(`/post/${postId}`);
+  await expect(marker(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/post/${postId}$`));
   await expect(page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
+  // The byline's marker comes with the page, from the server.
+  await expect(marker(page)).toContainText('Saved');
 
   await page.goto('/saved');
   expect((await titles(page))[0]).toBe(title(24));
@@ -277,7 +333,7 @@ test('a feed row’s own Save is the account’s: a second press waits, and anot
   const row = stale.locator('.feed-list > li').filter({ hasText: title(25) });
   const more = row.getByRole('button', { name: `More actions for ${title(25)}` });
 
-  // While the save is out the item is disabled, and nothing more is sent.
+  // While the save is out the trigger is busy and opens nothing, and nothing more is sent.
   let posts = 0;
   let release = () => {};
   await stale.route('**/saved', async (route) => {
@@ -287,13 +343,12 @@ test('a feed row’s own Save is the account’s: a second press waits, and anot
     await route.continue();
   });
   await more.click();
-  await stale.getByRole('menuitem', { name: 'Save' }).click();
-  await more.click();
-  await expect(stale.getByRole('menuitem', { name: 'Save' })).toHaveAttribute('aria-disabled', 'true');
-  await stale.getByRole('menuitem', { name: 'Copy link' }).press('Escape');
+  await stale.getByRole('menuitem', { name: 'Save', exact: true }).click();
+  await expect(more).toHaveAttribute('aria-busy', 'true');
+  await more.click({ force: true });
   await expect(stale.getByRole('menu')).toHaveCount(0);
   release();
-  await expect(row.locator('.pb-feed-row-status')).toHaveText('Saved.');
+  await expect(row.locator('[role="status"].pb-sr')).toHaveText('Saved.');
   expect(posts).toBe(1);
   await stale.unroute('**/saved');
 
@@ -312,7 +367,7 @@ test('a feed row’s own Save is the account’s: a second press waits, and anot
   await expect(stale.getByRole('banner').getByRole('button', { name: `Account: ${seed.other}` })).toBeAttached();
   await more.click();
   await expect(stale.getByRole('menuitem', { name: 'Save', exact: true })).toBeVisible();
-  await expect(stale.getByRole('menuitem', { name: 'Unsave' })).toHaveCount(0);
+  await expect(stale.getByRole('menuitem', { name: 'Saved, Unsave' })).toHaveCount(0);
   await context.close();
 });
 

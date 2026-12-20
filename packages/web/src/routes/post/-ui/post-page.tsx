@@ -10,6 +10,8 @@ import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { PostMeta } from '@feddit-core/ui/components/post-row';
 import { Prose } from '@feddit-core/ui/components/prose';
+import { useSaveConfirm } from '@feddit-core/ui/components/save-confirm.ts';
+import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
 import { Text } from '@feddit-core/ui/components/text';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
@@ -37,8 +39,8 @@ import { isWithheld } from '../-withheld.ts';
 // The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
 // the author's own actions and the moderate slot for MODF, for a signed-in viewer; a moderator's tools pin it
 // too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series. Follow
-// thread is the view header's bell (follow-thread.tsx), and Save, Report and Block are in the More menu beside
-// it (post-menu.tsx), as forms under the pills without scripts. The NSFW gate
+// thread is the view header's bell (follow-thread.tsx), and Save, Report and Block are in the More menu at the
+// header's end (post-menu.tsx), as forms under the pills without scripts. A saved post says so in its byline. The NSFW gate
 // replaces the post (GateNotice, from the loader's `kind: 'gate'`), and tombstone states withhold their
 // content in core (readPost); this only lays out what it was given.
 
@@ -121,6 +123,8 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
   const followable = viewerId !== null && (post.watching === true || (!post.removed && !post.deleted));
   const follow = useFollowThread(post.id, post.watching === true);
   const saveBack = useSaveBack(back);
+  // What the More menu's Save just did: its trigger and the byline's Saved marker answer it together.
+  const saveConfirm = useSaveConfirm();
   const badgeLabels = { admin: t('posts', 'badge.admin'), moderator: t('posts', 'badge.moderator'), op: '' };
   // A tombstone's author comes only to staff and the author (-withheld.ts postForViewer).
   const withheldAuthor = isWithheld(post.author);
@@ -189,12 +193,13 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
         trailing={
           <>
             {followable && <FollowBell postId={post.id} follow={follow} />}
-            {actions && <PostMenu post={post} actions={actions} withheld={withheld !== null} />}
             {!withheld && data.facts && (
               <RailInfo label={t('posts', 'rail.label')}>
                 <ThreadFactsPanel post={post} facts={data.facts} />
               </RailInfo>
             )}
+            {/* Last, at every width (on a phone the drawer's button follows the page's actions). */}
+            {actions && <PostMenu post={post} actions={actions} withheld={withheld !== null} confirm={saveConfirm} />}
           </>
         }
       />
@@ -213,6 +218,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               communityAvatarSrc={data.avatars.community.src}
               communityInitial={data.avatars.community.initial}
               author={withheldAuthor ? null : data.avatars.author}
+              marker={post.saved === true && <SavedMarker label={t('saves', 'action.saved')} confirm={saveConfirm.mark?.saved === true} />}
             />
             {body}
             {shownError && (

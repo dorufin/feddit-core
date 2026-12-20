@@ -1,6 +1,9 @@
 import type { PostView } from '@feddit-core/schema/views';
-import { BookmarkIcon, EllipsisIcon, FlagIcon, UserXIcon } from '@feddit-core/ui/components/icons';
+import { MoreTriggerIcon } from '@feddit-core/ui/components/feed-row-actions';
+import { BookmarkIcon, FlagIcon, UserXIcon } from '@feddit-core/ui/components/icons';
 import { Menu } from '@feddit-core/ui/components/menu';
+import { markConfirm, type useSaveConfirm } from '@feddit-core/ui/components/save-confirm.ts';
+import { Text } from '@feddit-core/ui/components/text';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useRouter } from '@tanstack/react-router';
@@ -17,7 +20,7 @@ import { PostReport } from './actions/report.tsx';
 import { PostSave } from './actions/save.tsx';
 import { MIN_PENDING_MS } from './follow-thread.tsx';
 
-// A post's More menu in its view header, beside the bell: Save (or Unsave), Report and Block, for a signed-in
+// A post's More menu at the end of its view header: Save (Saved once saved), Report and Block, for a signed-in
 // viewer, each as its form below the post does without scripts. The menu needs scripts, so the trigger is hidden
 // without them (post.css) and disabled until the page has hydrated; the forms stand in for it (PostMenuFallback),
 // hidden whenever scripts run, so nothing moves as the page hydrates.
@@ -37,18 +40,22 @@ function Choice({ icon, label }: { icon: ReactNode; label: string }) {
  * The ⋯ trigger and its menu. Choosing an item closes the menu, gives focus back to the trigger, and only then
  * runs the item, so Report's dialog gives focus back to the trigger too (as a comment's menu does). Save and Block
  * post as their forms do: the trigger is busy until the answer is in (a second of Mux's spinner at least, so a
- * quick one does not flicker) and the page's data reloads; what Save did, or a refusal, comes in a toast, since
- * the menu has closed. Nothing when the viewer has none of the three.
+ * quick one does not flicker). Then Save answers as a feed row's menu does (`confirm`, the page's, which the
+ * byline's Saved marker reads too): the trigger shows the bookmark for a moment, a polite status says what
+ * changed, and the page's data reloads. A refusal, Save's or Block's, comes in a toast, since the menu has closed.
+ * Nothing when the viewer has none of the three.
  */
 export function PostMenu({
   post,
   actions,
   withheld,
+  confirm,
 }: {
   post: PostView;
   actions: ContentActionProps;
   /** Deleted, or removed for this viewer: the trigger is then not named by the title the page withholds. */
   withheld: boolean;
+  confirm: ReturnType<typeof useSaveConfirm>;
 }) {
   const { t } = useTranslate();
   const router = useRouter();
@@ -76,29 +83,36 @@ export function PostMenu({
     after.current = () => void action();
     setOpen(false);
   };
-  /** One request at a time, busy for the minimum at least. */
-  const send = async (work: () => Promise<void>) => {
+  /** One request at a time, busy for the minimum at least; what `work` hands back runs once the spinner has gone. */
+  const send = async (work: () => Promise<(() => void) | void>) => {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
+    let then: (() => void) | void;
     try {
-      await Promise.all([work(), wait(MIN_PENDING_MS)]);
+      [then] = await Promise.all([work(), wait(MIN_PENDING_MS)]);
     } finally {
       sending.current = false;
       setBusy(false);
     }
+    then?.();
   };
   const failed = (message: string) => void toast.add(message, { variant: 'danger' });
 
   const saved = post.saved === true;
-  const save = () =>
-    send(async () => {
+  const save = () => {
+    confirm.clear();
+    return send(async () => {
       const intent = saved ? 'unsave' : 'save';
       const outcome = await requestSave(intent, post.id);
       if (!outcome.ok) return failed(t('saves', failureKey(intent, outcome.reason)));
-      await router.invalidate();
-      toast.add(t('saves', outcome.saved ? 'status.saved' : 'status.unsaved'), { variant: 'success' });
+      // The mark first, so the byline's marker drops in as the reloaded data draws it.
+      return () => {
+        confirm.play(outcome.saved, t('saves', outcome.saved ? 'status.saved' : 'status.unsaved'));
+        void router.invalidate();
+      };
     });
+  };
   const block = () =>
     send(async () => {
       const from = hereNow();
@@ -125,21 +139,24 @@ export function PostMenu({
           disabled={!hydrated}
           pending={pending}
           aria-busy={pending || undefined}
+          className="pb-save-trigger"
+          data-confirm={markConfirm(confirm.mark)}
         >
-          <EllipsisIcon />
+          <MoreTriggerIcon mark={confirm.mark ?? undefined} />
         </Menu.Trigger>
         <Menu.Popup placement="bottom-end">
           <Menu.List aria-label={t('feeds', 'row.list')}>
             {shown.includes('save') && (
               <Menu.Item
                 id="save"
-                textValue={t('saves', saved ? 'action.unsave' : 'action.save')}
+                textValue={t('saves', saved ? 'action.saved' : 'action.save')}
+                aria-label={saved ? `${t('saves', 'action.saved')}, ${t('saves', 'action.unsave')}` : undefined}
                 disabled={busy}
                 onAction={() => choose(save)}
               >
                 <Choice
-                  icon={<BookmarkIcon className="pb-feed-menu__choice-icon" />}
-                  label={t('saves', saved ? 'action.unsave' : 'action.save')}
+                  icon={<BookmarkIcon className="pb-feed-menu__choice-icon" fill={saved ? 'currentColor' : 'none'} />}
+                  label={t('saves', saved ? 'action.saved' : 'action.save')}
                 />
               </Menu.Item>
             )}
@@ -160,6 +177,9 @@ export function PostMenu({
           </Menu.List>
         </Menu.Popup>
       </Menu.Root>
+      <Text as="span" role="status" className="pb-sr">
+        {confirm.said}
+      </Text>
       {report.dialog}
     </>
   );

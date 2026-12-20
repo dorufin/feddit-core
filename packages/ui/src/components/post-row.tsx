@@ -94,6 +94,8 @@ export interface PostRowProps {
   actions?: ReactNode;
   /** Leaves the community out of the meta line, on the community's own page. */
   hideCommunity?: boolean;
+  /** The viewer's Saved marker in the meta line, after the age (PostMeta's `marker`). */
+  savedMarker?: ReactNode;
   cover?: PostRowCover;
   /** The heading level of the title: 2 under a page's h1 (the default), 3 under an h2. */
   headingLevel?: 2 | 3 | 4;
@@ -113,6 +115,8 @@ export interface PostMetaProps {
   author: { src: string | null; initial: string } | null;
   hideCommunity?: boolean | undefined;
   now?: Date | undefined;
+  /** Right after the age: the viewer's Saved marker (saved-marker.tsx), if they have the post saved. */
+  marker?: ReactNode;
   /** After the age: a row's flags. */
   children?: ReactNode;
 }
@@ -132,6 +136,7 @@ export function PostMeta({
   author,
   hideCommunity,
   now,
+  marker,
   children,
 }: PostMetaProps) {
   return (
@@ -170,6 +175,7 @@ export function PostMeta({
         </>
       )}
       <Time iso={post.publishedAt} locale={locale} now={now} />
+      {marker}
       {children}
     </Text>
   );
@@ -221,6 +227,7 @@ export function PostRow({
   onShare,
   actions,
   hideCommunity,
+  savedMarker,
   cover = {},
   headingLevel = 2,
   now,
@@ -320,6 +327,7 @@ export function PostRow({
         communityInitial={communityInitial}
         author={{ src: authorAvatarSrc, initial: authorInitial }}
         hideCommunity={hideCommunity}
+        marker={savedMarker}
       >
         {flags}
       </PostMeta>

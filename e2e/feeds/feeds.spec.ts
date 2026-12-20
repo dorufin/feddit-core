@@ -572,7 +572,7 @@ test.describe('a viewer', () => {
     const card = page.locator('.feed-list article', { hasText: `Followed ${seed.suffix} 01` });
     const href = await card.locator('.pb-post__title a').getAttribute('href');
     await card.getByRole('button', { name: 'Share' }).click();
-    await expect(card.getByRole('status')).toHaveText('Link copied');
+    await expect(card.locator('.pb-feed-row-status')).toHaveText('Link copied');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href!, baseURL).href);
     // Copy link, in the row's menu, does the same.
     await page.evaluate(() => navigator.clipboard.writeText(''));
@@ -600,7 +600,7 @@ test.describe('a viewer', () => {
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared))
       .toEqual([{ title: `Followed ${seed.suffix} 02`, url: new URL(href!, baseURL).href }]);
-    await expect(card.getByRole('status')).toHaveText('');
+    await expect(card.locator('.pb-feed-row-status')).toHaveText('');
   });
 
   test('on a narrow phone the views are a menu away, one with the sorts beside the site name, and nothing scrolls sideways', async ({

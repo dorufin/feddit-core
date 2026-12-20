@@ -60,6 +60,69 @@ test('where the rail gives way, the info button beside the bell opens the thread
   await expect(facts.locator('time').first()).toHaveText(/ UTC$/);
 });
 
+test('the header’s actions run the bell, the info button, then More, last at every width, in focus order too', async ({ page }) => {
+  await gotoHydrated(page, '/auth/sign-in');
+  await signIn(page, `@${seed.author.name}`, seed.password);
+  await landed(page, '/');
+  for (const width of [1000, 600]) {
+    await page.setViewportSize({ width, height: 800 });
+    await gotoHydrated(page, url(seed.posts.plain));
+    const names = await page
+      .getByRole('navigation', { name: 'Page' })
+      .locator('.pb-vh__trailing button:visible')
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label')));
+    // On a phone the drawer's button follows the page's own actions.
+    expect(names.filter((name) => name !== 'Open navigation')).toEqual([
+      'Follow thread',
+      'About this post',
+      expect.stringMatching(/^More actions for /),
+    ]);
+  }
+});
+
+// At 320px the info button gives way (shell.css), so the bar holds the bell, then More, then the drawer's button.
+for (const locale of ['en-US', 'de-DE'] as const) {
+  test(`at 320px in ${locale} the header fits with and without Back, More after the bell`, async ({ browser, baseURL, page: english }) => {
+    await gotoHydrated(english, '/auth/sign-in');
+    await signIn(english, `@${seed.author.name}`, seed.password);
+    await landed(english, '/');
+    const context = await browser.newContext({
+      baseURL,
+      storageState: await english.context().storageState(),
+      locale,
+      extraHTTPHeaders: { 'Accept-Language': locale },
+      viewport: { width: 320, height: 640 },
+    });
+    const page = await context.newPage();
+    const bar = page.locator('nav.pb-frame-vh');
+    const fits = async (back: boolean) => {
+      await expect(bar.locator('.post-menu button')).toBeEnabled();
+      await expect(bar.locator('.pb-vh__leading').getByRole('button', { name: locale === 'de-DE' ? 'Zurück' : 'Back' })).toHaveCount(
+        back ? 1 : 0,
+      );
+      const trailing = await bar
+        .locator('.pb-vh__trailing button:visible')
+        .evaluateAll((buttons) =>
+          buttons.map((button) =>
+            button.closest('.post-menu') ? 'more' : button.getAttribute('aria-pressed') === null ? 'other' : 'bell',
+          ),
+        );
+      expect(trailing).toEqual(['bell', 'more', 'other']);
+      const more = await bar.locator('.post-menu button').boundingBox();
+      expect(more!.x + more!.width).toBeLessThanOrEqual(320);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    };
+    await gotoHydrated(page, url(seed.posts.plain));
+    await fits(false);
+    // Back stands in for the mark once the tab has a page of this site before this one.
+    await gotoHydrated(page, `/c/${seed.community.handle}?sort=new`);
+    await page.locator(`a[href$="/post/${seed.posts.plain}"]`).first().click();
+    await landed(page, `**/post/${seed.posts.plain}`);
+    await fits(true);
+    await context.close();
+  });
+}
+
 test.describe('Share and Copy link', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
   const status = '.post-share__status';
