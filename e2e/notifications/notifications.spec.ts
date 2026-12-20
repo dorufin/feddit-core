@@ -52,6 +52,15 @@ async function plainPage(browser: Browser, name: string) {
 /** The notices, by the list's name ("Benachrichtigungen" in German). */
 const rows = (page: Page, list = 'Notices') => page.getByRole('list', { name: list }).getByRole('listitem');
 const inboxLink = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Inbox/ });
+const filterNav = (page: Page) => page.getByRole('navigation', { name: 'Filter' });
+/** The Unread filter, whose badge says how many are unread ("Unread 11 unread"); just "Unread" once all are read. */
+const unreadTab = (page: Page) => filterNav(page).getByRole('link', { name: /^Unread/ });
+
+/** The page's one h1, "Inbox", is in its bar (the "Page" navigation), as Saved's is: none in the page. */
+async function headingInBar(page: Page) {
+  await expect(page.getByRole('navigation', { name: 'Page' }).getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+}
 
 test.describe('signed out', () => {
   test('answers 200 with a sign-in link and no data, privately', async ({ page, request }) => {
@@ -67,6 +76,7 @@ test.describe('signed out', () => {
     await expect(page.getByText('Sign in to see your inbox.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' }).last()).toHaveAttribute('href', '/auth/sign-in?redirect=%2Fnotifications');
     await expect(page).toHaveTitle(/^Inbox · /);
+    await headingInBar(page);
     await expectAccessible(page);
     expect(log.hydrationProblems()).toEqual([]);
   });
@@ -83,7 +93,8 @@ test.describe('a quiet inbox', () => {
     const log = recordConsole(page);
     await gotoHydrated(page, '/notifications');
     await expect(page.getByText('Nothing new. Replies, mentions and moderator messages land here.')).toBeVisible();
-    await expect(page.getByText('All read', { exact: true })).toBeVisible();
+    await expect(unreadTab(page)).toHaveAccessibleName('Unread');
+    await headingInBar(page);
     await expect(page.getByRole('button', { name: 'Mark all read' })).toBeDisabled();
     await expect(inboxLink(page)).toHaveAccessibleName('Inbox');
     await expect(page).toHaveTitle(/^Inbox · /);
@@ -114,7 +125,10 @@ test.describe('the inbox of a person who was replied to, mentioned, moderated an
     await expect(rows(page)).toHaveCount(11);
     await expect(inboxLink(page)).toHaveAccessibleName(/^Inbox\b.*\b11\b/);
     await expect(page).toHaveTitle(/^\(11\) Inbox · /);
-    await expect(page.getByRole('main').getByText('11 unread', { exact: true })).toBeVisible();
+    await expect(unreadTab(page)).toHaveAccessibleName('Unread 11 unread');
+    // All lists the same notices as Unread and so carries no badge of its own.
+    await expect(filterNav(page).getByRole('link', { name: /^All/ })).toHaveAccessibleName('All');
+    await headingInBar(page);
 
     const text = (phrase: string) => rows(page).filter({ hasText: phrase });
     await expect(text('replied to your post')).toHaveCount(4);
@@ -184,10 +198,10 @@ test.describe('the inbox of a person who was replied to, mentioned, moderated an
     await expect(rows(page)).toHaveCount(5);
     await rows(page).first().getByRole('button', { name: 'Mark read' }).click();
     await expect(page).toHaveURL(/\/notifications\?filter=replies$/);
-    await expect(page.getByRole('main').getByText('10 unread', { exact: true })).toBeVisible();
+    await expect(unreadTab(page)).toHaveAccessibleName('Unread 10 unread');
     await expect(rows(page).first().getByRole('button', { name: 'Mark unread' })).toBeVisible();
     await rows(page).first().getByRole('button', { name: 'Mark unread' }).click();
-    await expect(page.getByRole('main').getByText('11 unread', { exact: true })).toBeVisible();
+    await expect(unreadTab(page)).toHaveAccessibleName('Unread 11 unread');
     await page.context().close();
   });
 
@@ -197,7 +211,7 @@ test.describe('the inbox of a person who was replied to, mentioned, moderated an
     await gotoHydrated(page, '/notifications');
     await page.evaluate(() => Object.assign(window, { loadedOnce: true }));
     await rows(page).first().getByRole('button', { name: 'Mark read' }).click();
-    await expect(page.getByRole('main').getByText('10 unread', { exact: true })).toBeVisible();
+    await expect(unreadTab(page)).toHaveAccessibleName('Unread 10 unread');
     await expect(inboxLink(page)).toHaveAccessibleName(/^Inbox\b.*\b10\b/);
     await expect(rows(page).first().getByRole('button', { name: 'Mark unread' })).toBeVisible();
     expect(await page.evaluate(() => 'loadedOnce' in window)).toBe(true);
@@ -214,7 +228,7 @@ test.describe('the inbox of a person who was replied to, mentioned, moderated an
     await signedIn(page, seed.me.name);
     await gotoHydrated(page, '/notifications');
     await page.getByRole('button', { name: 'Mark all read' }).click();
-    await expect(page.getByText('All read', { exact: true })).toBeVisible();
+    await expect(unreadTab(page)).toHaveAccessibleName('Unread');
     await expect(inboxLink(page)).toHaveAccessibleName('Inbox');
     await expect(page).toHaveTitle(/^Inbox · /);
     await expect(rows(page)).toHaveCount(11);
@@ -276,7 +290,7 @@ test.describe('the inbox of a person who was replied to, mentioned, moderated an
     const holdsFocus = (row: Awaited<ReturnType<Locator['elementHandle']>>) => row!.evaluate((el) => el.contains(document.activeElement));
     const next = await rows(page).nth(1).elementHandle();
     await markRead(0).press('Enter');
-    await expect(page.getByRole('main').getByText('29 unread', { exact: true })).toBeVisible();
+    await expect(unreadTab(page)).toHaveAccessibleName('Unread 29 unread');
     await expect(markRead(0)).toBeFocused();
     expect(await holdsFocus(next)).toBe(true);
 

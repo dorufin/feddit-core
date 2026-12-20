@@ -25,6 +25,12 @@ export interface LinkTabsProps {
    * underline row at every width, for a row that always fits, such as a bar of one tab.
    */
   phoneOverflow?: boolean;
+  /**
+   * Where a horizontal row's tabs sit: at the start (the default), or centred in the row, for a row under a centred
+   * title (the inbox's). Layout only: the row's underline track still runs its full width, and a phone's row that does
+   * not fit still scrolls from its first tab.
+   */
+  align?: 'start' | 'center';
   className?: string;
 }
 
@@ -46,6 +52,7 @@ export function LinkTabs({
   size,
   orientation,
   phoneOverflow = true,
+  align = 'start',
   className,
 }: LinkTabsProps) {
   const id = (item: LinkTabItem) => item.key ?? item.to;
@@ -53,7 +60,7 @@ export function LinkTabs({
   const nav = (shown: 'underline' | 'segment' | 'overflow', modifier?: string) => (
     <TabNav
       aria-label={label}
-      className={['pb-link-tabs', modifier, className].filter(Boolean).join(' ')}
+      className={['pb-link-tabs', modifier, align === 'center' && 'pb-link-tabs--center', className].filter(Boolean).join(' ')}
       variant={shown}
       size={size}
       orientation={orientation}

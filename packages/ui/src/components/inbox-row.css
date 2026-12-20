@@ -2,9 +2,9 @@
    mark and the notice, a hairline between rows. An unread row has the dot and a strong headline; a
    read one has neither, so unread never shows by colour alone. */
 @layer app {
-  /* The list the rows go in, the width of what holds it. */
+  /* The list the rows go in, the width of what holds it. No width of its own, so in a page the row lists' bleed
+     (pb-rows, shell.css) widens it at both ends and its dividers run the column's width, as a feed's and Saved's do. */
   .pb-notices {
-    inline-size: 100%;
     margin-block: 0;
     padding: 0;
     list-style: none;

@@ -1,9 +1,6 @@
 {
   "en": {
     "title": "Inbox",
-    "unread.one": "{count} unread",
-    "unread.other": "{count} unread",
-    "allRead": "All read",
     "markAllRead": "Mark all read",
     "filters": "Filter",
     "filter.all": "All",
@@ -94,9 +91,6 @@
   },
   "de": {
     "title": "Posteingang",
-    "unread.one": "{count} ungelesen",
-    "unread.other": "{count} ungelesen",
-    "allRead": "Alles gelesen",
     "markAllRead": "Alle als gelesen markieren",
     "filters": "Filter",
     "filter.all": "Alle",

@@ -51,7 +51,8 @@ async function plainPage(browser: Browser, name: string) {
 const rows = (page: Page) => page.getByRole('list', { name: 'Notices' }).getByRole('listitem');
 const inboxLink = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Inbox/ });
 const bell = (page: Page) => page.getByRole('button', { name: 'Follow thread', exact: true });
-const unreadText = (page: Page, count: number) => page.getByRole('main').getByText(`${count} unread`, { exact: true });
+/** The Unread filter, whose badge says how many are unread ("Unread 3 unread"); just "Unread" once all are read. */
+const unreadTab = (page: Page) => page.getByRole('navigation', { name: 'Filter' }).getByRole('link', { name: /^Unread/ });
 
 test('the bell follows, and a new comment then lands once in Replies', async ({ page }) => {
   test.setTimeout(120_000);
@@ -77,7 +78,7 @@ test('the bell follows, and a new comment then lands once in Replies', async ({ 
   await expect(row.getByRole('link', { name: cast.post.title })).toHaveAttribute('href', new RegExp(`^/post/${cast.post.id}/comments/`));
   await expect(row.getByRole('button', { name: /^Reply: / })).toBeVisible();
   await expect(inboxLink(page)).toHaveAccessibleName(/^Inbox\b.*\b3\b/);
-  await expect(unreadText(page, 3)).toBeVisible();
+  await expect(unreadTab(page)).toHaveAccessibleName('Unread 3 unread');
   // The reader's own comment in the thread tells nobody of it to themselves.
   seed('comment', cast.post.id, cast.reader.name);
   await page.reload();
@@ -344,7 +345,7 @@ test('Undo of Mark all read restores exactly what was unread, with a notice arri
   await signedIn(page, cast.marker.name);
   const log = recordConsole(page);
   await gotoHydrated(page, '/notifications');
-  await expect(unreadText(page, 2)).toBeVisible();
+  await expect(unreadTab(page)).toHaveAccessibleName('Unread 2 unread');
   await expect(rows(page).getByRole('button', { name: /^Mark unread/ })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Mark all read' }).click();
@@ -352,14 +353,14 @@ test('Undo of Mark all read restores exactly what was unread, with a notice arri
   await expect(undo).toBeFocused();
   await expect(page.getByRole('status').filter({ hasText: 'Marked 2 notices as read.' })).toBeVisible();
   await expect(page).toHaveURL(/\/notifications\?marked=2&batch=[1-9][0-9]+$/);
-  await expect(page.getByText('All read', { exact: true })).toBeVisible();
+  await expect(unreadTab(page)).toHaveAccessibleName('Unread');
 
   // A reply arrives before the Undo: it is unread, and Undo leaves it so; the notice read before stays read.
   seed('comment', cast.markerPost.id, cast.other.name);
   await undo.click();
   await expect(page.getByRole('status').filter({ hasText: '2 notices are unread again.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark all read' })).toBeFocused();
-  await expect(unreadText(page, 3)).toBeVisible();
+  await expect(unreadTab(page)).toHaveAccessibleName('Unread 3 unread');
   await expect(rows(page)).toHaveCount(4);
   await expect(rows(page).getByRole('button', { name: /^Mark unread/ })).toHaveCount(1);
   await expect(inboxLink(page)).toHaveAccessibleName(/^Inbox\b.*\b3\b/);
@@ -461,7 +462,7 @@ test('without scripts Mark all read and its Undo are plain forms', async ({ brow
   await page.getByRole('button', { name: 'Undo: mark the 3 unread again' }).click();
   await expect(page).toHaveURL(/\/notifications\?filter=replies&restored=3$/);
   await expect(page.getByRole('status').filter({ hasText: '3 notices are unread again.' })).toBeVisible();
-  await expect(unreadText(page, 3)).toBeVisible();
+  await expect(unreadTab(page)).toHaveAccessibleName('Unread 3 unread');
   await second.getByRole('button', { name: 'Undo: mark the 3 unread again' }).click();
   await expect(second).toHaveURL(/\/notifications\?filter=replies&restored=0$/);
   await expect(second.getByRole('status').filter({ hasText: 'Nothing left to undo.' })).toBeVisible();

@@ -630,6 +630,17 @@
     .pb-vh:has(.pb-bar-brand > .muxui-text) .pb-rail-info {
       display: none;
     }
+
+    /* The inbox's actions stay, so there its h1 stays whole on one line, as a feed's does (index/-feed/feed.css): the
+       site's name gives way to it, the start keeping the brand's and the finder's control size ("Posteingang" fits
+       beside them at 320px). Here, not in inbox.css, so the loading host's bar (shell/pending.tsx) is the same. */
+    .pb-inbox .pb-vh:has(.pb-bar-brand > .muxui-text):has(> .pb-vh__title:not([data-quiet])) {
+      grid-template-columns: auto max-content auto;
+    }
+
+    .pb-inbox .pb-vh:has(.pb-bar-brand > .muxui-text) > .pb-vh__leading {
+      min-inline-size: calc(2 * var(--muxui-semantic-control-size-md) + var(--muxui-semantic-layout-tight-gap));
+    }
   }
 
   /* In the info button's popover or sheet the rail's panels are the same tiles as in the rail, the rail's gap apart. */

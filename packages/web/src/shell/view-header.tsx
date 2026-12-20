@@ -39,9 +39,9 @@ export const FrameContext = createContext<FrameParts | null>(null);
  * the shell renders a default one, with the page's name from its title, unless the route says
  * `staticData: { viewHeader: 'own' }` and renders this itself with its own `title` (its h1, if the bar is
  * where the page's name lives), `phoneTitle` (what a phone's bar shows instead) and `trailing` actions;
- * a page whose h1 is in the page passes `quiet={useHeadingInView(pathname)}` (below) with its name as the
- * title, which then shows once that heading has scrolled under. Inside a `.pb-page` it runs the column's
- * width (shell.css). `root` is a top destination (a feed, the inbox, the directory, the queue, the You
+ * a page whose h1 is in the page would pass `quiet={useHeadingInView(pathname)}` (below) with its name as
+ * the title, which then shows once that heading has scrolled under, as the shell's default bar does.
+ * Inside a `.pb-page` it runs the column's width (shell.css). `root` is a top destination (a feed, the inbox, the directory, the queue, the You
  * page), which has no Back.
  *
  * At the start: Back, once the page has hydrated and the tab's history holds a page of this site before
@@ -169,8 +169,8 @@ function headTitle(matches: readonly { meta?: readonly ({ title?: string } | und
 /**
  * Whether the page's own name is still in view: true until its first h1 has scrolled under the bar, and
  * on the server, so the bar's title never doubles the page's heading; false on a page with none. Measured
- * again when `pathname` changes. For a bar's `quiet`: the default bar's, and a route's own whose h1 is in
- * the page (the inbox's).
+ * again when `pathname` changes. For a bar's `quiet`: the default bar's, or a route's own whose h1 is in
+ * the page.
  */
 export function useHeadingInView(pathname: string): boolean {
   const [inView, setInView] = useState(true);

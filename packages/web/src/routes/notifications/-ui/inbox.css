@@ -2,17 +2,6 @@
    width above the page; the rows (InboxRow, components/inbox-row.css) bleed through the page's side
    padding as a feed's do (pb-rows, shell.css). */
 @layer app {
-  .pb-inbox__name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-action-gap);
-  }
-
-  .pb-inbox__h1 {
-    margin: 0;
-  }
-
   .pb-inbox__body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -39,7 +28,7 @@
     /* The icon alone: as wide as the small button is tall. */
     .pb-inbox__all .muxui-button {
       justify-content: center;
-      min-inline-size: var(--muxui-control-size-sm);
+      min-inline-size: var(--muxui-control-size-md);
     }
   }
 }

@@ -70,9 +70,9 @@ for (const signedIn of [false, true]) {
         expect(finder.right, at).toBeLessThanOrEqual(menu.left);
         expect(menu.right, at).toBeLessThanOrEqual(width);
         for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);
-        // This instance's name ("b1.feddit-core.test" or the like) fits whole, but beside a feed's heading, which stays
-        // whole while the name gives way to it.
-        if (path === '/' && named) expect(headingCut, at).toBe(false);
+        // This instance's name ("b1.feddit-core.test" or the like) fits whole, but beside a feed's heading or the inbox's,
+        // which stays whole while the name gives way to it (the inbox's bar keeps Mark all read).
+        if ((path === '/' || path === '/notifications') && named) expect(headingCut, at).toBe(false);
         else expect(nameCut, at).toBe(false);
         // Five tabs side by side across the width, each at least a 24px target.
         expect(tabs, at).toHaveLength(5);
