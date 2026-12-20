@@ -190,7 +190,11 @@ test('editing: the author changes the post, and Preview already carries the publ
   await fill(page, world.communities.open.handle, 'Before the edit', 'First[^1] version.\n\n[^1]: The note.');
   await post(page).click();
   await page.waitForURL(/\/post\//);
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page
+    .getByRole('navigation', { name: 'Page' })
+    .getByRole('button', { name: /^More actions for / })
+    .click();
+  await page.getByRole('menuitem', { name: 'Edit' }).click();
   await page.waitForURL(/\/submit\?edit=/);
   await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
   await expect(page).toHaveTitle(`Edit post \u00b7 ${await siteName(page)}`);

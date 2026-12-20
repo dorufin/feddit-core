@@ -41,6 +41,8 @@ test.beforeAll(() => {
 });
 
 const url = (id: string) => `/post/${id}`;
+/** The post's More menu in its view header (post-menu.tsx). */
+const more = (page: Page) => page.getByRole('navigation', { name: 'Page' }).getByRole('button', { name: /^More actions for / });
 
 async function signedIn(page: Page, name: string) {
   await gotoHydrated(page, '/auth/sign-in');
@@ -323,12 +325,32 @@ test.describe('a viewer', () => {
 });
 
 test.describe('the author', () => {
-  test('deletes and restores their post, hydrated; anyone else sees the tombstone meanwhile', async ({ page, browser }) => {
+  test('deletes and restores their post from the More menu, after a question; anyone else sees the tombstone meanwhile', async ({
+    page,
+    browser,
+  }) => {
     await signedIn(page, seed.author.name);
     await gotoHydrated(page, url(seed.posts.deletable));
-    await expect(page.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', `/submit?edit=${seed.posts.deletable}`);
-    await page.getByRole('button', { name: 'Delete' }).click();
+    // Edit and Delete come last in the menu, apart from the rest, with no heading; nothing of theirs under the post.
+    await expect(page.locator('.post-own')).toHaveCount(0);
+    await more(page).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Save', 'Edit', 'Delete']);
+    await expect(page.getByRole('menu').getByRole('separator')).toHaveCount(1);
+    await expect(page.getByRole('menu').getByRole('group')).toHaveCount(0);
+    // Delete asks first; Cancel deletes nothing and gives focus back to the menu's button.
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    const ask = page.getByRole('dialog', { name: 'Delete your post?' });
+    await expect(ask).toContainText('Its comments stay, and you can restore it.');
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await expect(ask).toBeHidden();
+    await expect(more(page)).toBeFocused();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Deletable post');
+    await more(page).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('dialog', { name: 'Delete your post?' }).getByRole('button', { name: 'Delete post' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deleted by you');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Restore' })).toBeFocused();
 
     const other = await (await browser.newContext()).newPage();
     expect((await html(other, seed.posts.deletable)).text).not.toContain('Deletable body');
@@ -339,19 +361,39 @@ test.describe('the author', () => {
     await expect(page.locator('.post-text')).toContainText('Deletable body');
   });
 
+  test('Edit in the More menu opens the edit page; someone else has neither Edit nor Delete', async ({ page, browser }) => {
+    await signedIn(page, seed.author.name);
+    await gotoHydrated(page, url(seed.posts.deletable));
+    await more(page).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.waitForURL(`/submit?edit=${seed.posts.deletable}`);
+
+    const other = await (await browser.newContext()).newPage();
+    await signedIn(other, seed.viewer.name);
+    await gotoHydrated(other, url(seed.posts.deletable));
+    await more(other).click();
+    await expect(other.getByRole('menuitem')).toHaveText(['Save', 'Report', 'Block']);
+    await expect(other.getByRole('menu').getByRole('separator')).toHaveCount(0);
+    await other.close();
+  });
+
   test('deletes and restores without JavaScript: a plain form post, then the page again', async ({ browser }) => {
     const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
     await page.goto('/auth/sign-in');
     await signIn(page, `@${seed.author.name}`, seed.password);
     await page.waitForURL('/');
     await page.goto(url(seed.posts.deletable));
-    // It reads as danger text (DangerTextButton) but is still the form's submit button carrying the intent.
-    const remove = page.getByRole('button', { name: 'Delete' });
-    await expect(remove).toHaveClass(/\bpb-link-danger\b/);
+    // The menu's Edit and Delete as buttons under the post: Edit a link drawn as one, Delete the form's submit button carrying the intent.
+    const fallback = page.locator('.post-menu-fallback');
+    await expect(fallback.getByRole('link').or(fallback.getByRole('button'))).toHaveText(['Save', 'Edit', 'Delete']);
+    await expect(fallback.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', `/submit?edit=${seed.posts.deletable}`);
+    await expect(fallback.getByRole('link', { name: 'Edit' })).toHaveAttribute('data-muxui-variant', 'neutral');
+    const remove = fallback.getByRole('button', { name: 'Delete' });
+    await expect(remove).toHaveAttribute('data-muxui-variant', 'danger-ghost');
     await expect(remove).toHaveAttribute('type', 'submit');
     await expect(remove).toHaveAttribute('name', 'intent');
     await expect(remove).toHaveAttribute('value', 'delete');
-    await expect(page.locator('form', { has: remove })).toHaveAttribute('method', 'post');
+    await expect(fallback.locator('form', { has: page.getByRole('button', { name: 'Delete' }) })).toHaveAttribute('method', 'post');
     await remove.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deleted by you');
     expect(new URL(page.url()).search).toBe('');
@@ -364,9 +406,12 @@ test.describe('the author', () => {
     await signedIn(page, seed.author.name);
     await gotoHydrated(page, url(seed.posts.deletable));
     expect(await post(page, seed.posts.deletable, { intent: 'delete' })).toEqual({ status: 200, answer: { ok: true } });
-    // The page still shows the live post: the next delete is refused with the exact reason.
-    await page.getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByRole('alert')).toHaveText('This post was already deleted.');
+    // The page still shows the live post: the next delete is refused with the exact reason, in the question.
+    await more(page).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    const ask = page.getByRole('dialog', { name: 'Delete your post?' });
+    await ask.getByRole('button', { name: 'Delete post' }).click();
+    await expect(ask.getByRole('alert')).toHaveText('This post was already deleted.');
     expect(await post(page, seed.posts.deletable, { intent: 'restore' })).toEqual({ status: 200, answer: { ok: true } });
   });
 

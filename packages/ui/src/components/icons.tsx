@@ -208,3 +208,5 @@ export { ChevronUpIcon, PinIcon } from './icons-pins.tsx';
 export { BellIcon, BellRingIcon } from './icons-watches.tsx';
 // The hover cards' menus (name-card-body.tsx): Report, Block community and Ban.
 export { BanIcon, FlagIcon, ShieldBanIcon } from './icons-cards.tsx';
+// A post's More menu (post-menu.tsx): the author's Edit and Delete.
+export { PencilIcon, Trash2Icon } from './icons-own.tsx';
