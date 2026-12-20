@@ -36,6 +36,12 @@
     overflow-wrap: anywhere;
   }
 
+  /* align="center": the tabs sit in the middle of the list, whose underline track keeps the row's full width. `safe`,
+     so a phone's overflow row too wide for the screen starts at its first tab and scrolls, never cut off at the start. */
+  .pb-link-tabs--center .muxui-tabs__list {
+    justify-content: safe center;
+  }
+
   /* A vertical bar is one column: no wrapping, and labels at the start as Mux sets them. */
   .pb-link-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__list {
     flex-wrap: nowrap;

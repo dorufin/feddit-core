@@ -57,3 +57,12 @@ test('a horizontal underline row is an underline nav for wide screens and an ove
   const current = (html.match(/<a [^>]*>/g) ?? []).map((link) => link.includes('aria-current="page"'));
   expect(current).toEqual([true, false, true, false]);
 });
+
+test('align="center" marks both rows for centring (link-tabs.css); the default leaves them at the start', () => {
+  const navs = (html: string) => html.match(/<nav [^>]*>/g) ?? [];
+  const centred = navs(renderToStaticMarkup(<LinkTabs aria-label="Filter" align="center" items={items} />));
+  expect(centred).toHaveLength(2);
+  for (const nav of centred) expect(nav).toContain('pb-link-tabs--center');
+  for (const nav of navs(renderToStaticMarkup(<LinkTabs aria-label="Filter" items={items} />)))
+    expect(nav).not.toContain('pb-link-tabs--center');
+});
