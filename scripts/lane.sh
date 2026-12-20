@@ -6,8 +6,8 @@
 #
 # (A bare eval "$(sh scripts/lane.sh az)" would hide a failure.) The S3 values are the
 # compose MinIO's root user and its default region.
-# Ports come from the Phase 1 plan's table (G0 18300 ... root 18399); spike ports
-# 18100-18299 are never used. Tests recreate feddit_core_<lane>_test themselves.
+# Each lane has a fixed port (18300 to 18399, listed below); 18100 to 18299 stay free.
+# Tests recreate feddit_core_<lane>_test themselves.
 set -eu
 # A failure prints nothing on stdout, so `eval` would succeed with no environment: say so.
 report_failure() {
