@@ -32,8 +32,13 @@ const bars = (page: Page) =>
       /** The bar shows the site's name (not a brand pack's mark). */
       named: name !== null,
       nameCut: name ? name.scrollWidth > name.clientWidth : false,
-      /** The page's heading where it is in the bar (a feed's): cut short, or whole. */
+      /** The page's heading where it is in the bar (a feed's, a PageHeader's): cut short, or whole. */
       headingCut: ((heading) => (heading ? heading.scrollWidth > heading.clientWidth : null))(top.querySelector<HTMLElement>('h1')),
+      /** How many lines that heading takes; null where the bar has no title showing. */
+      headingLines: ((heading) =>
+        heading ? Math.round(heading.getBoundingClientRect().height / parseFloat(getComputedStyle(heading).lineHeight)) : null)(
+        top.querySelector<HTMLElement>('.pb-vh__title:not([data-quiet]) h1'),
+      ),
       ellipsis: name ? getComputedStyle(name).textOverflow : '',
       tabs: [...document.querySelectorAll('.pb-tabbar__tab')].map(box),
     };
@@ -50,6 +55,10 @@ async function signedInPage(browser: Browser): Promise<Page> {
   return page;
 }
 
+/** Site names set in the bar on purpose, so the result does not hang on the test host's length: a short one, one as
+ *  long as a test instance's host (CI's), and one too long for any phone. */
+const siteNames = { short: 'Feddit', host: 'ci.feddit-core.test', long: 'A community site with a very long name indeed' };
+
 for (const signedIn of [false, true]) {
   test(`the phone's bars at 320 and 360 px, signed ${signedIn ? 'in' : 'out'}: everything fits, in order, at 24px or more`, async ({
     page,
@@ -59,47 +68,51 @@ for (const signedIn of [false, true]) {
     const viewer = signedIn ? await signedInPage(browser) : page;
     for (const width of [320, 360]) {
       await viewer.setViewportSize({ width, height: 700 });
-      // The inbox too: its bar once cut the instance's name short ("e2.peb...").
-      for (const path of ['/', '/auth/sign-in', '/communities', ...(signedIn ? ['/notifications'] : [])]) {
+      // Bars with the page's title in them (a feed's, the sign-in form's, the directory's, the inbox's: its bar once cut
+      // the instance's name short, "e2.peb...") and one without (a missing page's, whose heading is in view).
+      for (const path of ['/', '/auth/sign-in', '/communities', '/no-such-page', ...(signedIn ? ['/notifications'] : [])]) {
         await gotoHydrated(viewer, path);
-        const at = `${width} px ${path}`;
-        const { page: pageWidth, brand, finder, menu, named, nameCut, headingCut, tabs } = await bars(viewer);
-        expect(pageWidth, at).toBe(width);
-        // The mark or name, the finder and the menu button in that order, none overlapping, inside the bar.
-        expect(brand.right, at).toBeLessThanOrEqual(finder.left);
-        expect(finder.right, at).toBeLessThanOrEqual(menu.left);
-        expect(menu.right, at).toBeLessThanOrEqual(width);
-        for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);
-        // This instance's name ("b1.feddit-core.test" or the like) fits whole, but beside a feed's heading or the inbox's,
-        // which stays whole while the name gives way to it (the inbox's bar keeps Mark all read).
-        if ((path === '/' || path === '/notifications') && named) expect(headingCut, at).toBe(false);
-        else expect(nameCut, at).toBe(false);
-        // Five tabs side by side across the width, each at least a 24px target.
-        expect(tabs, at).toHaveLength(5);
-        for (const [index, tab] of tabs.entries()) {
-          expect(Math.min(tab.width, tab.height), `${at} tab ${index}`).toBeGreaterThanOrEqual(24);
-          if (index > 0) expect(tab.left, `${at} tab ${index}`).toBeGreaterThanOrEqual(tabs[index - 1]!.right - 0.5);
+        const brandText = viewer.locator('.pb-frame-vh .pb-bar-brand > .muxui-text');
+        // A brand pack shows its mark, not the name: the bar is measured as it is.
+        const named = (await brandText.count()) > 0;
+        let short: Awaited<ReturnType<typeof bars>> | undefined;
+        for (const [label, name] of named ? Object.entries(siteNames) : ([['mark', '']] as const)) {
+          if (named) await brandText.evaluate((element, text) => (element.textContent = text), name);
+          const at = `${width} px ${path}, ${label}`;
+          const measured = await bars(viewer);
+          if (label === 'short') short = measured;
+          const { page: pageWidth, brand, finder, menu, nameCut, headingCut, headingLines, ellipsis, tabs } = measured;
+          expect(pageWidth, at).toBe(width);
+          // The mark or name, the finder and the menu button in that order, none overlapping, inside the bar.
+          expect(brand.right, at).toBeLessThanOrEqual(finder.left);
+          expect(finder.right, at).toBeLessThanOrEqual(menu.left);
+          expect(menu.right, at).toBeLessThanOrEqual(width);
+          for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);
+          // The page's title in the bar stays whole on one line; the site's name gives way to it.
+          if (headingLines !== null) {
+            expect(headingCut, at).toBe(false);
+            expect(headingLines, at).toBe(1);
+          }
+          // A short name fits whole everywhere, and a host's name where the bar has no title; a long one ends in an
+          // ellipsis, and the finder and the menu keep the size they have beside a short one.
+          if (label === 'short' || (label === 'host' && headingLines === null)) expect(nameCut, at).toBe(false);
+          if (label === 'long') {
+            expect(nameCut, at).toBe(true);
+            expect(ellipsis, at).toBe('ellipsis');
+            expect(finder.width, at).toBe(short!.finder.width);
+            expect(menu.width, at).toBe(short!.menu.width);
+            await expect(viewer.getByRole('navigation', { name: 'Page', exact: true }).getByRole('link', { name }), at).toBeVisible();
+          }
+          // Five tabs side by side across the width, each at least a 24px target.
+          expect(tabs, at).toHaveLength(5);
+          for (const [index, tab] of tabs.entries()) {
+            expect(Math.min(tab.width, tab.height), `${at} tab ${index}`).toBeGreaterThanOrEqual(24);
+            if (index > 0) expect(tab.left, `${at} tab ${index}`).toBeGreaterThanOrEqual(tabs[index - 1]!.right - 0.5);
+          }
+          expect(tabs.at(-1)!.right, at).toBeLessThanOrEqual(width + 0.5);
         }
-        expect(tabs.at(-1)!.right, at).toBeLessThanOrEqual(width + 0.5);
       }
     }
-
-    // A name too long for what is left ends in an ellipsis; the finder and the menu keep their size and the link its whole name.
-    await viewer.setViewportSize({ width: 320, height: 700 });
-    await gotoHydrated(viewer, '/');
-    const brandText = viewer.locator('.pb-frame-vh .pb-bar-brand > .muxui-text');
-    test.skip((await brandText.count()) === 0, 'a brand pack shows its mark, not the name, on the phone');
-    const before = await bars(viewer);
-    const long = 'A community site with a very long name indeed';
-    await brandText.evaluate((name, text) => (name.textContent = text), long);
-    const after = await bars(viewer);
-    expect(after.nameCut).toBe(true);
-    expect(after.ellipsis).toBe('ellipsis');
-    expect(after.finder.width).toBe(before.finder.width);
-    expect(after.menu.width).toBe(before.menu.width);
-    expect(after.brand.right).toBeLessThanOrEqual(after.finder.left);
-    expect(after.page).toBe(320);
-    await expect(viewer.getByRole('navigation', { name: 'Page', exact: true }).getByRole('link', { name: long })).toBeVisible();
   });
 }
 
@@ -114,8 +127,9 @@ test("a feed's heading in the phone's bar stays whole at 320 and 360 px: the sit
       for (const text of [null, long]) {
         if (text) await name.evaluate((element, value) => (element.textContent = value), text);
         const at = `${width} px ${path}${text ? ', a long name' : ''}`;
-        const { page: pageWidth, brand, finder, menu, headingCut } = await bars(page);
+        const { page: pageWidth, brand, finder, menu, headingCut, headingLines } = await bars(page);
         expect(headingCut, at).toBe(false);
+        expect(headingLines, at).toBe(1);
         expect(pageWidth, at).toBe(width);
         // The brand gives way down to its control size; the finder, the menus and the drawer's button keep theirs.
         for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);

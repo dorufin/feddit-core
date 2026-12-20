@@ -5,9 +5,9 @@ import { ViewHeader } from '../../../shell/view-header.tsx';
 import { feedTitleKeys, type FeedRoute } from './names.ts';
 
 /**
- * A feed's loading host: the feed's own view header with its name, as its page draws it but for the glyph
- * and the menus, which come with the page (and its stylesheet, which a loading page may not have yet), over
- * the rows' shapes, so the frame's default bar never shows while a feed loads.
+ * A feed's loading host: the feed's own view header with its name, as its page draws it but for the menus,
+ * which come with the page (and its stylesheet, which a loading page may not have yet), over the rows'
+ * shapes, so the frame's default bar never shows while a feed loads.
  */
 export function feedPending(route: FeedRoute) {
   return function FeedPagePending() {

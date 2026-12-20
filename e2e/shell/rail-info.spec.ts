@@ -66,10 +66,16 @@ test('on a phone the directory’s info button opens a bottom sheet, which its c
 test('on a narrow phone whose bar shows the site’s name, the info button gives way so the page’s name stays whole', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoHydrated(page, '/communities');
-  await expect(page.locator('.pb-bar-brand > .muxui-text')).toBeVisible();
-  await expect(page.getByRole('button', info('About the directory'))).toBeHidden();
+  const name = page.locator('.pb-bar-brand > .muxui-text');
+  await expect(name).toBeVisible();
   const title = page.getByRole('heading', { level: 1, name: 'Communities' });
-  expect((await title.boundingBox())!.height).toBeLessThan(30);
+  // Names set on purpose, not the test host's: one as long as a test instance's host (CI's), and one too long for the bar.
+  for (const text of ['ci.feddit-core.test', 'A community site with a very long name indeed']) {
+    await name.evaluate((element, value) => (element.textContent = value), text);
+    await expect(page.getByRole('button', info('About the directory')), text).toBeHidden();
+    expect((await title.boundingBox())!.height, text).toBeLessThan(30);
+    expect(await title.evaluate((heading) => heading.scrollWidth <= heading.clientWidth), text).toBe(true);
+  }
 });
 
 test.describe('without scripts', () => {
