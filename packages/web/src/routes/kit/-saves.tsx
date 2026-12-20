@@ -7,8 +7,8 @@ import { SaveFormView } from '../saved/-ui/save-form.tsx';
 import type { Composition } from './-states.tsx';
 
 // The saves lane's state pages (/kit/<key>), registered in -states.tsx: the post page's Save and Saved
-// with its status and a failure, a Saved row's Unsave, the feed row menu with Save (and its plain form
-// before hydration), and the Saved page's empty state and its page links. The words come from the saves
+// with its status and a failure (its form without scripts), a Saved row's Unsave, the feed row menu with Save
+// or Saved and busy (and its plain form before hydration), and the Saved page's empty state and its page links. The words come from the saves
 // and feeds catalogues.
 
 const sample = {
@@ -39,15 +39,22 @@ function RowUnsave({ pending, failed }: { pending?: boolean; failed?: boolean })
   );
 }
 
-function RowMenu({ saved = false, pending, said }: { saved?: boolean; pending?: boolean; said?: boolean }) {
+/** The row menu: Save, or Saved (the filled bookmark, named "Saved, Unsave"); pending, the trigger is busy. */
+function RowMenu({ saved = false, pending }: { saved?: boolean; pending?: boolean }) {
   const { t } = useTranslate();
   return (
     <span className="pb-post__actions">
       <FeedRowActions
         labels={{ more: t('feeds', 'row.more', { title: sample.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
         onCopy={() => undefined}
-        status={said ? t('saves', saved ? 'status.saved' : 'status.saveFailed') : ''}
-        save={{ label: t('saves', saved ? 'action.unsave' : 'action.save'), onSave: () => undefined, pending }}
+        status=""
+        save={{
+          label: t('saves', saved ? 'action.saved' : 'action.save'),
+          saved,
+          name: `${t('saves', 'action.saved')}, ${t('saves', 'action.unsave')}`,
+          onSave: () => undefined,
+          pending,
+        }}
       />
     </span>
   );
@@ -64,7 +71,8 @@ function RowForm({ saved = false }: { saved?: boolean }) {
         status=""
         disabled
         save={{
-          label: t('saves', saved ? 'action.unsave' : 'action.save'),
+          label: t('saves', saved ? 'action.saved' : 'action.save'),
+          saved,
           onSave: () => undefined,
           form: {
             action: '/saved',
@@ -115,9 +123,8 @@ export const savesPieces: Readonly<Record<string, Composition>> = {
     name: 'Feed row menu with Save',
     states: {
       rest: () => <RowMenu />,
-      selected: () => <RowMenu saved said />,
+      selected: () => <RowMenu saved />,
       pending: () => <RowMenu pending />,
-      invalid: () => <RowMenu said />,
     },
   },
   'feed-row-save-form': {

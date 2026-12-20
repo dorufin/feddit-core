@@ -71,11 +71,13 @@ test('the info button’s sheet has a German close button', async ({ page }) => 
 test('the report dialog has a German close button', async ({ page }) => {
   await signedIn(page, world.bystander.name);
   await gotoHydrated(page, `/post/${world.posts.author}`);
-  const report = page.getByRole('link', exact('Melden')).first();
-  await report.click();
+  // Report is in the post's More menu; the dialog hands focus back to the menu's button.
+  const more = page.getByRole('navigation', { name: 'Seite' }).getByRole('button', { name: /^Weitere Aktionen für / });
+  await more.click();
+  await page.getByRole('menuitem', exact('Melden')).click();
   const dialog = page.getByRole('dialog', exact('Beitrag melden'));
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', exact('Dialog schließen')).click();
   await expect(dialog).toBeHidden();
-  await expect(report).toBeFocused();
+  await expect(more).toBeFocused();
 });

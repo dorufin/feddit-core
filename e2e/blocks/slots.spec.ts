@@ -5,8 +5,8 @@ import { signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The Block buttons in the action slots (PR #26: BlockForm puts its fixed fields in the form's
-// address), pressed for real: on a post row, a comment row and a community page with scripts on,
-// and on a post row with scripts off. Then two things the hydrated form must not do: reload the
+// address), pressed for real: a post's More menu, a comment row and a community page with scripts on,
+// and the post's form with scripts off. Then two things a hydrated block must not do: reload the
 // page's data after a refusal, and pull the visitor back to the page they left while a block
 // was still on its way. Each test has a viewer of its own from a fresh seed.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -44,6 +44,11 @@ const isServerFn = (request: Request) => new URL(request.url()).pathname.startsW
 
 /** The post's own row (its article), and the row of the comment that says `text`. */
 const postRow = (page: Page) => page.getByRole('article').filter({ hasText: seed.posts.friendTitle }).first();
+/** Block in the post's More menu, in its view header (post-menu.tsx). */
+async function blockPost(page: Page) {
+  await page.getByRole('button', { name: `More actions for ${seed.posts.friendTitle}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Block', exact: true }).click();
+}
 const commentRow = (page: Page, text: string) => page.getByRole('listitem').filter({ hasText: text }).last();
 
 /** The names on one tab of the blocks page, read from a fresh load. */
@@ -59,12 +64,12 @@ test('Block on a post row, a comment row and a community page blocks, with scrip
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  // The post row: blocks the post's author, stays on the post, and reloads its data.
+  // The post's menu: blocks the post's author, stays on the post, and reloads its data.
   await gotoHydrated(page, `/post/${seed.posts.friend}`);
   const reloads: string[] = [];
   page.on('request', (request) => isServerFn(request) && reloads.push(request.url()));
   const sent = page.waitForRequest(isBlockPost);
-  await postRow(page).getByRole('button', { name: 'Block', exact: true }).click();
+  await blockPost(page);
   const request = await sent;
   expect(new URL(request.url()).searchParams.get('intent')).toBe('add');
   expect((await request.response())?.status()).toBe(200);
@@ -112,9 +117,9 @@ test('a refused block shows its message and reloads nothing', async ({ browser }
   const reloads: string[] = [];
   page.on('request', (request) => isServerFn(request) && reloads.push(request.url()));
   const answer = page.waitForResponse((response) => isBlockPost(response.request()));
-  await postRow(page).getByRole('button', { name: 'Block', exact: true }).click();
+  await blockPost(page);
   expect((await answer).status()).toBe(400);
-  await expect(postRow(page).getByRole('alert')).toBeVisible();
+  await expect(page.locator('.muxui-toast').getByRole('alert')).toBeVisible();
   // Give a reload the time it would take, then check none was asked for.
   await page.waitForTimeout(1_000);
   expect(reloads).toEqual([]);
@@ -138,7 +143,7 @@ test('a block answered after the visitor moved on does not throw or pull them ba
     },
   );
   const answer = page.waitForResponse((response) => isBlockPost(response.request()));
-  await postRow(page).getByRole('button', { name: 'Block', exact: true }).click();
+  await blockPost(page);
 
   // Away to the community by an in-app link while the block waits.
   await page

@@ -29,4 +29,9 @@
       color: inherit;
     }
   }
+
+  /* A More menu's trigger after a save (save-confirm.ts): its bookmark drops in from a quarter line above, as Save's did. */
+  .pb-save-trigger {
+    --pb-confirm-translate: 0 -0.25em;
+  }
 }

@@ -1,0 +1,38 @@
+import { expect, test } from 'vitest';
+import type { ContentActionProps } from '../../../-actions/props.ts';
+import { withheldAuthor } from '../../-withheld.ts';
+import { postMenuActions } from './menu-actions.ts';
+
+// Which of Save, Report and Block the post's More menu holds (and its forms without scripts), in order.
+
+const person = (id: string) => ({ id, apId: '', kind: 'Person' as const, name: id, displayName: null, local: true, handle: id });
+const viewer = '00000000-0000-7000-8000-000000000001';
+const author = '00000000-0000-7000-8000-000000000002';
+const props = (over: Partial<ContentActionProps> = {}): ContentActionProps => ({
+  target: { kind: 'post', id: '00000000-0000-7000-8000-000000000010' },
+  author: person(author),
+  community: { ...person('00000000-0000-7000-8000-000000000003'), kind: 'Group' },
+  removed: false,
+  deleted: false,
+  viewer: { actorId: viewer, moderator: false, admin: false },
+  back: '/post/00000000-0000-7000-8000-000000000010',
+  ...over,
+});
+
+test('someone else’s post: Save, Report and Block, in that order', () => {
+  expect(postMenuActions({ saved: false }, props(), false)).toEqual(['save', 'report', 'block']);
+});
+
+test('one’s own post: Save alone', () => {
+  expect(postMenuActions({ saved: true }, props({ author: person(viewer) }), false)).toEqual(['save']);
+});
+
+test('a withheld post: Unsave only if it was saved, and nothing to report or block', () => {
+  const deleted = props({ deleted: true, author: withheldAuthor });
+  expect(postMenuActions({ saved: true }, deleted, true)).toEqual(['save']);
+  expect(postMenuActions({ saved: false }, deleted, true)).toEqual([]);
+});
+
+test('a removed post a moderator still sees: Save and Block, but no Report', () => {
+  expect(postMenuActions({ saved: false }, props({ removed: true }), false)).toEqual(['save', 'block']);
+});

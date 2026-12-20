@@ -24,6 +24,20 @@
     min-inline-size: 0;
   }
 
+  /* "Saved" after the age while the viewer has the post saved (saved-marker.tsx): the filled bookmark at the
+     line's size, dropping in from a quarter line above after a save, as Save's bookmark did (confirm-motion.css). */
+  .pb-saved-marker {
+    --pb-confirm-translate: 0 -0.25em;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .pb-saved-marker__icon {
+    inline-size: 1em;
+    block-size: 1em;
+  }
+
   /* The meta line's links are 24px targets (WCAG 2.2, 2.5.8); a long handle still wraps inside its link. */
   .pb-post__meta .muxui-link {
     display: inline-flex;

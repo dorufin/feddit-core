@@ -1,6 +1,7 @@
 import { IconButton } from './icon-button.tsx';
 import { BookmarkIcon, CopyLinkIcon, EllipsisIcon } from './icons.tsx';
 import { Menu } from './menu.tsx';
+import { markConfirm, type SaveMark } from './save-confirm.ts';
 import { Text } from './text.tsx';
 
 export interface FeedRowActionsLabels {
@@ -12,22 +13,34 @@ export interface FeedRowActionsLabels {
 }
 
 /**
- * The menu's Save or Unsave (saves lane): its label for the post's state, and a save on its way disables it.
- * `form` is the same choice as a plain form (its action, its fields, and its name with the post's title),
- * for while the menu cannot open.
+ * The menu's Save (saves lane): Save with the outline bookmark, or once saved Saved with the filled one, named for
+ * what a choice does ("Saved, Unsave"). A save on its way disables it and makes the trigger busy; then `mark`
+ * shows on the trigger for a moment and `said` is the polite status (save-confirm.ts). `form` is the same choice
+ * as a plain form (its action, its fields, and its name with the post's title), for while the menu cannot open.
  */
 export interface FeedRowSave {
   label: string;
+  saved: boolean;
+  /** The item's name while saved: "Saved, Unsave". */
+  name?: string | undefined;
   onSave: () => void;
   pending?: boolean;
+  mark?: SaveMark;
+  said?: string;
   form?: { action: string; fields: Readonly<Record<string, string>>; label: string };
 }
 
+/** The trigger's ellipsis, or the bookmark for a moment after a save (filled once saved). */
+export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
+  return mark ? <BookmarkIcon fill={mark.saved ? 'currentColor' : 'none'} /> : <EllipsisIcon />;
+}
+
 /**
- * The end of a feed row's action row (PostRow's `actions`): a menu of more actions, Save or Unsave (when
- * `save` is given) and Copy link (Commons' post menu; Hide and Report wait for their own branches), and a polite status that
- * says what Share or Copy link did ("Link copied"), beside the controls that did it. The status is
- * always in the page, so a change to it is read out. The trigger needs scripts: disabled until the
+ * The end of a feed row's action row (PostRow's `actions`): a menu of more actions, Save (when `save` is given)
+ * and Copy link (Commons' post menu; Hide and Report wait for their own branches), a polite status that
+ * says what Share or Copy link did ("Link copied"), beside the controls that did it, and Save's own, for screen
+ * readers only, as the trigger shows what it did (the post page's More menu answers alike). The statuses are
+ * always in the page, so a change to them is read out. The trigger needs scripts: disabled until the
  * page has hydrated. Until then, and with scripts off, a `save` with a `form` takes the trigger's place as
  * a one-button form (a bookmark named by the post), so the row can still be saved. Both are Mux's small
  * icon-only buttons, Share's size.
@@ -60,15 +73,30 @@ export function FeedRowActions({
       )}
       {!form && (
         <Menu.Root>
-          <Menu.Trigger iconOnly size="sm" aria-label={labels.more} disabled={disabled}>
-            <EllipsisIcon />
+          <Menu.Trigger
+            iconOnly
+            size="sm"
+            aria-label={labels.more}
+            disabled={disabled}
+            pending={save?.pending}
+            aria-busy={save?.pending || undefined}
+            className="pb-save-trigger"
+            data-confirm={markConfirm(save?.mark ?? null)}
+          >
+            <MoreTriggerIcon mark={save?.mark} />
           </Menu.Trigger>
           <Menu.Popup placement="bottom-end">
             <Menu.List aria-label={labels.list}>
               {save && (
-                <Menu.Item id="save" textValue={save.label} onAction={save.onSave} disabled={save.pending}>
+                <Menu.Item
+                  id="save"
+                  textValue={save.label}
+                  aria-label={save.saved ? save.name : undefined}
+                  onAction={save.onSave}
+                  disabled={save.pending}
+                >
                   <span className="pb-feed-menu__choice">
-                    <BookmarkIcon className="pb-feed-menu__choice-icon" />
+                    <BookmarkIcon className="pb-feed-menu__choice-icon" fill={save.saved ? 'currentColor' : 'none'} />
                     <span className="pb-feed-menu__choice-label">{save.label}</span>
                   </span>
                 </Menu.Item>
@@ -86,6 +114,11 @@ export function FeedRowActions({
       <Text role="status" size="sm" color="muted" className="pb-feed-row-status">
         {status}
       </Text>
+      {save && (
+        <Text as="span" role="status" className="pb-sr">
+          {save.said}
+        </Text>
+      )}
     </>
   );
 }

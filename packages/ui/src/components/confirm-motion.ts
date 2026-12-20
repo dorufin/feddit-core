@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 /** How long a press's mark stays: the length of pb-confirm-on in confirm-motion.css, so the move ends first. */
-const CONFIRM_MS = 1300;
+export const CONFIRM_MS = 1300;
 
 /**
  * The confirmation a toggle plays once the server's answer shows (confirm-motion.css): Join, Save and Pin, as

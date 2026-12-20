@@ -4,6 +4,7 @@ import { FeedRowActions, type FeedRowSave } from './feed-row-actions.tsx';
 
 const save: FeedRowSave = {
   label: 'Save',
+  saved: false,
   onSave: () => undefined,
   form: { action: '/saved', fields: { intent: 'save', postId: 'p1', back: '/local?sort=new&cursor=abc' }, label: 'Save Tea' },
 };
@@ -28,4 +29,31 @@ test('before hydration a row’s Save is a plain form that comes back to its add
   const after = row(false);
   expect(after).not.toContain('<form');
   expect(after).toContain('aria-label="More actions for Tea"');
+});
+
+// After a save the trigger shows the bookmark (filled, and marked for the confirm motion) and the polite,
+// screen-reader-only status says what changed; a refusal plays nothing and says nothing there.
+test('a save’s answer: the trigger’s bookmark and a polite status; Saved is named for what a choice does', () => {
+  const answered = (mark: FeedRowSave['mark'], said: string) =>
+    renderToStaticMarkup(
+      <FeedRowActions
+        labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
+        onCopy={() => undefined}
+        status=""
+        save={{ ...save, label: 'Saved', saved: true, name: 'Saved, Unsave', mark, said }}
+      />,
+    );
+  const html = answered({ saved: true }, 'Saved.');
+  const trigger = /<button[^>]*aria-label="More actions for Tea"[^>]*>.*?<\/button>/.exec(html)?.[0] ?? '';
+  expect(trigger).toContain('data-confirm="on"');
+  expect(trigger).toMatch(/lucide-bookmark/);
+  expect(trigger).toMatch(/fill="currentColor"/);
+  expect(trigger).not.toMatch(/lucide-ellipsis/);
+  const said = /<span([^>]*)>Saved\.<\/span>/.exec(html)?.[1] ?? '';
+  expect(said).toContain('role="status"');
+  expect(said).toMatch(/class="[^"]*\bpb-sr\b/);
+
+  const refused = answered(null, '');
+  expect(refused).toMatch(/lucide-ellipsis/);
+  expect(refused).not.toContain('data-confirm');
 });

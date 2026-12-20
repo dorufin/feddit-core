@@ -14,7 +14,7 @@ const driven = ['hover', 'focus', 'pressed'];
 const compositions: Record<string, { states: string[] }> = {
   'post-save': { states: ['rest', 'selected', 'pending', 'invalid', ...driven] },
   'saved-unsave': { states: ['rest', 'pending', 'invalid', ...driven] },
-  'feed-row-save': { states: ['rest', 'selected', 'pending', 'invalid', ...driven] },
+  'feed-row-save': { states: ['rest', 'selected', 'pending', ...driven] },
   'feed-row-save-form': { states: ['rest', 'selected', ...driven] },
   'saved-empty': { states: ['rest', ...driven] },
   'saved-pages': { states: ['rest', 'selected', ...driven] },
@@ -29,24 +29,23 @@ for (const [composition, { states }] of Object.entries(compositions)) {
   });
 }
 
-test('the menu names Save by the post’s state and disables it while a save is on its way', async ({ page }) => {
+test('the menu names Save by the post’s state, and its trigger is busy while a save is on its way', async ({ page }) => {
   await gotoHydrated(page, '/kit/feed-row-save');
-  for (const [state, label, disabled] of [
-    ['rest', 'Save', false],
-    ['selected', 'Unsave', false],
-    ['pending', 'Save', true],
+  const more = (state: string) => page.locator(`[data-kit-state="${state}"]`).getByRole('button', { name: /^More actions for / });
+  for (const [state, name, text] of [
+    ['rest', 'Save', 'Save'],
+    ['selected', 'Saved, Unsave', 'Saved'],
   ] as const) {
-    await page
-      .locator(`[data-kit-state="${state}"]`)
-      .getByRole('button', { name: /^More actions for / })
-      .click();
-    const item = page.getByRole('menuitem', { name: label, exact: true });
-    await expect(item).toBeVisible();
-    if (disabled) await expect(item).toHaveAttribute('aria-disabled', 'true');
-    else await expect(item).not.toHaveAttribute('aria-disabled', 'true');
+    await more(state).click();
+    const item = page.getByRole('menuitem', { name, exact: true });
+    await expect(item).toHaveText(text);
+    await expect(item.locator('.lucide-bookmark')).toHaveAttribute('fill', state === 'selected' ? 'currentColor' : 'none');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);
   }
+  await expect(more('pending')).toHaveAttribute('aria-busy', 'true');
+  await more('pending').click({ force: true });
+  await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
 test('a pending Save is busy and named; a refused one says why in an alert', async ({ page }) => {

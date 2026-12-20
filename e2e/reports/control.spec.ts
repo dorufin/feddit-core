@@ -20,41 +20,48 @@ test.beforeAll(() => {
 /** The lazily loaded module holding the Mux Dialog and the form. */
 const dialogChunk = /\/assets\/report-dialog-[^/]+\.js$/;
 
-/** A member who moderates nothing, on a post by someone else with a comment by a third person: two Report links. */
+/**
+ * A member who moderates nothing, on a post by someone else with a comment by a third person: the post's Report in
+ * its More menu (`menu`, the trigger in the view header, and `reportPost`, which chooses it), the comment's a link.
+ */
 async function onThread(page: Page) {
   await signedInModf(page, world, world.bystander.name);
   await gotoHydrated(page, `/post/${world.posts.author}`);
   const comment = page.locator(`#comment-${world.comments.spam}`).getByRole('link', { name: 'Report', exact: true });
-  const post = page.getByRole('link', { name: 'Report', exact: true }).first();
-  await expect(page.getByRole('link', { name: 'Report', exact: true })).toHaveCount(2);
+  const menu = page.getByRole('navigation', { name: 'Page' }).getByRole('button', { name: /^More actions for / });
+  await expect(page.getByRole('link', { name: 'Report', exact: true })).toHaveCount(1);
   await expect(comment).toBeVisible();
-  return { post, comment };
+  const reportPost = async () => {
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Report', exact: true }).click();
+  };
+  return { menu, reportPost, comment };
 }
 
 test.describe('the Report control', () => {
   test('a dialog chunk that fails to load falls back to the /report page', async ({ page }) => {
     const console = recordConsole(page);
     await page.route(dialogChunk, (route) => route.abort());
-    const { post } = await onThread(page);
-    await post.click();
+    const { reportPost } = await onThread(page);
+    await reportPost();
     await page.waitForURL(/\/report\?kind=post&id=/);
     await expect(page.getByRole('heading', { name: 'Report this post' })).toBeVisible();
     expect(console.problems().filter(({ type }) => type === 'pageerror')).toEqual([]);
   });
 
-  test('a slow dialog chunk: the clicked link is busy at once, a second Report takes over, and one dialog opens', async ({ page }) => {
+  test('a slow dialog chunk: the post’s menu is busy at once, a second Report takes over, and one dialog opens', async ({ page }) => {
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(dialogChunk, async (route) => {
       await held;
       await route.continue();
     });
-    const { post, comment } = await onThread(page);
-    await post.click();
-    await expect(post).toHaveAttribute('data-opening', 'true');
+    const { menu, reportPost, comment } = await onThread(page);
+    await reportPost();
+    await expect(menu).toHaveAttribute('aria-busy', 'true');
     await comment.click();
     await expect(comment).toHaveAttribute('data-opening', 'true');
-    await expect(post).not.toHaveAttribute('data-opening');
+    await expect(menu).not.toHaveAttribute('aria-busy');
     release();
     const dialog = page.getByRole('dialog', { name: 'Report this comment' });
     await expect(dialog).toBeVisible();
@@ -69,14 +76,16 @@ test.describe('the Report control', () => {
     await expect(comment).toBeFocused();
   });
 
-  test('closing the dialog returns focus to the Report link, by Cancel, by Escape and from the keyboard', async ({ page }) => {
-    const { post, comment } = await onThread(page);
-    await post.click();
+  test('closing the dialog returns focus to the post’s menu or the Report link, by Cancel, by Escape and from the keyboard', async ({
+    page,
+  }) => {
+    const { menu, reportPost, comment } = await onThread(page);
+    await reportPost();
     const dialog = page.getByRole('dialog', { name: 'Report this post' });
     await expect(dialog.getByRole('button', { name: 'Send report' })).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(post).toBeFocused();
+    await expect(menu).toBeFocused();
     await comment.focus();
     // Enter is let go only once the dialog is up, as a slow machine delivers it: React Aria then takes the link's
     // keyboard click for a screen reader's and moves focus into the dialog only when the page's transitions have ended,
@@ -91,9 +100,14 @@ test.describe('the Report control', () => {
     await expect(comment).toBeFocused();
   });
 
-  test('Enter on a Report link puts focus in the dialog before its entrance ends, and Escape gives it back', async ({ page }) => {
-    const { post } = await onThread(page);
-    await post.focus();
+  test('Enter on the menu’s Report puts focus in the dialog before its entrance ends, and Escape gives it back', async ({ page }) => {
+    const { menu } = await onThread(page);
+    // From the keyboard: Enter opens the menu on its first item (Save), the arrow moves on to Report.
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Save', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: 'Report', exact: true })).toBeFocused();
     // Which comes first: focus inside the dialog, or the end of the backdrop's entrance transition.
     const first = page.evaluate(
       () =>
@@ -120,7 +134,7 @@ test.describe('the Report control', () => {
     await expect(dialog.getByRole('button', { name: 'Send report' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(post).toBeFocused();
+    await expect(menu).toBeFocused();
   });
 });
 
