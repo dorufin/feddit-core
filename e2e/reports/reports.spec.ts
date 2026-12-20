@@ -74,7 +74,7 @@ test.describe('the report form', () => {
     await other.close();
   });
 
-  test('hydrated: the Report control on the post page opens the form in a dialog, which sends and follows to the receipt', async ({
+  test('hydrated: Report in the post page’s More menu opens the form in a dialog, which sends and follows to the receipt', async ({
     page,
   }) => {
     const console = recordConsole(page);
@@ -82,7 +82,8 @@ test.describe('the report form', () => {
     await signIn(page, `@${seed.reporter.name}`, seed.password);
     await landed(page, '/');
     await gotoHydrated(page, `/post/${seed.posts.form[2]}`);
-    await page.getByRole('link', { name: 'Report', exact: true }).click();
+    await page.getByRole('button', { name: /^More actions for / }).click();
+    await page.getByRole('menuitem', { name: 'Report', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Report this post' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Form three')).toBeVisible();

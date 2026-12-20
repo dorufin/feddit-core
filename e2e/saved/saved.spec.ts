@@ -3,11 +3,10 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { expectAccessible, landed, signIn, signOut } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { iconMoves } from '../support/confirm-motion.ts';
 
 // Saved posts end to end on the lane database: the Saved page (newest save first, two pages, a removed
-// post left out, axe), Unsave in place with focus and an announcement, a failed Unsave, Save on the post
-// page and in a feed row's menu, a second account that sees and changes none of it, the same forms with
+// post left out, axe), Unsave in place with focus and an announcement, a failed Unsave, Save in the post
+// page's More menu and in a feed row's menu, a second account that sees and changes none of it, the same forms with
 // scripts off, and targets of at least 24px on a phone. The steps share one seed and run in order.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -34,6 +33,13 @@ const title = (n: number) => `Saved ${seed.suffix} ${String(n).padStart(2, '0')}
 const rows = (page: Page) => page.locator('.saved-list > li');
 const titleLinks = (page: Page) => page.locator('.saved-list .pb-post__title a');
 const titles = (page: Page) => titleLinks(page).allTextContents();
+/** The post page's More menu in its view header (post-menu.tsx). */
+const postMenu = (page: Page) => page.getByRole('navigation', { name: 'Page' }).getByRole('button', { name: /^More actions for / });
+/** Opens the post page's More menu and reads its Save item: Save, or Unsave once saved. */
+async function saveItem(page: Page) {
+  await postMenu(page).click();
+  return page.getByRole('menuitem', { name: /^(Save|Unsave)$/ });
+}
 
 async function signedIn(page: Page, name: string) {
   await gotoHydrated(page, '/auth/sign-in');
@@ -121,26 +127,34 @@ test('Unsave removes the row in place, moves focus to the next title and says so
   expect(await titles(page)).not.toContain(title(20));
 });
 
-test('Save on the post page: pending, then Saved (named Saved, Unsave), and the post is first on the Saved page', async ({ page }) => {
+test('Save in the post page’s More menu: the trigger is busy, then a toast says Saved., the menu reads Unsave, and the post is first on the Saved page', async ({
+  page,
+}) => {
   await signedIn(page, seed.owner);
   const postId = seed.posts.unsaved[0]!;
   await gotoHydrated(page, `/post/${postId}`);
   let release = () => {};
+  let posts = 0;
   await page.route('**/saved', async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
+    posts += 1;
     await new Promise<void>((resolve) => (release = resolve));
     await route.continue();
   });
-  const save = page.getByRole('button', { name: 'Save', exact: true });
-  await save.click();
-  await expect(page.locator('form.pb-save')).toHaveAttribute('aria-busy', 'true');
-  // A second press while the first is out sends nothing more.
-  await save.click({ force: true });
+  await expect(postMenu(page)).toHaveAccessibleName(`More actions for ${title(23)}`);
+  await (await saveItem(page)).click();
+  // The menu closes and gives focus back to its trigger, which is busy while the save is out.
+  await expect(postMenu(page)).toBeFocused();
+  await expect(postMenu(page)).toHaveAttribute('aria-busy', 'true');
+  // A second press while the first is out opens nothing and sends nothing more.
+  await postMenu(page).click({ force: true });
+  await expect(page.getByRole('menu')).toHaveCount(0);
   release();
-  await expect(page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
-  // Once Saved shows, its filled bookmark drops in once.
-  await expect.poll(() => iconMoves(page.getByRole('button', { name: 'Saved, Unsave', exact: true }))).toEqual(['pb-confirm-on']);
-  await expect(page.locator('.pb-save__status')).toHaveText('Saved.');
+  await expect(page.locator('.muxui-toast').getByRole('alert')).toContainText('Saved.');
+  await expect(postMenu(page)).not.toHaveAttribute('aria-busy');
+  expect(posts).toBe(1);
+  await expect(await saveItem(page)).toHaveText('Unsave');
+  await page.keyboard.press('Escape');
   await page.unroute('**/saved');
 
   await gotoHydrated(page, '/saved');
@@ -166,9 +180,10 @@ test('a second account sees none of the first account’s saves and cannot remov
   await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Home', exact: true })).toBeVisible();
   await expectAccessible(page);
-  // The post page reads this account's own state: Save, not Saved.
+  // The post page reads this account's own state: Save, not Unsave.
   await gotoHydrated(page, `/post/${seed.posts.saved[0]}`);
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+  await expect(await saveItem(page)).toHaveText('Save');
+  await page.keyboard.press('Escape');
   // Unsaving the first account's post as this account changes only this account's (absent) save.
   // The browser's own fetch, as the enhanced controls post (it carries the session cookie).
   const answer = await page.evaluate(async (postId) => {
@@ -183,8 +198,8 @@ test('a second account sees none of the first account’s saves and cannot remov
 
   // This account's one save, unsaved on its Saved page: the empty state follows, and focus is on its link.
   await gotoHydrated(page, `/post/${seed.posts.saved[2]}`);
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
+  await (await saveItem(page)).click();
+  await expect(page.locator('.muxui-toast')).toContainText('Saved.');
   await gotoHydrated(page, '/saved');
   expect(await titles(page)).toEqual([title(3)]);
   await page.getByRole('button', { name: `Unsave ${title(3)}` }).click();
@@ -196,9 +211,9 @@ test('a second account sees none of the first account’s saves and cannot remov
   // The first account's saves are still there.
   const owner = await contextFor(browser, baseURL!, seed.owner);
   await gotoHydrated(owner.page, `/post/${seed.posts.saved[0]}`);
-  await expect(owner.page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
+  await expect(await saveItem(owner.page)).toHaveText('Unsave');
   await gotoHydrated(owner.page, `/post/${seed.posts.saved[2]}`);
-  await expect(owner.page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
+  await expect(await saveItem(owner.page)).toHaveText('Unsave');
   await owner.context.close();
 });
 
@@ -218,7 +233,7 @@ test('with scripts off, Save and Unsave are plain forms that come back to their 
   await context.close();
 });
 
-test('on a phone, Save and Unsave are at least 24px targets and Saved is in the menu', async ({ page }) => {
+test('on a phone, Unsave and the post’s More menu are at least 24px targets and Saved is in the menu', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signedIn(page, seed.owner);
   await gotoHydrated(page, '/saved');
@@ -228,7 +243,7 @@ test('on a phone, Save and Unsave are at least 24px targets and Saved is in the 
   const box = (await unsave.boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
   await gotoHydrated(page, `/post/${seed.posts.saved[0]}`);
-  const control = (await page.getByRole('button', { name: /^(Save|Saved, Unsave)$/ }).boundingBox())!;
+  const control = (await postMenu(page).boundingBox())!;
   expect(Math.min(control.width, control.height)).toBeGreaterThanOrEqual(24);
   // The phone reaches Saved through the drawer's navigation.
   await page.getByRole('button', { name: 'Open navigation' }).click();

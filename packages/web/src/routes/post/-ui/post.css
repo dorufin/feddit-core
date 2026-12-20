@@ -150,8 +150,9 @@
     user-select: all;
   }
 
-  /* The author's own actions and the action slots (report, block, moderate): forms and links. */
+  /* The author's own actions and the moderate slot, and Save, Report and Block without scripts: forms and links. */
   .post-manage,
+  .post-menu-fallback,
   .post-own,
   .post-own form {
     display: flex;
@@ -190,10 +191,41 @@
     text-decoration: none;
   }
 
-  /* Share and Copy link need scripts. */
+  /* Share and Copy link need scripts, as does the header's More menu (post-menu.tsx), whose forms stand in for it. */
   @media (scripting: none) {
-    .post-share {
+    .post-share,
+    .post-menu {
       display: none;
+    }
+  }
+
+  /* With scripts the menu has Save, Report and Block, and the moderation forms give way to the aside and Mod tools:
+     a row with nothing else (no Edit or Delete) shows only where the aside gives way to Mod tools (shell.css). */
+  @media (scripting: enabled) {
+    .post-menu-fallback,
+    .post-manage:not(:has(.post-own)) {
+      display: none;
+    }
+
+    @container page (width < 62rem) {
+      .post-manage:has(.pb-without-rail) {
+        display: flex;
+      }
+    }
+
+    @media (width < 1289px) {
+      .post-manage:has(.pb-without-rail) {
+        display: flex;
+      }
+    }
+  }
+
+  /* A narrow phone's bar holds the bell, the More menu and the drawer's button at the end. Where it shows the site's
+     name, that name gives way to them, as on a feed (index/-feed/feed.css): the start keeps the brand's and the
+     finder's control size at the least, so a long site name ends in an ellipsis and the page never scrolls sideways. */
+  @media (max-width: 419.98px) {
+    .pb-vh:has(.post-menu):has(.pb-bar-brand > .muxui-text) > .pb-vh__leading {
+      min-inline-size: calc(2 * var(--muxui-semantic-control-size-md) + var(--muxui-semantic-layout-tight-gap));
     }
   }
 

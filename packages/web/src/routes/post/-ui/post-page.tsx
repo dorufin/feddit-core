@@ -24,22 +24,21 @@ import type { ContentActionProps } from '../../-actions/props.ts';
 import { NameCardsProvider } from '../../-cards/name-cards.tsx';
 import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../modlog/-ui/mod-tools.tsx';
 import { ThreadSection } from '../$id/comments/-ui/thread-section.tsx';
-import { PostBlock } from './actions/block.tsx';
 import { PostModerate } from './actions/moderate.tsx';
-import { PostReport } from './actions/report.tsx';
-import { PostSave } from './actions/save.tsx';
 import { ActionForm } from './action-form.tsx';
 import { asPostError, errorKey } from './errors.ts';
 import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
 import { PostHeader } from './post-header.tsx';
+import { PostMenu, PostMenuFallback } from './post-menu.tsx';
 import { GateRail, PostRail, ThreadFactsPanel } from './post-rail.tsx';
 import { PostPills } from './post-pills.tsx';
 import { isWithheld } from '../-withheld.ts';
 
 // The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
-// the author's own actions and the action slots: Save, report for REP, block for E1, moderate for MODF, for
-// a signed-in viewer; a moderator's tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide,
-// crosspost and post series. Follow thread is the view header's bell (follow-thread.tsx). The NSFW gate
+// the author's own actions and the moderate slot for MODF, for a signed-in viewer; a moderator's tools pin it
+// too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series. Follow
+// thread is the view header's bell (follow-thread.tsx), and Save, Report and Block are in the More menu beside
+// it (post-menu.tsx), as forms under the pills without scripts. The NSFW gate
 // replaces the post (GateNotice, from the loader's `kind: 'gate'`), and tombstone states withhold their
 // content in core (readPost); this only lays out what it was given.
 
@@ -190,6 +189,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
         trailing={
           <>
             {followable && <FollowBell postId={post.id} follow={follow} />}
+            {actions && <PostMenu post={post} actions={actions} withheld={withheld !== null} />}
             {!withheld && data.facts && (
               <RailInfo label={t('posts', 'rail.label')}>
                 <ThreadFactsPanel post={post} facts={data.facts} />
@@ -237,7 +237,8 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               voteDisabled={viewerId === null || withheld !== null}
               share={!withheld}
             />
-            {((isAuthor && !post.removed) || actions) && (
+            {actions && <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} saveBack={saveBack} />}
+            {((isAuthor && !post.removed) || modForms.length > 0) && (
               <div className="post-manage">
                 {isAuthor && !post.removed && (
                   <Group className="post-own" aria-label={t('posts', 'action.you')}>
@@ -251,9 +252,6 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
                 )}
                 {actions && (
                   <>
-                    <PostSave post={post} withheld={withheld !== null} back={saveBack} />
-                    <PostReport {...actions} />
-                    <PostBlock {...actions} />
                     <PostModerate {...actions} />
                     <ModMenu items={modForms} onOpen={modDialog.open} />
                   </>

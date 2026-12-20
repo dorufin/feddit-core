@@ -1,12 +1,13 @@
 import type { ContentActionProps, CommunityActionProps, ProfileActionProps } from '../../-actions/props.ts';
 import { ReportControl } from './report-control.tsx';
+import { reportable } from './reportable.ts';
 
 // The Report slots (lane REP). One control on every surface; the slot hides itself where there
 // is nothing to report: one's own content, content already removed or deleted.
 
-export function ContentReport({ target, author, removed, deleted, viewer, back }: ContentActionProps) {
-  if (viewer.actorId === author.id || removed || deleted) return null;
-  return <ReportControl target={target} back={back} />;
+export function ContentReport(props: ContentActionProps) {
+  if (!reportable(props)) return null;
+  return <ReportControl target={props.target} back={props.back} />;
 }
 
 export function PersonReport({ person, viewer, back }: ProfileActionProps) {

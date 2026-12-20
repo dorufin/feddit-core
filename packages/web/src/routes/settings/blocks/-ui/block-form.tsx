@@ -28,6 +28,21 @@ export async function sendBlock(
   return answer.error ? { error: answer.error } : { ...(answer.redirect !== undefined && { redirect: answer.redirect }) };
 }
 
+/** Where the visitor is now: the path and query, as a block's `from` and its redirect compare them. */
+export const hereNow = () => window.location.pathname + window.location.search;
+
+/**
+ * What follows an accepted block (`redirect`, the address the server names), pressed at `from`: go there, then
+ * load its data again, as a new address can keep the same loader inputs (/settings/blocks becomes ?tab=people)
+ * and the router would keep the list from before the change. A visitor who moved on while the block was on its
+ * way stays where they went; only that page's data reloads, so it reflects the block.
+ */
+export async function followBlock(router: ReturnType<typeof useRouter>, redirect: string | undefined, from: string) {
+  const moved = hereNow() !== from;
+  if (!moved && redirect && redirect.split('#')[0] !== from) await router.navigate({ href: redirect });
+  await router.invalidate();
+}
+
 /**
  * A form that posts to /settings/blocks and works without JavaScript (the server answers 303).
  * Once hydrated it posts by fetch (Accept: application/json), shows a refusal in place with
@@ -68,8 +83,7 @@ export function BlockForm({
     for (const [name, value] of new FormData(event.currentTarget, submitter)) if (typeof value === 'string') body.append(name, value);
     const query = body.get('handle') ?? '';
     const fail = (code: string) => setError({ code, query });
-    const here = () => window.location.pathname + window.location.search;
-    const from = here();
+    const from = hereNow();
     setBusy(true);
     try {
       const answer = await sendBlock(fields, body);
@@ -77,13 +91,7 @@ export function BlockForm({
       setError(undefined);
       // A session that ran out is sent to sign in, which is followed below: nothing was unblocked, so nothing leaves.
       if (!answer.redirect?.startsWith('/auth/')) await leaves?.(form);
-      // Go to the address the server names, then load its data again: a new address can keep the
-      // same loader inputs (/settings/blocks becomes ?tab=people), and the router would keep the
-      // list from before the change. A visitor who moved on while the block was on its way stays
-      // where they went; only that page's data reloads, so it reflects the block.
-      const moved = here() !== from;
-      if (!moved && answer.redirect && answer.redirect.split('#')[0] !== from) await router.navigate({ href: answer.redirect });
-      await router.invalidate();
+      await followBlock(router, answer.redirect, from);
     } catch {
       fail('network');
     } finally {
