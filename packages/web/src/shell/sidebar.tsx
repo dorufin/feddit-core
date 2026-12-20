@@ -133,15 +133,21 @@ export function Navigation({
         {item(feedPaths.local, t('shell', 'feed.local'), MapPinIcon)}
         {session && shell.moderating > 0 && item(feedPaths.moderating, t('shell', 'feed.moderating'), ShieldIcon)}
         {session && item(savedPath, t('saves', 'nav'), BookmarkIcon)}
+        {/* A Mux divider between each group of rows: the feeds, Moderation, Communities and the site's pages. */}
         {shell.reportCount !== null && (
-          <Sidebar.Section {...section('moderation', t('shell', 'nav.moderation'))}>
-            {item(reportQueuePath(), t('shell', 'you.queue'), ClipboardListIcon, count(shell.reportCount, t('shell', 'you.open')))}
-          </Sidebar.Section>
+          <>
+            <Sidebar.NavDivider />
+            <Sidebar.Section {...section('moderation', t('shell', 'nav.moderation'))}>
+              {item(reportQueuePath(), t('shell', 'you.queue'), ClipboardListIcon, count(shell.reportCount, t('shell', 'you.open')))}
+            </Sidebar.Section>
+          </>
         )}
+        <Sidebar.NavDivider />
         <Sidebar.Section {...section('communities', t('shell', 'nav.communities'))}>
           <SidebarCommunities local={shell.local} remote={shell.remote} pathname={pathname} signedIn={session !== null} />
           {item(directoryPaths.browse, t('shell', 'communities.browse'), CompassIcon)}
         </Sidebar.Section>
+        <Sidebar.NavDivider />
         <Sidebar.Section className="pb-nav__site" {...section('site', shell.siteName)}>
           {sitePages.map(({ href, label, icon }) => item(href, label, icon))}
         </Sidebar.Section>
