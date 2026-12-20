@@ -27,21 +27,50 @@ case "$lane" in
   *) echo "lane.sh: unknown lane '$1'" >&2; exit 1 ;;
 esac
 
-root=$(cd "$(dirname "$0")/.." && pwd)
-compose="docker compose -f $root/compose.yaml"
+root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+# The untracked local settings compose.yaml describes, from this checkout's own .env only (each
+# worktree has its own). Lines are KEY=value, optionally after `export ` and in single or double
+# quotes; a line starting with # is a comment. The environment wins over the file.
+setting() {
+  [ -f "$root/.env" ] || return 0
+  sed -n -E "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=[[:space:]]*//p" "$root/.env" | tail -n 1 |
+    sed -E "s/[[:space:]]+#.*$//; s/^\"(.*)\"[[:space:]]*$/\\1/; s/^'(.*)'[[:space:]]*$/\\1/"
+}
+project=${FEDDIT_DEV_PROJECT:-$(setting FEDDIT_DEV_PROJECT)}
+user=${DEV_SERVICE_USER:-$(setting DEV_SERVICE_USER)}
+if [ -n "$project" ] && [ -z "$user" ]; then
+  echo "lane.sh: FEDDIT_DEV_PROJECT is set but DEV_SERVICE_USER is not; set both (compose.yaml says why)" >&2
+  exit 1
+fi
+FEDDIT_DEV_PROJECT=${project:-feddit-core-dev}
+DEV_SERVICE_USER=${user:-feddit-core}
+export FEDDIT_DEV_PROJECT DEV_SERVICE_USER
+user=$DEV_SERVICE_USER
+compose() { docker compose --project-directory "$root" -f "$root/compose.yaml" "$@"; }
+
+# Never recreate a container: one that exists must have the settings this checkout would give it.
+cid=$(compose ps -a -q postgres 2>/dev/null || true)
+if [ -n "$cid" ]; then
+  want=$(compose config --hash postgres | awk '{print $2}')
+  have=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$cid")
+  if [ "$want" != "$have" ]; then
+    echo "lane.sh: $FEDDIT_DEV_PROJECT's postgres was created with other settings; refusing to touch it (compose.yaml says which to set)" >&2
+    exit 1
+  fi
+fi
 db="feddit_core_$lane"
 host=$(printf '%s' "$lane" | tr '_' '-')
-server="postgres://feddit-core:feddit-core@127.0.0.1:18432"
+server="postgres://$user:$user@127.0.0.1:18432"
 
-$compose up -d --wait postgres >&2
-exists=$($compose exec -T postgres psql -U feddit-core -d feddit-core -tAc "select 1 from pg_database where datname = '$db'")
-[ "$exists" = 1 ] || $compose exec -T postgres createdb -U feddit-core "$db" >&2
+compose up -d --no-recreate --wait postgres >&2
+exists=$(compose exec -T postgres psql -U "$user" -d "$user" -tAc "select 1 from pg_database where datname = '$db'")
+[ "$exists" = 1 ] || compose exec -T postgres createdb -U "$user" "$db" >&2
 if ! migrated=$(DATABASE_URL="$server/$db" PUBLIC_ORIGIN="https://$host.feddit-core.test" pnpm --dir "$root" --silent db:migrate 2>&1); then
   printf '%s\n' "$migrated" >&2
   case "$migrated" in
     *MigrationHistoryError*)
       echo "lane.sh: $db was migrated from older migration files (0001 was regenerated since). Recreate it; this deletes its data:" >&2
-      echo "  $compose exec -T postgres dropdb -U feddit-core --force $db && sh scripts/lane.sh $1" >&2
+      echo "  docker exec <postgres container> dropdb -U $user --force $db && sh scripts/lane.sh $1" >&2
       ;;
   esac
   exit 1
@@ -58,6 +87,6 @@ export SMTP_URL=smtp://127.0.0.1:18425
 export S3_ENDPOINT=http://127.0.0.1:18490
 export S3_BUCKET=feddit-core-$host
 export S3_REGION=us-east-1
-export S3_ACCESS_KEY_ID=feddit-core
-export S3_SECRET_ACCESS_KEY=feddit-core-dev-secret
+export S3_ACCESS_KEY_ID=$user
+export S3_SECRET_ACCESS_KEY=$user-dev-secret
 ENV
