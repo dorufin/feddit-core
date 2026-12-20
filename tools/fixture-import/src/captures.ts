@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { shapeOf } from '@feddit-core/federation/test/corpus';
 import type { ManifestEntry } from '@feddit-core/federation/test/fixtures/manifest.schema';
 
-// Reads the spike's capture files (see spikes/fedify-threadiverse/RESULT.md, "Files") and
+// Reads the spike's capture files and
 // picks the wire documents of the corpus: what Lemmy 0.19.21 and PieFed 1.8.11 sent the
 // spike, the actor and object documents it fetched from them, what the spike sent them,
 // and what the peers' own logs show they sent elsewhere. Traffic from the lab's rogue peer

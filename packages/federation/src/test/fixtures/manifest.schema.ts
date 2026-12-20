@@ -34,7 +34,7 @@ export const ManifestEntry = type({
   /** inbound: received by the spike; outbound: sent by it; fetched: a GET it made; peer-log: a peer's own record of what it sent. */
   direction: "'inbound' | 'outbound' | 'fetched' | 'peer-log'",
   source: {
-    /** Capture file under spikes/fedify-threadiverse/captures/ (gitignored; the copy is `fixture`). */
+    /** The capture file it came from, kept outside the repository (the copy is `fixture`). */
     file: 'string',
     /** 1-based line of the JSON Lines record. */
     line: 'number.integer >= 1',

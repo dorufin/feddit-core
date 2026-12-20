@@ -14,8 +14,8 @@ import { many } from '../mapping/wire.ts';
 import type { InboundContext } from './handler.ts';
 import { skip } from './reasons.ts';
 
-// The one module that decides whether an inbound activity may change state here. The spike's
-// rules (spikes/fedify-threadiverse/src/{authz,inbox}.ts), with the roles left to core:
+// The one module that decides whether an inbound activity may change state here. The Phase 0
+// spike's rules, with the roles left to core:
 //
 // - Origins. A server speaks only for its own people: an activity's id and actor share an
 //   origin, a created or updated object lives on its author's origin and names the actor as

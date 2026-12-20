@@ -1,4 +1,4 @@
-# spikes/ and lab/ stay outside the workspace. tools/* are private workspace packages
+# lab/ stays outside the workspace. tools/* are private workspace packages
 # (tools/README.md).
 packages:
   - packages/*
