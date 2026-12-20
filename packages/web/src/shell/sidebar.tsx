@@ -11,7 +11,6 @@ import {
 } from '@feddit-core/schema/sidebar';
 import type { SidebarIconName } from '@feddit-core/schema/sidebar-icons';
 import { CircleHelpIcon, type IconProps } from '@feddit-core/ui/components/icons';
-import { sidebarIcons } from '@feddit-core/ui/components/icons-sidebar';
 import { Menu } from '@feddit-core/ui/components/menu';
 import { Sidebar } from '@feddit-core/ui/components/sidebar';
 import { Text } from '@feddit-core/ui/components/text';
@@ -23,6 +22,7 @@ import { openInRouter } from './client-links.ts';
 import type { ShellData, SidebarCommunity } from './data.ts';
 import { useSectionFolds } from './side-state.ts';
 import { builtinRow, builtinSectionLabel } from './sidebar-builtins.ts';
+import { pageGlyphs, type GlyphOf } from './sidebar-icons.ts';
 import { SidebarCommunities } from './sidebar-communities.tsx';
 
 /** A count as the badges print it: "99+" from the cap on. */
@@ -111,9 +111,12 @@ export function SidebarNav({
   extra,
   foldable = false,
   navLabel,
+  glyphOf,
 }: {
   sidebar: ShownSidebar;
   content: SidebarContent;
+  /** Each icon by name: the page's (sidebar-icons.ts), or the editor's whole set. */
+  glyphOf: GlyphOf;
   pathname: string;
   extra?: ReactNode;
   foldable?: boolean;
@@ -121,6 +124,8 @@ export function SidebarNav({
 }) {
   const { t } = useTranslate();
   const folds = useSectionFolds();
+  // A row's icon; none for null (the rail then shows the label's first letter).
+  const iconOf = (name: SidebarIconName | null | undefined) => (name ? glyphOf(name) : undefined);
   // A link that opens a new tab gets its target here, after each render: Mux's NavItem draws the link itself. Only in
   // this list, which has hydrated by the time its effect runs; elsewhere the page may still be hydrating.
   const list = useRef<HTMLUListElement>(null);
@@ -211,9 +216,6 @@ export function SidebarNav({
   );
 }
 
-/** A row's icon by name; none for null (the rail then shows the label's first letter). */
-const iconOf = (name: SidebarIconName | null | undefined) => (name ? sidebarIcons[name] : undefined);
-
 /**
  * The shell's sidebar: the layout the server worked out for this viewer (shell data `sidebar`), else the default
  * sidebar for them. The shell renders it in the column, where its sections fold, and in the phone drawer.
@@ -239,5 +241,14 @@ export function Navigation({
     reportCount: shell.reportCount,
     signedIn: session !== null,
   };
-  return <SidebarNav sidebar={sidebar} content={content} pathname={pathname} extra={extra} foldable={foldable} />;
+  return (
+    <SidebarNav
+      sidebar={sidebar}
+      content={content}
+      pathname={pathname}
+      extra={extra}
+      foldable={foldable}
+      glyphOf={pageGlyphs(shell.sidebarGlyphs)}
+    />
+  );
 }

@@ -1,4 +1,5 @@
 import { sidebarFor, type SidebarLayout, type SidebarViewer } from '@feddit-core/schema/sidebar';
+import { sidebarIcons } from '@feddit-core/ui/components/icons-sidebar';
 import { Sidebar } from '@feddit-core/ui/components/sidebar';
 import { ToggleButton, ToggleButtonGroup } from '@feddit-core/ui/components/toggle-button-group';
 import { useState } from 'react';
@@ -42,7 +43,13 @@ export function SidebarPreview({ layout, contents }: { layout: SidebarLayout; co
       <div className="se-preview" inert data-testid="sidebar-preview" data-viewer={viewer}>
         <Sidebar.Provider>
           <Sidebar.Root className="pb-side se-preview__side" aria-label={label}>
-            <SidebarNav sidebar={sidebarFor(layout, viewers[viewer])} content={contents[viewer]} pathname="" navLabel={label} />
+            <SidebarNav
+              sidebar={sidebarFor(layout, viewers[viewer])}
+              content={contents[viewer]}
+              pathname=""
+              navLabel={label}
+              glyphOf={(name) => sidebarIcons[name]}
+            />
           </Sidebar.Root>
         </Sidebar.Provider>
       </div>
