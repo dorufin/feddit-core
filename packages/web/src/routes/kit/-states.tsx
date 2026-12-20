@@ -149,8 +149,8 @@ function Side({ folded }: { folded: boolean }) {
           <SiteMenu
             siteName="Sample site"
             pages={[
-              { href: '/about', label: 'About', icon: InfoIcon },
-              { href: '/privacy', label: 'Privacy', icon: LockIcon },
+              { id: 'about', href: '/about', label: 'About', icon: InfoIcon },
+              { id: 'privacy', href: '/privacy', label: 'Privacy', icon: LockIcon },
             ]}
           />
         )}

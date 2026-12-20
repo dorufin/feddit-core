@@ -76,8 +76,11 @@ export function useSideFold(initial: SideCookie): { collapsed: boolean; setColla
   return { collapsed: foldedFor(value), setCollapsed };
 }
 
-/** The sidebar's sections that fold (Commons): Moderation, Communities and the site's own pages. */
-export type SideSection = 'moderation' | 'communities' | 'site';
+/**
+ * A sidebar section that folds (Commons), by its id in the sidebar's layout: the built-in moderation, communities and
+ * site, or an admin's own section's id (one word, schema sidebar-check.ts), so the names stored here stay space-free.
+ */
+export type SideSection = string;
 
 // Which sections the viewer folded, remembered in this browser (Commons) as their names, space-separated.
 // The server and hydration draw every section open, so no section is closed before its button works and

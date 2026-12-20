@@ -4,6 +4,8 @@ import { unreadCount } from '@feddit-core/core/notifications/unread';
 import { openReportCount } from '@feddit-core/core/reports/count';
 import { customCodeOn, customCodeSet } from '@feddit-core/core/settings/custom-code';
 import { readSetting } from '@feddit-core/core/settings/read';
+import { readSidebarLayout } from '@feddit-core/core/settings/sidebar';
+import { sidebarFor, type ShownSidebar } from '@feddit-core/schema/sidebar';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { SiteBanner } from '@feddit-core/schema/banner';
 import type { SiteBrand } from '@feddit-core/schema/site-settings';
@@ -50,6 +52,12 @@ export interface ShellData {
    * (shell/custom-code-boundary.ts). Absent otherwise, so an instance without custom code sends nothing for it.
    */
   customCode?: true;
+  /**
+   * The sidebar as this viewer sees it, from the layout an admin saved (core settings/sidebar.ts): present only while
+   * one is saved, so an instance with the default sidebar sends nothing for it and the shell draws the default
+   * (shell/sidebar.tsx). Worked out here, so a hidden or staff-only link never reaches anyone else's page.
+   */
+  sidebar?: ShownSidebar;
 }
 
 /** The host of PUBLIC_ORIGIN, the name a site without one goes by. */
@@ -67,10 +75,11 @@ const host = () => URL.parse(publicOrigin() ?? '')?.host ?? '';
  */
 export async function loadShellData(session: SessionView | null): Promise<ShellData> {
   const viewerId = session?.actorId ?? null;
-  const [name, brand, banner, communities, unread, customCode] = await Promise.all([
+  const [name, brand, banner, layout, communities, unread, customCode] = await Promise.all([
     readSetting('site.name'),
     readSetting('site.brand'),
     readSetting('site.banner'),
+    readSidebarLayout(),
     sidebarCommunities(viewerId),
     unreadCount(viewerId),
     customCodeOn() && customCodeSet(),
@@ -98,5 +107,8 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
     unread,
     reportCount,
     ...(customCode && { customCode: true as const }),
+    ...(layout && {
+      sidebar: sidebarFor(layout, { signedIn: session !== null, staff: reportCount !== null, moderates: communities.moderating > 0 }),
+    }),
   };
 }
