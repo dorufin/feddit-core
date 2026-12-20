@@ -3,12 +3,14 @@ import { describe, expect, test } from 'vitest';
 import { exportBundle, inventory, KeyFile } from './archive.ts';
 import { readJsonFile } from './errors.ts';
 
-// The PieFed archive of feddit.com never leaves the maintainer's machine, so CI skips this.
-// Locally: restore piefed-db.dump into its own database and set
-// CUTOVER_ARCHIVE_DB_URL. Nothing is written and no key or address is printed.
+// The PieFed archive of feddit.com never leaves the operator's machine, so CI skips this.
+// Locally: restore piefed-db.dump into its own database, set CUTOVER_ARCHIVE_DB_URL, and name
+// the local user the export makes admin in CUTOVER_ARCHIVE_ADMIN. Nothing is written and no key
+// or address is printed.
 const url = process.env.CUTOVER_ARCHIVE_DB_URL;
+const admin = process.env.CUTOVER_ARCHIVE_ADMIN;
 
-describe.skipIf(!url)('the feddit.com archive', () => {
+describe.skipIf(!url || !admin)('the feddit.com archive', () => {
   test('inventory: one local member of announcements, none of microblogs, no chat, 131 follows of feddit-admin', async () => {
     const report = await inventory(url ?? '');
     expect(report.members).toEqual([
@@ -25,11 +27,11 @@ describe.skipIf(!url)('the feddit.com archive', () => {
   });
 
   test('export: the instance actor, two users, two communities, 130 remote communities, 131 follows and 25 banned instances, no password hash', async () => {
-    const bundle = await exportBundle(url ?? '', { admins: ['Avery'] });
+    const bundle = await exportBundle(url ?? '', { admins: [admin ?? ''] });
     expect(bundle.instanceActor.apId).toBe('https://feddit.com/actor');
     expect(bundle.users.map((user) => [user.apId, user.role])).toEqual([
       ['https://feddit.com/u/feddit-admin', 'user'],
-      ['https://feddit.com/u/Avery', 'admin'],
+      [`https://feddit.com/u/${admin}`, 'admin'],
     ]);
     expect(bundle.communities.map((community) => community.apId)).toEqual([
       'https://feddit.com/c/announcements',

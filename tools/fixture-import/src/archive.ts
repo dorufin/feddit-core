@@ -9,7 +9,7 @@ import postgres from 'postgres';
 // corpus round trip. PieFed keeps no received JSON (its activity log is empty in the
 // archive), so PieFed's own rendering is the wire form; the PieFed-only settings of remote
 // communities are PieFed's defaults, not the peer's, and are rendered for local ones only.
-// The subset: the two local users, the two local communities, every remote community a
+// The subset: the local users named by the caller, the two local communities, every remote community a
 // local user follows, and the newest posts and comments of each origin software. Queries
 // name their columns: no private key, email, password or IP address is ever read, and the
 // run writes nothing (the report goes to stdout).
@@ -191,13 +191,17 @@ function note(row: Row): Doc {
   };
 }
 
-async function readDocuments(sql: postgres.Sql): Promise<{ docs: Doc[]; notSampled: string[] }> {
-  const localUsers = await sql.unsafe(`
+async function readDocuments(sql: postgres.Sql, users: readonly string[]): Promise<{ docs: Doc[]; notSampled: string[] }> {
+  const names = users.map((_, i) => `$${i + 1}`).join(', ');
+  const localUsers = await sql.unsafe(
+    `
     select u.id, u.user_name, u.title, u.about, u.about_html, ${at('u.created')} as created, u.ap_profile_id, u.ap_inbox_url,
       u.bot, u.searchable, u.indexable, u.ap_manually_approves_followers, u.accept_private_messages, u.matrix_user_id, u.public_key,
       coalesce(a.source_url, a.file_path) as avatar_url, coalesce(c.source_url, c.file_path) as cover_url
     from "user" u left join file a on a.id = u.avatar_id left join file c on c.id = u.cover_id
-    where u.ap_id is null and u.user_name in ('feddit-admin', 'Avery') order by u.id`);
+    where u.ap_id is null and u.user_name in (${names}) order by u.id`,
+    [...users],
+  );
   const communityColumns = `c.id, c.name, c.title, c.description, c.description_html, ${at('c.created_at')} as created_at, c.ap_profile_id,
       c.ap_public_url, c.ap_inbox_url, c.ap_outbox_url, c.ap_followers_url, c.ap_featured_url, c.ap_moderators_url, c.public_key,
       c.nsfw, c.nsfl, c.restricted_to_mods, c.ai_generated, c.posting_warning, c.new_mods_wanted, c.private_mods, c.question_answer,
@@ -256,14 +260,16 @@ async function readDocuments(sql: postgres.Sql): Promise<{ docs: Doc[]; notSampl
   };
 }
 
-export async function runArchive(url: string): Promise<ArchiveReport> {
+/** The archive run over the local users named in `users` (their PieFed user names; at least one). */
+export async function runArchive(url: string, users: readonly string[]): Promise<ArchiveReport> {
+  if (users.length === 0) throw new Error('name at least one local user of the archive');
   const sql = postgres(url, {
     max: 6,
     onnotice: () => {},
     connection: { default_transaction_read_only: true, application_name: 'fixture-import' },
   });
   try {
-    const { docs, notSampled } = await readDocuments(sql);
+    const { docs, notSampled } = await readDocuments(sql, users);
     const report: ArchiveReport = {
       documents: docs.length,
       bySoftware: new Map(),

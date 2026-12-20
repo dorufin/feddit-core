@@ -13,7 +13,8 @@ import { findSecrets } from './secrets.ts';
 //   fixture set from the spike captures. Refuses when a round trip shows a difference the
 //   vocabulary does not document, or when any output would hold a secret.
 // node tools/fixture-import/src/cli.ts archive
-//   Reads the archive subset from FEDDIT_ARCHIVE_DB_URL, runs the same round trip and prints
+//   Reads the archive subset from FEDDIT_ARCHIVE_DB_URL, for the local users named in
+//   FEDDIT_ARCHIVE_USERS (comma-separated PieFed user names), runs the same round trip and prints
 //   the schema deltas table. Writes nothing. Exits 1 when a document could not map or a
 //   difference is undocumented, as the opt-in archive test fails.
 
@@ -53,6 +54,13 @@ async function build(capturesDir: string): Promise<number> {
   return 0;
 }
 
+/** FEDDIT_ARCHIVE_USERS as a list: comma-separated, blanks dropped. */
+const archiveUsers = (value: string | undefined) =>
+  (value ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+
 async function main(): Promise<number> {
   const [command] = positionals;
   if (command === 'build') return build(values.captures ?? process.env.FIXTURE_CAPTURES_DIR ?? defaultCapturesDir);
@@ -62,8 +70,13 @@ async function main(): Promise<number> {
       console.error('FEDDIT_ARCHIVE_DB_URL is unset: point it at the restored PieFed archive (feddit_core_fit_archive)');
       return 1;
     }
+    const users = archiveUsers(process.env.FEDDIT_ARCHIVE_USERS);
+    if (users.length === 0) {
+      console.error('FEDDIT_ARCHIVE_USERS is unset: name the local users to read, comma-separated');
+      return 1;
+    }
     const { archiveFailures, deltasTable, runArchive } = await import('./archive.ts');
-    const report = await runArchive(url);
+    const report = await runArchive(url, users);
     console.log(deltasTable(report));
     const failures = archiveFailures(report);
     if (failures.length > 0) {

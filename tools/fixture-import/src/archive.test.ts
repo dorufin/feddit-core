@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { archiveFailures, runArchive } from './archive.ts';
 
-// The archive of feddit.com never leaves the maintainer's machine, so CI has no
+// The archive of feddit.com never leaves the operator's machine, so CI has no
 // FEDDIT_ARCHIVE_DB_URL and skips this. Locally: restore piefed-db.dump into its own
-// database (the steps are in lane FIT's wave 1 notes) and point the variable at it.
+// database, point the variable at it, and name its local users in FEDDIT_ARCHIVE_USERS.
 const url = process.env.FEDDIT_ARCHIVE_DB_URL;
+const users = (process.env.FEDDIT_ARCHIVE_USERS ?? '')
+  .split(',')
+  .map((name) => name.trim())
+  .filter(Boolean);
 
-describe.skipIf(!url)('archive subset', () => {
+describe.skipIf(!url || users.length === 0)('archive subset', () => {
   it('round-trips with no difference the vocabulary does not document', { timeout: 120_000 }, async () => {
-    const report = await runArchive(url ?? '');
+    const report = await runArchive(url ?? '', users);
     expect(report.documents).toBeGreaterThan(130);
     expect(archiveFailures(report)).toEqual([]);
   });
