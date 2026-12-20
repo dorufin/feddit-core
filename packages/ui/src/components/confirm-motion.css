@@ -1,0 +1,101 @@
+/* The confirmation a toggle plays once its change is saved (confirm-motion.ts): the follow bell, Join, Save and
+   Pin. Turned on, the icon makes one springy move from where its toggle puts it (--pb-confirm-rotate, -scale or
+   -translate, about --pb-confirm-origin) and settles; turned off, it (or Join's word) settles from a little
+   smaller. Nothing moves as the page loads, nothing loops, and under reduced motion (the system's or Mux's
+   setting) the toggle only changes. */
+@layer app {
+  /* Where each toggle's icon starts its move from, set on the toggle (or around it) to differ. */
+  :root {
+    --pb-confirm-rotate: 0deg;
+    --pb-confirm-scale: 1;
+    --pb-confirm-translate: 0 0;
+    --pb-confirm-origin: 50% 50%;
+  }
+
+  /* The spring is Motion's (generate-css-easing: spring, 0.3s, bounce 0.7); its duration includes the settle.
+     It overshoots, unlike Mux's springs: chosen for the bell, and kept for the toggles that answer like it. */
+  [data-confirm='on'] svg {
+    transform-origin: var(--pb-confirm-origin);
+    animation: pb-confirm-on 1300ms
+      linear(
+        0,
+        0.1283,
+        0.4331,
+        0.7914,
+        1.1013,
+        1.3008,
+        1.3718,
+        1.3328,
+        1.2236,
+        1.0902,
+        0.9718,
+        0.8931,
+        0.8621,
+        0.8733,
+        0.9122,
+        0.9617,
+        1.0068,
+        1.0378,
+        1.051,
+        1.0481,
+        1.0344,
+        1.016,
+        0.9989,
+        0.9868,
+        0.9812,
+        0.9818,
+        0.9866,
+        0.9934,
+        0.9999,
+        1.0046,
+        1.0069,
+        1.0069,
+        1.0052,
+        1.0027,
+        1.0003,
+        0.9984,
+        0.9975,
+        1,
+        0.998,
+        0.9989,
+        0.9998,
+        1.0005,
+        1
+      );
+  }
+
+  /* A word that settles in place of an icon (Join's): a box, so it can scale. */
+  .pb-confirm-word {
+    display: inline-block;
+  }
+
+  [data-confirm='off'] :is(svg, .pb-confirm-word) {
+    animation: pb-confirm-off var(--muxui-semantic-motion-interaction-transition);
+  }
+
+  @keyframes pb-confirm-on {
+    from {
+      rotate: var(--pb-confirm-rotate);
+      scale: var(--pb-confirm-scale);
+      translate: var(--pb-confirm-translate);
+    }
+  }
+
+  @keyframes pb-confirm-off {
+    from {
+      scale: 0.8;
+    }
+  }
+
+  /* As specific as the two above, and after them. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-confirm] :is(svg, .pb-confirm-word) {
+      animation: none;
+    }
+  }
+
+  /* Mux's marker on a portalled overlay (a hover card's Join) too, as Mux's own reduced rules read it. */
+  :where([data-muxui-motion='reduced'], [data-muxui-motion-reduced]) [data-confirm] :is(svg, .pb-confirm-word) {
+    animation: none;
+  }
+}

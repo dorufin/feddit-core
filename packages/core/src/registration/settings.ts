@@ -8,7 +8,7 @@ import { actors } from '../db/tables/actors.ts';
 import { siteSettings } from '../db/tables/site.ts';
 import type { Result } from '../identity/result.ts';
 
-/** The beta cap on accounts (decision 2026-11-08: default 25, the admin raises it through ADM). */
+/** The cap on registered accounts (default 25; the admin changes it in Settings). */
 export const REGISTRATION_CAP_KEY = 'registration.cap';
 
 /**

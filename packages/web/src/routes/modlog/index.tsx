@@ -13,10 +13,11 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
+import { pendingInPlace } from '../../shell/kept-pages.ts';
 import { Rail } from '../../shell/rail.tsx';
 import { commentPath, communityPath, modlogEntryPath, postPath, userPath } from '../../shell/paths.ts';
 import { headTitle } from '../../shell/title.ts';
-import { ownHeader, PageHeader } from '../admin/-page.tsx';
+import { ownHeader, PageHeader } from '../../shell/view-header.tsx';
 import { loadModlog, modlogEntryValid, type CustomCodeChange, type LineView, type ModlogData, type ModlogSearch } from './-load.ts';
 import { actionKey, banLength } from './-ui/labels.ts';
 import modlogCss from './-ui/modlog.css?url';
@@ -71,6 +72,7 @@ export const Route = createFileRoute('/modlog/')({
   head: (context) => ({ meta: headTitle(context, 'modlog', 'title'), links: [{ rel: 'stylesheet', href: modlogCss }] }),
   staticData: ownHeader,
   pendingComponent: ModlogPending,
+  ...pendingInPlace,
   component: ModlogPage,
 });
 

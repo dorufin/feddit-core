@@ -4,6 +4,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { DEFAULT_LOCALE } from '../../../i18n/negotiate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { FeedRowsPending } from '../../../shell/pending.tsx';
 import { headTitle, ownTitle, rootTitleData } from '../../../shell/title.ts';
 import { communityPath, directoryPaths } from '../../../shell/paths.ts';
 import { atomLink } from '../../-atom/link.ts';
@@ -11,10 +12,8 @@ import { parseFeedSearch, resolveFeedSearch } from '../../index/-feed/search.ts'
 import feedCss from '../../index/-feed/feed.css?url';
 import { loadCommunityPage } from '../-load.ts';
 import { communityPost } from '../-intents.ts';
-import { CommunityPage } from '../-ui/community-page.tsx';
-import { CommunityPending } from '../-ui/community-pending.tsx';
 import communityCss from '../-ui/community.css?url';
-import { GateNotice, gateTitle } from '../-ui/gate.tsx';
+import { gateTitle } from '../-ui/gate.tsx';
 import gateCss from '../-ui/gate.css?url';
 
 // /c/<handle>: the community page, or the NSFW gate in its place. `name` is a local community,
@@ -68,18 +67,13 @@ export const Route = createFileRoute('/c/$handle/')({
       ],
     };
   },
-  component: CommunityRoute,
-  pendingComponent: CommunityPending,
+  // The layout (route.tsx) draws the page, or its gate, from this route's data; here only the posts' loading host,
+  // which it puts where the posts go while another sort, period or batch loads.
+  component: () => null,
+  pendingComponent: FeedRowsPending,
   notFoundComponent: ({ data }) => <CommunityNotFound handle={(data as { handle: string }).handle} />,
   server: { handlers: { POST: ({ request, params }) => communityPost(request, params.handle) } },
 });
-
-function CommunityRoute() {
-  const data = Route.useLoaderData();
-  const { error, tab, ...feed } = Route.useSearch();
-  if (data.kind === 'gate') return <GateNotice data={data} error={error} />;
-  return <CommunityPage data={data} search={feed} tab={tab ?? 'posts'} error={error} />;
-}
 
 /** Unknown, deleted or removed. An unknown remote handle may just not be held here yet: /resolve can fetch it. */
 function CommunityNotFound({ handle }: { handle: string }) {

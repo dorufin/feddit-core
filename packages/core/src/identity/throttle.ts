@@ -26,6 +26,7 @@ export type Scope =
   | 'api-token'
   | 'admin-role'
   | 'proof-request'
+  | 'bot-check'
   | 'proof-address'
   | 'proof-mail'
   | 'proof-check'
@@ -83,6 +84,11 @@ export const budgets: Record<Scope, { ip?: Budget; id?: Budget }> = {
    */
   /** Asking for a code and link, visible: per client address, and per what was typed from that client address. */
   'proof-request': { ip: { max: 20, seconds: minutes(60) }, id: { max: 5, seconds: minutes(15) } },
+  /**
+   * Sign-up's bot check, counted before its provider is asked (bot-check/config.ts), keyed as proof-request is:
+   * per client address, and per address typed from that client address.
+   */
+  'bot-check': { ip: { max: 20, seconds: minutes(60) }, id: { max: 5, seconds: minutes(15) } },
   /**
    * Asking, silent, per address mailed (or handle typed, when it names no one): past it the challenge is stored
    * unprovable and no mail goes. Anyone can spend it, and a member without a password then waits out its 15

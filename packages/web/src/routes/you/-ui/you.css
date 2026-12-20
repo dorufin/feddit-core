@@ -1,5 +1,5 @@
 /* The You page (Commons' You tab, the mock's .a-phero on the viewer's own page): the viewer, then lists
-   of pages as 44px rows and Sign out, on one ground with hairlines between the parts.
+   of pages as rows and Sign out, on one ground with hairlines between the parts.
    Layout only, on Mux UI tokens. */
 @layer app {
   .you-body {
@@ -48,7 +48,8 @@
     display: flex;
     align-items: center;
     gap: var(--muxui-semantic-layout-group-gap);
-    min-block-size: var(--pb-touch);
+    /* The list's own row height (Mux's large control and two dense gaps), not a phone target rule. */
+    min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
   }
 
   .you-link__icon {

@@ -59,14 +59,14 @@ test('pages under /auth, /invite, /settings and /admin are never cached, redirec
     '/invite/PB-2222-2222',
   ];
   // Signed out, the personal pages redirect to sign-in; the redirect is private too.
-  const redirects = ['/auth/verify', '/settings/account', '/settings/security', '/admin/registration'];
+  const redirects = ['/auth/verify', '/settings', '/settings/account', '/settings/security', '/admin', '/admin/registration'];
   for (const path of [...paths, ...redirects]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect([path, response.status()]).toEqual([path, redirects.includes(path) ? 307 : 200]);
     expect([path, response.headers()['cache-control']]).toEqual([path, 'private, no-store']);
   }
-  // A group's own path has no page.
-  for (const path of ['/auth', '/invite', '/settings', '/admin']) expect([path, (await request.get(path)).status()]).toEqual([path, 404]);
+  // A group's own path has no page (/settings and /admin list their tabs, so they are above).
+  for (const path of ['/auth', '/invite']) expect([path, (await request.get(path)).status()]).toEqual([path, 404]);
 });
 
 test('a sign-in posted from another site is refused, at every step', async ({ request }) => {

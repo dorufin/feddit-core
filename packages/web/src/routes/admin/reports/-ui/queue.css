@@ -68,14 +68,6 @@
     min-height: 24px;
     min-width: 24px;
   }
-  /* A phone: they are 44px targets, as every control there is (the frame's --pb-touch). */
-  @media (max-width: 859.98px) {
-    .rq-open,
-    .rq-toggle {
-      min-block-size: var(--pb-touch);
-      min-inline-size: var(--pb-touch);
-    }
-  }
   .rq-reporters {
     margin: 0;
     padding-inline-start: var(--muxui-semantic-layout-inset-large);
@@ -118,15 +110,10 @@
   .rq-group__count {
     margin-inline-start: auto;
   }
-  /* WCAG 2.2 target size; a phone's tap target is 44px. */
+  /* WCAG 2.2 target size (24px). */
   .rq-group__title .muxui-link {
     display: inline-flex;
     align-items: center;
     min-block-size: 24px;
-  }
-  @media (max-width: 859.98px) {
-    .rq-group__title .muxui-link {
-      min-block-size: var(--pb-touch);
-    }
   }
 }

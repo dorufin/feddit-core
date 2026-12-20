@@ -49,10 +49,11 @@ export function getRouter() {
     routeTree,
     scrollRestoration,
     defaultErrorComponent: PageError,
-    // A page whose data is not back within 150 ms shows its loading host (a skeleton in the frame) at once, and
-    // keeps it at least 200 ms once shown, so a load that ends just after it appears does not flash it. The window's
-    // scroll while a host stands in is not recorded as the reader's place (useScrollKeptThroughLoading).
-    defaultPendingMs: 150,
+    // A page whose data is not in hand shows its loading host (a skeleton in the frame) on the press, with no wait,
+    // and keeps it at least 200 ms once shown, so a load that ends just after it appears does not flash it. A route
+    // whose own links only change its search waits 150 ms instead (pendingInPlace, shell/kept-pages.ts). The
+    // window's scroll while a host stands in is not recorded as the reader's place (useScrollKeptThroughLoading).
+    defaultPendingMs: 0,
     defaultPendingMinMs: 200,
     // A page's data serves a return to it for 30 s, and a hover's preload the click after it (shell/kept-pages.ts);
     // a few routes always load fresh (alwaysFresh), and a change the viewer makes drops what is kept.

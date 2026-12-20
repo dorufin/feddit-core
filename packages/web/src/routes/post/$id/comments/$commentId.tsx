@@ -6,6 +6,7 @@ import postCss from '../../-ui/post.css?url';
 import { loadPermalinkFn } from './-thread-fn.ts';
 import { PermalinkPage } from './-ui/permalink-page.tsx';
 import { gateTitle } from '../../../c/-ui/gate.tsx';
+import { pendingInPlace } from '../../../../shell/kept-pages.ts';
 import { PostPending } from '../../../../shell/pending.tsx';
 import { headTitle, ownTitle } from '../../../../shell/title.ts';
 
@@ -51,6 +52,7 @@ export const Route = createFileRoute('/post/$id/comments/$commentId')({
   // Every state the page renders (the thread, the NSFW gate) has its own view header (post-header.tsx).
   staticData: { viewHeader: 'own' },
   pendingComponent: PostPending,
+  ...pendingInPlace,
   component: PermalinkRoute,
 });
 

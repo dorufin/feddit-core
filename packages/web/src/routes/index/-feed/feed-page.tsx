@@ -38,10 +38,12 @@ import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { PostRow, type Density } from '@feddit-core/ui/components/post-row';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
+import { absoluteUrl, copyLink, shareLink } from '@feddit-core/ui/components/share-link.ts';
 import { Text } from '@feddit-core/ui/components/text';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { FeedSkeleton } from '@feddit-core/ui/skeleton/skeletons';
+import { fadeIn } from '@feddit-core/ui/motion/arrive.ts';
 import { DensityControl, densities } from '@feddit-core/ui/density/density-control';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { translatePlural } from '../../../i18n/translate.ts';
@@ -412,6 +414,8 @@ export function FeedCards({
   });
   // The batch on its way: a new answer from the loader, or leaving the page, gives it up.
   const asking = useRef<AbortController | null>(null);
+  // The posts of the batch that has just come in, which fade in once drawn; never rows drawn with the page or put back.
+  const arrived = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => () => asking.current?.abort(), [data]);
   // The rows' generation. Any departure but the list's own growth of `n` ends one: a router navigation (a return
   // to the list, another sort or feed, the reader leaving) or the document's own (a full page load, the browser's
@@ -483,7 +487,9 @@ export function FeedCards({
         (batch) => {
           if (!current()) return;
           const shown = new Set(rows.map((row) => row.post.id));
-          const said = messages.loaded(batch.items.filter((item) => !shown.has(item.post.id)).length, batch.next === null);
+          const added = batch.items.filter((item) => !shown.has(item.post.id));
+          const said = messages.loaded(added.length, batch.next === null);
+          arrived.current = new Set(added.map((item) => item.post.id));
           setList((now) =>
             same(now) ? { ...now, batches: [...now.batches, { ...batch, asked }], next: batch.next, state: 'idle', said } : now,
           );
@@ -494,6 +500,15 @@ export function FeedCards({
       )
       .finally(() => removeEventListener('beforeunload', leaving));
   }, [path, router, setList, endGeneration]);
+  // A batch takes the place of the skeleton rows of its shape: its rows fade in together, opacity only.
+  useLayoutEffect(() => {
+    const ids = arrived.current;
+    if (ids.size === 0) return;
+    arrived.current = new Set();
+    const rows = [...(box.current?.querySelectorAll<HTMLElement>('.feed-list > li[data-post]') ?? [])];
+    fadeIn(rows.filter((row) => ids.has(row.dataset.post ?? '')));
+  }, [list.batches.length]);
+
   // After each batch the list's own history entry says how many rows it has read (`n`, at most 200), replaced in
   // place: no new entry, no scroll, and no load (`n` is not one of the loader's deps, and the route reads nothing
   // again for the list's own growth, reads.ts).
@@ -696,10 +711,10 @@ function FeedRow({
   const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
   const [status, say] = useStatus();
   const save = useRowSave(post, say);
-  const link = () => new URL(postPath(post.id), window.location.origin).href;
-  const copy = async () => say(t('feeds', (await copyLink(link())) ? 'row.copied' : 'row.copyFailed'));
+  const link = () => absoluteUrl(postPath(post.id));
+  const copy = async () => say(t('feeds', (await copyLink(link())) === 'copied' ? 'row.copied' : 'row.copyFailed'));
   const share = async () => {
-    const result = await shareLink(post.title, link());
+    const result = await shareLink(link(), post.title);
     if (result === 'copied') say(t('feeds', 'row.copied'));
     else if (result === 'failed') say(t('feeds', 'row.copyFailed'));
   };
@@ -732,8 +747,6 @@ function FeedRow({
         actions && (
           <FeedRowActions
             labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
-            publishedAt={post.publishedAt}
-            locale={locale}
             onCopy={() => void copy()}
             status={status}
             disabled={!hydrated}
@@ -756,31 +769,6 @@ function useStatus(): [string, (message: string) => void] {
     timer.current = setTimeout(() => setStatus(''), 5000);
   }, []);
   return [status, say];
-}
-
-async function copyLink(url: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(url);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The system's share sheet where there is one (it confirms itself; a cancel is no error), else the
- * link is copied. A share that fails otherwise falls back to the copy as well.
- */
-async function shareLink(title: string, url: string): Promise<'shared' | 'cancelled' | 'copied' | 'failed'> {
-  if (typeof navigator.share === 'function') {
-    try {
-      await navigator.share({ title, url });
-      return 'shared';
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
-    }
-  }
-  return (await copyLink(url)) ? 'copied' : 'failed';
 }
 
 /**

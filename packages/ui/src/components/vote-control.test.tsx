@@ -12,6 +12,8 @@ test('the server renders a named group of two pressed-state arrows around the sc
   expect(html).toMatch(/aria-label="Upvote"[^>]*aria-pressed="true"/);
   expect(html).toMatch(/aria-label="Downvote"[^>]*aria-pressed="false"/);
   expect(html).toContain('>1,234<');
+  // The score rolls only on a press: the server's markup has no roll and no number it replaced.
+  expect(html).not.toMatch(/data-roll|data-was/);
   expect(html).toContain('data-vote="up"');
   expect(html).not.toContain('role="radio');
 });

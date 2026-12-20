@@ -42,8 +42,9 @@ export interface VoteControlProps {
  * state, `aria-pressed`) and the score in Mux Text, which is passive (not announced as it changes).
  * Not a ToggleButtonGroup: its single selection is a radio group, and a vote must be removable.
  * Optimistic: the viewer's choice shows before `onVote` settles. The cast arrow is filled as well
- * as taking the --pb-up or --pb-down accent, so the vote never shows by colour alone. On a phone
- * each arrow is a 44px target around a smaller glyph.
+ * as taking the --pb-up or --pb-down accent, so the vote never shows by colour alone. When the viewer's vote
+ * moves the score, it rolls the
+ * way it went (vote-control.css): never as the page loads, nor for a count the server sends.
  */
 export function VoteControl({
   score,
@@ -75,6 +76,16 @@ export function VoteControl({
   useEffect(() => queue.sync(myVote), [queue, myVote]);
 
   const shown = score - myVote + state.vote;
+  const format = (value: number) => new Intl.NumberFormat(locale).format(value);
+  // The vote the arrows last showed, and the score's last roll: a new vote in the same base is the viewer's
+  // (a press, or a refusal taking it back); a new base is the server's, and does not roll.
+  const [seen, setSeen] = useState(state);
+  const [roll, setRoll] = useState<{ key: number; way?: 'up' | 'down'; was?: string }>();
+  if (seen !== state) {
+    setSeen(state);
+    if (seen.base === state.base && seen.vote !== state.vote)
+      setRoll({ key: (roll?.key ?? 0) + 1, way: state.vote > seen.vote ? 'up' : 'down', was: format(score - myVote + seen.vote) });
+  }
   const classes = ['pb-vote', orientation === 'horizontal' && 'pb-vote--row', variant === 'pill' && 'pb-vote--pill', className]
     .filter(Boolean)
     .join(' ');
@@ -97,7 +108,17 @@ export function VoteControl({
         <VoteUpIcon />
       </ToggleButton>
       <Text variant="label" size="sm" className="pb-vote__score">
-        {new Intl.NumberFormat(locale).format(shown)}
+        {/* Keyed by the roll, so each roll starts again; the number it replaced is drawn by CSS, not read. */}
+        <span
+          key={roll?.key}
+          className="pb-vote__roll"
+          data-roll={roll?.way}
+          data-was={roll?.was}
+          // Ended, the mark goes (the key stays), so showing the score again (a fold, a density switch) does not replay it.
+          onAnimationEnd={(event) => event.animationName === 'pb-vote-out' && setRoll((last) => last && { key: last.key })}
+        >
+          <span className="pb-vote__num">{format(shown)}</span>
+        </span>
       </Text>
       <ToggleButton
         variant="quiet"

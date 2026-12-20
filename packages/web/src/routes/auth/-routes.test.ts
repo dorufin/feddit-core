@@ -23,12 +23,21 @@ const core = vi.hoisted(() => ({
   registerPasswordless: vi.fn(),
   currentSession: vi.fn(),
   putFlash: vi.fn(),
+  verifyBotCheck: vi.fn(),
+  botCheckStatus: vi.fn(),
+  carriedBotCheck: vi.fn(),
 }));
 vi.mock('@feddit-core/core/identity/proof', () => ({
   requestEmailProof: core.requestEmailProof,
   proveByCode: core.proveByCode,
   proveByLink: core.proveByLink,
   readEmailChallenge: core.readEmailChallenge,
+  carriedBotCheck: core.carriedBotCheck,
+}));
+vi.mock('@feddit-core/core/identity/bot-check/config', () => ({
+  verifyBotCheck: core.verifyBotCheck,
+  botCheckStatus: core.botCheckStatus,
+  botCheckPage: async () => null,
 }));
 vi.mock('@feddit-core/core/identity/sign-in', () => ({ completeSignIn: core.completeSignIn }));
 vi.mock('@feddit-core/core/identity/google', () => ({
@@ -110,6 +119,9 @@ beforeEach(() => {
   for (const mock of Object.values(core)) mock.mockReset();
   core.completeSignIn.mockResolvedValue({ ok: true, cookies: ['feddit-core.session_token=abc.sig; Path=/'], twoFactor: false });
   core.requestEmailProof.mockResolvedValue({ ok: true, cookies: ['feddit-core.email_challenge=id.sig; Path=/'] });
+  core.verifyBotCheck.mockResolvedValue({ ok: true, checked: false });
+  core.botCheckStatus.mockResolvedValue('off');
+  core.carriedBotCheck.mockResolvedValue(false);
 });
 
 describe('a proof', () => {
@@ -176,16 +188,88 @@ test('sign in and sign up always go on to Check your email, carrying where to go
     handlerOf(signUp, 'POST')({ request: form('/auth/sign-up', { email: 'ana@example.test', invite: ' PB-2222-2222 ' }) }),
   );
   expect(upAnswer.location).toBe('/auth/check?invite=PB-2222-2222');
-  expect(core.requestEmailProof).toHaveBeenLastCalledWith({
-    input: 'ana@example.test',
-    ip: '203.0.113.9',
-    purpose: 'sign-up',
-    invite: 'PB-2222-2222',
-  });
+  expect(core.requestEmailProof).toHaveBeenLastCalledWith(
+    { input: 'ana@example.test', ip: '203.0.113.9', purpose: 'sign-up', invite: 'PB-2222-2222' },
+    { botChecked: false },
+  );
   core.requestEmailProof.mockResolvedValue({ ok: false, reason: 'rate.limited' });
   expect((await answer(handlerOf(signIn, 'POST')({ request: form('/auth/sign-in', { identifier: 'x' }) }))).location).toBe(
     '/auth/sign-in?error=rate.limited',
   );
+});
+
+describe('the bot check', () => {
+  const signUpWith = (fields: Record<string, string>) =>
+    answer(handlerOf(signUp, 'POST')({ request: form('/auth/sign-up', { email: 'ana@example.test', invite: 'PB-2222-2222', ...fields }) }));
+
+  test('sign up asks the provider about the posted token before any proof, and records only a check that passed', async () => {
+    core.verifyBotCheck.mockResolvedValue({ ok: true, checked: true });
+    expect((await signUpWith({ 'bot-check-token': 'tok' })).location).toBe('/auth/check?invite=PB-2222-2222');
+    expect(core.verifyBotCheck).toHaveBeenLastCalledWith({ token: 'tok', email: 'ana@example.test', ip: '203.0.113.9', userAgent: null });
+    expect(core.requestEmailProof).toHaveBeenLastCalledWith(expect.objectContaining({ purpose: 'sign-up' }), { botChecked: true });
+  });
+
+  test('an address that could not sign up is refused before the provider is asked', async () => {
+    expect((await signUpWith({ email: 'not an address', 'bot-check-token': 'tok' })).location).toBe(
+      '/auth/sign-up?error=email.invalid&invite=PB-2222-2222',
+    );
+    expect(core.verifyBotCheck).not.toHaveBeenCalled();
+    expect(core.requestEmailProof).not.toHaveBeenCalled();
+  });
+
+  test.each(['botcheck.failed', 'botcheck.unreachable', 'rate.limited'])(
+    'a refused check (%s) goes back to sign up and starts no proof',
+    async (reason) => {
+      core.verifyBotCheck.mockResolvedValue({ ok: false, reason });
+      expect((await signUpWith({ botChecked: 'true' })).location).toBe(`/auth/sign-up?error=${reason}&invite=PB-2222-2222`);
+      expect(core.requestEmailProof).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a new code keeps what the live challenge passed, never what the form says', async () => {
+    const resend = (carried: boolean) => {
+      core.carriedBotCheck.mockResolvedValueOnce(carried);
+      return answer(
+        handlerOf(
+          check,
+          'POST',
+        )({
+          request: form('/auth/check', { intent: 'resend', input: 'ana@example.test', purpose: 'sign-up', botChecked: 'true' }),
+        }),
+      );
+    };
+    await resend(false);
+    expect(core.carriedBotCheck).toHaveBeenLastCalledWith(expect.any(Headers), 'ana@example.test');
+    expect(core.requestEmailProof).toHaveBeenLastCalledWith(expect.objectContaining({ input: 'ana@example.test' }), { botChecked: false });
+    await resend(true);
+    expect(core.requestEmailProof).toHaveBeenLastCalledWith(expect.anything(), { botChecked: true });
+  });
+
+  test.each(['on', 'broken'])(
+    'while a check is %s, a sign-up resend that carries none goes back to sign up, mailing nothing',
+    async (status) => {
+      core.botCheckStatus.mockResolvedValue(status);
+      const resend = (carried: boolean, purpose = 'sign-up') => {
+        core.carriedBotCheck.mockResolvedValueOnce(carried);
+        const fields = { intent: 'resend', input: 'ana@example.test', purpose, invite: 'PB-2222-2222' };
+        return answer(handlerOf(check, 'POST')({ request: form('/auth/check', fields) }));
+      };
+      expect((await resend(false)).location).toBe('/auth/sign-up?error=botcheck.required&invite=PB-2222-2222');
+      expect(core.requestEmailProof).not.toHaveBeenCalled();
+      // Carried, or signing in: a new code as before.
+      expect((await resend(true)).location).toBe('/auth/check?invite=PB-2222-2222&sent=yes');
+      expect((await resend(false, 'sign-in')).location).toBe('/auth/check?invite=PB-2222-2222&sent=yes');
+      expect(core.requestEmailProof).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  test('Finish sends a pending sign-up that needs the check back to sign up', async () => {
+    core.registerPasswordless.mockResolvedValue({ ok: false, reason: 'botcheck.required' });
+    const fields = { invite: 'PB-2222-2222', username: 'ana', day: '14', month: '3', year: '1994', terms: 'on' };
+    expect((await answer(handlerOf(finish, 'POST')({ request: form('/auth/finish', fields) }))).location).toBe(
+      '/auth/sign-up?error=botcheck.required&invite=PB-2222-2222',
+    );
+  });
 });
 
 test('the email link is spent only by its POST; a spent link goes back without the token', async () => {
@@ -209,7 +293,22 @@ describe('Finish your account', () => {
       name: 'ana',
       age: expect.any(Number),
       inviteCode: fields.invite,
+      answers: {},
     });
+  });
+
+  test('passes the sign-up answers to core, and keeps none of them in the address after a refusal', async () => {
+    core.registerPasswordless.mockResolvedValue({ ok: false, reason: 'signup.answer_required' });
+    const choice = '019a0000-0000-7000-8000-0000000000f1';
+    const text = '019a0000-0000-7000-8000-0000000000f2';
+    const refused = await post({ [`q.${choice}`]: 'other', [`t.${choice}.other`]: 'A podcast', [`t.${text}`]: 'Kites' });
+    expect(core.registerPasswordless).toHaveBeenCalledWith(
+      expect.objectContaining({ answers: { [choice]: { value: 'other', other: 'A podcast' }, [text]: { value: 'Kites' } } }),
+    );
+    const kept = new URL(refused.location ?? '', origin).searchParams;
+    expect(kept.get('error')).toBe('signup.answer_required');
+    expect([...kept.keys()]).toEqual(['error', 'invite', 'username']);
+    expect(refused.location).not.toMatch(/other|podcast|Kites/);
   });
 
   test('asks for the terms before anything else', async () => {

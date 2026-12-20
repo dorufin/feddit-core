@@ -29,11 +29,4 @@
   .pb-rail-links__link[aria-current] .pb-rail-links__label {
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
-
-  /* A phone: each row is a 44px target. */
-  @media (max-width: 859.98px) {
-    .pb-rail-links__link {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-  }
 }

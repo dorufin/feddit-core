@@ -1,12 +1,9 @@
 import { parseDirectorySearch, resolveDirectoryQuery } from '@feddit-core/core/directory/input';
 import { createFileRoute } from '@tanstack/react-router';
-import { DEFAULT_LOCALE } from '../../i18n/negotiate.ts';
-import { translate } from '../../i18n/translate.ts';
 import { loadDirectory } from './-load.ts';
-import { DirectoryPage } from './-ui/directory-page.tsx';
-import { DirectoryPending } from './-ui/directory-pending.tsx';
+import { DirectoryListPending } from './-ui/directory-pending.tsx';
 import directoryCss from './-ui/directory.css?url';
-import { ownTitle } from '../../shell/title.ts';
+import { headTitle } from '../../shell/title.ts';
 
 // /communities: every community this server knows, local and remote, as rows or cards (List or
 // Cards, the browser's choice). Plain links and one GET search form, so it works before the page
@@ -21,19 +18,13 @@ export const Route = createFileRoute('/communities/')({
     error: typeof raw.error === 'string' ? raw.error : undefined,
   }),
   loaderDeps: ({ search }) => resolveDirectoryQuery(search),
-  loader: async ({ deps, parentMatchPromise }) => {
-    const [data, root] = await Promise.all([loadDirectory({ data: deps }), parentMatchPromise]);
-    const locale = root.loaderData?.locale ?? DEFAULT_LOCALE;
-    return { ...data, title: `${translate(locale, 'directory', 'directory.title')} · ${root.loaderData?.shell.siteName ?? ''}` };
-  },
+  loader: ({ deps }) => loadDirectory({ data: deps }),
   head: (context) => ({
-    meta: ownTitle(context, context.loaderData?.title),
+    meta: headTitle(context, 'directory', 'directory.title'),
     links: [{ rel: 'stylesheet', href: directoryCss }],
   }),
-  component: DirectoryRoute,
-  pendingComponent: DirectoryPending,
+  // The layout (route.tsx) draws the directory from this route's data; here only the list's loading host, which it
+  // puts where the list goes while another scope, sort, search or page loads.
+  component: () => null,
+  pendingComponent: DirectoryListPending,
 });
-
-function DirectoryRoute() {
-  return <DirectoryPage data={Route.useLoaderData()} error={Route.useSearch({ select: (search) => search.error })} />;
-}

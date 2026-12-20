@@ -33,21 +33,17 @@ export function parseProfileSearch(raw: Record<string, unknown>): ProfileSearch 
   };
 }
 
-export const resolveProfileSearch = ({
-  tab,
-  sort,
-  after,
-}: ProfileSearch): { tab: ProfileTab; sort: ProfileSort; after?: string | undefined } => ({
+/** A profile's tab, sort and page, with the defaults applied. */
+export type ProfileView = { tab: ProfileTab; sort: ProfileSort; after?: string | undefined };
+
+export const resolveProfileSearch = ({ tab, sort, after }: ProfileSearch): ProfileView => ({
   tab: tab ?? 'overview',
   sort: sort ?? 'new',
   after,
 });
 
 /** The address of a profile with a tab, a sort and a page; what is default is left out. */
-export function profileHref(
-  path: string,
-  { tab, sort, after }: { tab: ProfileTab; sort: ProfileSort; after?: string | undefined },
-): string {
+export function profileHref(path: string, { tab, sort, after }: ProfileView): string {
   const params = new URLSearchParams();
   if (tab !== 'overview') params.set('tab', tab);
   if (sort !== 'new') params.set('sort', sort);

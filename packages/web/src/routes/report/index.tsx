@@ -18,7 +18,7 @@ import { asReportError, errorKey } from './-ui/errors.ts';
 import { ReportFormView } from './-ui/report-form.tsx';
 import reportCss from './-ui/report.css?url';
 import { headTitle } from '../../shell/title.ts';
-import { ownHeader, PageHeader } from '../admin/-page.tsx';
+import { ownHeader, PageHeader } from '../../shell/view-header.tsx';
 
 // /report?kind=post|comment|actor&id=<uuid>&back=<path>: the report form as a page. It is the
 // same form the Report control opens in a dialog once hydrated. Signed out, GET answers 303 to

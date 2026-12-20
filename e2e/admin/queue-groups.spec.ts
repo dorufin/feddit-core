@@ -76,6 +76,6 @@ test.describe('the gallery', () => {
       const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
       expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
       expect(checks).toHaveLength(states.length * 2 * 4);
-      expect(stateProblems(checks, { target: 44 })).toEqual([]);
+      expect(stateProblems(checks)).toEqual([]);
     });
 });

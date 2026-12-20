@@ -19,13 +19,10 @@
     fill: currentColor;
   }
 
-  /* The frame's phone width (shell.css): Mux raises a small control's height to 44px, and these square ones
-     take the same width. */
-  @media (max-width: 859.98px) {
-    .dir-pin,
-    .dir-pin__move {
-      min-inline-size: var(--pb-touch);
-    }
+  /* Once a press's pin shows, the glyph tilts in from its point (confirm-motion.css). */
+  .dir-pin {
+    --pb-confirm-rotate: -15deg;
+    --pb-confirm-origin: 50% 92%;
   }
 
   .dir-pin[aria-disabled='true'],

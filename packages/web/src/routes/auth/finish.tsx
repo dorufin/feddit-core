@@ -1,9 +1,12 @@
 import { localHandles } from '@feddit-core/core/identity/handles';
+import { mayFinishSignUp } from '@feddit-core/core/identity/bot-check/config';
 import { readPendingSignUp } from '@feddit-core/core/identity/pending';
 import { attempt } from '@feddit-core/core/identity/throttle';
 import { registerPasswordless } from '@feddit-core/core/registration/register';
+import { askedQuestions } from '@feddit-core/core/signup-questions/answers';
 import { ageOn, dateOfBirth } from '@feddit-core/schema/identity';
 import type { InviteLookup } from '@feddit-core/schema/invite';
+import type { SignupQuestion } from '@feddit-core/schema/signup-questions';
 import { Button } from '@feddit-core/ui/components/button';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { Group } from '@feddit-core/ui/components/group';
@@ -11,7 +14,7 @@ import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Select } from '@feddit-core/ui/components/select';
 import { Text } from '@feddit-core/ui/components/text';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -38,6 +41,7 @@ import { authHead, SearchText, withQuery } from './-route.ts';
 import { asFormError } from './-ui/errors.ts';
 import { AuthForm, Field, Hidden, rich } from './-ui/form.tsx';
 import { AuthPage, FormActions } from './-ui/page.tsx';
+import { answersFromForm, SignupQuestions } from './-ui/questions.tsx';
 import { UnderSixteen } from './-ui/under-16.tsx';
 
 /**
@@ -46,7 +50,12 @@ import { UnderSixteen } from './-ui/under-16.tsx';
  */
 type PendingView = { email: string; via: 'email' | 'google'; googleName: string | null; invite: string | null };
 
-const Search = type({ 'error?': SearchText, 'invite?': SearchText, 'username?': SearchText, 'redirect?': SearchText });
+const Search = type({
+  'error?': SearchText,
+  'invite?': SearchText,
+  'username?': SearchText,
+  'redirect?': SearchText,
+});
 const Body = type({
   invite: 'string',
   username: 'string',
@@ -68,11 +77,14 @@ const loadFinish = createServerFn({ method: 'GET' })
     if (ageGated(request)) return { host, state: 'blocked' as const };
     const pending = await readPendingSignUp(request.headers);
     if (!pending) return { host, state: 'expired' as const };
+    // A bot check is on and this address was proven elsewhere than the sign-up page: send them there before they type.
+    const invite = data.invite ?? pending.invite;
+    if (!(await mayFinishSignUp(pending, { quiet: true })))
+      throw redirect({ to: '/auth/sign-up', search: { error: 'botcheck.required', ...(invite ? { invite } : {}) } });
     // The code typed last (after a refusal) or the one the sign-up carried. Over the budget of unknown codes,
     // the hint is left out; the POST says why.
-    const invite = data.invite ?? pending.invite;
-    const lookup = invite ? await lookupInviteFor(request, invite) : null;
-    return { host, state: 'ready' as const, pending, invite, lookup };
+    const [lookup, questions] = await Promise.all([invite ? lookupInviteFor(request, invite) : null, askedQuestions()]);
+    return { host, state: 'ready' as const, pending, invite, lookup, questions };
   });
 
 // Finish your account: the address is proven (an emailed code or link, or Google; core/identity/pending.ts), and
@@ -92,8 +104,10 @@ export const Route = createFileRoute('/auth/finish')({
       POST: async ({ request }) => {
         if (!sameOrigin(request)) return forbidden();
         if (ageGated(request)) return respond(request, { redirect: '/auth/finish' });
-        const body = Body(await readForm(request));
+        const fields = await readForm(request);
+        const body = Body(fields);
         if (body instanceof type.errors) return respond(request, { error: 'form.invalid', back: '/auth/finish' });
+        // Never the answers: a choice kept in the address beside the username would pair the two in its logs.
         const back = { back: '/auth/finish', keep: { invite: body.invite, username: body.username, redirect: body.redirect } };
         if (body.terms !== 'on') return respond(request, { error: 'terms.required', ...back });
         // Guessing invite codes: a code that matches no invite counts against the address.
@@ -105,6 +119,7 @@ export const Route = createFileRoute('/auth/finish')({
           name: body.username.trim(),
           age: dob ? ageOn(dob) : null,
           inviteCode: body.invite.trim(),
+          answers: answersFromForm(fields),
         });
         if (result.ok || result.reason !== 'invite.unknown') await counted.refund();
         if (result.ok)
@@ -113,6 +128,9 @@ export const Route = createFileRoute('/auth/finish')({
         // The proven address is gone (30 minutes, or used): back to the start, with the invite.
         if (result.reason === 'signup.expired')
           return respond(request, { error: 'signup.expired', back: '/auth/sign-up', keep: { invite: body.invite.trim() } });
+        // A bot check is on and this address was proven elsewhere than the sign-up page: start there.
+        if (result.reason === 'botcheck.required')
+          return respond(request, { error: 'botcheck.required', back: '/auth/sign-up', keep: { invite: body.invite.trim() } });
         return respond(request, { error: asFormError(result.reason) ?? 'generic', ...back });
       },
     },
@@ -145,16 +163,17 @@ function Finish() {
     );
   return (
     <AuthPage title={t('auth', 'finish.title')}>
-      <FinishForm host={data.host} pending={data.pending} invite={data.invite} lookup={data.lookup} />
+      <FinishForm host={data.host} pending={data.pending} invite={data.invite} lookup={data.lookup} questions={data.questions} />
     </AuthPage>
   );
 }
 
-type Ready = { host: string; pending: PendingView; invite: string | null; lookup: InviteLookup | null };
+type Ready = { host: string; pending: PendingView; invite: string | null; lookup: InviteLookup | null; questions: SignupQuestion[] };
 
-function FinishForm({ host, pending, invite, lookup }: Ready) {
+function FinishForm({ host, pending, invite, lookup, questions }: Ready) {
   const { locale, t } = useTranslate();
   const search = Route.useSearch();
+  const router = useRouter();
   // The handle the account will have, shown as it is typed (without JavaScript, the placeholder's).
   const [name, setName] = useState(search.username ?? '');
   const dob = useId();
@@ -166,7 +185,17 @@ function FinishForm({ host, pending, invite, lookup }: Ready) {
     </Text>
   );
   return (
-    <AuthForm action="/auth/finish" label={t('auth', 'finish.title')} error={asFormError(search.error)} className="auth-form">
+    <AuthForm
+      action="/auth/finish"
+      label={t('auth', 'finish.title')}
+      error={asFormError(search.error)}
+      className="auth-form"
+      // An admin added or required a question since this page loaded: load the questions again, so the new one
+      // shows; the page stays, and with it what was typed.
+      onRefused={(error) => {
+        if (error === 'signup.answer_required') void router.invalidate();
+      }}
+    >
       <Text as="p">{rich(t('auth', pending.via === 'google' ? 'finish.viaGoogle' : 'finish.viaEmail'), { email })}</Text>
       {search.redirect && <Hidden name="redirect" value={search.redirect} />}
       <Field
@@ -231,6 +260,7 @@ function FinishForm({ host, pending, invite, lookup }: Ready) {
           {t('auth', 'signUp.dobHint')}
         </Text>
       </div>
+      <SignupQuestions questions={questions} />
       <Checkbox name="terms" required>
         {/* One span: the label lays its children out as flex items. */}
         <span>

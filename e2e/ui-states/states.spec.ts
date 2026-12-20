@@ -18,9 +18,6 @@ for (const [composition, states] of Object.entries(compositions)) {
     const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
     expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
     expect(checks).toHaveLength(states.length * 2 * 4);
-    // The state matrix asks 44 px phone targets of the Commons branches; until they land the floor here is WCAG's 24.
-    const small = stateProblems(checks).filter((problem) => problem.includes(': target '));
-    if (small.length) console.log(`/kit/${composition} under 44 px:\n  ${[...new Set(small)].join('\n  ')}`);
-    expect(stateProblems(checks, { target: 24 })).toEqual([]);
+    expect(stateProblems(checks)).toEqual([]);
   });
 }

@@ -35,11 +35,12 @@ import { SearchText } from '../../auth/-route.ts';
 import { QrCode } from '../../auth/-ui/qr.tsx';
 import { settingsHead } from '../-head.ts';
 import { EmailCodeField, SendCodeForm } from '../-ui/email-code.tsx';
-import { SettingsLayout, SettingsSection, settingsPending } from '../account/-nav.tsx';
+import { SettingsPending } from '../-pending.tsx';
+import { SettingsSection } from '../account/-nav.tsx';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { takesOnce } from '../../../shell/kept-pages.ts';
-import { ownHeader } from '../../../shell/view-header.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 
 const Search = type({
   'error?': SearchText,
@@ -119,8 +120,8 @@ export const Route = createFileRoute('/settings/security/')({
   ...takesOnce,
   loader: { handler: () => loadSecurity(), staleReloadMode: 'blocking' },
   head: settingsHead,
-  staticData: ownHeader,
-  pendingComponent: settingsPending((t) => t('settings', 'security.title')),
+  staticData: areaPage({ title: (t) => t('settings', 'security.title') }),
+  pendingComponent: SettingsPending,
   component: Security,
   server: {
     handlers: {
@@ -236,7 +237,7 @@ function Security() {
   const sent = (action: string) => search.sent === action;
   useRouteHydrated();
   return (
-    <SettingsLayout admin={data.admin} title={t('settings', 'security.title')}>
+    <>
       <SignInMethods data={data} search={search} error={errorFor} sent={sent} />
       {data.methods.hasPassword ? (
         <SettingsSection id="sec-password" title={t('settings', 'security.password')}>
@@ -292,7 +293,7 @@ function Security() {
       )}
       <TwoFactorSection data={data} error={errorFor} sent={sent} />
       <Sessions sessions={data.sessions} />
-    </SettingsLayout>
+    </>
   );
 }
 

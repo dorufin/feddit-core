@@ -3,6 +3,7 @@ import { LinkIcon, ShareIcon } from '@feddit-core/ui/components/icons';
 import { absoluteUrl, copyLink, shareLink, type ShareOutcome } from '@feddit-core/ui/components/share-link.ts';
 import { Text } from '@feddit-core/ui/components/text';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { useFadeOut } from '@feddit-core/ui/motion/arrive.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 
@@ -20,6 +21,8 @@ export function PostShare({ path, title }: { path: string; title: string }) {
   const [notice, setNotice] = useState<{ text: string; link: string | null } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // What the status shows: it fades in and out (motion/arrive.ts), in the same live region.
+  const [shown, fading] = useFadeOut(notice);
 
   function tell(outcome: ShareOutcome, link: string) {
     clearTimeout(timer.current);
@@ -69,13 +72,13 @@ export function PostShare({ path, title }: { path: string; title: string }) {
         <LinkIcon />
         <Text className="post-pill__label">{t('posts', 'share.copy')}</Text>
       </Button>
-      <Text role="status" size="sm" color="muted" className="post-share__status">
-        {notice?.text}
-        {notice?.link && (
+      <Text ref={fading} role="status" size="sm" color="muted" className="post-share__status">
+        {shown?.text}
+        {shown?.link && (
           <>
             {' '}
             <Text size="sm" className="post-share__link">
-              {notice.link}
+              {shown.link}
             </Text>
           </>
         )}

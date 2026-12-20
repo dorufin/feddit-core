@@ -1,4 +1,5 @@
 import { Button } from '@feddit-core/ui/components/button';
+import { useConfirmMotion } from '@feddit-core/ui/components/confirm-motion.ts';
 import { BookmarkIcon } from '@feddit-core/ui/components/icons';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -8,14 +9,16 @@ import { savedPath } from '../../../shell/paths.ts';
 import { failureKey, requestSave, type SaveIntent } from './save-request.ts';
 
 /**
- * Save or Unsave for one post, as a one-button form to POST /saved that works before hydration and
+ * Save or Saved (Unsave in a list) for one post, as a one-button form to POST /saved that works before hydration and
  * without scripts (303 back to `back`). Once hydrated it posts by fetch and stays locked while the
  * request is out (the button is pending, a second press does nothing); a refusal or a failed request
  * shows in place and leaves the post as it was. `onDone` gets the new state.
  *
- * On the post page (a slot beside Report and Block) it is Save, or Unsave once saved, and says what
- * happened in a polite status after it. `inList` is a Saved page row's Unsave: named by the post's
- * title, and silent, since its page moves focus and speaks for it (`onDone`).
+ * On the post page (a slot beside Report and Block) it is Save, or Saved with the bookmark filled once
+ * saved (named "Saved, Unsave", for what a press does, as Join's "Joined, Leave"), and says what happened in
+ * a polite status after it; once a press's change shows, the bookmark drops in or settles, as the follow
+ * bell answers (confirm-motion.ts). `inList` is a Saved page row's Unsave: named by the post's title, and
+ * silent, since its page moves focus and speaks for it (`onDone`).
  */
 export function SaveForm({
   postId,
@@ -97,6 +100,12 @@ export function SaveFormView({
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   const { t } = useTranslate();
+  const confirm = useConfirmMotion(saved, pending);
+  const name = inList
+    ? t('saves', 'action.unsaveOn', { title })
+    : saved
+      ? `${t('saves', 'action.saved')}, ${t('saves', 'action.unsave')}`
+      : undefined;
   return (
     <form method="post" action={savedPath} aria-busy={pending} className="pb-save" onSubmit={onSubmit}>
       <input type="hidden" name="intent" value={saved ? 'unsave' : 'save'} />
@@ -108,10 +117,12 @@ export function SaveFormView({
         size="sm"
         className="pb-save__button"
         pending={pending}
-        aria-label={inList ? t('saves', 'action.unsaveOn', { title }) : undefined}
+        aria-label={name}
+        data-saved={(saved && !inList) || undefined}
+        {...confirm}
       >
         <BookmarkIcon />
-        {t('saves', saved ? 'action.unsave' : 'action.save')}
+        {t('saves', inList ? 'action.unsave' : saved ? 'action.saved' : 'action.save')}
       </Button>
       {!inList && (
         <Text role="status" size="sm" color="muted" className="pb-save__status">

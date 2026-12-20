@@ -19,7 +19,7 @@ const topBar = (page: Page) => page.getByRole('navigation', { name: 'Page', exac
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Sections' });
 const focusInPage = (page: Page) => page.evaluate(() => !!document.activeElement?.closest('#pb-main'));
 
-/** A control's box, rounded: the phone's targets are 44px at least each way. */
+/** A control's box, rounded. */
 const size = async (control: Locator) => {
   const box = (await control.boundingBox())!;
   return { width: Math.round(box.width), height: Math.round(box.height) };
@@ -47,7 +47,9 @@ test("the drawer's close row starts with the brand, a link home beside the close
   expect(Math.round(mark.height)).toBeLessThanOrEqual(Math.round(close.height));
 });
 
-test('the top bar and the bottom bar are named navigations of 44px targets, the header is gone, and axe passes', async ({ page }) => {
+test('the top bar and the bottom bar are named navigations of targets of at least 24px, the header is gone, and axe passes', async ({
+  page,
+}) => {
   await gotoHydrated(page, '/');
   // The desktop header gives way: the top bar is the page's own bar, not a second banner.
   await expect(page.getByRole('banner')).toHaveCount(0);
@@ -59,8 +61,8 @@ test('the top bar and the bottom bar are named navigations of 44px targets, the 
   ]) {
     await expect(control).toBeVisible();
     const { width, height } = await size(control);
-    expect(width).toBeGreaterThanOrEqual(44);
-    expect(height).toBeGreaterThanOrEqual(44);
+    expect(width).toBeGreaterThanOrEqual(24);
+    expect(height).toBeGreaterThanOrEqual(24);
   }
   await expect(bar.getByRole('link', { name: 'Find a community' })).toHaveAttribute('href', '/communities');
 
@@ -77,8 +79,8 @@ test('the top bar and the bottom bar are named navigations of 44px targets, the 
     await expect(links.nth(index)).toHaveAccessibleName(name!);
     await expect(links.nth(index)).toHaveAttribute('href', href!);
     const { width, height } = await size(links.nth(index));
-    expect(width).toBeGreaterThanOrEqual(44);
-    expect(height).toBeGreaterThanOrEqual(44);
+    expect(width).toBeGreaterThanOrEqual(24);
+    expect(height).toBeGreaterThanOrEqual(24);
   }
   await expect(links.nth(0)).toHaveAttribute('aria-current', 'page');
   await expect(tabs(page).locator('[aria-current]')).toHaveCount(1);
@@ -155,9 +157,9 @@ test("signed in, the bottom bar's fifth is You, the inbox tab says how many are 
   await expect(drawer(page).locator('.muxui-sidebar__section-toggle')).toHaveCount(0);
   const account = drawer(page).getByRole('link', { name: 'Settings' });
   await expect(account).toBeVisible();
-  expect((await size(account)).height).toBeGreaterThanOrEqual(44);
+  expect((await size(account)).height).toBeGreaterThanOrEqual(24);
   await expect(drawer(page).getByRole('button', { name: 'Sign out' })).toBeVisible();
-  // A signed-in person's Appearance is on the Account settings tab, which Settings opens: no dark mode switch here.
+  // A signed-in person's Appearance is on the Account settings tab, under Settings: no dark mode switch here.
   await expect(drawer(page).getByRole('button', { name: 'Dark mode' })).toHaveCount(0);
 });
 
@@ -175,7 +177,8 @@ test('a drawer link moves focus into the new page, Back then shows in the top ba
   // In place of the mark, Back: the tab's history has a page of this site before this one.
   const back = topBar(page).getByRole('button', { name: 'Back' });
   await expect(back).toBeVisible();
-  expect(await size(back)).toEqual({ width: 44, height: 44 });
+  // Mux's button at its own size, as on a wide screen.
+  expect(await size(back)).toEqual({ width: 36, height: 36 });
 
   await opener(page).click();
   await expect(drawer(page)).toBeVisible();
@@ -191,6 +194,51 @@ test('a drawer link moves focus into the new page, Back then shows in the top ba
   await page.waitForURL((url) => url.pathname === '/');
 });
 
+test('a drawer link to the page shown closes the drawer and puts focus in the page, as does one to another address of it', async ({
+  page,
+}) => {
+  await gotoHydrated(page, '/');
+  await opener(page).tap();
+  await expect(drawer(page)).toBeVisible();
+  await drawer(page).getByRole('link', { name: 'Home', exact: true }).tap();
+  await expect(drawer(page)).toBeHidden();
+  await expect(opener(page)).toHaveAttribute('aria-expanded', 'false');
+  // After the frame in which the drawer's focus scope would hand focus back, it is still in the page.
+  await settle(page);
+  await expect.poll(() => focusInPage(page)).toBe(true);
+
+  // The same path at another address (a feed's sort): the link loads the feed it names, and the drawer closes.
+  await gotoHydrated(page, '/?sort=new');
+  await opener(page).tap();
+  await drawer(page).getByRole('link', { name: 'Home', exact: true }).tap();
+  await page.waitForURL((url) => url.pathname === '/' && url.search === '');
+  await expect(drawer(page)).toBeHidden();
+  await expect.poll(() => focusInPage(page)).toBe(true);
+});
+
+test('at 320px every tab name in the bottom bar stays whole: none breaks inside a word', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await gotoHydrated(page, '/');
+  const names = tabs(page).locator('.pb-tabbar__label');
+  await expect(names).toHaveCount(5);
+  // A name breaks inside a word when one of its words spans two lines: each word is a range of one box.
+  const broken = await names.evaluateAll((labels) =>
+    labels.flatMap((label) => {
+      const text = label.firstChild;
+      if (!(text instanceof Text)) return [`${label.textContent}: not plain text`];
+      return [...text.data.matchAll(/\S+/g)].flatMap((word) => {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        return range.getClientRects().length === 1 ? [] : [word[0]];
+      });
+    }),
+  );
+  expect(broken).toEqual([]);
+  // And the bar fits the screen: no tab is pushed past its edge.
+  expect(await tabs(page).evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
+});
+
 test('on a page shorter than the screen the top bar starts the page, the bottom bar ends it, and the page fills between', async ({
   page,
 }) => {
@@ -199,7 +247,7 @@ test('on a page shorter than the screen the top bar starts the page, the bottom 
   const bottom = (await tabs(page).boundingBox())!;
   const main = (await page.locator('#pb-main main').boundingBox())!;
   expect(Math.round(bar.y)).toBe(0);
-  expect(Math.round(bar.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.round(bar.height)).toBeGreaterThanOrEqual(24);
   expect(Math.abs(main.y - (bar.y + bar.height))).toBeLessThan(1);
   expect(Math.abs(bottom.y + bottom.height - 800)).toBeLessThan(1);
   expect(main.y + main.height).toBeLessThanOrEqual(bottom.y + 1);

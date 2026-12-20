@@ -51,7 +51,7 @@ async function signedInPage(browser: Browser): Promise<Page> {
 }
 
 for (const signedIn of [false, true]) {
-  test(`the phone's bars at 320 and 360 px, signed ${signedIn ? 'in' : 'out'}: everything fits, in order, at 44px or more`, async ({
+  test(`the phone's bars at 320 and 360 px, signed ${signedIn ? 'in' : 'out'}: everything fits, in order, at 24px or more`, async ({
     page,
     browser,
   }) => {
@@ -69,15 +69,15 @@ for (const signedIn of [false, true]) {
         expect(brand.right, at).toBeLessThanOrEqual(finder.left);
         expect(finder.right, at).toBeLessThanOrEqual(menu.left);
         expect(menu.right, at).toBeLessThanOrEqual(width);
-        for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(44);
+        for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);
         // This instance's name ("b1.feddit-core.test" or the like) fits whole, but beside a feed's heading, which stays
         // whole while the name gives way to it.
         if (path === '/' && named) expect(headingCut, at).toBe(false);
         else expect(nameCut, at).toBe(false);
-        // Five tabs side by side across the width, each a 44px target.
+        // Five tabs side by side across the width, each at least a 24px target.
         expect(tabs, at).toHaveLength(5);
         for (const [index, tab] of tabs.entries()) {
-          expect(Math.min(tab.width, tab.height), `${at} tab ${index}`).toBeGreaterThanOrEqual(44);
+          expect(Math.min(tab.width, tab.height), `${at} tab ${index}`).toBeGreaterThanOrEqual(24);
           if (index > 0) expect(tab.left, `${at} tab ${index}`).toBeGreaterThanOrEqual(tabs[index - 1]!.right - 0.5);
         }
         expect(tabs.at(-1)!.right, at).toBeLessThanOrEqual(width + 0.5);
@@ -117,8 +117,8 @@ test("a feed's heading in the phone's bar stays whole at 320 and 360 px: the sit
         const { page: pageWidth, brand, finder, menu, headingCut } = await bars(page);
         expect(headingCut, at).toBe(false);
         expect(pageWidth, at).toBe(width);
-        // The brand gives way down to its 44px target; the finder, the menus and the drawer's button keep theirs.
-        for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(44);
+        // The brand gives way down to its control size; the finder, the menus and the drawer's button keep theirs.
+        for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);
         expect(brand.right, at).toBeLessThanOrEqual(finder.left);
         const heading = (await page.locator('.pb-frame-vh h1').boundingBox())!;
         const sort = (await page.locator('.pb-frame-vh .feed-menus button:visible').first().boundingBox())!;

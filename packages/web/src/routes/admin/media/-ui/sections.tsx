@@ -117,6 +117,7 @@ export function SubNav({ section, counts }: { section: Section; counts: MediaOve
   return (
     <LinkTabs
       aria-label={t('mediascan', 'media.sections')}
+      variant="segment"
       items={sections.map((key) => ({
         to: `${adminPaths.media}?section=${key}`,
         active: key === section,
@@ -164,6 +165,7 @@ function Decision({ row }: { row: QuarantineRow }) {
   return (
     <Tabs
       aria-label={t('mediascan', 'media.decision')}
+      variant="segment"
       defaultValue="confirm"
       className="media-decision"
       items={[

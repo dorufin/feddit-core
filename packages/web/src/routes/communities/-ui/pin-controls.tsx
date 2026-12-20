@@ -1,5 +1,6 @@
 import type { ShellCommunity } from '@feddit-core/schema/views';
 import { CommunityList, type CommunityListItem, type CommunityView } from '@feddit-core/ui/components/community-list';
+import { useConfirmMotion } from '@feddit-core/ui/components/confirm-motion.ts';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import { ChevronDown, ChevronUpIcon, PinIcon } from '@feddit-core/ui/components/icons';
@@ -67,7 +68,8 @@ function PinActionForm({
 
 /**
  * Pin as Mux's quiet ToggleButton: named "Pin" and the community, `aria-pressed` for whether it is on, an
- * outline glyph off and a filled one on, with Tooltip's hint. A submit button, for the form around it.
+ * outline glyph off and a filled one on, with Tooltip's hint. A submit button, for the form around it. Once
+ * a press's change shows, the pin tilts in or settles, as the follow bell answers (confirm-motion.ts).
  */
 export function PinButton({
   pinned,
@@ -83,6 +85,7 @@ export function PinButton({
   describedBy?: string;
 }) {
   const { t } = useTranslate();
+  const confirm = useConfirmMotion(pinned, busy);
   return (
     <Tooltip
       content={t('pins', 'pins.tooltip')}
@@ -98,6 +101,7 @@ export function PinButton({
           aria-label={t('pins', 'pins.pin', { name })}
           aria-describedby={describedBy}
           aria-disabled={busy || undefined}
+          {...confirm}
         >
           <PinIcon />
         </ToggleButton>

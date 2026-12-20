@@ -14,7 +14,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { translatePlural } from '../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
-import { SettingsLayout, SettingsSection } from '../../account/-nav.tsx';
+import { SettingsSection } from '../../account/-nav.tsx';
 import type { TokenCard, TokensData } from '../-load.ts';
 import { asTokenError, isModScope, newTokenPath, tokensPath, type TokenError } from '../-shared.ts';
 import { sendTokenForm } from './send.ts';
@@ -51,7 +51,7 @@ export function TokensPage({ data, search }: { data: TokensData; search: { error
     </div>
   );
   return (
-    <SettingsLayout admin={data.admin} title={t('tokens', 'title')}>
+    <>
       {created && data.created && <ShownOnce token={created} secret={data.created.token} />}
       <SettingsSection id="tokens" title={t('tokens', 'list.title')}>
         {search.revoked && (
@@ -108,7 +108,7 @@ export function TokensPage({ data, search }: { data: TokensData; search: { error
           </>
         )}
       </SettingsSection>
-    </SettingsLayout>
+    </>
   );
 }
 

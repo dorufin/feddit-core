@@ -5,6 +5,7 @@ import { landed, signIn } from '../auth/support.ts';
 import { skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { galleryStates, stateProblems } from '../support/states.ts';
+import { iconMoves } from '../support/confirm-motion.ts';
 
 // The directory's pin controls (f-pins): Pin before Join on the rows the viewer follows or asked to join,
 // and the pinned group above the list with Move up and Move down, hydrated (focus kept, the change said
@@ -91,6 +92,8 @@ test.describe('seeded', () => {
     await pin('Damson').focus();
     await page.keyboard.press('Enter');
     await expect(pin('Damson')).toHaveAttribute('aria-pressed', 'true');
+    // Once the pin shows, its glyph tilts in once.
+    await expect.poll(() => iconMoves(pin('Damson'))).toEqual(['pb-confirm-on']);
     await expect(pin('Damson')).toBeFocused();
     await expect(page.getByRole('status').filter({ hasText: `Damson ${seed.suffix} pinned` })).toHaveCount(1);
     await expect.poll(() => sidebarOrder(page, seed)).toEqual(['Elm', 'Yew', 'Birch', 'Damson', 'Ash', 'Cedar']);
@@ -269,7 +272,7 @@ test.describe('gallery', () => {
     test(`/kit/${composition}: every state, scheme and condition passes`, async ({ browser, baseURL }) => {
       const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
       expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
-      expect(stateProblems(checks, { target: 44 })).toEqual([]);
+      expect(stateProblems(checks)).toEqual([]);
     });
   }
 

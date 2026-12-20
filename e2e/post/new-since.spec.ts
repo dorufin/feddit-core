@@ -132,13 +132,13 @@ test('a HEAD, a plain GET, a cross-site post and a page without scripts record n
   expect(marker(seed.posts.untouched)).toBeNull();
 });
 
-test('on a phone the jump is a 44px target', async ({ browser, baseURL }) => {
+test('on a phone the jump is at least a 24px target', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await context.newPage();
   await signedIn(page);
   await gotoHydrated(page, `/post/${seed.posts.seen}`);
   const box = await jump(page).boundingBox();
-  expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(24);
   await context.close();
 });
 

@@ -153,18 +153,4 @@
     align-items: center;
     gap: var(--muxui-semantic-layout-action-gap);
   }
-
-  /* Phone: the person's actions, the tabs, the sort and density switches are 44px targets as every page's
-     controls are (shell.css); the page links and a comment's actions too (the frame's --pb-touch). */
-  @media (max-width: 859.98px) {
-    /* The page links (Pager) and a comment's Reply are text links: the row's height is their target, at least as wide. */
-    .prof .pb-pager .muxui-link,
-    .prof-comment-actions > .muxui-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-block-size: var(--pb-touch);
-      min-inline-size: var(--pb-touch);
-    }
-  }
 }

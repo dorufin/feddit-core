@@ -169,6 +169,13 @@
       "when": 1797078187392,
       "tag": "0023_admin_notice_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797650113578,
+      "tag": "0024_signup_questions",
+      "breakpoints": true
     }
   ]
 }

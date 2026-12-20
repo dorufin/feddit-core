@@ -25,7 +25,7 @@
     margin-block-start: calc(-1 * var(--muxui-semantic-layout-group-gap));
   }
 
-  /* On a phone Mark all read in the bar is its icon, a 44px target, its name kept for assistive technology. */
+  /* On a phone Mark all read in the bar is its icon, its name kept for assistive technology. */
   @media (max-width: 859.98px) {
     .pb-inbox__all-label {
       position: absolute;
@@ -36,10 +36,10 @@
       white-space: nowrap;
     }
 
-    /* The icon alone: as wide as the phone's buttons are tall (--pb-touch, shell.css). */
+    /* The icon alone: as wide as the small button is tall. */
     .pb-inbox__all .muxui-button {
       justify-content: center;
-      min-inline-size: var(--pb-touch);
+      min-inline-size: var(--muxui-control-size-sm);
     }
   }
 }

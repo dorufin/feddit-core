@@ -4,7 +4,7 @@ export const refusals = {
   'invite.expired': 'The invite has passed its expiry.',
   'invite.exhausted': 'The invite has no uses left.',
   'invite.revoked': 'An admin revoked the invite.',
-  'registration.capped': 'The beta cap on accounts (site setting registration.cap) is reached.',
+  'registration.capped': 'The cap on registered accounts (site setting registration.cap) is reached.',
   'age.under_16': 'The declared date of birth makes the person younger than 16.',
   /** Also the write policies' age gate (core authz/state.ts: ageDenial): what a sensitive or NSFL post or community holds takes part only from someone who declared 16+. */
   'age.declaration_required':

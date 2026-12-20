@@ -390,7 +390,7 @@ test('Browse asks before leaving text it cannot keep, never replaces another kep
   await context.close();
 });
 
-test('the open list passes axe, and on a phone each row is a 44px target', async () => {
+test('the open list passes axe, and on a phone each row is at least a 24px target', async () => {
   const page = await poster.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoHydrated(page, '/submit');
@@ -408,7 +408,7 @@ test('the open list passes axe, and on a phone each row is a 44px target', async
   expect(results.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target.join(' ')) }))).toEqual([]);
   const rows = await list.getByRole('option').all();
   expect(rows.length).toBeGreaterThan(2);
-  for (const row of rows) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  for (const row of rows) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(24);
   await page.close();
 });
 

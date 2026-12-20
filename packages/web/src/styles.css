@@ -11,6 +11,8 @@
 @import '@feddit-core/ui/components/edge-toggle.css';
 @import '@feddit-core/ui/density/density-control.css';
 @import '@feddit-core/ui/components/vote-control.css';
+/* The follow bell's, Join's, Save's and Pin's confirmation once a change is saved. */
+@import '@feddit-core/ui/components/confirm-motion.css';
 @import '@feddit-core/ui/components/post-row.css';
 @import '@feddit-core/ui/components/link-preview.css';
 @import '@feddit-core/ui/components/nsfw-cover.css';
@@ -42,6 +44,8 @@
 @import '@feddit-core/ui/components/inbox-row.css';
 /* The staff pages' pieces (staff-pages lane). */
 @import '@feddit-core/ui/components/section-tabs.css';
+/* The admin pages' and the account settings' tabs beside the page (admin-nav, option D). */
+@import '@feddit-core/ui/components/tab-column.css';
 @import '@feddit-core/ui/components/rail-links.css';
 /* The site banner (banner and width lane). */
 @import '@feddit-core/ui/components/site-banner.css';
@@ -50,3 +54,5 @@
 /* The sidebar's pins and the directory's pin controls (f-pins). */
 @import './shell/pins.css';
 @import './routes/communities/-ui/pin-controls.css';
+/* Save's filled bookmark once saved (motion lane). */
+@import './routes/saved/-ui/save-form.css';

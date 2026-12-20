@@ -64,7 +64,7 @@ export function YouPage() {
       </main>
     );
 
-  const [profile, ...rest] = accountPages(session, t).map(({ id, href, label }) => ({
+  const [profile, ...rest] = accountPages(session, t, { lists: true }).map(({ id, href, label }) => ({
     href,
     label,
     icon: accountIcons[id] ?? UserRoundIcon,

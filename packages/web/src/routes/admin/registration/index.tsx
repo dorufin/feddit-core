@@ -3,6 +3,8 @@ import { findLocalPerson, localHandles } from '@feddit-core/core/identity/handle
 import { createInviteAs, listInvites, lookupInvite, revokeInviteAs } from '@feddit-core/core/registration/invites';
 import { storable } from '@feddit-core/core/storable';
 import { adminRegistrationOverview } from '@feddit-core/core/registration/settings';
+import { readSetting } from '@feddit-core/core/settings/read';
+import { adminSignupQuestions, changeSignupQuestionsAs } from '@feddit-core/core/signup-questions/admin';
 import { InviteCreateBody, type InviteRow, type InviteStatus } from '@feddit-core/schema/invite';
 import { Badge, type BadgeTone } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
@@ -30,17 +32,20 @@ import { SearchText } from '../../auth/-route.ts';
 import { useDate } from '../../auth/-ui/page.tsx';
 import { Denial } from '../-denial.tsx';
 import { accessOf } from '../settings/-access.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
+import { QuestionsSection } from './-questions.tsx';
 
 // `usedBy`: the invite whose "used by" list the server renders open, for its link without scripts.
 const Search = type({ 'error?': SearchText, 'usedBy?': SearchText });
 // The Registration tab: the registration line, the create form (a plain POST: 303 back here, or
 // with ?error=<code>), the new invite's code shown once, and the invites table, whose Revoke
 // buttons submit one form outside the table that names the invite by the button's value.
-const Body = InviteCreateBody.and({ intent: "'create'" }).or({ intent: "'revoke'", invite: 'string.uuid' });
+const Body = InviteCreateBody.and({ intent: "'create'" })
+  .or({ intent: "'revoke'", invite: 'string.uuid' })
+  .or({ intent: "'question-move'", question: 'string.uuid', direction: "'up' | 'down'" });
 
 /** The flash (identity/flash.ts) that carries a new invite's code from the POST to this page, once. */
 const CREATED = 'created-invite';
@@ -56,9 +61,14 @@ const loadRegistration = createServerFn({ method: 'GET' }).handler(async () => {
     return { access } as const;
   }
   const principal = principalOf(session.view);
-  const [registration, listed] = await Promise.all([adminRegistrationOverview(principal), listInvites(principal)]);
+  const [registration, listed, questions, siteName] = await Promise.all([
+    adminRegistrationOverview(principal),
+    listInvites(principal),
+    adminSignupQuestions(principal),
+    readSetting('site.name'),
+  ]);
   // Core checks admin standing again; a refusal here (two-factor turned off since) is the same denial.
-  if (!registration.ok || !listed.ok) {
+  if (!registration.ok || !listed.ok || !questions.ok) {
     setResponseStatus(403);
     return { access: 'not-admin' } as const;
   }
@@ -72,6 +82,9 @@ const loadRegistration = createServerFn({ method: 'GET' }).handler(async () => {
     registration: { enabled: registration.enabled, cap: registration.cap, accounts: registration.accounts },
     invites: listed.invites,
     created,
+    questions: questions.questions,
+    // The starter question names the site: its name, or its host while it has none.
+    site: siteName || new URL(origin).host,
   } as const;
 });
 
@@ -82,8 +95,8 @@ export const Route = createFileRoute('/admin/registration/')({
   // Never fetched ahead or kept: its loader takes the one-time notice an action left (shell/kept-pages.ts).
   ...takesOnce,
   loader: { handler: () => loadRegistration(), staleReloadMode: 'blocking' },
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('invites', 'admin.title'), 'list'),
+  staticData: areaPage({ title: (t) => t('invites', 'admin.title') }),
+  pendingComponent: adminPending('list'),
   component: Registration,
   server: {
     handlers: {
@@ -95,6 +108,11 @@ export const Route = createFileRoute('/admin/registration/')({
         const back = { back: '/admin/registration' };
         if (body instanceof type.errors) return reply({ error: 'form.invalid', ...back });
         const principal = principalOf(session.view);
+        if (body.intent === 'question-move') {
+          const moved = await changeSignupQuestionsAs(principal, { op: 'move', id: body.question, direction: body.direction });
+          if (!moved.ok) return reply({ error: asFormError(moved.reason) ?? 'generic', ...back });
+          return reply({ redirect: '/admin/registration#questions-title' });
+        }
         if (body.intent === 'revoke') {
           const revoked = await revokeInviteAs(principal, body.invite);
           if (!revoked.ok) return reply({ error: asFormError(revoked.reason) ?? 'generic', ...back });
@@ -140,7 +158,7 @@ function Registration() {
   useRouteHydrated();
   if (data.access !== 'ok')
     return (
-      <AdminPage title={t('invites', 'admin.title')} className="adm-page">
+      <div className="adm-page">
         <Denial
           access={data.access}
           copy={{
@@ -149,13 +167,13 @@ function Registration() {
             notAdmin: t('invites', 'admin.notAdmin'),
           }}
         />
-      </AdminPage>
+      </div>
     );
   const { registration } = data;
   const error = asFormError(search.error);
   const cap = t('invites', 'admin.cap', { count: registration.accounts, cap: registration.cap });
   return (
-    <AdminPage title={t('invites', 'admin.title')} className="adm-page">
+    <div className="adm-page">
       <div className="adm-summary">
         <Text variant="label" size="md">
           {t('invites', 'admin.registration')}
@@ -176,6 +194,7 @@ function Registration() {
           {t('auth', errorKey(error))}
         </Notice>
       )}
+      <QuestionsSection questions={data.questions} site={data.site} />
       <form method="post" action={path} aria-label={t('invites', 'admin.createLabel')} className="adm-create">
         <Input.Input type="hidden" name="intent" value="create" />
         <TextField label={t('invites', 'admin.label')} name="label" placeholder={t('invites', 'admin.labelPlaceholder')} />
@@ -206,7 +225,7 @@ function Registration() {
       </form>
       {data.created && <CreatedInvite created={data.created} origin={data.origin} />}
       <InvitesList invites={data.invites} open={search.usedBy} />
-    </AdminPage>
+    </div>
   );
 }
 

@@ -1,0 +1,37 @@
+/* TabColumn (tab-column.tsx): an area's vertical tabs in a column at the page's start, the page beside them.
+   Layout only: Mux TabNav draws the tabs (LinkTabs). */
+@layer app {
+  .pb-tab-column {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-inset-large);
+    align-items: start;
+  }
+
+  /* The frame keeps the column sticky under its header and bar (shell.css). */
+  .pb-tab-column__tabs {
+    min-inline-size: 0;
+  }
+
+  /* The tabs run the column's width, so their line sits on its end edge whatever the labels' length. */
+  .pb-tab-column__tabs > .pb-link-tabs {
+    inline-size: 100%;
+  }
+
+  .pb-tab-column__tabs > .pb-link-tabs > .muxui-tabs__motion {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  /* A phone: the area's own page is the list, the column's width; any other page leaves the tabs out (its bar
+     links up to the list). */
+  @media (max-width: 859.98px) {
+    .pb-tab-column {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pb-tab-column:not([data-list]) > .pb-tab-column__tabs {
+      display: none;
+    }
+  }
+}

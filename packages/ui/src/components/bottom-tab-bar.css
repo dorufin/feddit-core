@@ -1,17 +1,26 @@
-/* BottomTabBar (bottom-tab-bar.tsx): five equal tabs, each its icon over its name, on the page's
-   surface with a hairline above. Mux Link as it comes is a text link; a tab takes the muted colour
-   around it, a hover and pressed wash like Mux's navigation rows, and the strong colour and a filled
-   indicator when current. */
+/* BottomTabBar (bottom-tab-bar.tsx): five tabs, equal while their names fit, each its icon over its
+   name, on the page's surface with a hairline above. Mux Link as it comes is a text link; a tab takes
+   the muted colour around it, a hover and pressed wash like Mux's navigation rows, and the strong
+   colour and a filled indicator when current. */
 @layer app {
   .pb-tabbar {
-    /* 44px phone targets, from tokens: Mux's control sizes stop at 40. */
-    --pb-touch: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
+    /* The bar's row (shell.css's --pb-dock-end reserves it): Mux's large control and two dense gaps. */
+    --pb-bar-row: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
     display: grid;
-    grid-auto-columns: minmax(0, 1fr);
+    /* Equal tabs while every name fits; where one does not (Communities below about 390px), its tab keeps
+       its longest word's width and the others share what is left. */
+    grid-auto-columns: minmax(min-content, 1fr);
     grid-auto-flow: column;
     padding-inline: var(--muxui-semantic-layout-inset-tight);
     border-block-start: 1px solid var(--muxui-semantic-border-faint);
     background: var(--muxui-semantic-surface-background);
+  }
+
+  /* The narrowest phones: the bar's side padding goes, so the longest names (German's Gemeinschaften) still fit. */
+  @media (max-width: 359.98px) {
+    .pb-tabbar {
+      padding-inline: 0;
+    }
   }
 
   .pb-tabbar__tab {
@@ -21,8 +30,8 @@
     align-items: center;
     justify-content: center;
     gap: var(--muxui-semantic-layout-dense-gap);
-    min-inline-size: var(--pb-touch);
-    min-block-size: calc(var(--pb-touch) + var(--muxui-semantic-layout-inset-small));
+    min-inline-size: var(--pb-bar-row);
+    min-block-size: calc(var(--pb-bar-row) + var(--muxui-semantic-layout-inset-small));
     border-radius: var(--muxui-semantic-shape-navigation-radius);
     color: var(--muxui-semantic-content-muted);
     text-decoration: none;
@@ -53,7 +62,8 @@
   .pb-tabbar__icon {
     display: grid;
     place-items: center;
-    inline-size: calc(2 * var(--muxui-semantic-control-size-sm));
+    /* Narrower when the tab is: the pill never decides how wide a tab must be, its name does. */
+    inline-size: min(100%, 2 * var(--muxui-semantic-control-size-sm));
     block-size: var(--muxui-semantic-control-size-sm);
     border-radius: var(--muxui-semantic-shape-pill-radius);
     font-size: var(--muxui-semantic-typography-heading-s-font-size);
@@ -67,6 +77,8 @@
   }
 
   .pb-tabbar__label {
+    /* The page's text breaks anywhere (tokens.css); a tab's name breaks between words only. */
+    overflow-wrap: normal;
     color: inherit;
     font-size: var(--muxui-semantic-typography-badge-size);
     font-weight: var(--muxui-semantic-typography-label-font-weight);

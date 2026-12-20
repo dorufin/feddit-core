@@ -200,12 +200,17 @@ test('a link in the terms label navigates without ticking the box', async ({ pag
   const terms = page.getByRole('checkbox', { name: /^I agree to the Terms/ });
   await expect(terms).not.toBeChecked();
   // The client-side navigation keeps the document, so the box's state right after the click is kept on window. The box
-  // is taken at the click, as the navigation may have replaced the form by the time the label would have ticked it.
+  // is taken as the click starts (capture, before React's own listener): the next page's loading host shows on the
+  // press (defaultPendingMs 0, router.tsx), so the form is gone before the event reaches the document.
   await page.evaluate(() => {
-    document.addEventListener('click', () => {
-      const box = document.querySelector<HTMLInputElement>('form input[name="terms"]');
-      setTimeout(() => Object.assign(window, { termsAfterClick: box?.checked }));
-    });
+    window.addEventListener(
+      'click',
+      () => {
+        const box = document.querySelector<HTMLInputElement>('form input[name="terms"]');
+        setTimeout(() => Object.assign(window, { termsAfterClick: box?.checked }));
+      },
+      { capture: true },
+    );
   });
   await page.locator('form').getByRole('link', { name: 'Terms', exact: true }).click();
   await page.waitForURL('/terms');

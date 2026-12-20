@@ -18,19 +18,13 @@ const compositions: Record<string, string[]> = {
   'inbox-undo': ['rest', 'pending', 'hover', 'focus', 'pressed'],
   'thread-follow': ['rest', 'selected', 'pending', 'hover', 'focus', 'pressed'],
 };
-/**
- * The smallest target each page may hold on a phone. A link inside a line of text (a title, a statement)
- * is held to WCAG's 24px, the rows' buttons to 44 below; Undo and the bell are 44 themselves.
- */
-const floor = (composition: string) => (composition === 'inbox-undo' || composition === 'thread-follow' ? 44 : 24);
-
 for (const [composition, states] of Object.entries(compositions)) {
   test(`/kit/${composition}: every state, scheme and condition passes`, async ({ browser, baseURL }) => {
     test.setTimeout(240_000);
     const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
     expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
     expect(checks).toHaveLength(states.length * 2 * 4);
-    expect(stateProblems(checks, { target: floor(composition) })).toEqual([]);
+    expect(stateProblems(checks)).toEqual([]);
   });
 }
 
@@ -79,7 +73,7 @@ test('under forced colours the unread dot is still drawn', async ({ browser, bas
   await context.close();
 });
 
-test('on a phone every button a notice holds, and its reply, is a 44px target', async ({ page, baseURL }) => {
+test('on a phone every button a notice holds, and its reply, is at least a 24px target', async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.context().addCookies([{ ...prefsCookie('card', 'light'), url: baseURL! }]);
   for (const path of [...notices.map((key) => `/kit/${key}`), '/kit/inbox-reply']) {
@@ -92,7 +86,7 @@ test('on a phone every button a notice holds, and its reply, is a 44px target', 
       );
     expect(sides.length, path).toBeGreaterThan(0);
     expect(
-      sides.filter((side) => side < 44),
+      sides.filter((side) => side < 24),
       path,
     ).toEqual([]);
   }
@@ -573,7 +567,7 @@ test('the bell is one toggle named Follow thread whose pressed state and shape c
   await expect(page.getByRole('tooltip')).toHaveText('New comments here come to your inbox.');
 });
 
-// The bell moves once on a press (post.css): a follow rings the ringing bell, an unfollow sets the quiet one down,
+// The bell moves once on a press (confirm-motion.css): a follow rings the ringing bell, an unfollow sets the quiet one down,
 // and nothing loops. Under reduced motion, the system's or Mux's, only the icon changes.
 for (const reduced of [false, true]) {
   test(`a press on the bell ${reduced ? 'changes its icon alone under reduced motion' : 'rings it once, and an unfollow settles it'}`, async ({
@@ -588,14 +582,14 @@ for (const reduced of [false, true]) {
     await bell.click();
     await expect(bell).toHaveAttribute('aria-pressed', 'true');
     if (reduced) expect(await moving()).toEqual([]);
-    else await expect.poll(moving).toEqual(['post-bell-ring']);
+    else await expect.poll(moving).toEqual(['pb-confirm-on']);
     await expect.poll(moving).toEqual([]);
     // Its end clears the mark (with no animation there is no end, and the mark, agreeing with nothing new, stays still).
-    if (!reduced) await expect(bell).not.toHaveAttribute('data-changed');
+    if (!reduced) await expect(bell).not.toHaveAttribute('data-confirm');
     await bell.click();
     await expect(bell).toHaveAttribute('aria-pressed', 'false');
     if (reduced) expect(await moving()).toEqual([]);
-    else await expect.poll(moving).toEqual(['post-bell-settle']);
+    else await expect.poll(moving).toEqual(['pb-confirm-off']);
     await expect.poll(moving).toEqual([]);
   });
 }

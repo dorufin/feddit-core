@@ -16,7 +16,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { Field } from '../../../auth/-ui/form.tsx';
-import { SettingsLayout, SettingsSection } from '../../account/-nav.tsx';
+import { SettingsSection } from '../../account/-nav.tsx';
 import type { NewTokenData } from '../-load.ts';
 import {
   asTokenError,
@@ -43,7 +43,7 @@ type NewTokenSearch = { error?: string; exact?: number | string; preset?: string
 export function NewTokenPage({ data, search }: { data: NewTokenData; search: NewTokenSearch }) {
   const { t } = useTranslate();
   return (
-    <SettingsLayout admin={data.admin} title={t('tokens', 'new.title')}>
+    <>
       <SettingsSection id="new-token" title={t('tokens', 'new')}>
         <Text as="p" size="sm" color="muted">
           {t('tokens', 'form.lead')}
@@ -56,7 +56,7 @@ export function NewTokenPage({ data, search }: { data: NewTokenData; search: New
           <TokenForm data={data} initialError={asTokenError(search.error)} search={search} />
         )}
       </SettingsSection>
-    </SettingsLayout>
+    </>
   );
 }
 

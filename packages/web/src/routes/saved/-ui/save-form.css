@@ -1,0 +1,11 @@
+/* Save (save-form.tsx): on the post page, Saved fills its bookmark (never colour alone, as Pin's glyph), and once
+   a press's change shows the bookmark drops in from above (confirm-motion.css). */
+@layer app {
+  .pb-save__button {
+    --pb-confirm-translate: 0 -0.25em;
+  }
+
+  .pb-save__button[data-saved] .lucide-bookmark {
+    fill: currentColor;
+  }
+}

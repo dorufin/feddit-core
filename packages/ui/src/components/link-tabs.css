@@ -1,119 +1,53 @@
-/* LinkTabs: Mux Tabs' look on links. The markup is Mux Tabs' own (link-tabs.tsx), with the selected
-   state attribute on the current tab, so Mux's stylesheet draws the tabs as it draws a Mux Tabs bar
-   before its motion runs. These rules only take away what Mux Link adds, and let a long bar wrap. */
+/* LinkTabs (link-tabs.tsx): Mux TabNav, which draws the tabs, their selected mark and their motion. Layout only:
+   a long bar wraps inside its column instead of growing past it, except a phone's row, which scrolls. */
 @layer app {
-  /* The bar never grows past its column: tabs wrap to new lines, and so do long labels. */
+  /* The bar never grows past its column. */
   .pb-link-tabs {
     min-inline-size: 0;
     max-inline-size: 100%;
   }
 
-  .pb-link-tabs .muxui-tabs__list {
+  /* A horizontal underline row is two navs, one per width: Mux's overflow variant on a phone (the shell's phone,
+     below 860px), one line that scrolls sideways, and underline above it. Only the one shown is exposed. Two classes,
+     so a page's own `display` on the row (community.css's .cm-tabs) never shows the other; only ever `none`, so the
+     page can still hide both. */
+  @media (max-width: 859.98px) {
+    .pb-link-tabs.pb-link-tabs--wide {
+      display: none;
+    }
+  }
+
+  @media not (max-width: 859.98px) {
+    .pb-link-tabs.pb-link-tabs--phone {
+      display: none;
+    }
+  }
+
+  /* An underline or segment row wraps: tabs to new lines, and so do long labels. The overflow row scrolls instead. */
+  .pb-link-tabs:not([data-muxui-variant='overflow']) .muxui-tabs__list {
     flex-wrap: wrap;
   }
 
-  /* Mux Link underlines a link, and draws the current one bold with a plain cursor; a tab keeps
-     Mux Tabs' weight and cursor in every state. */
-  .pb-link-tabs .muxui-tabs__tab {
+  .pb-link-tabs:not([data-muxui-variant='overflow']) .muxui-tabs__tab {
     max-inline-size: 100%;
     text-align: center;
-    text-decoration: none;
-    font-weight: var(--muxui-semantic-typography-label-font-weight);
-    cursor: pointer;
     /* Mux keeps a tab on one line; a translated label longer than the screen wraps instead. */
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
-  /* Mux Link rounds its corners for its own focus ring and outlines a focused link; an underline
-     tab is square, and Mux Tabs ring a focused one with their own shadow (the selected one with an
-     outline, which Mux's selected rule draws). */
-  .pb-link-tabs [data-muxui-tabs-variant='underline'] .muxui-tabs__tab:is(:not(:focus-visible), [data-muxui-state-selected]) {
-    border-radius: var(--muxui-reference-dimension-radius-none);
+  /* A vertical bar is one column: no wrapping, and labels at the start as Mux sets them. */
+  .pb-link-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__list {
+    flex-wrap: nowrap;
   }
 
-  /* Mux Link's outline goes from an unselected underline tab, which Mux's shadow rings instead. Forced
-     colours drop shadows, so there the tab keeps an outline (below). */
-  @media (forced-colors: none) {
-    .pb-link-tabs [data-muxui-tabs-variant='underline'] .muxui-tabs__tab:not([data-muxui-state-selected]) {
-      outline: none;
-    }
+  .pb-link-tabs[data-muxui-state-orientation='vertical'] .muxui-tabs__tab {
+    text-align: start;
   }
 
-  /* Mux clears a selected tab's outline and draws its focus outline only once a script marks the tab
-     focused (data-muxui-state-focus-visible). A link is focused before hydration, with scripts off and
-     as a router link too, so :focus-visible draws that same outline on the current tab. */
-  .pb-link-tabs .muxui-tabs__tab[data-muxui-state-selected]:focus-visible {
-    outline: 2px solid var(--muxui-semantic-focus-ring);
-    outline-offset: 2px;
-  }
-
-  .pb-link-tabs [data-muxui-tabs-variant='segment'] .muxui-tabs__tab {
-    /* Mux's segment tabs never shrink (flex: 0 0 auto); these may, so a long label wraps. */
+  /* Mux's segment tabs never shrink (flex: 0 0 auto on each item); these may, so a long label wraps. */
+  .pb-link-tabs [data-muxui-tabs-variant='segment'] .muxui-tab-nav__item {
     flex: 0 1 auto;
-  }
-
-  /* Mux's hover and pressed fills are translucent: on a hydrated Mux Tabs bar they lie over a separate
-     selection layer, which a link does not have, so the current segment tab lost its fill (in dark,
-     dark text on the dark rail). It keeps its fill in every state, and Mux's hover wash or pressed fill
-     lies over it as a background image, as on that bar. Forced colours keep Mux's Highlight fill. */
-  @media (forced-colors: none) {
-    .pb-link-tabs [data-muxui-tabs-variant='segment'] .muxui-tabs__tab[data-muxui-state-selected] {
-      background-color: var(--muxui-component-tabs-selected-background);
-    }
-
-    .pb-link-tabs [data-muxui-tabs-variant='segment'] .muxui-tabs__tab[data-muxui-state-selected]:is(:hover, [data-muxui-state-hovered]) {
-      background-image: linear-gradient(
-        color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 4%, transparent),
-        color-mix(in srgb, var(--muxui-component-tabs-selected-foreground) 4%, transparent)
-      );
-    }
-
-    .pb-link-tabs [data-muxui-tabs-variant='segment'] .muxui-tabs__tab[data-muxui-state-selected]:is(:active, [data-muxui-state-pressed]) {
-      background-image: linear-gradient(
-        var(--muxui-semantic-action-neutral-background-pressed),
-        var(--muxui-semantic-action-neutral-background-pressed)
-      );
-    }
-  }
-
-  /* Forced colours replace every colour and background, and the underline variant's mark lies on
-     the list's own border, so the current tab also gets an underline under its label. */
-  @media (forced-colors: active) {
-    .pb-link-tabs .muxui-tabs__tab[aria-current='page'] {
-      text-decoration-line: underline;
-      text-decoration-thickness: 0.15em;
-      text-underline-offset: 0.3em;
-    }
-
-    /* A focused unselected underline tab takes the outline Mux Tabs draw in forced colours (Mux Link's
-       own would sit 1px further out). */
-    .pb-link-tabs [data-muxui-tabs-variant='underline'] .muxui-tabs__tab:not([data-muxui-state-selected]):focus-visible {
-      outline: 2px solid Highlight;
-      outline-offset: 1px;
-    }
-
-    /* Mux paints a selected tab Highlight with HighlightText here, but its hover, pressed and
-       pre-hydration fills outrank that rule and Mux Link's colours win on a link, so the current tab
-       lost its fill under the pointer (on a segment, its dark authored text then sat on a dark Canvas).
-       It keeps Mux's Highlight fill and HighlightText in every state, in both variants, and like Mux's
-       segment rule keeps forced colours off itself so the text needs no backplate. */
-    .pb-link-tabs .muxui-tabs__tab[data-muxui-state-selected] {
-      background: Highlight;
-      color: HighlightText;
-      forced-color-adjust: none;
-    }
-
-    /* The underline variant's mark lies on the list's border, outside that fill: it stays forced, as
-       on a Mux Tabs bar. */
-    .pb-link-tabs .muxui-tabs__tab[data-muxui-state-selected] .muxui-tabs__tab-label::after {
-      forced-color-adjust: auto;
-    }
-
-    /* Forced colours are off the current tab, which would leave its focus outline in the ordinary ring
-       colour; it takes the system colour too. */
-    .pb-link-tabs .muxui-tabs__tab[data-muxui-state-selected]:focus-visible {
-      outline-color: Highlight;
-    }
+    min-inline-size: 0;
   }
 }

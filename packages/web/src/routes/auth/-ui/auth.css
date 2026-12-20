@@ -75,6 +75,11 @@
   .auth-actions__main form {
     display: contents;
   }
+  /* A sign-up question, and its Where? box under a choice (questions.tsx). */
+  .auth-question {
+    display: grid;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
   .auth-dob {
     display: grid;
     gap: var(--muxui-semantic-layout-tight-gap);
@@ -180,20 +185,6 @@
   .gsi-button:disabled > * {
     opacity: 0.38;
   }
-  /* On a phone the large button is the app's 44px control, scaled whole (Google allows it, proportions kept):
-     the G half the height, the label 0.35 of it, the padding and gap as at 40px. */
-  @media (max-width: 859.98px) {
-    .gsi-button:not(.gsi-button--medium) {
-      block-size: var(--pb-touch);
-      gap: calc(var(--pb-touch) / 4);
-      padding-inline: calc(var(--pb-touch) * 0.3);
-      font-size: calc(var(--pb-touch) * 0.35);
-      line-height: calc(var(--pb-touch) / 2);
-    }
-    .gsi-button:not(.gsi-button--medium) .gsi-button__g {
-      inline-size: calc(var(--pb-touch) / 2);
-    }
-  }
   /* Continue with Google's form (GoogleDoor) holds only the button. */
   .auth-google {
     display: grid;
@@ -218,5 +209,26 @@
   }
   .auth-tone--error {
     color: var(--pb-error);
+  }
+  /* Sign up while a bot check is on (bot-check.tsx): the email form needs JavaScript, so without it the
+     notice takes the form's place; Continue with Google stays. */
+  .auth-nojs {
+    display: none;
+  }
+  @media (scripting: none) {
+    .auth-nojs {
+      display: flex;
+    }
+    .auth-needs-js {
+      display: none;
+    }
+  }
+  /* The provider's widget above Continue: no gap in the form until it draws something. */
+  .auth-bot-check:empty {
+    display: none;
+  }
+  /* reCAPTCHA v3's badge: hidden, which Google allows when the page says it is protected (BotCheckLine). */
+  .grecaptcha-badge {
+    visibility: hidden;
   }
 }

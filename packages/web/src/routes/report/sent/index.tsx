@@ -8,7 +8,7 @@ import { privateResponses } from '../../../server/auth.ts';
 import { loadSentReport } from '../-load.ts';
 import { hostList } from '../-ui/hosts.ts';
 import reportCss from '../-ui/report.css?url';
-import { ownHeader, PageHeader } from '../../admin/-page.tsx';
+import { ownHeader, PageHeader } from '../../../shell/view-header.tsx';
 
 // /report/sent?n=<number>: the reporter's receipt. Only the person who filed report #N sees it;
 // anyone else, signed in or not, gets not found (the case number is not a secret to guess at).

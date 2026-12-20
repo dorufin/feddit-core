@@ -47,6 +47,8 @@ const Challenge = type({
   invite: 'string | null',
   redirect: 'string | null',
   wrong: 'number',
+  /** Set only by the sign-up page after its bot check passed (bot-check/config.ts), and carried by a resend for the same input. */
+  'botChecked?': 'boolean',
 });
 type Challenge = typeof Challenge.infer;
 
@@ -69,9 +71,12 @@ export type ProofRequest = {
 /**
  * Starts an emailed proof. `cookies`: the email_challenge cookie (15 minutes). Refuses only an
  * input that is no address (on sign-up, or empty) and a spent budget, alike for every input.
+ * `botChecked`: the sign-up page's bot check passed for this request (or carriedBotCheck), an argument
+ * of its own so no form body spread into `request` can set it.
  */
 export async function requestEmailProof(
   request: ProofRequest,
+  { botChecked = false }: { botChecked?: boolean } = {},
 ): Promise<{ ok: true; cookies: string[] } | { ok: false; reason: 'email.invalid' | 'rate.limited' }> {
   const input = request.input.trim();
   if (!input || input.length > MAX_INPUT || (request.purpose === 'sign-up' && !Email.allows(input)))
@@ -98,6 +103,7 @@ export async function requestEmailProof(
     invite: request.invite?.trim() || null,
     redirect: request.redirect ?? null,
     wrong: 0,
+    botChecked,
   };
   await writer().transaction((tx) => putRow(tx, identifier(id), challenge, CHALLENGE_SECONDS));
   if (email)
@@ -141,6 +147,22 @@ export async function readEmailChallenge(headers: Headers): Promise<{ input: str
   if (!row || row.expiresAt <= new Date()) return null;
   const { input, purpose } = Challenge.assert(JSON.parse(row.value));
   return { input, purpose };
+}
+
+/**
+ * Whether a new code for `input` keeps the bot check this browser's live challenge passed: only for the
+ * same typed input, so one passed check cannot start proofs for other addresses.
+ */
+export async function carriedBotCheck(headers: Headers, input: string): Promise<boolean> {
+  const id = await readOwnCookie(headers, 'email_challenge');
+  if (!id) return false;
+  const [row] = await db()
+    .select({ value: authVerification.value, expiresAt: authVerification.expiresAt })
+    .from(authVerification)
+    .where(eq(authVerification.identifier, identifier(id)));
+  if (!row || row.expiresAt <= new Date()) return false;
+  const challenge = Challenge.assert(JSON.parse(row.value));
+  return challenge.botChecked === true && challenge.input === input.trim();
 }
 
 export type ProofRefusal = {
@@ -232,4 +254,10 @@ export async function proveByLink({ token, ip }: { token: string; ip: string | n
   );
 }
 
-const proofOf = (challenge: Challenge) => ({ via: 'email' as const, google: null, invite: challenge.invite, redirect: challenge.redirect });
+const proofOf = (challenge: Challenge) => ({
+  via: 'email' as const,
+  google: null,
+  invite: challenge.invite,
+  redirect: challenge.redirect,
+  botChecked: challenge.botChecked === true,
+});

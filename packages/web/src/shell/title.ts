@@ -39,9 +39,12 @@ const routeTitles: Record<string, MessageKey<'shell'>> = {
   '/auth/verify': 'page.verify',
   '/auth/reset': 'page.reset',
   '/invite/$code': 'page.invite',
+  // The areas' own pages, their lists of tabs (a phone opens each area there).
+  '/settings/': 'account.settings',
   '/settings/account/': 'page.account',
   '/settings/security/': 'page.security',
   '/settings/blocks/': 'page.blocks',
+  '/admin/': 'account.admin',
   '/admin/registration/': 'page.invites',
   '/kit/': 'page.kit',
   '/kit/$composition': 'page.kit',

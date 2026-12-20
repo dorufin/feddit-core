@@ -15,8 +15,8 @@
     margin-inline-start: var(--muxui-semantic-layout-group-gap);
   }
 
-  /* A phone's 44px target, both ways, for the actions as for the dismiss button (shell.css sets Mux's control
-     sizes; a one-letter label would leave a button or a link narrower). */
+  /* A phone: Mux's small control size, both ways, for the actions as for the dismiss button, so a one-letter label
+     still leaves a button or a link a 24px target. */
   @media (max-width: 859.98px) {
     .pb-banner .muxui-banner__action,
     .pb-banner .muxui-banner__link {

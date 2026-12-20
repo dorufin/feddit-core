@@ -2,10 +2,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { takesOnce } from '../../../shell/kept-pages.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
-import { ownHeader } from '../../../shell/view-header.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { SearchText } from '../../auth/-route.ts';
 import { settingsHead } from '../-head.ts';
-import { settingsPending } from '../account/-nav.tsx';
+import { SettingsPending } from '../-pending.tsx';
 import { loadTokens } from './-load.ts';
 import { handleTokensPost } from './-post.ts';
 import { TokensPage } from './-ui/tokens-page.tsx';
@@ -22,8 +22,8 @@ export const Route = createFileRoute('/settings/api-tokens/')({
   ...takesOnce,
   loader: { handler: () => loadTokens(), staleReloadMode: 'blocking' },
   head: () => ({ links: [...settingsHead().links, { rel: 'stylesheet', href: tokensCss }] }),
-  staticData: ownHeader,
-  pendingComponent: settingsPending((t) => t('tokens', 'title')),
+  staticData: areaPage({ title: (t) => t('tokens', 'title') }),
+  pendingComponent: SettingsPending,
   component: Tokens,
   server: { handlers: { POST: ({ request }) => handleTokensPost(request) } },
 });

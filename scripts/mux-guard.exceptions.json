@@ -99,10 +99,10 @@
     "reason": "An accessibility override: Mux UI's neutral focus ring is under 3:1 on these neutrals, so it takes brand step 60. It goes when Mux UI's own ring meets 3:1."
   },
   {
-    "file": "packages/web/src/routes/post/-ui/post.css",
+    "file": "packages/ui/src/components/confirm-motion.css",
     "rule": "css-motion",
-    "match": "animation: post-bell-ring 1300ms linear(",
-    "reason": "The Follow thread bell's one-shot ring on a press: a bouncy spring sampled by Motion (generate-css-easing: spring, 0.3s, bounce 0.7), with the duration it returned. Mux UI's semantic springs have no bounce; this goes when Mux UI has a bouncy motion token."
+    "match": "animation: pb-confirm-on 1300ms linear(",
+    "reason": "The one-shot confirmation of the Follow thread bell, Join, Save and Pin once a press's change shows: a bouncy spring sampled by Motion (generate-css-easing: spring, 0.3s, bounce 0.7), with the duration it returned. Mux UI's semantic springs have no bounce; this goes when Mux UI has a bouncy motion token."
   },
   {
     "file": "packages/web/src/routes/auth/-ui/auth.css",
@@ -116,21 +116,19 @@
     "rule": "css-spacing",
     "match": ":",
     "reason": "Google's sign-in button (GoogleButton, .gsi-button): a third-party mark that Google's branding guidelines require in Google's own colours, pill, type and spacing, light and dark, with its own hover and disabled layers; not a Mux variant. Every such declaration in auth.css is the button's.",
-    "count": 4
+    "count": 2
   },
   {
     "file": "packages/web/src/routes/auth/-ui/auth.css",
     "rule": "css-font-size",
     "match": ":",
-    "reason": "Google's sign-in button (GoogleButton, .gsi-button): a third-party mark that Google's branding guidelines require in Google's own colours, pill, type and spacing, light and dark, with its own hover and disabled layers; not a Mux variant. Every such declaration in auth.css is the button's.",
-    "count": 2
+    "reason": "Google's sign-in button (GoogleButton, .gsi-button): a third-party mark that Google's branding guidelines require in Google's own colours, pill, type and spacing, light and dark, with its own hover and disabled layers; not a Mux variant. Every such declaration in auth.css is the button's."
   },
   {
     "file": "packages/web/src/routes/auth/-ui/auth.css",
     "rule": "css-line-height",
     "match": ":",
-    "reason": "Google's sign-in button (GoogleButton, .gsi-button): a third-party mark that Google's branding guidelines require in Google's own colours, pill, type and spacing, light and dark, with its own hover and disabled layers; not a Mux variant. Every such declaration in auth.css is the button's.",
-    "count": 2
+    "reason": "Google's sign-in button (GoogleButton, .gsi-button): a third-party mark that Google's branding guidelines require in Google's own colours, pill, type and spacing, light and dark, with its own hover and disabled layers; not a Mux variant. Every such declaration in auth.css is the button's."
   },
   {
     "file": "packages/web/src/routes/auth/-ui/auth.css",

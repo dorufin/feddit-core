@@ -55,6 +55,10 @@ export const instancesPath = '/instances';
 /** The You page (Commons' You tab): the viewer, their account's pages and the site's pages. */
 export const youPath = '/you';
 
+/** The areas' own pages, which list their tabs: a phone opens Admin and Settings there. */
+export const adminPath = '/admin';
+export const settingsPath = '/settings';
+
 /** The admin tabs (admin-tabs), in their order; each tab's lane owns its route directory. */
 export const adminPaths = {
   settings: '/admin/settings',

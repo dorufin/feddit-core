@@ -5,7 +5,7 @@ import { galleryStates, stateProblems } from '../support/states.ts';
 
 // The thread's compositions on their gallery state pages (packages/web/src/routes/kit/-thread.tsx), through the shared
 // state helper: every state in light and dark, under forced colours and reduced motion and at a phone's width, where
-// every control is held to the state matrix's 44 px. Then the eight-level branch at a phone's width.
+// every target is held to WCAG's 24px. Then the eight-level branch at a phone's width.
 test.beforeEach(async ({ request }) => skipWithoutKit(request));
 test.setTimeout(180_000);
 
@@ -31,7 +31,7 @@ for (const [composition, { states }] of Object.entries(compositions)) {
 }
 
 // Too tall for a phone's window between its bars, so measured here rather than through the state helper.
-test('an eight-level branch stays readable on a phone: no sideways scroll, a measure kept, 44 px controls', async ({
+test('an eight-level branch stays readable on a phone: no sideways scroll, a measure kept, controls of at least 24px', async ({
   browser,
   baseURL,
 }) => {
@@ -58,7 +58,7 @@ test('an eight-level branch stays readable on a phone: no sideways scroll, a mea
     nodes
       .filter((node) => node.checkVisibility())
       .map((node) => ({ name: node.getAttribute('aria-label') ?? node.textContent?.trim(), box: node.getBoundingClientRect() }))
-      .filter(({ box }) => Math.min(box.width, box.height) < 44)
+      .filter(({ box }) => Math.min(box.width, box.height) < 24)
       .map(({ name, box }) => `${name}: ${Math.round(box.width)}×${Math.round(box.height)}`),
   );
   expect(small).toEqual([]);

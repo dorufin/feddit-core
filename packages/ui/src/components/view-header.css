@@ -2,8 +2,8 @@
    so the title stays centred whatever Back or the page's actions take; the frame makes it sticky. */
 @layer app {
   .pb-vh {
-    /* 44px phone targets, from tokens: Mux's control sizes stop at 40. */
-    --pb-touch: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
+    /* The row the phone's top bar is built on (shell.css's --pb-bar-h): Mux's large control and two dense gaps. */
+    --pb-bar-row: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
     display: grid;
     /* The sides keep their content and share what is left equally; the title takes what they leave, cut short. */
     grid-template-columns: 1fr minmax(0, max-content) 1fr;
@@ -64,10 +64,10 @@
     grid-column: 2;
   }
 
-  /* The phone's top bar, as tall as its 44px controls (the app's phone targets, shell.css) and a little more. */
+  /* The phone's top bar: its row and a little more, as the frame reserves it (--pb-bar-h, shell.css). */
   @media (max-width: 859.98px) {
     .pb-vh {
-      min-block-size: calc(var(--pb-touch) + var(--muxui-semantic-layout-inset-tight));
+      min-block-size: calc(var(--pb-bar-row) + var(--muxui-semantic-layout-inset-tight));
     }
 
     .pb-vh__title-desktop {

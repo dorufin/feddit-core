@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
@@ -111,6 +111,51 @@ test('a refusal that arrives after a newer choice does not undo it', async ({ pa
   await expect(vote.getByRole('button', { name: 'Upvote' })).toHaveAttribute('aria-pressed', 'false');
   await expect(vote).toContainText('4');
 });
+
+/** The score's roll as it is now: its way, the number it replaced, and what is moving (the number and its ghost). */
+const roll = (vote: Locator) =>
+  vote.locator('.pb-vote__roll').evaluate((element) => ({
+    way: element.getAttribute('data-roll'),
+    was: element.getAttribute('data-was'),
+    moving: element
+      .getAnimations({ subtree: true })
+      .map((animation) => (animation as CSSAnimation).animationName)
+      .sort(),
+    ghost: getComputedStyle(element, '::before').opacity,
+  }));
+
+// The score rolls the way the viewer's vote moved it (vote-control.css): never as the page loads, and under
+// reduced motion it changes at once, with nothing left over. Animations run at a tenth of their speed here, so
+// a busy runner still catches them moving.
+for (const reduced of [false, true]) {
+  test(`a vote ${reduced ? 'changes the score at once under reduced motion' : 'rolls the score up for more and down for fewer'}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    await gotoHydrated(page, '/kit');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Animation.enable');
+    await cdp.send('Animation.setPlaybackRate', { playbackRate: 0.1 });
+    const vote = page.getByTestId('kit-vote-column').getByRole('group', { name: 'Vote' });
+    const score = vote.locator('.pb-vote__score');
+    const moving = reduced ? [] : ['pb-vote-in', 'pb-vote-out'];
+    expect(await roll(vote)).toMatchObject({ way: null, was: null, moving: [] });
+
+    await vote.getByRole('button', { name: 'Upvote' }).click();
+    // The number it replaced is drawn, not read: the score's text is the new number alone.
+    await expect(score).toHaveText('843');
+    expect(await roll(vote)).toMatchObject({ way: 'up', was: '842', moving });
+
+    await vote.getByRole('button', { name: 'Downvote' }).click();
+    await expect(score).toHaveText('841');
+    expect(await roll(vote)).toMatchObject({ way: 'down', was: '843', moving });
+
+    await expect.poll(async () => (await roll(vote)).moving).toEqual([]);
+    // Nothing is left over: the mark goes once the roll ends (so showing the score again does not replay it), and
+    // under reduced motion the number it replaced is never drawn.
+    expect(await roll(vote)).toMatchObject(reduced ? { ghost: '0' } : { way: null, was: null });
+  });
+}
 
 test(`the first tap on the density control works at 6x CPU throttling (${attempts} cold loads)`, async ({ browser }) => {
   for (let attempt = 0; attempt < attempts; attempt += 1) {

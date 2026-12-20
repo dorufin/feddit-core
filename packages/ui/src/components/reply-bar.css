@@ -64,12 +64,4 @@
   .pb-reply-notice svg {
     flex: none;
   }
-
-  /* The phone: 44px targets. */
-  @media (max-width: 859.98px) {
-    .pb-reply__action,
-    .pb-reply__send {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-  }
 }

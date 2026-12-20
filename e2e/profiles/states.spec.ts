@@ -4,7 +4,7 @@ import { galleryStates, stateProblems } from '../support/states.ts';
 
 // The people area's compositions (a profile's header and tabs, the You page's links) through
 // the shared state helper, in light and dark, under forced colours and reduced motion and at a phone's width:
-// every control is a 44px phone target.
+// every target is at least 24px.
 test.beforeEach(async ({ request }) => skipWithoutKit(request));
 test.setTimeout(240_000);
 
@@ -19,6 +19,6 @@ for (const [composition, states] of Object.entries(compositions)) {
     const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
     expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
     expect(checks).toHaveLength(states.length * 2 * 4);
-    expect(stateProblems(checks, { target: 44 })).toEqual([]);
+    expect(stateProblems(checks)).toEqual([]);
   });
 }

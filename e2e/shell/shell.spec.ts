@@ -425,7 +425,7 @@ test("the site's pages at the sidebar's foot can be reached on a short window", 
   await page.waitForURL('**/terms');
 });
 
-test('signed in, the header has Create post, the inbox with its unread count said in words, and an account menu without Appearance', async ({
+test('signed in, the header has Create post, the inbox with its unread count said in words, and an account menu with Appearance', async ({
   page,
 }) => {
   test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -448,8 +448,8 @@ test('signed in, the header has Create post, the inbox with its unread count sai
   await banner.getByRole('button', { name: `Account: ${people[0]}` }).click();
   const menu = page.getByRole('menu', { name: 'Account' });
   await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  // Appearance is on the Account settings tab: not in the menu, and there is no dark mode switch, in the header or the sidebar.
-  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Security', 'Sign out']);
+  // Appearance is a submenu here (and on the Account settings tab); there is no dark mode switch, in the header or the sidebar.
+  await expect(menu.getByRole('menuitem')).toHaveText(['Profile', 'Settings', 'Security', 'Appearance', 'Sign out']);
   await page.keyboard.press('Escape');
   await expect(darkModeSwitch(page.locator('body'))).toHaveCount(0);
 });
@@ -508,10 +508,10 @@ test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button
   ).toBeVisible();
   await expect(open).toHaveAttribute('aria-expanded', 'true');
   await expect(darkModeSwitch(drawer)).toBeVisible();
-  // Its icon is the drawer's nav icons' size and colour, on their column, a 44px target.
-  await expectSwitchBesideIcons(drawer, 44);
-  // Its rows are 44px targets.
-  expect(Math.round((await drawer.getByRole('link', { name: 'Terms', exact: true }).boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+  // Its icon is the drawer's nav icons' size and colour, on their column, at Mux's size as beside a wide page.
+  await expectSwitchBesideIcons(drawer, 36);
+  // Its rows are at least 24px targets.
+  expect(Math.round((await drawer.getByRole('link', { name: 'Terms', exact: true }).boundingBox())!.height)).toBeGreaterThanOrEqual(24);
   // Focus moved into the drawer; Escape closes it and gives focus back to the button.
   await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
   await page.keyboard.press('Escape');

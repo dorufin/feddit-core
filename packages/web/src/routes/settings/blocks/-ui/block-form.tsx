@@ -33,17 +33,20 @@ export async function sendBlock(
  * Once hydrated it posts by fetch (Accept: application/json), shows a refusal in place with
  * what was typed kept, and on success goes where the server says (the blocks page's tab, or
  * back to the page a slot sits on) and reloads that page's data. `fields` travel in the form's
- * address (`?intent=add&kind=person`), which the handler reads under the body (-post.ts).
+ * address (`?intent=add&kind=person`), which the handler reads under the body (-post.ts). With `leaves`,
+ * a success first takes the form's row out of the list (an unblock), before the page moves on.
  */
 export function BlockForm({
   fields,
   kind,
   className,
+  leaves,
   children,
 }: {
   fields: Record<string, string>;
   kind: Kind;
   className?: string;
+  leaves?: (form: HTMLFormElement) => Promise<void>;
   children: ReactNode;
 }) {
   const { t } = useTranslate();
@@ -59,6 +62,7 @@ export function BlockForm({
     event.preventDefault();
     if (sending.current) return;
     sending.current = true;
+    const form = event.currentTarget;
     const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
     const body = new URLSearchParams();
     for (const [name, value] of new FormData(event.currentTarget, submitter)) if (typeof value === 'string') body.append(name, value);
@@ -71,6 +75,8 @@ export function BlockForm({
       const answer = await sendBlock(fields, body);
       if ('error' in answer) return fail(answer.error);
       setError(undefined);
+      // A session that ran out is sent to sign in, which is followed below: nothing was unblocked, so nothing leaves.
+      if (!answer.redirect?.startsWith('/auth/')) await leaves?.(form);
       // Go to the address the server names, then load its data again: a new address can keep the
       // same loader inputs (/settings/blocks becomes ?tab=people), and the router would keep the
       // list from before the change. A visitor who moved on while the block was on its way stays

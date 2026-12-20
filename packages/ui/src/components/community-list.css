@@ -76,6 +76,11 @@
     min-inline-size: 0;
   }
 
+  /* A skeleton's lines are sized in percent of the text: give it the row's width, or they draw nothing. */
+  .pb-skeleton .pb-clist__text {
+    flex: 1;
+  }
+
   .pb-clist__title,
   .pb-clist__meta {
     overflow-wrap: anywhere;
@@ -141,17 +146,6 @@
   @media (scripting: none) {
     .pb-cview {
       display: none;
-    }
-  }
-
-  /* A phone: the identity and the view's choices are 44px targets. */
-  @media (max-width: 859.98px) {
-    .pb-clist__link {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-
-    .pb-cview .muxui-toggle-button {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
     }
   }
 }

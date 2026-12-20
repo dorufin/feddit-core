@@ -8,7 +8,7 @@ import { loadFeed } from './load.ts';
 import { defaultPageSize } from '@feddit-core/core/feeds/input';
 import { isGrowth, isOnScreen, keptHolds, landedDepth, startRead } from './reads.ts';
 import { depth, parseFeedSearch, resolveFeedSearch, type FeedSearch } from './search.ts';
-import { alwaysFresh } from '../../../shell/kept-pages.ts';
+import { alwaysFresh, pendingInPlace } from '../../../shell/kept-pages.ts';
 import { feedPaths } from '../../../shell/paths.ts';
 import { atomLink } from '../../-atom/link.ts';
 import { feedTitleKeys, type FeedRoute } from './names.ts';
@@ -93,6 +93,8 @@ export function feedRoute(feed: FeedRoute, title?: MessageKey<'shell'>) {
       };
     },
     pendingComponent: feedPending(feed),
+    // A sort, a period or a page is an in-page change: a quick one keeps the feed and its Sort menu (kept-pages.ts).
+    ...pendingInPlace,
     // A moderator's working list always loads fresh (shell/kept-pages.ts); its loader already waits for its answer.
     ...(feed === 'moderating' ? alwaysFresh : {}),
     // The feed draws its own view header, with its name and the Sort and View menus (feed-page.tsx).

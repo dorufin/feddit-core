@@ -6,7 +6,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // The Commons thread end to end on the lane database: a fold keeps focus and lasts the visit, a tombstone shows no
 // author, a refused reply says why, the docked reply never covers what has focus, the comment menu copies and shares
-// a comment's address, a phone's targets are 44 px, and without scripts the controls that need them are gone while
+// a comment's address, a phone's targets are at least 24px, and without scripts the controls that need them are gone while
 // the reply form stays. The tree's and the dock's states are in thread-states.spec.ts.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -192,7 +192,7 @@ test.describe('the comment menu', () => {
   });
 });
 
-test('on a phone every control of a post, its thread and a comment’s page is a 44 px target', async ({ browser, baseURL }) => {
+test('on a phone every control of a post, its thread and a comment’s page is at least a 24px target', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ ...phone, baseURL });
   const page = await context.newPage();
   await signedIn(page, seed.replier.name);
@@ -203,7 +203,7 @@ test('on a phone every control of a post, its thread and a comment’s page is a
       nodes
         .filter((node) => node.checkVisibility() && !node.closest('.pb-comment__text, .post-text'))
         .map((node) => ({ name: node.getAttribute('aria-label') ?? node.textContent?.trim(), box: node.getBoundingClientRect() }))
-        .filter(({ box }) => Math.min(box.width, box.height) < 44)
+        .filter(({ box }) => Math.min(box.width, box.height) < 24)
         .map(({ name, box }) => `${name}: ${Math.round(box.width)}×${Math.round(box.height)}`),
     );
     expect(small, path).toEqual([]);

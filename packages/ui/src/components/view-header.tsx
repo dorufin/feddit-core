@@ -19,8 +19,7 @@ export interface ViewHeaderProps {
 
 /**
  * The centre column's bar (Commons' ViewHeader): leading, title and trailing on one row, on the
- * page's surface with a hairline under it. On a phone it is the top bar and its controls are 44px
- * targets. Where it sticks is the frame's to say (packages/web/src/shell/shell.css); this is the bar
+ * page's surface with a hairline under it. On a phone it is the top bar. Where it sticks is the frame's to say (packages/web/src/shell/shell.css); this is the bar
  * alone, with no landmark of its own.
  */
 export function ViewHeader({ leading, title, phoneTitle, trailing, quiet = false, className }: ViewHeaderProps) {

@@ -16,10 +16,12 @@
     gap: 0;
   }
 
+  /* The tint eases with the arrows' own colour (Mux's ToggleButton, on the interaction role). */
   .pb-vote--pill {
     flex-direction: row;
     gap: 0;
     background: var(--muxui-semantic-action-neutral-background);
+    transition: background-color var(--muxui-semantic-motion-interaction-transition);
   }
 
   .pb-vote--pill[data-vote='up'] {
@@ -82,10 +84,58 @@
   }
 
   .pb-vote__score {
+    position: relative;
     min-inline-size: 3ch;
     padding-inline: var(--muxui-semantic-layout-micro-gap);
     font-variant-numeric: tabular-nums;
     text-align: center;
+    transition: color var(--muxui-semantic-motion-interaction-transition);
+  }
+
+  /* The roll (vote-control.tsx): when the viewer's vote moves the score, the number it replaced (data-was,
+     drawn over the score and left out of its text) leaves the way the score went, and the new one arrives
+     from the other side: up for more, down for fewer. Half a line each way, on Mux's state spring. */
+  .pb-vote__roll[data-roll='up'] {
+    --pb-vote-travel: -0.5em;
+  }
+
+  .pb-vote__roll[data-roll='down'] {
+    --pb-vote-travel: 0.5em;
+  }
+
+  .pb-vote__num {
+    display: inline-block;
+  }
+
+  .pb-vote__roll[data-roll] .pb-vote__num {
+    animation: pb-vote-in var(--muxui-semantic-motion-state-transition);
+  }
+
+  .pb-vote__roll[data-roll]::before {
+    content: attr(data-was) / '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    animation: pb-vote-out var(--muxui-semantic-motion-state-transition);
+  }
+
+  @keyframes pb-vote-in {
+    from {
+      opacity: 0;
+      translate: 0 calc(-1 * var(--pb-vote-travel));
+    }
+  }
+
+  @keyframes pb-vote-out {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0;
+      translate: 0 var(--pb-vote-travel);
+    }
   }
 
   .pb-vote[data-vote='up'] .pb-vote__score {
@@ -96,11 +146,27 @@
     color: var(--pb-down);
   }
 
-  /* A phone: each arrow is a 44px target (Mux's large control and two dense gaps), the glyph unchanged. */
-  @media (max-width: 859.98px) {
-    .pb-vote .muxui-toggle-button {
-      min-inline-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
+  /* Reduced motion, the system's or Mux's: the number, the tint and the colour change at once. Mux's tokens do
+     not follow the system setting by themselves, so both are named. */
+  @media (prefers-reduced-motion: reduce) {
+    .pb-vote.pb-vote--pill,
+    .pb-vote .pb-vote__score {
+      transition: none;
     }
+
+    .pb-vote__roll[data-roll] .pb-vote__num,
+    .pb-vote__roll[data-roll]::before {
+      animation: none;
+    }
+  }
+
+  :where([data-muxui-motion='reduced']) .pb-vote.pb-vote--pill,
+  :where([data-muxui-motion='reduced']) .pb-vote .pb-vote__score {
+    transition: none;
+  }
+
+  :where([data-muxui-motion='reduced']) .pb-vote__roll[data-roll] .pb-vote__num,
+  :where([data-muxui-motion='reduced']) .pb-vote__roll[data-roll]::before {
+    animation: none;
   }
 }

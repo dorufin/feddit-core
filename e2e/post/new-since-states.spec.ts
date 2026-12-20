@@ -6,7 +6,7 @@ import { galleryStates, stateProblems } from '../support/states.ts';
 // "New since your last visit" on its gallery state page (packages/web/src/routes/kit/-visits.tsx), through the
 // shared state helper: the jump and the marked comments at rest, hovered, focused and pressed, and the count whose new
 // comments are on other pages (disabled), in light and dark, under forced colours and reduced motion and at a
-// phone's width, with axe and the 44 px targets. The journeys are in new-since.spec.ts.
+// phone's width, with axe and the targets of at least 24px. The journeys are in new-since.spec.ts.
 test.beforeEach(async ({ request }) => skipWithoutKit(request));
 test.setTimeout(180_000);
 

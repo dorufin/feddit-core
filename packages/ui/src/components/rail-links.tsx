@@ -15,7 +15,7 @@ export interface RailLinkItem {
 
 /**
  * A list of places in a RailPanel (Commons' rail lists): one quiet link per row, its count at the end,
- * the current one marked. Rows are 24px targets beside a page, 44px on a phone. Real links, so every
+ * the current one marked. Rows are at least 24px targets at every width. Real links, so every
  * filter works without scripts.
  */
 export function RailLinks({ items }: { items: readonly RailLinkItem[] }) {

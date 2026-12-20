@@ -10,7 +10,8 @@ import type { FileRoutesById } from '../routeTree.gen';
 //   two-factor, email verification, Google sign-in and its return, signed in;
 // - /invite: invite redemption (the code is in the address);
 // - /settings/security (password, two-factor, sessions, Google link), /settings/account (the password or emailed
-//   code that deletes the account) and /settings/api-tokens (a new token is shown once).
+//   code that deletes the account) and /settings/api-tokens (a new token is shown once), and /settings, their list:
+//   most of its links lead to those pages, and the code's boundary reloads the document on a step across it.
 //
 // Answers that are not pages (the API, feeds, media, federation, health, server functions, form posts) are never
 // rendered by the router's page handler, so they never carry it whatever this list says.
@@ -18,6 +19,7 @@ const excluded = [
   '/admin',
   '/auth',
   '/invite',
+  '/settings/',
   '/settings/security/',
   '/settings/account/',
   '/settings/api-tokens/',

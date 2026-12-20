@@ -49,7 +49,7 @@ import { useRowMod } from './row-mod.tsx';
 // server renders open. The viewer's own comments have Edit and Delete in their menu, and Restore
 // once deleted (own.tsx); ?edit= and ?delete= open them without JavaScript.
 
-const Answer = type({ 'ok?': 'boolean', 'error?': 'string' });
+const Answer = type({ 'ok?': 'boolean', 'id?': 'string', 'error?': 'string' });
 const Search = type({
   'sort?': 'unknown',
   'after?': 'unknown',
@@ -169,6 +169,8 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
   const [posted, setPosted] = useState('');
   const postedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(postedTimer.current), []);
+  // The reply just posted, which comes into the tree once the reloaded data draws it.
+  const [arrivingId, setArrivingId] = useState<string | null>(null);
 
   async function reply(body: string) {
     setPending(true);
@@ -187,6 +189,7 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
         throw new Error(answer.error);
       }
       setChoice(loaded.focus ? { id: loaded.focus.id, comment: null } : null);
+      setArrivingId(answer.id ?? null);
       await router.invalidate();
       clearTimeout(postedTimer.current);
       setPosted(t('comments', 'reply.posted'));
@@ -330,6 +333,7 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
           onVote={vote}
           linkOf={linkOf}
           focusId={focusId}
+          arrivingId={arrivingId}
           {...(data.reply === 'yes' && { onReply: startReply })}
           {...(renderActions && { renderActions })}
           {...(moreItems && { moreItems })}

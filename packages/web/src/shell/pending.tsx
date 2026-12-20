@@ -11,7 +11,8 @@ import { ViewHeader } from './view-header.tsx';
  * coming, whose one status says what is loading. Only a navigation in the browser shows one: the server
  * waits for the data. A route that draws its own view header (`viewHeader: 'own'`) draws it in its host
  * too, from what it knows before its data, with the app's own styles only (its page's stylesheet comes with
- * the page): the shell leaves its default bar out while it loads. A page that arrives with a rail has its
+ * the page): the shell leaves its default bar out while it loads. An admin or settings page's layout draws
+ * the <main> and the bar around its host instead (shell/area-page.ts). A page that arrives with a rail has its
  * blocks in the host, so the centre keeps its place.
  */
 function Pending({ className, children }: { className: string; children: ReactNode }) {
@@ -28,19 +29,30 @@ function Pending({ className, children }: { className: string; children: ReactNo
  */
 export function FeedPending({ header }: { header?: ReactNode }) {
   const { t } = useTranslate();
-  const { prefs } = usePrefs();
   return (
     <>
       <Pending className="pb-page">
         {header}
-        <div className="pb-rows">
-          <FeedSkeleton density={prefs.density} label={t('shell', 'loading.posts')} />
-        </div>
+        <FeedRowsPending />
       </Pending>
       <Rail label={t('shell', 'loading.posts')}>
         <RailSkeleton />
       </Rail>
     </>
+  );
+}
+
+/**
+ * A feed's rows alone, in the viewer's density: the loading host of a list inside a page that stays while its next
+ * tab loads (a profile's, shell/kept-page.ts).
+ */
+export function FeedRowsPending() {
+  const { t } = useTranslate();
+  const { prefs } = usePrefs();
+  return (
+    <div className="pb-rows" aria-busy="true">
+      <FeedSkeleton density={prefs.density} label={t('shell', 'loading.posts')} />
+    </div>
   );
 }
 
@@ -60,6 +72,16 @@ export function PostPending() {
         <RailSkeleton />
       </Rail>
     </>
+  );
+}
+
+/** The inbox's notices alone, while another filter or page loads under the inbox's header and tabs (shell/kept-page.ts). */
+export function InboxListPending() {
+  const { t } = useTranslate();
+  return (
+    <div aria-busy="true">
+      <InboxSkeleton label={t('shell', 'loading.inbox')} />
+    </div>
   );
 }
 

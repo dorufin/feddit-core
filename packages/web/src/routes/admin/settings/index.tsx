@@ -21,7 +21,7 @@ import { accessOf } from './-access.ts';
 import { BannerSection } from './-banner.tsx';
 import { bannerPatch, savePatch, switchPatch } from './-form.ts';
 import { adminHead } from './-head.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AccessNotice, AreaField, SectionTitle } from './-ui.tsx';
 
@@ -64,8 +64,8 @@ export const Route = createFileRoute('/admin/settings/')({
   validateSearch: Search,
   loader: () => loadSettings(),
   head: adminHead('settings.title'),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('admin', 'settings.title'), 'form'),
+  staticData: areaPage({ title: (t) => t('admin', 'settings.title') }),
+  pendingComponent: adminPending('form'),
   component: Settings,
   server: {
     handlers: {
@@ -107,7 +107,7 @@ function Settings() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   useRouteHydrated();
-  if (data.access !== 'ok') return <AccessNotice access={data.access} title={t('admin', 'settings.title')} />;
+  if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   const { values, accounts, host, unreadable } = data;
   const invalid = search.error === 'settings.invalid' ? search.field : undefined;
   const section = sectionOf(search.field);
@@ -118,7 +118,7 @@ function Settings() {
     ...(invalid === key && { errorMessage: t('admin', 'settings.invalid') }),
   });
   return (
-    <AdminPage title={t('admin', 'settings.title')} className="adm-page">
+    <div className="adm-page">
       {search.saved === '1' && (
         <Notice role="status" tone="success">
           {t('admin', 'settings.saved')}
@@ -267,7 +267,7 @@ function Settings() {
           </ul>
         </Card.Root>
       </section>
-    </AdminPage>
+    </div>
   );
 }
 

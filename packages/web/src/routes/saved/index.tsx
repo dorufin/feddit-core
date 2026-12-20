@@ -2,6 +2,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { privateResponses } from '../../server/auth.ts';
+import { pendingInPlace } from '../../shell/kept-pages.ts';
 import { FeedPending } from '../../shell/pending.tsx';
 import { headTitle } from '../../shell/title.ts';
 import { ViewHeader } from '../../shell/view-header.tsx';
@@ -32,6 +33,7 @@ export const Route = createFileRoute('/saved/')({
   // The page draws its own view header, with its name as the h1.
   staticData: { viewHeader: 'own' },
   pendingComponent: SavedPending,
+  ...pendingInPlace,
   component: SavedRoute,
   server: { middleware: [privateResponses], handlers: { POST: ({ request }) => handleSavePost(request) } },
 });

@@ -1,5 +1,6 @@
 import { PASSWORD_MAX, PASSWORD_MIN } from '@feddit-core/schema/identity';
 import type { Uuid } from '@feddit-core/schema/ids';
+import type { SignupAnswersInput } from '@feddit-core/schema/signup-questions';
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import { newRsaKeyPair } from '../actor-keys.ts';
 import { authorize } from '../authz/authorize.ts';
@@ -10,9 +11,11 @@ import { insertAccount } from '../identity/accounts.ts';
 import { auth } from '../identity/auth.ts';
 import { clearOwnCookie } from '../identity/cookies.ts';
 import { googleOwner, lockGoogleLinks } from '../identity/google-links.ts';
+import { mayFinishSignUp } from '../identity/bot-check/config.ts';
 import { pendingSignUp, takePending } from '../identity/pending.ts';
 import { refusedAsResult, type Result } from '../identity/result.ts';
 import { completeSignIn } from '../identity/sign-in.ts';
+import { askedQuestions, checkAnswers, recordAnswers } from '../signup-questions/answers.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { Refused } from '../tx/refused.ts';
 
@@ -27,6 +30,9 @@ import { Refused } from '../tx/refused.ts';
  * consumed here, so a refusal leaves it for another try; the account has no password, its email
  * counts as verified, and the Google account that proved it is linked when it is still free (one
  * that was linked to another account meanwhile is left out: the address is proven all the same).
+ *
+ * With `answers` (Finish) the sign-up questions are checked against those asked now, before the
+ * account is made, and their counts and text are written with it, with nothing that names it.
  */
 export const registerAccount = defineMutation({
   action: 'account.register',
@@ -35,13 +41,16 @@ export const registerAccount = defineMutation({
   async run(
     t,
     grant,
-    input:
+    input: (
       | { passwordHash: string; keys: { publicKeyPem: string; privateKeyPem: string } }
-      | { pendingId: string; keys: { publicKeyPem: string; privateKeyPem: string } },
+      | { pendingId: string; keys: { publicKeyPem: string; privateKeyPem: string } }
+    ) & { answers?: SignupAnswersInput },
   ) {
     const { authority, subject } = grant;
     if (authority.kind !== 'system' || !authority.ref) throw new TypeError('account.register needs the invite as its authority ref');
     const inviteId = authority.ref;
+    const checked = input.answers ? checkAnswers(await askedQuestions(t.db, true), input.answers) : null;
+    if (checked && !checked.ok) throw new Refused('account.register', checked.reason);
     const pending = 'pendingId' in input ? await takePending(t.db, input.pendingId) : null;
     if ('pendingId' in input && pending?.email !== subject.email) throw new Refused('account.register', 'signup.expired');
     let google = pending?.google ?? null;
@@ -73,6 +82,7 @@ export const registerAccount = defineMutation({
       .returning({ id: invites.id });
     if (used.length === 0) throw new Refused('account.register', 'invite.exhausted');
     await t.db.insert(inviteUses).values({ inviteId, actorId: account.actorId });
+    if (checked) await recordAnswers(t.db, checked.answers);
     await t.emit({ type: 'actor.created', v: 1, actorId: account.actorId, kind: 'Person', local: true });
     await t.emit({ type: 'account.registered', v: 1, actorId: account.actorId, userId: account.userId, inviteId });
     return account;
@@ -124,6 +134,8 @@ export type PasswordlessInput = {
   age: number | null;
   /** Typed on the Finish step (prefilled with the invite the sign-up carried); '' when none. */
   inviteCode: string;
+  /** The sign-up questions' answers, by question id (Finish always sends them; none skips the questions). */
+  answers?: SignupAnswersInput;
 };
 
 /**
@@ -131,13 +143,15 @@ export type PasswordlessInput = {
  * same policy as register (invite, cap, kill switch, 16+, name and address free) for the address
  * the pending sign-up holds, and no password. Once created the account is signed in
  * (completeSignIn), so `cookies` holds the session cookie and removes the pending_signup one.
- * signup.expired: the pending sign-up is gone (30 minutes, or used).
+ * signup.expired: the pending sign-up is gone (30 minutes, or used). botcheck.required: a bot check is
+ * on, or on but unable to run, and this emailed proof did not pass it on the sign-up page (mayFinishSignUp).
  */
 export async function registerPasswordless(
   input: PasswordlessInput,
 ): Promise<Result<{ userId: Uuid; actorId: Uuid; email: string; cookies: string[] }>> {
   const found = await pendingSignUp(input.headers);
   if (!found) return { ok: false, reason: 'signup.expired' };
+  if (!(await mayFinishSignUp(found.pending))) return { ok: false, reason: 'botcheck.required' };
   const { email } = found.pending;
   const principal = await systemPrincipal(db(), 'registration');
   const decision = await authorize('account.register', principal, {
@@ -148,7 +162,7 @@ export async function registerPasswordless(
   });
   if (!decision.ok) return decision;
   const keys = await newRsaKeyPair();
-  const created = await refusedAsResult(() => registerAccount(decision.grant, { pendingId: found.id, keys }));
+  const created = await refusedAsResult(() => registerAccount(decision.grant, { pendingId: found.id, keys, answers: input.answers }));
   if (!created.ok) return created;
   const signedIn = await completeSignIn(created.userId, input.headers);
   if (!signedIn.ok) return signedIn;

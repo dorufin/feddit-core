@@ -27,7 +27,7 @@ import { changes, hostFrom, readBody } from './-act.ts';
 import { loadPeers } from './-load.ts';
 import peersCss from './-ui/peers.css?url';
 import { headTitle } from '../../../shell/title.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows } from '../-rows.tsx';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
@@ -55,8 +55,8 @@ export const Route = createFileRoute('/admin/peers/')({
   ...alwaysFresh,
   loader: () => loadPeers(),
   head: (context) => ({ meta: headTitle(context, 'peers', 'title'), links: [{ rel: 'stylesheet', href: peersCss }] }),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('peers', 'title'), 'list'),
+  staticData: areaPage({ title: (t) => t('peers', 'title') }),
+  pendingComponent: adminPending('list'),
   component: Peers,
   server: {
     middleware: [privateResponses],
@@ -210,7 +210,7 @@ function Peers() {
   useRouteHydrated();
   if (data.access !== 'ok')
     return (
-      <AdminPage title={t('peers', 'title')} className="peers-page">
+      <div className="peers-page">
         <Denial
           access={data.access}
           copy={{
@@ -219,11 +219,11 @@ function Peers() {
             notAdmin: t('peers', 'notAdmin'),
           }}
         />
-      </AdminPage>
+      </div>
     );
   const selected = chosen ? data.peers.find((peer) => peer.domain === chosen) : undefined;
   return (
-    <AdminPage title={t('peers', 'title')} className="peers-page">
+    <div className="peers-page">
       <Text as="p" color="muted">
         {t('peers', 'intro')}
       </Text>
@@ -278,6 +278,6 @@ function Peers() {
         {t('peers', 'trusted', { hosts: data.trusted.length > 0 ? data.trusted.join(', ') : t('peers', 'none') })}{' '}
         <Link href={adminPaths.settings}>{t('peers', 'settingsLink')}</Link>
       </Text>
-    </AdminPage>
+    </div>
   );
 }

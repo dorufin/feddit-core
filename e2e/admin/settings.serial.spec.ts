@@ -220,8 +220,8 @@ test('with scripts off the settings form posts plainly and saves', async ({ brow
 
 test('the registration meter reads the same on the server and in the browser, in English and German', async ({ browser }) => {
   for (const [locale, name] of [
-    ['en-US', /^Beta cap \d+ \/ [\d,]+ accounts$/],
-    ['de-DE', /^Beta-Grenze \d+ \/ [\d.]+ Konten$/],
+    ['en-US', /^Registered users \d+ \/ [\d,]+$/],
+    ['de-DE', /^Registrierte Konten \d+ \/ [\d.]+$/],
   ] as const) {
     const context = await asAdmin(browser, { locale });
     const reader = await context.newPage();
@@ -240,7 +240,7 @@ test('with scripts off an invite is created and revoked by plain posts', async (
   const plain = await context.newPage();
   await plain.goto('/admin/registration');
   const label = `plain ${Date.now()}`;
-  await plain.getByLabel('Label').fill(label);
+  await plain.getByLabel('Label', { exact: true }).fill(label);
   await plain.getByRole('button', { name: 'Create' }).click();
   await expect(plain.getByTestId('invite-code')).toBeVisible();
   const row = () => plain.getByRole('list', { name: 'Invites' }).getByRole('listitem').filter({ hasText: label });
@@ -257,7 +257,7 @@ test('a long invite label at phone width is cut short in its row, never widening
   const phone = await context.newPage();
   await gotoHydrated(phone, '/admin/registration');
   const label = `Invite-for-the-organisers-of-the-very-long-named-regional-community-group-${Date.now()}`;
-  await phone.getByLabel('Label').fill(label);
+  await phone.getByLabel('Label', { exact: true }).fill(label);
   await phone.getByRole('button', { name: 'Create' }).click();
   await expect(phone.getByTestId('invite-code')).toBeVisible();
   await expect(phone.getByRole('list', { name: 'Invites' }).getByRole('listitem').filter({ hasText: label })).toBeAttached();

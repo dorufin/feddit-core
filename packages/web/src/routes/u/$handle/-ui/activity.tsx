@@ -22,7 +22,8 @@ import { CommentReport } from '../../../post/$id/comments/-ui/actions/report.tsx
 import { useRowMod } from '../../../post/$id/comments/-ui/row-mod.tsx';
 import type { ContentActionProps, SlotViewer } from '../../../-actions/props.ts';
 import type { ProfileData, ProfileEntry } from '../-load.ts';
-import { profileHref } from '../-search.ts';
+import { profileHref, type ProfileView } from '../-search.ts';
+import type { ReactNode } from 'react';
 
 type Comment = Extract<ProfileEntry, { kind: 'comment' }>;
 
@@ -88,8 +89,12 @@ function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileD
   );
 }
 
-/** The tabs, the sort and density controls, the list and its page links (profile-side.html). */
-export function Activity({ data, path }: { data: ProfileData; path: string }) {
+/**
+ * The tabs, the sort and density controls, the list and its page links (profile-side.html). The tabs and the sort
+ * follow `search`, the address being shown or loaded; `loading` stands in for the list and its page links while
+ * the next ones load (route.tsx).
+ */
+export function Activity({ data, path, search, loading }: { data: ProfileData; path: string; search: ProfileView; loading?: ReactNode }) {
   const { t, locale } = useTranslate();
   const { prefs, setPrefs } = usePrefs();
   const densityLabels = useDensityLabels();
@@ -105,8 +110,8 @@ export function Activity({ data, path }: { data: ProfileData; path: string }) {
         items={profileTabs.map((tab) => {
           const count = countOf[tab];
           return {
-            to: profileHref(path, { tab, sort: data.sort }),
-            active: tab === data.tab,
+            to: profileHref(path, { tab, sort: search.sort }),
+            active: tab === search.tab,
             label: (
               <>
                 {t('profiles', `tab.${tab}`)}
@@ -127,59 +132,63 @@ export function Activity({ data, path }: { data: ProfileData; path: string }) {
           variant="segment"
           size="sm"
           items={profileSorts.map((sort) => ({
-            to: profileHref(path, { tab: data.tab, sort }),
-            active: sort === data.sort,
+            to: profileHref(path, { tab: search.tab, sort }),
+            active: sort === search.sort,
             label: t('profiles', `sort.${sort}`),
           }))}
         />
         <DensityControl value={prefs.density} onChange={(density) => setPrefs({ density })} labels={densityLabels} />
       </div>
 
-      {data.entries.length === 0 ? (
-        <EmptyState title={t('profiles', `empty.${data.tab}`)} />
-      ) : (
-        <ul className="prof-list pb-rows" data-density={prefs.density} aria-label={t('profiles', 'list.posts')}>
-          {data.entries.map((entry) =>
-            entry.kind === 'post' ? (
-              <li key={entry.item.post.id}>
-                <PostRow
-                  post={entry.item.post}
-                  density={prefs.density}
-                  hrefs={{
-                    post: postPath(entry.item.post.id),
-                    community: communityPath(entry.item.post.community),
-                    author: userPath(entry.item.post.author),
-                  }}
-                  labels={postLabels}
-                  locale={locale}
-                  onVote={async (value) => {
-                    const result = await castVoteFn({ data: { target: { kind: 'post', id: entry.item.post.id }, value } });
-                    if (!result.ok) throw new Error(result.reason);
-                    acknowledgeVote(entry.item.post.id, result.value, result.tally);
-                  }}
-                  voteDisabled={!data.viewer || entry.item.post.deleted}
-                  now={new Date(data.now)}
-                  thumbnailSrc={entry.item.thumbnailSrc}
-                  authorAvatarSrc={entry.item.authorAvatarSrc}
-                  authorInitial={entry.item.authorInitial}
-                  communityAvatarSrc={entry.item.communityAvatarSrc}
-                  communityInitial={entry.item.communityInitial}
-                />
-              </li>
-            ) : (
-              <CommentRow key={entry.view.id} entry={entry} data={data} path={profileHref(path, here)} mod={mod} />
-            ),
+      {loading ?? (
+        <>
+          {data.entries.length === 0 ? (
+            <EmptyState title={t('profiles', `empty.${data.tab}`)} />
+          ) : (
+            <ul className="prof-list pb-rows" data-density={prefs.density} aria-label={t('profiles', 'list.posts')}>
+              {data.entries.map((entry) =>
+                entry.kind === 'post' ? (
+                  <li key={entry.item.post.id}>
+                    <PostRow
+                      post={entry.item.post}
+                      density={prefs.density}
+                      hrefs={{
+                        post: postPath(entry.item.post.id),
+                        community: communityPath(entry.item.post.community),
+                        author: userPath(entry.item.post.author),
+                      }}
+                      labels={postLabels}
+                      locale={locale}
+                      onVote={async (value) => {
+                        const result = await castVoteFn({ data: { target: { kind: 'post', id: entry.item.post.id }, value } });
+                        if (!result.ok) throw new Error(result.reason);
+                        acknowledgeVote(entry.item.post.id, result.value, result.tally);
+                      }}
+                      voteDisabled={!data.viewer || entry.item.post.deleted}
+                      now={new Date(data.now)}
+                      thumbnailSrc={entry.item.thumbnailSrc}
+                      authorAvatarSrc={entry.item.authorAvatarSrc}
+                      authorInitial={entry.item.authorInitial}
+                      communityAvatarSrc={entry.item.communityAvatarSrc}
+                      communityInitial={entry.item.communityInitial}
+                    />
+                  </li>
+                ) : (
+                  <CommentRow key={entry.view.id} entry={entry} data={data} path={profileHref(path, here)} mod={mod} />
+                ),
+              )}
+            </ul>
           )}
-        </ul>
+
+          {mod.dialogs(modEntry ? slotOf(modEntry, data, profileHref(path, here)) : null)}
+
+          <Pager
+            aria-label={t('profiles', 'pages.label')}
+            first={data.after ? { href: profileHref(path, here), label: t('profiles', 'pages.first') } : undefined}
+            next={data.next ? { href: profileHref(path, { ...here, after: data.next }), label: t('profiles', 'pages.next') } : undefined}
+          />
+        </>
       )}
-
-      {mod.dialogs(modEntry ? slotOf(modEntry, data, profileHref(path, here)) : null)}
-
-      <Pager
-        aria-label={t('profiles', 'pages.label')}
-        first={data.after ? { href: profileHref(path, here), label: t('profiles', 'pages.first') } : undefined}
-        next={data.next ? { href: profileHref(path, { ...here, after: data.next }), label: t('profiles', 'pages.next') } : undefined}
-      />
     </>
   );
 }

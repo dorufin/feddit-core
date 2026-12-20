@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { iconMoves } from '../support/confirm-motion.ts';
 
 // The hover cards on a feed row's community and author, the post page's byline and a comment's author: resting the pointer
 // or focusing the name by keyboard opens a card after Mux's delay, the pointer can move onto it, Escape
@@ -179,6 +180,8 @@ test('Join from the card: Joined for a local community, Pending for a remote one
   await local.getByRole('button', { name: 'Join' }).click();
   await expect(local.locator('form')).toHaveAttribute('aria-busy', 'true');
   await expect(local.getByRole('button', { name: 'Joined, Leave this community' })).toBeVisible();
+  // Once the card's summary comes again, the check pops in once.
+  await expect.poll(() => iconMoves(local.getByRole('button', { name: 'Joined, Leave this community' }))).toEqual(['pb-confirm-on']);
   await atFoot(local, local.getByRole('button', { name: 'Joined, Leave this community' }));
 
   await away(page);

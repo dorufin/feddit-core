@@ -95,7 +95,7 @@ test.describe('anyone', () => {
     await expect(page.getByText(seed.posts.owner[0]!)).toBeVisible();
   });
 
-  test("a slow tab change shows the rows as shapes in a busy main, then the profile's own main", async ({ page }) => {
+  test('a slow tab change shows the rows as shapes in a busy list under the person, then the rows', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoHydrated(page, profile(seed.owner.name));
     // The router's data requests answer past its pending delay (a second), so the loading host shows.
@@ -107,9 +107,11 @@ test.describe('anyone', () => {
       .getByRole('navigation', { name: 'Activity' })
       .getByRole('link', { name: /^Posts/ })
       .click();
-    const busy = page.locator('#pb-main main[aria-busy="true"]');
+    // The person and the tabs stay (shell/kept-page.ts); the list alone is busy (shell/tabs-stay.spec.ts checks the row).
+    const busy = page.locator('#pb-main main .pb-rows[aria-busy="true"]');
     await expect(busy.getByRole('status')).toHaveText('Loading posts');
     await expect(busy.locator('a, button, input')).toHaveCount(0);
+    await expect(personOf(page).getByRole('heading', { level: 1, name: 'Pat Profile' })).toBeVisible();
     await expect(busy).toHaveCount(0, { timeout: 10_000 });
     await expect(page).toHaveURL(/tab=posts/);
     await expect(personOf(page).getByRole('heading', { level: 1, name: 'Pat Profile' })).toBeVisible();
@@ -145,19 +147,23 @@ test.describe('anyone', () => {
     await expect(card.getByText(`${seed.remoteHost}, copy refreshed 3h`)).toBeVisible();
   });
 
-  test('on a phone the tabs, the sort, the density and the page links are 44px targets', async ({ page }) => {
+  test('on a phone the tabs, the sort, the density and the page links are at least 24px targets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     // 23 posts: a second page, so Next page shows.
     await gotoHydrated(page, `${profile(reviewSeed().prolific.name)}?tab=posts`);
-    const controls = page.getByRole('main').locator('.prof-main > .pb-link-tabs a, .prof-toolbar a, .prof-toolbar button, .pb-pager a');
+    // The tabs are two navs, one shown per width (link-tabs.css): only the shown one's links count.
+    const controls = page
+      .getByRole('main')
+      .locator('.prof-main > .pb-link-tabs a, .prof-toolbar a, .prof-toolbar button, .pb-pager a')
+      .filter({ visible: true });
     const sides = await controls.evaluateAll((nodes) =>
       nodes.map((node) => Math.round(Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height))),
     );
     expect(sides.length).toBeGreaterThanOrEqual(8);
-    expect(sides.filter((side) => side < 44)).toEqual([]);
+    expect(sides.filter((side) => side < 24)).toEqual([]);
   });
 
-  test("on a phone a signed-in reader's comment actions are 44px targets", async ({ page }) => {
+  test("on a phone a signed-in reader's comment actions are at least 24px targets", async ({ page }) => {
     await signedIn(page, seed.viewers[4]!);
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoHydrated(page, `${profile(seed.owner.name)}?tab=comments`);
@@ -169,7 +175,7 @@ test.describe('anyone', () => {
         nodes.map((node) => Math.round(Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height))),
       );
     expect(sides.length).toBeGreaterThanOrEqual(3);
-    expect(sides.filter((side) => side < 44)).toEqual([]);
+    expect(sides.filter((side) => side < 24)).toEqual([]);
   });
 
   test('a remote display name with directional controls is isolated and cannot reorder the card', async ({ page }) => {

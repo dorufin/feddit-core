@@ -11,6 +11,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import { TextAreaField } from '@feddit-core/ui/components/text-area';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import { Time } from '@feddit-core/ui/components/time';
+import { leave, useGone } from '@feddit-core/ui/motion/leave.ts';
 import { useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
@@ -66,22 +67,28 @@ function useRowLock() {
 }
 type RowLock = ReturnType<typeof useRowLock>;
 
+/** Takes a row out of the list once its report is closed (Resolve, Dismiss): `form` is the one that closed it. */
+type Leaves = (form: HTMLFormElement) => Promise<void>;
+
 /**
  * A form that posts to the queue and works without JavaScript (303 back to `back`, or back
  * with ?error=<code>). Once hydrated it posts by fetch, shows a refusal in place and reloads the
  * queue's data on success. `lock` is the row's: from a press until its answer and the reload are in,
- * no form of the row posts (Resolve then Dismiss would act twice on one report).
+ * no form of the row posts (Resolve then Dismiss would act twice on one report). With `leaves`, a Resolve or
+ * Dismiss that succeeds takes the row out before the reload.
  */
 function QueueForm({
   group,
   back,
   lock,
+  leaves,
   children,
   className,
 }: {
   group: QueueGroup;
   back: string;
   lock: RowLock;
+  leaves?: Leaves;
   children: ReactNode;
   className?: string;
 }) {
@@ -93,6 +100,7 @@ function QueueForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!lock.take()) return;
+    const form = event.currentTarget;
     const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
     const body = new URLSearchParams();
     for (const [name, value] of new FormData(event.currentTarget, submitter)) if (typeof value === 'string') body.append(name, value);
@@ -103,6 +111,10 @@ function QueueForm({
       if (answer instanceof type.errors) return setError('generic');
       if (answer.redirect) {
         setError(undefined);
+        // A session that ran out: off to sign in at once, the row left as it was (nothing was closed).
+        if (answer.redirect.startsWith('/auth/')) return void (await router.navigate({ href: answer.redirect }));
+        const intent = body.get('intent');
+        if (leaves && (intent === 'resolve' || intent === 'dismiss')) await leaves(form);
         await router.invalidate();
       } else setError(asReportError(answer.error) ?? 'generic');
     } catch {
@@ -276,7 +288,19 @@ function Reports({ group, view }: { group: QueueGroup; view: QueueView }) {
 
 const rules = [1, 2, 3, 4, 5, 6, 7] as const;
 
-function Actions({ group, tab, admin, view }: { group: QueueGroup; tab: QueueTab; admin: boolean; view: QueueView }) {
+function Actions({
+  group,
+  tab,
+  admin,
+  view,
+  leaves,
+}: {
+  group: QueueGroup;
+  tab: QueueTab;
+  admin: boolean;
+  view: QueueView;
+  leaves: Leaves;
+}) {
   const { t } = useTranslate();
   const back = queueHref(view, { show: null, details: null, remove: null });
   const isContent = group.subject.kind === 'post' || group.subject.kind === 'comment';
@@ -304,7 +328,7 @@ function Actions({ group, tab, admin, view }: { group: QueueGroup; tab: QueueTab
     );
   return (
     <div className="rq-actions">
-      <QueueForm group={group} back={back} lock={lock} className="rq-act">
+      <QueueForm group={group} back={back} lock={lock} leaves={leaves} className="rq-act">
         <TextField
           name="note"
           size="sm"
@@ -403,34 +427,58 @@ export function QueueList({
   const { t, locale } = useTranslate();
   const name = label ?? t('reports', 'queue.title');
   const plural = (count: number) => (new Intl.PluralRules(locale).select(count) === 'one' ? 'queue.reports.one' : 'queue.reports.other');
+  // A closed report's row fades out and leaves at once, the rows below gliding up; the reload then says what is listed.
+  // Focus that was in it goes to the next row's actions, else the previous row's; from a list's last row, to the
+  // first actions of a later list (the queue by community, groups.tsx), else to the page's main.
+  const { gone, hide } = useGone<string>(groups);
+  const leaves = (key: string) => (form: HTMLFormElement) => {
+    const row = form.closest<HTMLElement>('.adm-row');
+    if (!row) return Promise.resolve();
+    const rows = [...(row.parentElement?.children ?? [])];
+    const at = rows.indexOf(row);
+    const nearest = [...rows.slice(at + 1), ...rows.slice(0, at).reverse()];
+    const lists = [...document.querySelectorAll('.rq-list')];
+    const later = lists.slice(lists.indexOf(row.parentElement ?? row) + 1);
+    const actions = (scope: Element) => (scope.isConnected ? scope.querySelector<HTMLElement>('.rq-buttons button') : null);
+    return leave(row, () => hide(key), {
+      refocus: () => {
+        const main = document.querySelector<HTMLElement>('#pb-main main');
+        const target = [...nearest, ...later].map(actions).find(Boolean) ?? main;
+        if (target === main && main && !main.hasAttribute('tabindex')) main.tabIndex = -1;
+        target?.focus();
+      },
+    });
+  };
   return (
     <AdminRows label={name} className="rq-list">
-      {groups.map((group) => (
-        <AdminRow
-          key={group.key}
-          stacked
-          title={<Subject group={group} />}
-          full={subjectText(group, t)}
-          status={
-            <Text size="sm" color="muted" className="rq-count">
-              {t('reports', plural(group.count), { count: group.count })}
-            </Text>
-          }
-          details={[
-            group.categories.map((category) => t('reports', `category.${category}`)).join(', '),
-            <Time key="age" iso={group.oldestAt} locale={locale} now={new Date(now)} />,
-            group.escalatedBy ? (
-              <span key="escalated">
-                {rich(t('reports', 'queue.escalatedBy'), { handle: <Handle prefix="@" handle={group.escalatedBy.handle} /> })}
-              </span>
-            ) : null,
-          ]}
-          end={<Actions group={group} tab={tab} admin={admin} view={view} />}
-        >
-          <Content group={group} view={view} />
-          <Reports group={group} view={view} />
-        </AdminRow>
-      ))}
+      {groups
+        .filter((group) => !gone.has(group.key))
+        .map((group) => (
+          <AdminRow
+            key={group.key}
+            stacked
+            title={<Subject group={group} />}
+            full={subjectText(group, t)}
+            status={
+              <Text size="sm" color="muted" className="rq-count">
+                {t('reports', plural(group.count), { count: group.count })}
+              </Text>
+            }
+            details={[
+              group.categories.map((category) => t('reports', `category.${category}`)).join(', '),
+              <Time key="age" iso={group.oldestAt} locale={locale} now={new Date(now)} />,
+              group.escalatedBy ? (
+                <span key="escalated">
+                  {rich(t('reports', 'queue.escalatedBy'), { handle: <Handle prefix="@" handle={group.escalatedBy.handle} /> })}
+                </span>
+              ) : null,
+            ]}
+            end={<Actions group={group} tab={tab} admin={admin} view={view} leaves={leaves(group.key)} />}
+          >
+            <Content group={group} view={view} />
+            <Reports group={group} view={view} />
+          </AdminRow>
+        ))}
     </AdminRows>
   );
 }

@@ -21,7 +21,7 @@ import { authHead } from '../../auth/-route.ts';
 import { CodeField, Hidden, rich } from '../../auth/-ui/form.tsx';
 import { useDate } from '../../auth/-ui/page.tsx';
 import { Denial } from '../-denial.tsx';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { type AdminsData, loadAdmins } from './-load.ts';
@@ -61,8 +61,8 @@ export const Route = createFileRoute('/admin/admins/')({
     meta: headTitle(context, 'admins', 'title'),
     links: [...authHead().links, { rel: 'stylesheet', href: adminsCss }],
   }),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('admins', 'title'), 'list'),
+  staticData: areaPage({ title: (t) => t('admins', 'title') }),
+  pendingComponent: adminPending('list'),
   component: Admins,
   server: { handlers: { POST: ({ request }) => handleAdminsPost(request) } },
 });
@@ -74,7 +74,7 @@ function Admins() {
   useRouteHydrated();
   if (data.access !== 'ok')
     return (
-      <AdminPage title={t('admins', 'title')} className="admins-page">
+      <div className="admins-page">
         <Denial
           access={data.access}
           copy={{
@@ -83,7 +83,7 @@ function Admins() {
             notAdmin: t('admins', 'notAdmin'),
           }}
         />
-      </AdminPage>
+      </div>
     );
   return <AdminsPage data={data} search={search} />;
 }
@@ -140,7 +140,7 @@ function AdminsPage({ data, search }: { data: Extract<AdminsData, { access: 'ok'
   const error = search.error ? asAdminsError(search.error) : undefined;
   const removing = search.remove ? admins.find((admin) => admin.person.id === search.remove) : undefined;
   return (
-    <AdminPage title={t('admins', 'title')} className="admins-page">
+    <div className="admins-page">
       {done && (
         <Notice tone="success" role="status" data-testid="admins-done">
           {rich(t('admins', done.kind), { handle: <Handle prefix="@" handle={done.handle} /> })}
@@ -188,7 +188,7 @@ function AdminsPage({ data, search }: { data: Extract<AdminsData, { access: 'ok'
           {t('admins', 'removeMissing')}
         </Notice>
       )}
-    </AdminPage>
+    </div>
   );
 }
 

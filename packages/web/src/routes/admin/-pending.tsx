@@ -1,21 +1,15 @@
 import { FormSkeleton, ListSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { useTranslate } from '../../i18n/use-translate.ts';
-import { AdminPage } from './-page.tsx';
-
-type Translate = ReturnType<typeof useTranslate>['t'];
 
 /**
- * An admin tab's loading host (the route's pendingComponent): the view header with the tab's name and the
- * admin tabs stay in place, and under them a form's fields or a table's rows stand in until the data comes.
+ * An admin page's loading host (the route's pendingComponent): a form's fields or a table's rows stand in for the
+ * page until the data comes. The admin layout keeps the frame around it, the page's name in the bar and the admin
+ * tabs beside it, and marks its <main> busy meanwhile (route.tsx).
  */
-export function adminPending(title: (t: Translate) => string, shape: 'form' | 'list', { root }: { root?: boolean } = {}) {
+export function adminPending(shape: 'form' | 'list') {
   return function AdminPending() {
     const { t } = useTranslate();
     const label = t('shell', 'loading.page');
-    return (
-      <AdminPage title={title(t)} className="adm-page" root={root} busy>
-        {shape === 'form' ? <FormSkeleton label={label} /> : <ListSkeleton label={label} />}
-      </AdminPage>
-    );
+    return <div className="adm-page">{shape === 'form' ? <FormSkeleton label={label} /> : <ListSkeleton label={label} />}</div>;
   };
 }

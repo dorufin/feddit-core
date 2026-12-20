@@ -1,4 +1,5 @@
-import { proveByCode, readEmailChallenge, requestEmailProof } from '@feddit-core/core/identity/proof';
+import { botCheckStatus } from '@feddit-core/core/identity/bot-check/config';
+import { carriedBotCheck, proveByCode, readEmailChallenge, requestEmailProof } from '@feddit-core/core/identity/proof';
 import { Button } from '@feddit-core/ui/components/button';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
@@ -53,7 +54,13 @@ export const Route = createFileRoute('/auth/check')({
         if (body instanceof type.errors) return respond(request, { error: 'form.invalid', back: '/auth/check' });
         const keep = { redirect: body.redirect, invite: body.invite };
         if (body.intent === 'resend') {
-          const sent = await requestEmailProof({ ...body, ip: clientIp(request) });
+          // The new challenge keeps the bot check the live one passed, for the same input only; nothing in the form sets it.
+          const botChecked = await carriedBotCheck(request.headers, body.input);
+          // A sign-up whose check carries nothing (the challenge it passed has ended) could never finish while a check
+          // is on: back to the sign-up page, to pass it again, rather than mail a code.
+          if (body.purpose === 'sign-up' && !botChecked && (await botCheckStatus()) !== 'off')
+            return respond(request, { redirect: withQuery('/auth/sign-up', { error: 'botcheck.required', invite: body.invite }) });
+          const sent = await requestEmailProof({ ...body, ip: clientIp(request) }, { botChecked });
           if (!sent.ok) return respond(request, { error: sent.reason, back: '/auth/check', keep });
           return respond(request, { redirect: withQuery('/auth/check', { ...keep, sent: 'yes' }), cookies: sent.cookies });
         }

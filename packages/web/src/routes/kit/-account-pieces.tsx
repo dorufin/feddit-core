@@ -1,6 +1,6 @@
 import { Button } from '@feddit-core/ui/components/button';
-import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Link } from '@feddit-core/ui/components/link';
+import { TabColumn } from '@feddit-core/ui/components/tab-column';
 import { Text } from '@feddit-core/ui/components/text';
 import type { Scheme } from '@feddit-core/ui/theme/root';
 import { useId, useState, type ReactNode } from 'react';
@@ -17,7 +17,7 @@ import type { Composition } from './-states.tsx';
 
 // The account pages' compositions (sign in and the other auth pages, settings, Create post), with a state
 // page each at /kit/<key>, registered in -states.tsx. Their styles are the routes' own, linked here as the
-// routes link them; each sample sits in its page's class, which carries the phone's 44px targets.
+// routes link them; each sample sits in its page's class, as on its page.
 
 function Styled({ page, children }: { page: 'auth-page' | 'settings' | 'cmp-page'; children: ReactNode }) {
   return (
@@ -80,10 +80,11 @@ function Google({ disabled }: { disabled?: boolean }) {
 function Tabs({ current }: { current?: string }) {
   return (
     <Styled page="settings">
-      <LinkTabs
+      {/* The tabs as the settings pages have them (TabColumn), the column alone: a phone's Settings list. */}
+      <TabColumn
         aria-label={current ? `Settings, ${current} current` : 'Settings, none current'}
-        className="settings__nav"
         items={['Account', 'Security', 'Blocks'].map((label) => ({ to: `/kit/settings-tabs#${label}`, label, active: label === current }))}
+        list
       />
     </Styled>
   );

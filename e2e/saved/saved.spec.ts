@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { expectAccessible, landed, signIn, signOut } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { iconMoves } from '../support/confirm-motion.ts';
 
 // Saved posts end to end on the lane database: the Saved page (newest save first, two pages, a removed
 // post left out, axe), Unsave in place with focus and an announcement, a failed Unsave, Save on the post
 // page and in a feed row's menu, a second account that sees and changes none of it, the same forms with
-// scripts off, and 44px targets on a phone. The steps share one seed and run in order.
+// scripts off, and targets of at least 24px on a phone. The steps share one seed and run in order.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -120,7 +121,7 @@ test('Unsave removes the row in place, moves focus to the next title and says so
   expect(await titles(page)).not.toContain(title(20));
 });
 
-test('Save on the post page: pending, then Unsave, and the post is first on the Saved page', async ({ page }) => {
+test('Save on the post page: pending, then Saved (named Saved, Unsave), and the post is first on the Saved page', async ({ page }) => {
   await signedIn(page, seed.owner);
   const postId = seed.posts.unsaved[0]!;
   await gotoHydrated(page, `/post/${postId}`);
@@ -136,7 +137,9 @@ test('Save on the post page: pending, then Unsave, and the post is first on the 
   // A second press while the first is out sends nothing more.
   await save.click({ force: true });
   release();
-  await expect(page.getByRole('button', { name: 'Unsave', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
+  // Once Saved shows, its filled bookmark drops in once.
+  await expect.poll(() => iconMoves(page.getByRole('button', { name: 'Saved, Unsave', exact: true }))).toEqual(['pb-confirm-on']);
   await expect(page.locator('.pb-save__status')).toHaveText('Saved.');
   await page.unroute('**/saved');
 
@@ -163,7 +166,7 @@ test('a second account sees none of the first account’s saves and cannot remov
   await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Home', exact: true })).toBeVisible();
   await expectAccessible(page);
-  // The post page reads this account's own state: Save, not Unsave.
+  // The post page reads this account's own state: Save, not Saved.
   await gotoHydrated(page, `/post/${seed.posts.saved[0]}`);
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   // Unsaving the first account's post as this account changes only this account's (absent) save.
@@ -181,7 +184,7 @@ test('a second account sees none of the first account’s saves and cannot remov
   // This account's one save, unsaved on its Saved page: the empty state follows, and focus is on its link.
   await gotoHydrated(page, `/post/${seed.posts.saved[2]}`);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Unsave', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
   await gotoHydrated(page, '/saved');
   expect(await titles(page)).toEqual([title(3)]);
   await page.getByRole('button', { name: `Unsave ${title(3)}` }).click();
@@ -193,9 +196,9 @@ test('a second account sees none of the first account’s saves and cannot remov
   // The first account's saves are still there.
   const owner = await contextFor(browser, baseURL!, seed.owner);
   await gotoHydrated(owner.page, `/post/${seed.posts.saved[0]}`);
-  await expect(owner.page.getByRole('button', { name: 'Unsave', exact: true })).toBeVisible();
+  await expect(owner.page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
   await gotoHydrated(owner.page, `/post/${seed.posts.saved[2]}`);
-  await expect(owner.page.getByRole('button', { name: 'Unsave', exact: true })).toBeVisible();
+  await expect(owner.page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
   await owner.context.close();
 });
 
@@ -205,7 +208,7 @@ test('with scripts off, Save and Unsave are plain forms that come back to their 
   await page.goto(`/post/${postId}`);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/post/${postId}$`));
-  await expect(page.getByRole('button', { name: 'Unsave', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
 
   await page.goto('/saved');
   expect((await titles(page))[0]).toBe(title(24));
@@ -215,7 +218,7 @@ test('with scripts off, Save and Unsave are plain forms that come back to their 
   await context.close();
 });
 
-test('on a phone, Save and Unsave are 44px targets and Saved is in the menu', async ({ page }) => {
+test('on a phone, Save and Unsave are at least 24px targets and Saved is in the menu', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signedIn(page, seed.owner);
   await gotoHydrated(page, '/saved');
@@ -223,16 +226,16 @@ test('on a phone, Save and Unsave are 44px targets and Saved is in the menu', as
     .first()
     .getByRole('button', { name: /^Unsave / });
   const box = (await unsave.boundingBox())!;
-  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
   await gotoHydrated(page, `/post/${seed.posts.saved[0]}`);
-  const control = (await page.getByRole('button', { name: /^(Save|Unsave)$/ }).boundingBox())!;
-  expect(Math.min(control.width, control.height)).toBeGreaterThanOrEqual(44);
+  const control = (await page.getByRole('button', { name: /^(Save|Saved, Unsave)$/ }).boundingBox())!;
+  expect(Math.min(control.width, control.height)).toBeGreaterThanOrEqual(24);
   // The phone reaches Saved through the drawer's navigation.
   await page.getByRole('button', { name: 'Open navigation' }).click();
   const saved = page.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: 'Saved', exact: true });
   await expect(saved).toBeVisible();
   const entry = (await saved.boundingBox())!;
-  expect(entry.height).toBeGreaterThanOrEqual(44);
+  expect(entry.height).toBeGreaterThanOrEqual(24);
 });
 
 /** What the browser does when the person comes back to a tab (headless pages are always "visible", so hide it first). */

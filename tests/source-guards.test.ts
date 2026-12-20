@@ -118,7 +118,8 @@ function productSources(): string[] {
     .filter((file) => /\.tsx?$/.test(file) && !skipped.test(file));
 }
 
-test('product sources pass the source guards', () => {
+// Parses every product file, so it outgrows the default 5 s on a busy CI runner.
+test('product sources pass the source guards', { timeout: 30_000 }, () => {
   const files = productSources();
   expect(files.length).toBeGreaterThan(20);
   const found = files

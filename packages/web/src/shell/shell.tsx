@@ -12,8 +12,9 @@ import {
 } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { Sidebar } from '@feddit-core/ui/components/sidebar';
-import { getRouteApi, useRouterState } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, type ComponentType, type ReactNode } from 'react';
+import { getRouteApi, useRouter, useRouterState } from '@tanstack/react-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslate } from '../i18n/use-translate.ts';
 import { AccountLinks, accountPages, signOutFormId } from './account.tsx';
 import { ShellBanner } from './banner.tsx';
@@ -31,9 +32,22 @@ import { DefaultViewHeader, FrameContext } from './view-header.tsx';
 
 const root = getRouteApi('__root__');
 
+/** Focuses the page's main landmark when focus is lost: on <body>, or on an element no longer shown. */
+function focusPageIfLost() {
+  // A link that stays in the page but is no longer shown counts as lost too: a phone's area list (TabColumn) hides
+  // its tabs, the link used included, once a tab's page opens.
+  // checkVisibility is missing before Safari 17.4: there, an element focus is still on counts as shown.
+  const active = document.activeElement;
+  if (active && active !== document.body && active.checkVisibility?.() !== false) return;
+  const target = document.querySelector<HTMLElement>('#pb-main main') ?? document.getElementById('pb-main');
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+}
+
 /**
  * After a navigation that took focus with it (a drawer link, or Back with the drawer open: the
- * drawer and its button remount closed, see below), focus the new page's main landmark rather
+ * drawer and its button remount closed, see useDrawerKey), focus the new page's main landmark rather
  * than leave it on <body>. Runs once the new page has rendered; a navigation that leaves focus
  * where it was (a sidebar link) changes nothing.
  */
@@ -44,13 +58,35 @@ function useFocusLostToPage(pathname: string | undefined) {
       first.current = false;
       return;
     }
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    const target = document.querySelector<HTMLElement>('#pb-main main') ?? document.getElementById('pb-main');
-    if (!target) return;
-    if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
-    target.focus({ preventScroll: true });
+    focusPageIfLost();
   }, [pathname]);
+}
+
+/**
+ * The phone drawer's key beside its path (Drawer). Mux's Sidebar.MobileTrigger has no close to call, so the shell
+ * remounts it closed: on a new path; on a navigation that starts while it is open to another address of the same path
+ * (a drawer link to Home from the feed at another sort, Back or Forward), after which focus it held goes to the page;
+ * and on `close`, for a drawer link to the page already shown (useTapAgainForTop).
+ */
+function useDrawerKey() {
+  const router = useRouter();
+  const [key, setKey] = useState(0);
+  const close = useCallback(() => setKey((count) => count + 1), []);
+  useEffect(
+    () =>
+      router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+        if (!document.querySelector('.muxui-sidebar__mobile-dialog')) return;
+        const page = (location: typeof toLocation) => pageOf({ pathname: location.pathname, search: location.searchStr });
+        if (fromLocation && page(fromLocation) === page(toLocation)) return;
+        close();
+        const resolved = router.subscribe('onResolved', () => {
+          resolved();
+          focusPageIfLost();
+        });
+      }),
+    [router, close],
+  );
+  return { key, close };
 }
 
 /**
@@ -67,9 +103,10 @@ function pageOf({ pathname, search }: { pathname: string; search: string }) {
  * Tap again for top (Commons): a press on one of the frame's own links to the page already shown (the
  * sidebar's, the drawer's, the phone's tabs, the brand), a feed however deep its list has loaded, puts the
  * page at its top, without loading it again, and moves focus to its first post's title, else its main
- * landmark, so the next Tab carries on from the top rather than from the link used.
+ * landmark, so the next Tab carries on from the top rather than from the link used. A drawer link first
+ * closes the drawer (`closeDrawer`), as a link to another page does, so focus can leave it for the page.
  */
-function useTapAgainForTop() {
+function useTapAgainForTop(closeDrawer: () => void) {
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -81,6 +118,8 @@ function useTapAgainForTop() {
         return;
       if (link.origin !== location.origin || pageOf(link) !== pageOf(location)) return;
       event.preventDefault();
+      // Synchronously, so the drawer's modal has let go of focus and scrolling before they move below.
+      if (link.closest('.muxui-sidebar__mobile-dialog')) flushSync(closeDrawer);
       window.scrollTo({ top: 0 });
       const main = document.querySelector<HTMLElement>('#pb-main main');
       const target = main?.querySelector<HTMLElement>('.pb-post__title a[href]') ?? main;
@@ -90,7 +129,7 @@ function useTapAgainForTop() {
     // Captured on the document before the page's client-link listener, which would load the page again.
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, []);
+  }, [closeDrawer]);
 }
 
 /**
@@ -114,8 +153,8 @@ const accountIcons: Record<string, ComponentType<IconProps>> = {
  * The phone drawer (Mux's Sidebar.MobileTrigger): the site's brand beside Mux's close button (shell.css
  * sets it on the close row), the sidebar's navigation, then the account's pages
  * (or Sign in and Sign up for a visitor), with Sign out (or a visitor's light and dark switch) at its foot. It stays until the
- * bottom bar's You page holds the account and the site's pages. Keyed by the page, so a navigation (a
- * link tap in the drawer, Back or Forward) closes it.
+ * bottom bar's You page holds the account and the site's pages. Keyed by its path and useDrawerKey, so a
+ * navigation (a link tap in the drawer, Back or Forward) or a tap on a drawer link to the page shown closes it.
  */
 function Drawer({ session, shell, pathname }: { session: SessionView | null; shell: ShellData; pathname: string }) {
   const { t } = useTranslate();
@@ -127,7 +166,7 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
   const account = (
     <Sidebar.Section label={t('shell', 'account.menu')}>
       {session
-        ? accountPages(session, t).map(({ id, href, label }) => entry(id, href, label, accountIcons[id] ?? UserRoundIcon))
+        ? accountPages(session, t, { lists: true }).map(({ id, href, label }) => entry(id, href, label, accountIcons[id] ?? UserRoundIcon))
         : [
             entry('sign-in', '/auth/sign-in', t('shell', 'account.signIn'), LogInIcon),
             entry('sign-up', '/auth/sign-up', t('shell', 'account.signUp'), UserPlusIcon),
@@ -135,7 +174,7 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
     </Sidebar.Section>
   );
   return (
-    <Sidebar.MobileTrigger key={pathname}>
+    <Sidebar.MobileTrigger>
       <Brand siteName={shell.siteName} pack={servedBrandPack(shell.brand)} className="pb-drawer-brand" />
       <Navigation session={session} shell={shell} pathname={pathname} extra={account} />
       <div className="pb-app__drawer-foot">
@@ -183,14 +222,15 @@ export function Shell({ children }: { children: ReactNode }) {
     },
   });
   useFocusLostToPage(useRouterState({ select: (state) => state.resolvedLocation?.pathname }));
-  useTapAgainForTop();
+  const drawer = useDrawerKey();
+  useTapAgainForTop(drawer.close);
   const fold = useSideFold(side);
   const pack = servedBrandPack(shell.brand);
   // The banner, rechecked when a tab comes back after a while (site-look.ts).
   const look = useSiteLook(useMemo(() => ({ banner: shell.banner }), [shell.banner]));
   const parts = {
     brand: <Brand siteName={shell.siteName} pack={pack} className="pb-bar-brand" />,
-    drawer: <Drawer session={session} shell={shell} pathname={pathname} />,
+    drawer: <Drawer key={`${pathname}#${drawer.key}`} session={session} shell={shell} pathname={pathname} />,
     banner: <ShellBanner banner={look.banner} cookieRevision={bannerDismissed} placement="view" />,
   };
 

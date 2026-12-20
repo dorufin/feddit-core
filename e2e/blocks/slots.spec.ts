@@ -105,10 +105,10 @@ test('a refused block shows its message and reloads nothing', async ({ browser }
   const page = await signedIn(browser, seed.viewers[2]!);
   await gotoHydrated(page, `/post/${seed.posts.friend}`);
   // The body wins over the form's address (-post.ts): name an id that is nobody, so the real server refuses.
-  await page.route(
-    (url) => url.pathname === '/settings/blocks',
-    (route) => route.continue({ postData: 'target=019a0000-0000-7000-8000-00000000dead' }),
-  );
+  // Unrouted below by this same function: a new one leaves the route on, so the Blocks page's own GET carries this
+  // body, and the dev server then answers the next request, often another test's, with an empty 400.
+  const blocksPath = (url: URL) => url.pathname === '/settings/blocks';
+  await page.route(blocksPath, (route) => route.continue({ postData: 'target=019a0000-0000-7000-8000-00000000dead' }));
   const reloads: string[] = [];
   page.on('request', (request) => isServerFn(request) && reloads.push(request.url()));
   const answer = page.waitForResponse((response) => isBlockPost(response.request()));
@@ -118,7 +118,7 @@ test('a refused block shows its message and reloads nothing', async ({ browser }
   // Give a reload the time it would take, then check none was asked for.
   await page.waitForTimeout(1_000);
   expect(reloads).toEqual([]);
-  await page.unroute((url) => url.pathname === '/settings/blocks');
+  await page.unroute(blocksPath);
   expect(await blockedOn(page, 'people')).not.toContain(seed.friend.name);
   await page.context().close();
 });

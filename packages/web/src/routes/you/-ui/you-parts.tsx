@@ -43,7 +43,7 @@ function Part({ title, nav = false, children }: { title: string; nav?: boolean; 
 }
 
 /**
- * A list of pages as rows of plain links (Commons' You tab): each a 44px target with its glyph, so the
+ * A list of pages as rows of plain links (Commons' You tab): each a whole row with its glyph, so the
  * list works with scripts off. A navigation named by its heading.
  */
 export function YouLinks({ title, links }: { title: string; links: readonly YouLink[] }) {

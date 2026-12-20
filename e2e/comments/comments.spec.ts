@@ -838,17 +838,20 @@ test.describe('the hydrated thread', () => {
     const row = (id: string) => page.locator(`#comment-${id}`);
     const fold = (id: string) => row(id).locator('> .pb-comment__head').getByRole('button');
 
-    // A comment with no replies, then one with a chain under it: the row alone, its replies unmount.
+    // A comment with no replies, then one with a chain under it: the row alone, its replies unmount. Each is waited for
+    // until its text has faded and gone (the fold's motion), when the row renders once more.
     expect(
       await renderedAfter(async () => {
         await fold(seed.comments.third).click();
         await expect(fold(seed.comments.third)).toHaveAttribute('aria-expanded', 'false');
+        await expect(row(seed.comments.third).locator('> .pb-comment__main')).toHaveCount(0);
       }),
     ).toEqual([seed.comments.third]);
     expect(
       await renderedAfter(async () => {
         await fold(seed.comments.second).click();
         await expect(fold(seed.comments.second)).toHaveAttribute('aria-expanded', 'false');
+        await expect(row(seed.comments.second).locator('> .pb-comment__main')).toHaveCount(0);
       }),
     ).toEqual([seed.comments.second]);
     // Opened again, the row and the replies it mounts render, and nothing else.

@@ -1,14 +1,13 @@
 import { SectionTabs } from '@feddit-core/ui/components/section-tabs';
+import { TabColumn } from '@feddit-core/ui/components/tab-column';
 import { getRouteApi, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
-import { adminPaths } from '../../shell/paths.ts';
+import { adminPath, adminPaths } from '../../shell/paths.ts';
 import { PageHeader } from '../../shell/view-header.tsx';
 
-export { ownHeader, PageHeader } from '../../shell/view-header.tsx';
-
 // The staff pages in the Commons frame: the page's name is the h1 in the frame's view header
-// (PageHeader, shell/view-header.tsx), with the admin tabs under it.
+// (PageHeader, shell/view-header.tsx), with the admin tabs beside the page (AdminFrame, drawn by route.tsx).
 
 const root = getRouteApi('__root__');
 
@@ -25,53 +24,72 @@ const tabs = [
   { key: 'admins', href: adminPaths.admins },
 ] as const;
 
-/**
- * The admin-tabs tab bar: SectionTabs, real links with Mux Tabs' look, since each tab is its own route
- * (Mux Tabs are buttons). Admins see every tab; a moderator who is not an admin sees only Reports, the
- * one admin page open to moderators. Each page still checks who may see it (signed out, not an admin,
- * two-factor off); this only chooses the tabs.
- */
-function AdminTabs() {
+/** The admin tabs' items: every tab, the one shown (or a page under it, such as a question) current. */
+function useTabItems() {
   const { t } = useTranslate();
-  const { session, shell } = root.useLoaderData();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const shown = session?.siteRole === 'admin' ? tabs : shell.reportCount !== null ? tabs.filter(({ key }) => key === 'reports') : [];
-  if (shown.length === 0) return null;
-  return (
-    <SectionTabs
-      aria-label={t('shell', 'admin.tabs')}
-      items={shown.map(({ key, href }) => ({
-        to: href,
-        label: t('shell', `admin.tab.${key}`),
-        active: pathname === href || pathname.startsWith(`${href}/`),
-      }))}
-    />
-  );
+  const pathname = useRouterState({ select: (state) => state.location.pathname }).replace(/\/+$/, '');
+  const items = tabs.map(({ key, href }) => ({
+    key,
+    to: href,
+    label: t('shell', `admin.tab.${key}`),
+    active: pathname === href || pathname.startsWith(`${href}/`),
+  }));
+  const current = items.find((item) => item.active);
+  // A phone's link up: from a tab to the Admin list, from a page under a tab to that tab.
+  const up =
+    current && current.to !== pathname ? { href: current.to, name: current.label } : { href: adminPath, name: t('shell', 'account.admin') };
+  return { label: t('shell', 'admin.tabs'), items, up };
 }
 
 /**
- * An admin page in the frame: its <main> holds the view header with the page's name, the admin tabs
- * under it, then the page (`pb-page`, with the page's own class for its styles). `root` on the queue;
- * `busy` while its loading host stands in for it (-pending.tsx).
+ * A moderator who is not an admin has one admin page, Reports: its tab alone, as a bar under the page's
+ * name (SectionTabs), rather than a column of one tab. Anyone else gets none; each page says who may see it.
  */
-export function AdminPage({
+function ModeratorTabs() {
+  const { shell } = root.useLoaderData();
+  const { label, items } = useTabItems();
+  if (shell.reportCount === null) return null;
+  return <SectionTabs aria-label={label} items={items.filter(({ key }) => key === 'reports')} />;
+}
+
+/**
+ * The admin pages' frame, which the admin layout route draws around each of them (route.tsx), so it stays mounted
+ * from one page to the next: a <main> holding the view header with the page's name, then for an admin the admin tabs
+ * in a column beside the page (TabColumn: real links, since each tab is its own route and Mux Tabs are buttons). On a
+ * phone the tabs give way to a link up to /admin, which lists them (`list`). Anyone else gets the page under its name,
+ * with a moderator's Reports tab (ModeratorTabs). Each page still checks who may see it (signed out, not an admin,
+ * two-factor off); this only chooses the tabs. `root` on the queue; `busy` while a page's loading host stands in for
+ * it (-pending.tsx).
+ */
+export function AdminFrame({
   title,
-  className,
   root: top,
+  list = false,
   busy,
   children,
 }: {
   title: string;
-  className: string;
   root?: boolean;
+  list?: boolean;
   busy?: boolean;
   children: ReactNode;
 }) {
+  const { session } = root.useLoaderData();
+  const tabs = useTabItems();
+  if (session?.siteRole !== 'admin')
+    return (
+      <main className="adm-main" aria-busy={busy || undefined}>
+        <PageHeader title={title} root={top} />
+        <ModeratorTabs />
+        <div className="pb-page">{children}</div>
+      </main>
+    );
   return (
     <main className="adm-main" aria-busy={busy || undefined}>
-      <PageHeader title={title} root={top} />
-      <AdminTabs />
-      <div className={`pb-page ${className}`}>{children}</div>
+      <PageHeader title={title} root={top} up={list ? undefined : tabs.up} />
+      <TabColumn aria-label={tabs.label} items={tabs.items} className="pb-page" list={list}>
+        {children}
+      </TabColumn>
     </main>
   );
 }

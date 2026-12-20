@@ -22,7 +22,7 @@ import { Toolbar } from '@feddit-core/ui/components/toolbar';
 import { Tooltip } from '@feddit-core/ui/components/tooltip';
 import { VoteControl } from '@feddit-core/ui/components/vote-control';
 import { DensityControl } from '@feddit-core/ui/density/density-control';
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { createFileRoute, notFound, useLocation } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
@@ -76,6 +76,8 @@ function KitPage() {
   const densityLabels = useDensityLabels();
   const toast = useToast();
   const { thread, deepThread, markdown, remote } = Route.useLoaderData();
+  // The LinkTabs samples link to /kit?tab=<label>, so following one moves their selected mark.
+  const tab = useLocation({ select: (location) => new URLSearchParams(location.searchStr).get('tab') }) ?? tabSamples[0];
   const [count, setCount] = useState(0);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<{ handle: string; excerpt: string } | null>({
@@ -386,7 +388,7 @@ function KitPage() {
             <LinkTabs
               aria-label={`LinkTabs, ${variant}`}
               variant={variant}
-              items={tabSamples.map((label, index) => ({ to: `/kit?tab=${label}`, label, active: index === 0 }))}
+              items={tabSamples.map((label) => ({ to: `/kit?tab=${label}`, label, active: label === tab }))}
             />
           </div>
         ))}

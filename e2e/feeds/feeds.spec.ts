@@ -581,37 +581,6 @@ test.describe('a viewer', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href!, baseURL).href);
   });
 
-  test("a row's exact date and time heads its menu, by keyboard and by touch, with no stop of its own", async ({
-    page,
-    browser,
-    baseURL,
-  }) => {
-    const title = `Followed ${seed.suffix} 01`;
-    await signedIn(page, seed.viewer.name);
-    await gotoHydrated(page, '/subscribed?sort=new');
-    const card = page.locator('.feed-list article', { hasText: title });
-    const exact = (await card.locator('time').first().getAttribute('title'))!;
-    expect(exact).toMatch(/\d{4}/);
-    await card.getByRole('button', { name: `More actions for ${title}` }).focus();
-    await page.keyboard.press('Enter');
-    // Mux names the menu by its trigger.
-    const menu = page.getByRole('menu', { name: `More actions for ${title}` });
-    await expect(menu).toContainText(exact);
-    // The date is the menu's heading, not one of its actions.
-    await expect(menu.getByRole('menuitem', { name: exact })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-
-    const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, baseURL })).newPage();
-    await signedIn(phone, seed.viewer.name);
-    await gotoHydrated(phone, '/subscribed?sort=new');
-    await phone
-      .locator('.feed-list article', { hasText: title })
-      .getByRole('button', { name: `More actions for ${title}` })
-      .tap();
-    await expect(phone.getByRole('menu', { name: `More actions for ${title}` })).toContainText(exact);
-    await phone.context().close();
-  });
-
   test('Share opens the system share sheet where there is one, and a cancel says nothing', async ({ page, baseURL }) => {
     await page.addInitScript(() => {
       const shared: unknown[] = [];
@@ -634,7 +603,7 @@ test.describe('a viewer', () => {
     await expect(card.getByRole('status')).toHaveText('');
   });
 
-  test('on a narrow phone the views are a 44px menu away, one with the sorts beside the site name, and nothing scrolls sideways', async ({
+  test('on a narrow phone the views are a menu away, one with the sorts beside the site name, and nothing scrolls sideways', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 700 });
@@ -645,14 +614,14 @@ test.describe('a viewer', () => {
     if (named) await expect(page.getByRole('button', { name: /^View: / })).toHaveCount(0);
     const menu = page.getByRole('button', { name: named ? 'Sort: Hot; View: Classic' : 'View: Classic' });
     const box = (await menu.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     await menu.click();
     await page.getByRole('menuitem', { name: 'Compact', exact: true }).click();
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'compact');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });
 
-  test('on a phone the header and row controls are 44px targets', async ({ page }) => {
+  test('on a phone the header and row controls are at least 24px targets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signedIn(page, seed.viewer.name);
     await gotoHydrated(page, '/subscribed?sort=new');
@@ -668,7 +637,7 @@ test.describe('a viewer', () => {
     ];
     for (const control of controls) {
       const box = (await control.boundingBox())!;
-      expect(Math.min(box.width, box.height), (await control.getAttribute('aria-label')) ?? '').toBeGreaterThanOrEqual(44);
+      expect(Math.min(box.width, box.height), (await control.getAttribute('aria-label')) ?? '').toBeGreaterThanOrEqual(24);
     }
     await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
   });

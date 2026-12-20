@@ -24,6 +24,7 @@ test('every admin, sign-in, sign-up, invite and credentials page is left out, an
   expect(left).toEqual(
     [
       '/admin',
+      '/admin/',
       '/admin/admins/',
       '/admin/bans/',
       '/admin/custom-code/',
@@ -32,9 +33,12 @@ test('every admin, sign-in, sign-up, invite and credentials page is left out, an
       '/admin/pages/$slug/$language',
       '/admin/peers/',
       '/admin/registration/',
+      '/admin/registration/answers/',
+      '/admin/registration/questions/$id',
       '/admin/reports/',
       '/admin/settings/',
       '/admin/sign-in/',
+      '/admin/sign-in/bot-check/',
       '/admin/sign-in/google/',
       '/auth',
       '/auth/check',
@@ -52,6 +56,7 @@ test('every admin, sign-in, sign-up, invite and credentials page is left out, an
       '/auth/verify',
       '/invite',
       '/invite/$code',
+      '/settings/',
       '/settings/account/',
       '/settings/api-tokens/',
       '/settings/api-tokens/new',

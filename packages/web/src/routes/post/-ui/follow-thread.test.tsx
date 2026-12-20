@@ -21,15 +21,15 @@ test('a followed bell loads pressed and still: no press mark to ring it', () => 
   expect(html).toContain(`action="/notifications?intent=unwatch&amp;post=${postId}"`);
   expect(button(html)).toContain('aria-pressed="true"');
   expect(button(html)).toContain('data-state="on"');
-  expect(button(html)).not.toContain('data-changed');
+  expect(button(html)).not.toContain('data-confirm');
 });
 
 test('a press marks the bell with what it asked for once the spinner gives way', () => {
-  expect(button(renderToString(<FollowBellButton postId={postId} on pending={false} changed />))).toContain('data-changed="on"');
+  expect(button(renderToString(<FollowBellButton postId={postId} on pending={false} changed />))).toContain('data-confirm="on"');
   expect(button(renderToString(<FollowBellButton postId={postId} on={false} pending={false} changed={false} />))).toContain(
-    'data-changed="off"',
+    'data-confirm="off"',
   );
-  expect(button(renderToString(<FollowBellButton postId={postId} on pending changed />))).not.toContain('data-changed');
+  expect(button(renderToString(<FollowBellButton postId={postId} on pending changed />))).not.toContain('data-confirm');
 });
 
 test('on its way the bell is busy and shows Mux’s spinner in its icon’s place', () => {

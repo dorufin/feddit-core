@@ -1,7 +1,7 @@
 import { listPages, readDraft, unresolvedTokens } from '@feddit-core/core/pages/read';
 import { publishPageAs, unpublishPageAs } from '@feddit-core/core/pages/publish';
 import { savePageAs } from '@feddit-core/core/pages/save';
-import { isPageLanguage, isPageSlug, pageLanguages } from '@feddit-core/core/pages/slugs';
+import { isPageLanguage, isPageSlug, pageLanguages, type PageLanguage, type PageSlug } from '@feddit-core/core/pages/slugs';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { Breadcrumbs } from '@feddit-core/ui/components/breadcrumbs';
 import { Button } from '@feddit-core/ui/components/button';
@@ -24,11 +24,11 @@ import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin } from '../../../../server/auth.ts';
 import { createMarkdownRenderer } from '../../../../server/markdown.ts';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
-import { readsOnly } from '../../../../shell/kept-pages.ts';
+import { pendingInPlace, readsOnly } from '../../../../shell/kept-pages.ts';
 import { SearchText } from '../../../auth/-route.ts';
 import { accessOf } from '../../settings/-access.ts';
 import { adminHead } from '../../settings/-head.ts';
-import { AdminPage, ownHeader } from '../../-page.tsx';
+import { areaPage } from '../../../../shell/area-page.ts';
 import { adminPending } from '../../-pending.tsx';
 import { AccessNotice, SectionTitle } from '../../settings/-ui.tsx';
 import { StatusCell } from '../-status.tsx';
@@ -101,8 +101,14 @@ export const Route = createFileRoute('/admin/pages/$slug/$language')({
     return data;
   },
   head: adminHead('pages.title'),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('admin', 'pages.title'), 'form'),
+  // The page and language it edits, or Pages while the address names neither (its loader answers not found).
+  staticData: areaPage({
+    title: (t, { slug = '', language = '' }) =>
+      isPageSlug(slug) && isPageLanguage(language) ? editorTitle(t, slug, language) : t('admin', 'pages.title'),
+  }),
+  pendingComponent: adminPending('form'),
+  // Its language tabs change only the address's language: as a search change (kept-pages.ts).
+  ...pendingInPlace,
   component: Editor,
   server: {
     handlers: {
@@ -136,6 +142,13 @@ export const Route = createFileRoute('/admin/pages/$slug/$language')({
   },
 });
 
+type Translate = ReturnType<typeof useTranslate>['t'];
+
+/** The editor's name for the page and language it edits: the bar's h1 and the trail's last step. */
+function editorTitle(t: Translate, slug: PageSlug, language: PageLanguage) {
+  return t('admin', 'pages.editor.title', { page: t('admin', `pages.slug.${slug}`), language: t('admin', `pages.language.${language}`) });
+}
+
 const errorKeys = ['page.unresolved_tokens', 'page.invalid', 'page.not_published'] as const;
 
 function Editor() {
@@ -143,14 +156,13 @@ function Editor() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   useRouteHydrated();
-  if (data.access !== 'ok') return <AccessNotice access={data.access} title={t('admin', 'pages.title')} />;
+  if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   const { slug, language, row, draft, unresolved } = data;
-  const name = t('admin', `pages.slug.${slug}`);
-  const title = t('admin', 'pages.editor.title', { page: name, language: t('admin', `pages.language.${language}`) });
+  const title = editorTitle(t, slug, language);
   const live = row?.status === 'published' || row?.status === 'changed';
   const known = errorKeys.find((key) => key === search.error);
   return (
-    <AdminPage title={title} className="adm-page">
+    <div className="adm-page">
       <Breadcrumbs
         aria-label={t('admin', 'pages.trail')}
         items={[{ label: t('admin', 'pages.back'), href: '/admin/pages' }, { label: title }]}
@@ -212,7 +224,7 @@ function Editor() {
         ))}
       {/* Keyed by page and language, so typing in one language never shows up in another. */}
       <PageForm key={`${slug}/${language}`} here={hereOf(slug, language)} language={language} draft={draft} live={live} />
-    </AdminPage>
+    </div>
   );
 }
 
@@ -259,6 +271,7 @@ function PageForm({
     <form className="adm-form adm-wide" method="post" action={here} aria-label={t('admin', 'pages.editor.formLabel')}>
       <Tabs
         aria-label={t('admin', 'pages.tabs')}
+        variant="segment"
         value={tab}
         onChange={(next) => void show(next)}
         items={[

@@ -197,21 +197,9 @@
     }
   }
 
-  /* The phone: 44px targets, and the pills' words give way to their icons (their names stay). */
+  /* The phone: the pills' words give way to their icons (their names stay). */
   @media (max-width: 859.98px) {
-    .post-pill,
-    .post-vh {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-
-    /* The manage row's controls (the author's own, report, block, Mod tools); the meta line keeps a feed row's targets. */
-    .post-manage :is(.muxui-link, .muxui-button) {
-      min-inline-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-
     .post-pill {
-      min-inline-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
       justify-content: center;
     }
 
@@ -219,108 +207,21 @@
       display: none;
     }
   }
-
-  /* A touch screen: the byline's names (the feed row's meta line, which keeps 24px targets in a feed) are 44px
-     targets here, as every control on the page is. The negative block margins give the extra height back, so the
-     meta line keeps its height and look; the link's box reaches over the space around the line. */
-  @media (pointer: coarse) {
-    .post .pb-post__meta .muxui-link {
-      min-block-size: var(--pb-touch);
-      margin-block: calc((var(--pb-touch) - 24px) / -2); /* layout */
-    }
-  }
 }
 
 /* Follow thread (follow-thread.tsx, lane f-notify): the bell's form sits in the view header's row as
    its button alone; once on, the bell rings (another shape) and takes the strong colour, as the mock's.
-   A press marks the button with the state it asked for (data-changed), and while that agrees with its
-   state the new icon moves once: a follow swings the ringing bell from its top and lets it settle on a
-   spring, an unfollow sets the quiet bell down. Nothing moves as the page loads, nothing loops, and
-   under reduced motion (the system's or Mux's setting) the icon only changes. */
+   A press marks the button with the state it asked for (data-confirm) once that state shows, and the new
+   icon moves once (confirm-motion.css): a follow swings the ringing bell from its top and lets it settle
+   on a spring, an unfollow sets the quiet bell down. */
 @layer app {
   .post-follow {
     display: contents;
+    --pb-confirm-rotate: -18deg;
+    --pb-confirm-origin: 50% 10%;
   }
 
   .post-follow [data-state='on'] {
     color: var(--muxui-semantic-content-strong);
-  }
-
-  /* The spring is Motion's (generate-css-easing: spring, 0.3s, bounce 0.7); its duration includes the settle. */
-  .post-follow [data-state='on'][data-changed='on'] svg {
-    transform-origin: 50% 10%;
-    animation: post-bell-ring 1300ms
-      linear(
-        0,
-        0.1283,
-        0.4331,
-        0.7914,
-        1.1013,
-        1.3008,
-        1.3718,
-        1.3328,
-        1.2236,
-        1.0902,
-        0.9718,
-        0.8931,
-        0.8621,
-        0.8733,
-        0.9122,
-        0.9617,
-        1.0068,
-        1.0378,
-        1.051,
-        1.0481,
-        1.0344,
-        1.016,
-        0.9989,
-        0.9868,
-        0.9812,
-        0.9818,
-        0.9866,
-        0.9934,
-        0.9999,
-        1.0046,
-        1.0069,
-        1.0069,
-        1.0052,
-        1.0027,
-        1.0003,
-        0.9984,
-        0.9975,
-        1,
-        0.998,
-        0.9989,
-        0.9998,
-        1.0005,
-        1
-      );
-  }
-
-  .post-follow [data-state='off'][data-changed='off'] svg {
-    animation: post-bell-settle var(--muxui-semantic-motion-interaction-transition);
-  }
-
-  @keyframes post-bell-ring {
-    from {
-      rotate: -18deg;
-    }
-  }
-
-  @keyframes post-bell-settle {
-    from {
-      scale: 0.8;
-    }
-  }
-
-  /* As specific as the two above, and after them. */
-  @media (prefers-reduced-motion: reduce) {
-    .post-follow [data-state][data-changed] svg {
-      animation: none;
-    }
-  }
-
-  :where([data-muxui-motion='reduced']) .post-follow [data-state][data-changed] svg {
-    animation: none;
   }
 }

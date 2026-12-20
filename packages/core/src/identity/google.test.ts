@@ -106,6 +106,7 @@ test('a new address with sign-up on waits for the Finish step with the Google na
     via: 'google',
     googleName: 'Ana',
     invite: 'PB-7K2Q-XM4D',
+    botChecked: false,
   });
 });
 

@@ -1,5 +1,6 @@
 import type { CommunityCard, PersonCard } from '@feddit-core/schema/cards';
 import type { ReactNode } from 'react';
+import { useFadeOut } from '../motion/arrive.ts';
 import { Avatar } from './avatar.tsx';
 import { Badge } from './badge.tsx';
 import { ButtonLink } from './button-link.tsx';
@@ -34,7 +35,7 @@ function Choice({ icon, label }: { icon: ReactNode; label: string }) {
   return (
     <span className="pb-feed-menu__choice">
       {icon}
-      <Text className="pb-feed-menu__choice-label">{label}</Text>
+      <span className="pb-feed-menu__choice-label">{label}</span>
     </span>
   );
 }
@@ -146,9 +147,11 @@ function Note({ children }: { children: ReactNode }) {
 
 /** What an action did ("Link copied") or why it failed, read out politely. Always in the card, so a change is announced. */
 function Status({ children }: { children: ReactNode }) {
+  // It fades in and out (motion/arrive.ts); the region itself stays, so what is read out does not change.
+  const [shown, ref] = useFadeOut(children);
   return (
-    <Text role="status" size="xs" color="muted" className="pb-name-card__status">
-      {children}
+    <Text ref={ref} role="status" size="xs" color="muted" className="pb-name-card__status">
+      {shown}
     </Text>
   );
 }

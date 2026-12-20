@@ -18,6 +18,13 @@ export const KEEP_MS = 30_000;
 export const alwaysFresh = { staleTime: 0, preloadStaleTime: 5_000 } as const;
 
 /**
+ * For a route whose own links change only its search or params (a feed's sort, a filter, a page, the page editor's
+ * language): its loading host waits 150 ms (router.tsx shows the others' at once), so a quick load leaves the page,
+ * and the control pressed, where they are. The wait applies to an arrival from another page too.
+ */
+export const pendingInPlace = { pendingMs: 150 } as const;
+
+/**
  * A route whose loader uses something up or spends it (an emailed link, an invite lookup's budget, a one-time
  * notice, the recovery codes shown once): never fetched ahead (shell/client-links.ts refuses its links) and never
  * drawn from kept data, which would show the notice or the codes again. A loader that takes a notice or the codes

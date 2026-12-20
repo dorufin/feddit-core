@@ -1,5 +1,5 @@
-import { Link } from '@muxui/react';
-import type { ComponentPropsWithoutRef, ComponentType, ReactNode } from 'react';
+import { TabNav } from '@muxui/react';
+import type { ReactNode } from 'react';
 
 export interface LinkTabItem {
   /** The tab's address: a path, with its query when the tab is a filter. */
@@ -11,76 +11,61 @@ export interface LinkTabItem {
   key?: string;
 }
 
-/** What a custom link component receives: spread it onto the router's link. */
-export interface LinkTabLinkProps {
-  to: string;
-  className: string;
-  'aria-current'?: 'page';
-  /** Mux Tabs' selected state on the current tab, so Mux's stylesheet draws it as selected. */
-  'data-muxui-state-selected'?: '';
-  children: ReactNode;
-}
-
-/** Any other `nav` attribute (`id`, `data-testid`, `aria-describedby`) goes on the `nav`. */
-export interface LinkTabsProps extends Omit<ComponentPropsWithoutRef<'nav'>, 'aria-label' | 'children'> {
+export interface LinkTabsProps {
   /** Names the `nav` landmark, for example "Admin" or "Sort". */
   'aria-label': string;
   items: readonly LinkTabItem[];
   /** `underline` for page sections, `segment` for a compact filter or sort switch. */
   variant?: 'underline' | 'segment';
   size?: 'sm' | 'md' | 'lg';
+  /** `vertical`: a column of tabs, the underline on the list's end edge, for an area's tab column. */
+  orientation?: 'horizontal' | 'vertical';
   /**
-   * The link to render each tab with. Left out, it is Mux UI's `Link`, which navigates through the
-   * router given to `LocaleProvider`. Pass the app's router link to get its preloading.
+   * Whether a horizontal underline row becomes Mux's `overflow` row on a phone (the default). `false` keeps the
+   * underline row at every width, for a row that always fits, such as a bar of one tab.
    */
-  link?: ComponentType<LinkTabLinkProps>;
+  phoneOverflow?: boolean;
+  className?: string;
 }
 
 /**
- * Tabs that are pages: a `nav` of real links in Mux Tabs' markup (its classes, the label part and
- * the selected state attribute on the current tab), so Mux's own stylesheet draws them as a Mux
- * `Tabs` bar before its motion runs: the selected underline or pill, the hover fill, the focus ring.
- * They work before hydration and with scripts off, and each tab can open in a new tab. Mux `Tabs`
- * in rc.7 are buttons (no `href`), so they are only for panels on one page.
+ * Tabs that are pages: Mux `TabNav`, a `nav` of real links with Mux Tabs' look and motion. The links navigate
+ * through the router given to `LocaleProvider`, work before hydration and with scripts off, and each can open in a
+ * new tab. The selected mark slides to a newly current tab only while the row stays mounted, so keep it in a part of
+ * the page that persists across the navigations it links between.
+ *
+ * A horizontal underline row renders twice, and link-tabs.css shows one per width: Mux's `overflow` variant on a
+ * phone (one line that scrolls sideways, with Mux's arrows once scripts run) and `underline` above it. CSS picks, so
+ * the server's first paint is already right, with no switch after hydration; the hidden one is `display: none`, so
+ * only one `nav` landmark is exposed. `className` goes on both. `phoneOverflow={false}` draws the underline row alone.
  */
-export function LinkTabs({ 'aria-label': label, items, variant = 'underline', size, link: As, className, ...rest }: LinkTabsProps) {
-  return (
-    <nav
-      {...rest}
+export function LinkTabs({
+  'aria-label': label,
+  items,
+  variant = 'underline',
+  size,
+  orientation,
+  phoneOverflow = true,
+  className,
+}: LinkTabsProps) {
+  const id = (item: LinkTabItem) => item.key ?? item.to;
+  const current = items.find((item) => item.active);
+  const nav = (shown: 'underline' | 'segment' | 'overflow', modifier?: string) => (
+    <TabNav
       aria-label={label}
-      className={['muxui-tabs', 'pb-link-tabs', className].filter(Boolean).join(' ')}
-      data-muxui-size={size}
-    >
-      <div className="muxui-tabs__motion" data-muxui-tabs-variant={variant}>
-        <div className="muxui-tabs__list">
-          {items.map((item) => {
-            const current: 'page' | undefined = item.active ? 'page' : undefined;
-            const selected: '' | undefined = item.active ? '' : undefined;
-            const label = <span className="muxui-tabs__tab-label">{item.label}</span>;
-            return As ? (
-              <As
-                key={item.key ?? item.to}
-                to={item.to}
-                className="muxui-tabs__tab"
-                aria-current={current}
-                data-muxui-state-selected={selected}
-              >
-                {label}
-              </As>
-            ) : (
-              <Link
-                key={item.key ?? item.to}
-                href={item.to}
-                current={item.active}
-                className="muxui-tabs__tab"
-                data-muxui-state-selected={selected}
-              >
-                {label}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-    </nav>
+      className={['pb-link-tabs', modifier, className].filter(Boolean).join(' ')}
+      variant={shown}
+      size={size}
+      orientation={orientation}
+      value={current && id(current)}
+      items={items.map((item) => ({ id: id(item), href: item.to, label: item.label }))}
+    />
+  );
+  if (variant !== 'underline' || orientation === 'vertical' || !phoneOverflow) return nav(variant);
+  return (
+    <>
+      {nav('underline', 'pb-link-tabs--wide')}
+      {nav('overflow', 'pb-link-tabs--phone')}
+    </>
   );
 }

@@ -5,7 +5,7 @@ import { expectAccessible, landed, signIn } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // The You page (/you, Commons' You tab): signed in only; the viewer, the account's pages, the site's pages
-// and Sign out, all with scripts off too (Appearance is on the Account settings tab); 44px targets on a phone;
+// and Sign out, all with scripts off too (Appearance is on the Account settings tab); targets of at least 24px on a phone;
 // and no link to it in the page outside the phone's bottom bar.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -53,7 +53,8 @@ test("a member's You page: the account's pages, the site's pages and Sign out, a
   await expectAccessible(page);
   expect(log.hydrationProblems()).toEqual([]);
 
-  // Appearance is on the Account settings tab, which Settings opens.
+  // Appearance is on the Account settings tab. Settings links to the settings list, which a wide screen like this
+  // one replaces with its first tab, Account, so one Back returns here.
   await expect(main.getByText('Appearance')).toHaveCount(0);
   await main.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(/\/settings\/account$/);
@@ -90,7 +91,7 @@ test('without scripts the links and Sign out work', async ({ page, browser }) =>
   await context.close();
 });
 
-test('on a phone every link and button of the page is a 44px target; German has no axe violations', async ({ page, browser }) => {
+test('on a phone every link and button of the page is at least a 24px target; German has no axe violations', async ({ page, browser }) => {
   await signedIn(page, seed.viewers[2]!);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -103,7 +104,7 @@ test('on a phone every link and button of the page is a 44px target; German has 
         nodes.map((node) => Math.round(Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height))),
       );
     expect(sides.length).toBeGreaterThan(8);
-    expect(sides.filter((side) => side < 44)).toEqual([]);
+    expect(sides.filter((side) => side < 24)).toEqual([]);
     await expectAccessible(page);
   }
   const german = await (await browser.newContext({ storageState: await page.context().storageState(), locale: 'de-DE' })).newPage();

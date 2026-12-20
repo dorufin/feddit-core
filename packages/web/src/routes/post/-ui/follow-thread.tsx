@@ -14,8 +14,8 @@ import { watchAction } from '../../notifications/-search.ts';
 // scripts (the inbox's endpoint answers 303 back to the post); once hydrated a press changes it by fetch,
 // shows Mux's pending spinner until it is saved (for a second at least), goes back on a refusal (with a
 // toast), and says it politely once it is saved. A press also marks the bell with the state it asked for
-// (`data-changed`) once the spinner gives way, so post.css rings the bell on a follow and settles it on an
-// unfollow as it shows again: only on a press, never as the page loads or moves to another post.
+// (`data-confirm`) once the spinner gives way and that state shows, so confirm-motion.css rings the bell on a
+// follow and settles it on an unfollow: only on a press, never as the page loads or moves to another post.
 
 /** How long the spinner shows at least, from the press: a quicker save would only flicker it. */
 export const MIN_PENDING_MS = 1000;
@@ -152,8 +152,8 @@ export type FollowThread = ReturnType<typeof useFollowThread>;
  * The bell in the post's view header: a toggle (aria-pressed) whose name stays "Follow thread", with a
  * tooltip saying what following does, in a form that posts without scripts. `pending` marks it busy, and
  * Mux's spinner takes the icon's place (a press there does nothing); `said` is the polite status once a
- * change is saved; `changed` is what a press asked for, marked once the icon is back so post.css animates it
- * where it shows while it agrees with `on`, and `onSettled` clears it.
+ * change is saved; `changed` is what a press asked for, marked once the icon is back and while it agrees with
+ * `on`, so confirm-motion.css animates it, and `onSettled` clears it.
  */
 export function FollowBellButton({
   postId,
@@ -173,9 +173,9 @@ export function FollowBellButton({
   onSettled?: () => void;
 }) {
   const { t } = useTranslate();
-  // Only the bell's own animations (post.css): the tooltip's, from its portal, bubble here through React too.
+  // Only the bell's own animations (confirm-motion.css): the tooltip's, from its portal, bubble here through React too.
   const settle = (event: AnimationEvent) => {
-    if (event.animationName.startsWith('post-bell-')) onSettled?.();
+    if (event.animationName.startsWith('pb-confirm-')) onSettled?.();
   };
   return (
     <form
@@ -196,7 +196,7 @@ export function FollowBellButton({
             pending={pending}
             aria-busy={pending || undefined}
             data-state={on ? 'on' : 'off'}
-            data-changed={pending || changed === undefined ? undefined : changed ? 'on' : 'off'}
+            data-confirm={pending || changed !== on ? undefined : on ? 'on' : 'off'}
           >
             {on ? <BellRingIcon aria-hidden="true" /> : <BellIcon aria-hidden="true" />}
           </IconButton>

@@ -20,7 +20,7 @@ import { SearchText } from '../../auth/-route.ts';
 import { accessOf } from '../settings/-access.ts';
 import { StatusCell } from './-status.tsx';
 import { adminHead } from '../settings/-head.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AccessNotice } from '../settings/-ui.tsx';
 import { shippedPages } from './-bundled.ts';
@@ -61,8 +61,8 @@ export const Route = createFileRoute('/admin/pages/')({
   validateSearch: Search,
   loader: () => loadPages(),
   head: adminHead('pages.title'),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('admin', 'pages.title'), 'list'),
+  staticData: areaPage({ title: (t) => t('admin', 'pages.title') }),
+  pendingComponent: adminPending('list'),
   component: Pages,
   server: {
     handlers: {
@@ -84,7 +84,7 @@ function Pages() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   useRouteHydrated();
-  if (data.access !== 'ok') return <AccessNotice access={data.access} title={t('admin', 'pages.title')} />;
+  if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   const { rows, canSeed } = data;
   const empty = rows.every((row) => row.status === 'missing');
   const added = search.added === undefined ? null : Number(search.added);
@@ -97,7 +97,7 @@ function Pages() {
     </form>
   );
   return (
-    <AdminPage title={t('admin', 'pages.title')} className="adm-page">
+    <div className="adm-page">
       {added !== null && Number.isInteger(added) && (
         <Notice role="status" tone="success">
           {added === 0 ? t('admin', 'pages.seeded.none') : translatePlural(locale, 'admin', 'pages.seeded', added)}
@@ -118,7 +118,7 @@ function Pages() {
           <PagesTable rows={rows} />
         </>
       )}
-    </AdminPage>
+    </div>
   );
 }
 

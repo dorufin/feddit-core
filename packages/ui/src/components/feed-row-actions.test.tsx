@@ -11,8 +11,6 @@ const row = (disabled: boolean) =>
   renderToStaticMarkup(
     <FeedRowActions
       labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
-      publishedAt="2026-11-03T23:30:00.000Z"
-      locale="en"
       onCopy={() => undefined}
       status=""
       disabled={disabled}

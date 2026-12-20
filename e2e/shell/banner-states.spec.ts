@@ -34,7 +34,7 @@ for (const [composition, states] of Object.entries(pages)) {
     const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
     expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
     expect(checks).toHaveLength(states.length * 2 * 4);
-    expect(stateProblems(checks, { target: 44 })).toEqual([]);
+    expect(stateProblems(checks)).toEqual([]);
   });
 }
 
@@ -42,7 +42,7 @@ for (const [composition, states] of Object.entries(pages)) {
  * Mux's choice controls (a Switch, a RadioGroup) draw over a native input kept off screen, which the shared helper
  * cannot hover or press, and draw their focus ring on a part of their own (the indicator, or the switch's ::before).
  * So for them: every sample passes axe and keeps its text at 4.5:1 in light and dark, under forced colours and at a
- * phone's width, where each option is a 44px target; then the first option, hovered, pressed and focused from the
+ * phone's width, where each option is at least a 24px target; then the first option, hovered, pressed and focused from the
  * keyboard, with its ring at 3:1 against the page.
  */
 const choices = ['banner-form-shown', 'banner-form-tone'];
@@ -71,7 +71,7 @@ for (const composition of choices) {
         if (phone)
           for (const option of await page.locator('[data-kit-sample] label').all()) {
             const box = (await option.boundingBox())!;
-            if (box.height < 44) problems.push(`${where('shown')}: option ${Math.round(box.width)}×${Math.round(box.height)} px`);
+            if (box.height < 24) problems.push(`${where('shown')}: option ${Math.round(box.width)}×${Math.round(box.height)} px`);
           }
         if (condition === 'default') {
           const option = page.locator('[data-kit-state="rest"] [data-kit-sample] label').first();

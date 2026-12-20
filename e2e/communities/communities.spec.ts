@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { expectAccessible, freshTotp, landed, signIn } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { iconMoves } from '../support/confirm-motion.ts';
 
 // Lane COMM end to end, on the built server and the lane database: the NSFW gate (signed out,
 // undeclared, under 16, Hide NSFW on, Show once and Show always), the community page for each
@@ -262,9 +263,12 @@ test.describe('the community page', () => {
     await expect(page.getByRole('link', { name: 'Be the first to post' })).toHaveAttribute('href', `/submit?community=${handle}`);
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Joined' })).toBeVisible();
+    // Once Joined shows, its check pops in once; loaded Joined, it is still.
+    await expect.poll(() => iconMoves(page.getByRole('button', { name: 'Joined' }))).toEqual(['pb-confirm-on']);
     await expect(stat(page, 'Subscribers')).toHaveText('1');
     await page.reload();
     await expect(page.getByRole('button', { name: 'Joined' })).toBeVisible();
+    expect(await iconMoves(page.getByRole('button', { name: 'Joined' }))).toEqual([]);
     await page.getByRole('button', { name: 'Joined' }).click();
     await expect(page.getByRole('button', { name: 'Join', exact: true })).toBeVisible();
 
@@ -528,7 +532,7 @@ test.describe('the community page', () => {
     await plain.context().close();
   });
 
-  test('on a phone Join, the way to post and the tabs are 44px targets', async ({ page }) => {
+  test('on a phone Join, the way to post and the tabs are at least 24px targets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signedIn(page, seed.people.member);
     await gotoHydrated(page, community(seed.communities.open.handle));
@@ -539,7 +543,7 @@ test.describe('the community page', () => {
     ];
     for (const control of controls) {
       const box = await control.boundingBox();
-      expect(Math.round(Math.min(box!.width, box!.height))).toBeGreaterThanOrEqual(44);
+      expect(Math.round(Math.min(box!.width, box!.height))).toBeGreaterThanOrEqual(24);
     }
   });
 

@@ -1,3 +1,4 @@
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import { ChevronLeft } from '@feddit-core/ui/components/icons';
 import { Text } from '@feddit-core/ui/components/text';
@@ -45,6 +46,8 @@ export const FrameContext = createContext<FrameParts | null>(null);
  *
  * At the start: Back, once the page has hydrated and the tab's history holds a page of this site before
  * it, else on a phone the site's mark and the finder. Back needs scripts, so the server never draws it.
+ * `up`: on a phone, a link up to the page that lists this one takes the start's place (Back, the mark and the finder),
+ * server rendered, so it works before hydration and with scripts off; a computer keeps Back.
  * At the end on a phone: the page's actions, then the drawer's button (Mux's Sidebar.MobileTrigger),
  * which reaches the whole navigation and the account (and a visitor's light and dark switch) until the You page takes those over.
  */
@@ -54,12 +57,14 @@ export function ViewHeader({
   trailing,
   root = false,
   quiet = false,
+  up,
 }: {
   title?: ReactNode;
   phoneTitle?: ReactNode;
   trailing?: ReactNode;
   root?: boolean;
   quiet?: boolean;
+  up?: UpLink;
 }) {
   const parts = use(FrameContext);
   const { t } = useTranslate();
@@ -74,16 +79,32 @@ export function ViewHeader({
       <nav className="pb-frame-vh" aria-label={t('shell', 'bar.label')}>
         <Bar
           leading={
-            back ? (
-              <IconButton variant="ghost" aria-label={t('shell', 'back')} onActivate={() => router.history.back()}>
-                <ChevronLeft />
-              </IconButton>
-            ) : (
-              <span className="pb-frame-vh__home">
-                {parts?.brand}
-                <FindLink compact />
-              </span>
-            )
+            <>
+              {up && (
+                // Mux IconButton's markup on a link (ButtonLink), as Mux draws it.
+                <ButtonLink
+                  href={up.href}
+                  variant="ghost"
+                  className="muxui-icon-button pb-frame-vh__up"
+                  data-muxui-icon-button=""
+                  aria-label={t('shell', 'up', { page: up.name })}
+                >
+                  <span className="muxui-icon-button__icon" aria-hidden="true">
+                    <ChevronLeft />
+                  </span>
+                </ButtonLink>
+              )}
+              {back ? (
+                <IconButton variant="ghost" aria-label={t('shell', 'back')} onActivate={() => router.history.back()}>
+                  <ChevronLeft />
+                </IconButton>
+              ) : (
+                <span className="pb-frame-vh__home">
+                  {parts?.brand}
+                  <FindLink compact />
+                </span>
+              )}
+            </>
           }
           title={title}
           phoneTitle={phoneTitle}
@@ -103,6 +124,12 @@ export function ViewHeader({
   );
 }
 
+/** A page's link up to the page that lists it (an admin tab's to /admin): its address and that page's name. */
+export interface UpLink {
+  href: string;
+  name: string;
+}
+
 /** The route option for a page that draws its own view header (PageHeader below, or a ViewHeader of its own). */
 export const ownHeader = { viewHeader: 'own' } as const;
 
@@ -110,14 +137,17 @@ export const ownHeader = { viewHeader: 'own' } as const;
  * The frame's view header with the page's name as its h1, centred in the bar as a feed's name is: for a page
  * whose name is no part of its content (a settings tab, a form, an admin tab), so it is the page's one
  * heading of that level and the body starts with what the page holds. The route sets `staticData: ownHeader`
- * and renders this first in its <main>, and in its loading host if it has one. The name wraps rather than
+ * and renders this first in its <main>, and in its loading host if it has one (for the admin and settings
+ * pages, their area's layout does: area-page.ts). The name wraps rather than
  * being cut short, so a long one can always be read whole. `root` for a top destination, which has no Back;
- * `lang` when the name is in another language than the page around it.
+ * `lang` when the name is in another language than the page around it;
+ * `up` for a page a phone reaches from a list (an admin tab, a settings tab), its link back up to it.
  */
-export function PageHeader({ title, root, lang }: { title: ReactNode; root?: boolean; lang?: string }) {
+export function PageHeader({ title, root, lang, up }: { title: ReactNode; root?: boolean; lang?: string; up?: UpLink }) {
   return (
     <ViewHeader
       root={root}
+      up={up}
       title={
         <Text as="h1" variant="label" className="pb-frame-vh__title" lang={lang}>
           {title}

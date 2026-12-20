@@ -11,6 +11,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
+import { arrive, useFadeOut } from '../motion/arrive.ts';
+import { following, glide, play, settle, timing } from '../motion/core.ts';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { useFold, setFold } from './comment-folds.ts';
@@ -135,6 +138,11 @@ export interface CommentThreadProps {
   editing?: { id: string; editor: ReactNode } | null;
   /** The comment a permalink page starts from: it always opens unfolded, whatever its score or an earlier fold. */
   focusId?: string | null;
+  /**
+   * The id of a comment the viewer has just posted: when it first shows in the thread, what lies below makes room
+   * and it fades in, over a highlight that fades once. Never for comments drawn with the page.
+   */
+  arrivingId?: string | null;
   /** Levels drawn before the thread continues on its own page. */
   maxDepth?: number;
   /** A comment scoring below this starts folded. */
@@ -233,15 +241,16 @@ function RowNote({ id, notes }: { id: string; notes: RowNotes }) {
     () => notes.link(id),
     () => null,
   );
-  if (!text) return null;
+  const [note, ref] = useFadeOut(useMemo(() => (text ? { text, link } : null), [text, link]));
+  if (!note) return null;
   return (
-    <Text size="sm" color="muted" className="pb-comment__notice" aria-hidden={link ? undefined : true}>
-      {text}
-      {link && (
+    <Text ref={ref} size="sm" color="muted" className="pb-comment__notice" aria-hidden={note.link ? undefined : true}>
+      {note.text}
+      {note.link && (
         <>
           {' '}
           <Text size="sm" className="pb-comment__link">
-            {link}
+            {note.link}
           </Text>
         </>
       )}
@@ -298,21 +307,18 @@ function useCommentMenu<T>() {
 
 /**
  * A comment's menu, open beside `anchor` until it closes (`onClose`, with what to do once it has). The comment's own items
- * (`own`: the thread's Copy link and Share) sit under `head`, its exact date and time; the page's `sections` follow,
- * each apart under its title.
+ * (`own`: the thread's Copy link and Share) come first; the page's `sections` follow, each apart under its title.
  */
 function CommentMenu({
   anchor,
   onClose,
   labels,
-  head,
   own,
   sections,
 }: {
   anchor: { readonly current: HTMLElement | null };
   onClose: (after?: () => void) => void;
   labels: CommentMenuLabels;
-  head?: ReactNode;
   own?: ReactNode;
   sections: readonly CommentMenuSection[];
 }) {
@@ -321,7 +327,7 @@ function CommentMenu({
     <Menu.Root open onOpenChange={(open) => !open && onClose()}>
       <Menu.Popup anchorRef={anchor} placement="bottom-end">
         <Menu.List aria-label={labels.menu ?? labels.more}>
-          {own && <Menu.Section title={head}>{own}</Menu.Section>}
+          {own}
           {shown.map((section, index) => (
             <Fragment key={section.id}>
               {(own || index > 0) && <Menu.Separator />}
@@ -358,11 +364,12 @@ export function CommentMoreMenu({ labels, sections }: { labels: CommentMenuLabel
 
 /**
  * One comment and its replies. Memoised, with its fold its own: folding a comment re-renders that row
- * alone (its replies unmount), and a re-render of the page above, such as choosing which comment to
- * answer, re-renders no row. A fold the reader makes is kept for the visit (comment-folds.ts); a low score
- * folds by default.
+ * alone (its replies unmount once it has faded), and a re-render of the page above, such as choosing which
+ * comment to answer, re-renders no row. A fold the reader makes is kept for the visit (comment-folds.ts); a
+ * low score folds by default. The inner function has a name of its own: named `CommentRow`, it would shadow
+ * the memoised row inside its body, and the replies it draws would not be memoised.
  */
-const CommentRow = memo(function CommentRow({
+const CommentRow = memo(function CommentRowBody({
   node,
   level,
   parentAuthor,
@@ -394,7 +401,48 @@ const CommentRow = memo(function CommentRow({
   // Folded for its score and never toggled: drawn all the same and hidden by the stylesheet while scripts
   // run, so a browser without them, whose fold button cannot open it, still reads it.
   const softFolded = isFolded && toggled === undefined;
-  const toggle = () => (focus ? setFocusFold(!isFolded) : setFold(comment.id, !isFolded));
+  const row = useRef<HTMLLIElement>(null);
+  const main = useRef<HTMLDivElement>(null);
+  const foldButton = useRef<HTMLButtonElement>(null);
+  // Set from a fold until the main part has faded out, which keeps it drawn (and inert) meanwhile.
+  const [closing, setClosing] = useState(false);
+  // Bumped by every press, so the steps of an older fold's motion stop.
+  const pressed = useRef(0);
+  // The fold (5B): its state changes at the press. Folding, the main part fades, then goes and what
+  // follows glides up; opening, what follows glides down to make room, then the main part fades in. A press
+  // midway turns it back from where it is. Under reduced motion it goes and comes at once, as before.
+  const toggle = () => {
+    const fold = !isFolded;
+    const write = () => (focus ? setFocusFold(fold) : setFold(comment.id, fold));
+    const press = ++pressed.current;
+    const li = row.current;
+    const part = main.current;
+    if (part?.contains(document.activeElement)) foldButton.current?.focus();
+    const fade = li && timing(fold ? 'dismiss' : 'reveal', li);
+    if (!li || !fade) {
+      if (part) settle(part);
+      setClosing(false);
+      return write();
+    }
+    if (fold && part) {
+      setClosing(true);
+      write();
+      const from = Number(getComputedStyle(part).opacity);
+      void play(part, { opacity: [from, 0] }, fade.tween, fade.settle, true).then(() => {
+        if (press === pressed.current) void glide(following(li), () => flushSync(() => setClosing(false)));
+      });
+    } else if (closing && part) {
+      // Back before it went: in again from where it is.
+      setClosing(false);
+      write();
+      void play(part, { opacity: [Number(getComputedStyle(part).opacity), 1] }, fade.tween, fade.settle);
+    } else {
+      void glide(following(li), () => flushSync(write));
+      const room = timing('interaction', li);
+      if (main.current && room)
+        void play(main.current, { opacity: [0, 1] }, { ...fade.tween, delay: room.spring.visualDuration }, fade.settle + room.settle);
+    }
+  };
   // Both flags show one label, removed: a shield and the words, in the label weight. A deleted one is a quiet line,
   // which tells the viewer when it is their own.
   const tombstone = comment.removed ? (
@@ -417,19 +465,21 @@ const CommentRow = memo(function CommentRow({
   const capped = level >= ctx.maxDepth - 1;
   const more = capped ? replies + missingBelow(node) : unloadedReplies(node);
   const href = more > 0 ? ctx.continueHref(comment) : null;
-  const drawn = !isFolded || softFolded;
+  const drawn = !isFolded || softFolded || closing;
   const kids = drawn && !capped && node.children.length > 0;
   // Replies drawn under this comment: the thread line beside them is the fold button's target too.
   const lined = kids && !isFolded;
   const answers = level >= namesParentFrom && parentAuthor && labels.inReplyTo ? parentAuthor : null;
-  const summary = isFolded
-    ? [lowScore && labels.lowScore(scoreOf(comment), ctx.lowScoreThreshold), replies > 0 && labels.hiddenReplies(replies)]
-        .filter(Boolean)
-        .join(' ')
-    : '';
+  const summary =
+    isFolded && !closing
+      ? [lowScore && labels.lowScore(scoreOf(comment), ctx.lowScoreThreshold), replies > 0 && labels.hiddenReplies(replies)]
+          .filter(Boolean)
+          .join(' ')
+      : '';
 
   return (
     <li
+      ref={row}
       className="pb-comment"
       id={`comment-${comment.id}`}
       data-level={Math.min(level, 9)}
@@ -443,13 +493,15 @@ const CommentRow = memo(function CommentRow({
     >
       <div className="pb-comment__head">
         <IconButton
+          ref={foldButton}
           size="sm"
           className="pb-comment__fold"
           aria-expanded={!isFolded}
           aria-label={isFolded ? labels.expand(replies) : labels.collapse(replies)}
           onActivate={toggle}
         >
-          {isFolded ? <ChevronRight /> : <ChevronDown />}
+          {/* One chevron, turned by the stylesheet while folded. */}
+          <ChevronDown />
         </IconButton>
         {gone ? (
           // A tombstone keeps its place and its replies, and says what it was: nothing of its author (to the author, that it is theirs).
@@ -499,7 +551,7 @@ const CommentRow = memo(function CommentRow({
         )}
       </div>
       {drawn && (
-        <div className="pb-comment__main">
+        <div ref={main} className="pb-comment__main" inert={closing || undefined}>
           {blocked ? (
             <Text as="p" color="muted" className="pb-comment__note">
               {labels.blocked}
@@ -598,6 +650,7 @@ export const CommentThread = memo(function CommentThread({
   moreItems,
   editing = null,
   focusId = null,
+  arrivingId = null,
   maxDepth = 6,
   lowScoreThreshold = -5,
   now,
@@ -616,6 +669,19 @@ export const CommentThread = memo(function CommentThread({
   const [status, setStatus] = useState('');
   const clear = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(clear.current), []);
+
+  // The viewer's new comment, once, when the data that holds it is drawn (it may land after its id is known).
+  const box = useRef<HTMLDivElement>(null);
+  const arrived = useRef(new Set<string>());
+  useLayoutEffect(() => {
+    if (!arrivingId || arrived.current.has(arrivingId)) return;
+    const row = box.current?.querySelector<HTMLElement>(`#comment-${CSS.escape(arrivingId)}`);
+    if (!row) return;
+    arrived.current.add(arrivingId);
+    // A first reply brings its parent's column of replies with it, which is what takes the room.
+    const column = row.parentElement?.children.length === 1 ? row.parentElement.closest<HTMLElement>('.pb-comment__kids') : null;
+    arrive(row, { wash: true, room: column ?? row });
+  }, [arrivingId, comments]);
 
   // One menu for every comment, opened beside the button pressed; it gives focus back to that button.
   const { open: menu, anchor, show: openMenu, close: closeMenu } = useCommentMenu<CommentView>();
@@ -691,7 +757,7 @@ export const CommentThread = memo(function CommentThread({
   };
 
   return (
-    <div className="pb-thread">
+    <div ref={box} className="pb-thread">
       <ul className="pb-comment__list" aria-label={labels.section}>
         {roots.map((root) => (
           <CommentRow key={root.comment.id} node={root} level={0} parentAuthor={null} ctx={ctx} />
@@ -704,9 +770,6 @@ export const CommentThread = memo(function CommentThread({
           labels={labels}
           sections={moreItems?.(menu.value) ?? []}
           onClose={closeMenu}
-          // The comment's exact date and time at the menu's head: the row shows its age, whose title only a
-          // pointer reaches, and the menu is already one stop per comment, by keyboard and by touch.
-          head={<Time iso={menu.value.publishedAt} locale={locale} format="date-time" />}
           own={
             hasMenu &&
             !isQuiet(menu.value) && (

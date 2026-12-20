@@ -1,6 +1,8 @@
 import type { SiteBanner as SiteBannerSetting } from '@feddit-core/schema/banner';
 import { SiteBanner } from '@feddit-core/ui/components/site-banner';
+import { leave } from '@feddit-core/ui/motion/leave.ts';
 import { useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslate } from '../i18n/use-translate.ts';
 
 // The site banner's slot in the frame (shell.tsx): the published `site.banner`, unless this browser
@@ -49,11 +51,6 @@ export function useBannerDismissed(revision: number, cookieRevision: number | nu
   return mine?.revision === revision ? mine.dismissed : cookieRevision === revision;
 }
 
-export function dismissBanner(revision: number) {
-  store(revision);
-  set({ revision, dismissed: true });
-}
-
 /** Shows a dismissed banner again in this browser (the admin form's "Show banner again"). */
 export function showBannerAgain(revision: number) {
   store(null);
@@ -62,7 +59,8 @@ export function showBannerAgain(revision: number) {
 
 /**
  * The banner under the header, full width, above the sidebar and the page; on a phone, under the top bar, as
- * the mock has it. Dismissing it moves focus to the page's main region, without scrolling.
+ * the mock has it. Dismissing it fades it out, then what was below glides up into its place (the cookie is written
+ * at the press, as focus moves to the page's main region, without scrolling).
  */
 export function ShellBanner({
   banner,
@@ -84,10 +82,18 @@ export function ShellBanner({
       label={t('shell', 'banner.label')}
       dismissLabel={t('shell', 'banner.dismiss')}
       onDismiss={() => {
-        dismissBanner(banner.revision);
+        store(banner.revision);
         const target = document.querySelector<HTMLElement>('#pb-main main') ?? document.getElementById('pb-main');
         if (target && !target.hasAttribute('tabindex')) target.tabIndex = -1;
+        const remove = () => flushSync(() => set({ revision: banner.revision, dismissed: true }));
+        // The one shown of the two placements; the glide reaches no further than the shell, and the bars docked to the
+        // viewport (a post's reply bar, the phone's tabs) stay put.
+        const shown = document.querySelector<HTMLElement>(
+          placement === 'view' ? '.pb-app__banner--view' : '.pb-app__banner:not(.pb-app__banner--view)',
+        );
         target?.focus({ preventScroll: true });
+        if (shown) void leave(shown, remove, { within: shown.closest('.pb-app'), still: '.pb-reply, .pb-app__tabs' });
+        else remove();
       }}
     />
   );

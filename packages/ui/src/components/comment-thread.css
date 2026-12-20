@@ -36,6 +36,46 @@
     color: var(--muxui-semantic-content-muted);
   }
 
+  /* One chevron, pointing down while open and turned to the reading direction while folded, on Mux's interaction
+     role: a transition, so it turns only when pressed, never on load, and a second press turns it back from where it is. */
+  .pb-comment__fold svg {
+    transition: transform var(--muxui-semantic-motion-interaction-transition);
+  }
+
+  .pb-comment__fold[aria-expanded='false'] svg {
+    transform: rotate(-90deg);
+  }
+
+  .pb-comment__fold[aria-expanded='false']:dir(rtl) svg {
+    transform: rotate(90deg);
+  }
+
+  /* The viewer's new comment, for a moment: a highlight behind it that motion/arrive.ts fades once, then drops. */
+  .pb-comment[data-arrived] {
+    isolation: isolate;
+  }
+
+  .pb-comment[data-arrived]::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--muxui-semantic-control-radius);
+    background: var(--muxui-semantic-selection-background);
+    content: '';
+    pointer-events: none;
+  }
+
+  /* Under reduced motion the chevron turns at once. Both are named: Mux keeps the interaction role's timing then. */
+  [data-muxui-motion='reduced'] .pb-comment__fold svg {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pb-comment__fold svg {
+      transition: none;
+    }
+  }
+
   /* A wide target on the thread line for a mouse: the fold button's own box stays where it is, and
      its ::after runs down the line beside the replies, so a click there is a click on the button.
      The button is static so the ::after is placed against the comment (Mux's relative position
@@ -229,37 +269,9 @@
     }
   }
 
-  /* The phone: 44px targets, a narrower text indent, and past the third level the replies stop stepping
-     in (each names the comment it answers instead), so a deep branch keeps a readable measure. */
+  /* The phone: a narrower text indent, and past the third level the replies stop stepping in (each names the
+     comment it answers instead), so a deep branch keeps a readable measure. */
   @media (max-width: 859.98px) {
-    .pb-thread {
-      --pb-comment-rail: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-
-    .pb-comment__fold,
-    .pb-comment__reply {
-      min-inline-size: var(--pb-comment-rail);
-      min-block-size: var(--pb-comment-rail);
-    }
-
-    /* Outside a thread too (CommentMoreMenu, in a profile's comments), the same 44px. */
-    .pb-comment__menu {
-      --pb-comment-touch: var(--pb-comment-rail, calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap)));
-      min-inline-size: var(--pb-comment-touch);
-      min-block-size: var(--pb-comment-touch);
-    }
-
-    .pb-comment__continue {
-      min-block-size: var(--pb-comment-rail);
-    }
-
-    /* The head's links and the page's own actions in a row (report, block, moderate) are 44px targets too. */
-    .pb-comment__head .muxui-link,
-    .pb-comment__actions :is(.muxui-link, .muxui-button) {
-      min-inline-size: var(--pb-comment-rail);
-      min-block-size: var(--pb-comment-rail);
-    }
-
     .pb-comment__text,
     .pb-comment__note,
     .pb-comment__actions,

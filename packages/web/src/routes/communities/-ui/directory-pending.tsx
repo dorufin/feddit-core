@@ -34,3 +34,17 @@ export function DirectoryPending() {
     </>
   );
 }
+
+/**
+ * The directory's rows or cards alone, in the view this browser chose: what stands in for the list while another
+ * scope, sort, search or page loads under the directory's header and tabs (route.tsx).
+ */
+export function DirectoryListPending() {
+  const { t } = useTranslate();
+  const view = parseViewCookie(typeof document === 'undefined' ? undefined : document.cookie);
+  return (
+    <div aria-busy="true">
+      <CommunityListSkeleton view={view} label={t('directory', 'directory.loading')} />
+    </div>
+  );
+}

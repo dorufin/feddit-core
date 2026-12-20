@@ -3,7 +3,6 @@ import { Text } from '@feddit-core/ui/components/text';
 import type { ReactNode, TextareaHTMLAttributes } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { Denial } from '../-denial.tsx';
-import { AdminPage } from '../-page.tsx';
 import type { Access } from './-access.ts';
 
 // Pieces the admin Settings and Pages routes share. The admin stylesheet is linked by the
@@ -19,10 +18,10 @@ export function SectionTitle({ id, children }: { id?: string; children: ReactNod
 }
 
 /** What a page says when the visitor may not use it: not an admin, two-factor is off, or this session skipped it. */
-export function AccessNotice({ access, title }: { access: Exclude<Access, 'ok'>; title: string }) {
+export function AccessNotice({ access }: { access: Exclude<Access, 'ok'> }) {
   const { t } = useTranslate();
   return (
-    <AdminPage title={title} className="adm-page">
+    <div className="adm-page">
       <Denial
         access={access}
         copy={{
@@ -31,7 +30,7 @@ export function AccessNotice({ access, title }: { access: Exclude<Access, 'ok'>;
           notAdmin: t('admin', 'access.notAdmin'),
         }}
       />
-    </AdminPage>
+    </div>
   );
 }
 

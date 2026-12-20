@@ -43,7 +43,7 @@ const bell = (page: Page) => page.getByRole('button', { name: 'Follow thread', e
 const said = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 const on = 'Following this thread. New comments come to your inbox.';
 const off = 'No longer following this thread.';
-/** The bell's icon animations running now (post.css rings it on a follow and settles it on an unfollow). */
+/** The bell's icon animations running now (confirm-motion.css rings it on a follow and settles it on an unfollow). */
 const moving = (page: Page) =>
   bell(page)
     .locator('svg.lucide')
@@ -72,7 +72,7 @@ test('the bell’s change is said once, in its status, and it rings on the press
   await expect(bell(page)).not.toHaveAttribute('aria-busy', 'true');
   expect(Date.now() - pressed).toBeGreaterThanOrEqual(1000);
   await expect(bell(page).locator('svg.lucide')).toBeVisible();
-  await expect.poll(() => moving(page)).toEqual(['post-bell-ring']);
+  await expect.poll(() => moving(page)).toEqual(['pb-confirm-on']);
   await expect(said(page, on)).toHaveCount(1);
   await expect(bell(page)).toBeFocused();
   await settled(page, true);

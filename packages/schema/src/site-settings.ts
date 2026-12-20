@@ -23,7 +23,7 @@ const definitions = {
    * communities/member-create.ts). Off stops new member creates only; site admins always may.
    */
   'communities.member_create': { schema: type('boolean'), default: false },
-  /** Beta cap on accounts: local people with a login who have not deleted it. Sign-up refuses at the cap. */
+  /** Cap on registered accounts: local people with a login who have not deleted it. Sign-up refuses at the cap. */
   'registration.cap': { schema: type('number.integer >= 0'), default: 25 },
   /** Instances (lowercase domains, as in instances.domain) whose modlog reasons the public modlog shows. */
   'modlog.trusted_instances': { schema: type('string[]'), default: [] },

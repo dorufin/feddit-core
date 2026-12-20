@@ -6,7 +6,7 @@ import { galleryStates, stateProblems } from '../support/states.ts';
 import { seed, signIn, unique } from './support.ts';
 
 // The account pages in the Commons frame (auth, invite, settings and its Appearance, blocks, Create post's layout): their
-// compositions through the shared state helper, the phone's 44px targets on the pages themselves, a
+// compositions through the shared state helper, the phone's targets of at least 24px on the pages themselves, a
 // server refusal tied to its field as well as summarised, and Create post's rules in the rail or under
 // the picker. Works with whatever brand pack site.brand names.
 
@@ -24,8 +24,6 @@ test.describe('gallery', () => {
   test.beforeEach(async ({ request }) => skipWithoutKit(request));
   test.setTimeout(360_000);
   for (const [composition, states] of Object.entries(compositions)) {
-    // A text link inside a line of text (Sign up with an invite, the summary's link to the field, the rules'
-    // link) is held to WCAG's 24px; the controls themselves are held to 44 below.
     test(`/kit/${composition}: every state, scheme and condition passes`, async ({ browser, baseURL }) => {
       const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
       expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
@@ -59,8 +57,8 @@ test("Appearance's selected choice reads at 4.5:1 on its indicator, in light and
   }
 });
 
-/** The smallest side of each visible control `selector` finds, rounded, under 44px. */
-const under44 = (page: Page, selector: string) =>
+/** The smallest side of each visible control `selector` finds, rounded, under 24px (WCAG 2.5.8). */
+const under24 = (page: Page, selector: string) =>
   page.locator(selector).evaluateAll((nodes) =>
     nodes
       .filter((node) => node.checkVisibility())
@@ -68,7 +66,7 @@ const under44 = (page: Page, selector: string) =>
         const { width, height } = node.getBoundingClientRect();
         return `${node.textContent?.trim() || node.getAttribute('name') || node.tagName}: ${Math.round(Math.min(width, height))}`;
       })
-      .filter((entry) => Number(entry.split(': ').pop()) < 44),
+      .filter((entry) => Number(entry.split(': ').pop()) < 24),
   );
 
 async function phone(page: Page, baseURL: string): Promise<void> {
@@ -86,18 +84,18 @@ async function signedIn(browser: Browser, baseURL: string, who?: Person): Promis
   return { page, person };
 }
 
-test('on a phone the sign-in, sign-up and reset forms have 44px fields and buttons', async ({ page, baseURL }) => {
+test('on a phone the sign-in, sign-up and reset forms have fields and buttons of at least 24px', async ({ page, baseURL }) => {
   await phone(page, baseURL!);
   for (const path of ['/auth/sign-in', '/auth/password', '/auth/sign-up', '/auth/reset', '/auth/two-factor']) {
     await gotoHydrated(page, path);
     const form = 'main form';
-    expect(await under44(page, `${form} button, ${form} input:not([type="hidden"]):not([type="checkbox"]), ${form} select`), path).toEqual(
+    expect(await under24(page, `${form} button, ${form} input:not([type="hidden"]):not([type="checkbox"]), ${form} select`), path).toEqual(
       [],
     );
   }
 });
 
-test('on a phone the settings tabs, the forms, their rows and Create post have 44px controls', async ({ browser, baseURL }) => {
+test('on a phone the settings tabs, the forms, their rows and Create post have controls of at least 24px', async ({ browser, baseURL }) => {
   test.setTimeout(90_000);
   const { page, person } = await signedIn(browser, baseURL!);
   // A second session, so Security lists one to revoke; a second person, so Blocks has a row and an Undo.
@@ -107,19 +105,21 @@ test('on a phone the settings tabs, the forms, their rows and Create post have 4
   await page.getByLabel('Block a person by handle').fill(`@${other.name}`);
   await page.getByRole('button', { name: 'Block', exact: true }).click();
   await expect(page).toHaveURL(/just=/);
-  await expect(page.getByRole('status')).toBeVisible();
+  // The notice's Undo, once the reloaded tab is drawn (the tabs stay while it loads, its skeleton has a status too).
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
   const rows = 'main nav a, main form button, main form input:not([type="hidden"]), main .muxui-toggle-button-group button';
-  expect(await under44(page, rows), '/settings/blocks').toEqual([]);
+  expect(await under24(page, rows), '/settings/blocks').toEqual([]);
   expect(await page.locator('main form button').count()).toBeGreaterThanOrEqual(3);
   const { page: elsewhere } = await signedIn(browser, baseURL!, person);
-  for (const path of ['/settings/account', '/settings/security']) {
+  // On a phone the settings tabs are on /settings, their list; each page has the link up to it in its bar.
+  for (const path of ['/settings', '/settings/account', '/settings/security']) {
     await gotoHydrated(page, path);
-    expect(await under44(page, rows), path).toEqual([]);
+    expect(await under24(page, rows), path).toEqual([]);
   }
   await expect(page.getByRole('button', { name: 'Revoke' })).toBeVisible();
   await gotoHydrated(page, '/submit');
   // Create post's own controls: the title field and the form's buttons (the editor's toolbar is the composer's).
-  expect(await under44(page, 'main input[name="title"], main .cmp__actions button')).toEqual([]);
+  expect(await under24(page, 'main input[name="title"], main .cmp__actions button')).toEqual([]);
   await elsewhere.close();
   await page.close();
 });

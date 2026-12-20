@@ -1,15 +1,8 @@
-/* The admin pages in the Commons frame (AdminPage, -page.tsx), and the Settings, Pages and Registration
+/* The admin pages in the Commons frame (AdminFrame, -page.tsx), and the Settings, Pages and Registration
    tabs, after the mock's admin page and form (styles/admin.css,
    composer-2.css). Layout only; colour, type and shape come from Mux components and tokens. Linked by
    the admin layout route, so it reaches every admin page. */
 @layer app {
-  /* A phone: every tab inside an admin page (the queue's, the media sections', the editor's) is a 44px target. */
-  @media (max-width: 859.98px) {
-    .adm-main .pb-page .muxui-tabs__tab {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-  }
-
   /* The page under the tabs starts a large inset down, as the mock's admin page does. */
   .adm-main > .pb-page {
     padding-block-start: var(--muxui-semantic-layout-inset-large);
@@ -347,5 +340,41 @@
     overflow: auto;
     resize: vertical;
     tab-size: 2;
+  }
+
+  /* Sign-up questions (registration/-questions.tsx, questions/$id.tsx, answers/): the starter example, the
+     options editor (rows like the community rules), and the typed answers. */
+  .adm-example,
+  .adm-options {
+    display: grid;
+    gap: var(--muxui-semantic-layout-description-gap);
+  }
+  .adm-example > div,
+  .adm-options > div {
+    justify-self: start;
+  }
+  .adm-option-rows,
+  .adm-words {
+    display: grid;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .adm-option-rows li {
+    display: flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+  .adm-option-rows li > :first-child {
+    flex: 1 1 auto;
+  }
+  .adm-option-buttons {
+    display: inline-flex;
+    gap: var(--muxui-semantic-layout-micro-gap);
+  }
+  .adm-words > li {
+    padding-block: var(--muxui-semantic-layout-tight-gap);
+    border-block-end: 1px solid var(--muxui-semantic-border-faint);
   }
 }

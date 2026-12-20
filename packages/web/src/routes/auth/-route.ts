@@ -16,8 +16,8 @@ export const authHead = () => ({ links: [{ rel: 'stylesheet', href: authCss }] }
 export const SearchText = type('string | number').pipe((value) => String(value));
 
 /**
- * A route group's beforeLoad (routes/{auth,invite,settings,admin}/route.tsx): the group's own
- * path has no page, so /settings answers 404 like any unknown path, not an empty layout.
+ * A route group's beforeLoad (routes/{auth,invite}/route.tsx): the group's own path has no page,
+ * so /auth answers 404 like any unknown path, not an empty layout.
  */
 export const noGroupPage =
   (group: string) =>

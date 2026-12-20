@@ -16,7 +16,7 @@ import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin 
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { adminPaths } from '../../../shell/paths.ts';
 import { SearchText } from '../../auth/-route.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { accessOf } from '../settings/-access.ts';
 import { useSendOnce } from '../settings/-banner.tsx';
@@ -55,8 +55,8 @@ export const Route = createFileRoute('/admin/custom-code/')({
   validateSearch: Search,
   loader: () => loadCustomCode(),
   head: adminHead('customCode.title'),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('admin', 'customCode.title'), 'form'),
+  staticData: areaPage({ title: (t) => t('admin', 'customCode.title') }),
+  pendingComponent: adminPending('form'),
   component: CustomCode,
   server: {
     handlers: {
@@ -83,14 +83,14 @@ function CustomCode() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   useRouteHydrated();
-  if (data.access !== 'ok') return <AccessNotice access={data.access} title={t('admin', 'customCode.title')} />;
+  if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   const answer = (field: CustomCodeField) => ({
     saved: search.saved === field,
     error: search.field === field ? search.error : undefined,
   });
   const form = (field: CustomCodeField) => <CodeForm key={field} field={field} stored={data.fields[field]} {...answer(field)} />;
   return (
-    <AdminPage title={t('admin', 'customCode.title')} className="adm-page">
+    <div className="adm-page">
       {search.error && !search.field && (
         <Notice role="alert" tone="danger">
           {t('admin', search.error === 'custom_code.too_large' ? 'customCode.tooLarge' : 'settings.failed')}
@@ -105,7 +105,7 @@ function CustomCode() {
         {t('admin', 'customCode.warning')}
       </Notice>
       {customCodeFields.map(form)}
-    </AdminPage>
+    </div>
   );
 }
 

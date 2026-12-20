@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { iconMoves } from '../support/confirm-motion.ts';
 
 // Lane DISC end to end, on the built server and the lane database: the community directory
 // (public, signed in with and without a 16+ declaration, Join and Leave with and without script)
@@ -182,7 +183,10 @@ test.describe('the directory, signed out', () => {
     await context.close();
   });
 
-  test('on a phone the page never scrolls sideways, in List and Cards, and its controls are 44px targets', async ({ browser, baseURL }) => {
+  test('on a phone the page never scrolls sideways, in List and Cards, and its controls are at least 24px targets', async ({
+    browser,
+    baseURL,
+  }) => {
     for (const width of [375, 320]) {
       for (const view of ['list', 'cards']) {
         const { context, page } = await as(browser, null, { viewport: { width, height: 800 } });
@@ -206,7 +210,7 @@ test.describe('the directory, signed out', () => {
         ];
         for (const control of controls) {
           const box = await control.boundingBox();
-          expect(Math.round(Math.min(box!.width, box!.height)), `${width} ${view}`).toBeGreaterThanOrEqual(44);
+          expect(Math.round(Math.min(box!.width, box!.height)), `${width} ${view}`).toBeGreaterThanOrEqual(24);
         }
         await context.close();
       }
@@ -424,6 +428,8 @@ test.describe('the directory, signed in', () => {
     const remote = row(page, seed.communities.remote);
     await remote.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(remote.getByRole('button', { name: 'Pending, Cancel the request' })).toBeVisible();
+    // Its hourglass pops in once, as Joined's check does.
+    await expect.poll(() => iconMoves(remote.getByRole('button', { name: 'Pending, Cancel the request' }))).toEqual(['pb-confirm-on']);
     await expectAccessible(page);
     await remote.getByRole('button', { name: 'Pending, Cancel the request' }).click();
     await expect(remote.getByRole('button', { name: 'Join', exact: true })).toBeVisible();

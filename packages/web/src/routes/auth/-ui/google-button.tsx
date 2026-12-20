@@ -6,8 +6,7 @@ import googleG from './google-g.png?url&no-inline';
 /**
  * Google's sign-in button, drawn to Google's branding guidelines rather than as a Mux variant: Google's
  * own colours, the pill, and its unchanged G (`google-g.png`, Google's g-logo.png). A submit button: the
- * page around it supplies the form that posts. `large` fills its column at 40px (44px on a phone, scaled
- * whole); `medium` is Google's 32px size, as wide as its label, for a settings row (`.gsi-button`, auth.css).
+ * page around it supplies the form that posts. `large` fills its column at 40px; `medium` is Google's 32px size, as wide as its label, for a settings row (`.gsi-button`, auth.css).
  */
 export function GoogleButton({ label, size = 'large', disabled }: { label: string; size?: 'large' | 'medium'; disabled?: boolean }) {
   return (

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Button } from './button.tsx';
+import { useConfirmMotion } from './confirm-motion.ts';
 import { CheckIcon, HourglassIcon } from './icons.tsx';
 import { Notice } from './notice.tsx';
 
@@ -34,12 +35,14 @@ export interface JoinButtonProps {
  * Join, Joined or Pending (Commons, the mock's JoinButton): a submit button, so the form around it
  * posts with scripts off. Joined and Pending carry a glyph as well as their word, never colour alone,
  * and are named for what a press does ("Joined, leave"; "Pending, cancel request"). A refusal is a
- * danger Notice under the button that the button names as its description.
+ * danger Notice under the button that the button names as its description. Once a press's change shows,
+ * the glyph pops in (or Join's word settles), as the follow bell answers (confirm-motion.ts).
  */
 export function JoinButton({ state, labels, size = 'md', quiet = false, busy = false, error, describedBy }: JoinButtonProps) {
   const errorId = useId();
   const described = [describedBy, error ? errorId : undefined].filter(Boolean).join(' ') || undefined;
-  const common = { type: 'submit' as const, size, pending: busy, 'aria-describedby': described, 'data-join': state };
+  const confirm = useConfirmMotion(state !== 'none', busy);
+  const common = { type: 'submit' as const, size, pending: busy, 'aria-describedby': described, 'data-join': state, ...confirm };
   const button =
     state === 'joined' ? (
       <Button {...common} variant="neutral" className="pb-join" aria-label={`${labels.joined}, ${labels.leave}`}>
@@ -53,7 +56,7 @@ export function JoinButton({ state, labels, size = 'md', quiet = false, busy = f
       </Button>
     ) : (
       <Button {...common} variant={quiet ? 'neutral' : 'primary'} className="pb-join">
-        {labels.join}
+        <span className="pb-confirm-word">{labels.join}</span>
       </Button>
     );
   return (

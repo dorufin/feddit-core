@@ -140,6 +140,7 @@ test('a new address with sign-up on is kept for the Finish step, with the invite
     via: 'email',
     googleName: null,
     invite: 'PB-7K2Q-XM4D',
+    botChecked: false,
   });
 });
 

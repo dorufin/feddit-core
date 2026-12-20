@@ -6,12 +6,16 @@ import { LogInIcon, UserPlusIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { Menu } from '@feddit-core/ui/components/menu';
 import { Text } from '@feddit-core/ui/components/text';
+import { schemes, toScheme } from '@feddit-core/ui/theme/root';
 import { useRouter } from '@tanstack/react-router';
 import { useTranslate } from '../i18n/use-translate.ts';
 import { openInRouter } from './client-links.ts';
-import { adminPaths, userPath } from './paths.ts';
+import { adminPath, adminPaths, settingsPath, userPath } from './paths.ts';
+import { usePrefs } from './prefs.tsx';
 
 const signOutAction = '/auth/sign-out';
+/** The Appearance submenu's order (the settings tab shows System first). */
+const menuSchemes = ['light', 'dark', 'system'] as const;
 /** The account list at the foot of every page (AccountLinks), which the no-script Account link points at. */
 const accountLinksId = 'pb-account-links';
 /** The one sign-out form: in AccountLinks, submitted by its own button, the menu's Sign out or the phone drawer's. */
@@ -19,16 +23,20 @@ export const signOutFormId = 'pb-sign-out';
 
 type Translate = ReturnType<typeof useTranslate>['t'];
 
-/** The account's pages, in the menu's order: Invites and Admin for admins only. */
-export function accountPages(session: SessionView, t: Translate) {
+/**
+ * The account's pages, in the menu's order: Invites and Admin for admins only. `lists` for a phone's (the You page,
+ * the drawer): Settings and Admin open on their lists of tabs, as a phone opens those areas; elsewhere on their
+ * first tab, which shows the tabs beside it.
+ */
+export function accountPages(session: SessionView, t: Translate, { lists = false } = {}) {
   return [
     { id: 'profile', href: userPath({ handle: session.name }), label: t('shell', 'account.profile') },
-    { id: 'settings', href: '/settings/account', label: t('shell', 'account.settings') },
+    { id: 'settings', href: lists ? settingsPath : '/settings/account', label: t('shell', 'account.settings') },
     { id: 'security', href: '/settings/security', label: t('shell', 'account.security') },
     ...(session.siteRole === 'admin'
       ? [
           { id: 'invites', href: adminPaths.registration, label: t('shell', 'account.invites') },
-          { id: 'admin', href: adminPaths.settings, label: t('shell', 'account.admin') },
+          { id: 'admin', href: lists ? adminPath : adminPaths.settings, label: t('shell', 'account.admin') },
         ]
       : []),
   ];
@@ -70,7 +78,8 @@ export function SignedOutActions() {
 
 /**
  * The account menu of the desktop header (Commons): the viewer's avatar opens a Mux menu with their
- * pages and Sign out (Appearance is on the Account settings tab). Menu items are not links in Mux UI, so each page opens through the
+ * pages, an Appearance submenu (Light, Dark or System, stored in the display cookie as the Account
+ * settings tab stores it) and Sign out. Menu items are not links in Mux UI, so each page opens through the
  * router, and Sign out submits the real form in AccountLinks (posting to /auth/sign-out, which answers
  * with a redirect). The menu needs scripts: with none (`scripting: none`, shell.css) its button gives
  * way to a plain link, with the same look and name, to the account list at the foot of the page.
@@ -81,6 +90,8 @@ export function Account({ session, initial }: { session: SessionView; initial: s
   const name = session.displayName ?? session.name;
   const label = t('shell', 'account.menu');
   const signOut = () => document.querySelector<HTMLFormElement>(`#${signOutFormId}`)?.requestSubmit();
+  const { prefs, setPrefs } = usePrefs();
+  const appearance = t('shell', 'theme.menu');
   return (
     <div className="pb-account">
       <Menu.Root>
@@ -94,6 +105,26 @@ export function Account({ session, initial }: { session: SessionView; initial: s
                 {label}
               </Menu.Item>
             ))}
+            <Menu.Submenu>
+              <Menu.Item id="appearance">{appearance}</Menu.Item>
+              <Menu.Popup>
+                <Menu.List
+                  aria-label={appearance}
+                  selectionMode="single"
+                  selectedIds={[toScheme(prefs.scheme)]}
+                  onSelectionChange={([id]) => {
+                    const scheme = schemes.find((choice) => choice === id);
+                    if (scheme) setPrefs({ scheme });
+                  }}
+                >
+                  {menuSchemes.map((choice) => (
+                    <Menu.Item key={choice} id={choice}>
+                      {t('shell', `theme.${choice}`)}
+                    </Menu.Item>
+                  ))}
+                </Menu.List>
+              </Menu.Popup>
+            </Menu.Submenu>
             <Menu.Separator />
             <Menu.Item id="sign-out" onAction={signOut}>
               {t('shell', 'account.signOut')}

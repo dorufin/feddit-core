@@ -54,15 +54,15 @@ export function FeedSkeleton({ density, label }: { density: Density; label?: str
           <div key={index} className="pb-post" data-density="card">
             <Meta />
             <div className="pb-post__body">
-              <div className="pb-skel__lines">
+              <div className="pb-skel__lines pb-skel__title">
                 <SkelLine kind="title" />
                 {row !== 'text' && <SkelLine kind="title" width={60} />}
               </div>
               {row === 'text' && (
                 <div className="pb-skel__lines">
-                  <SkelLine />
-                  <SkelLine />
-                  <SkelLine width={70} />
+                  <SkelLine kind="excerpt" />
+                  <SkelLine kind="excerpt" />
+                  <SkelLine kind="excerpt" width={70} />
                 </div>
               )}
               {row === 'link' && <SkelLine kind="meta" width={30} />}
@@ -85,7 +85,7 @@ export function FeedSkeleton({ density, label }: { density: Density; label?: str
           <div key={index} className="pb-post" data-density="classic">
             <Meta />
             <div className="pb-post__body">
-              <div className="pb-skel__lines">
+              <div className="pb-skel__lines pb-skel__title">
                 <SkelLine kind="title" />
                 <SkelLine kind="title" width={50} />
               </div>
@@ -146,8 +146,8 @@ export function ThreadSkeleton({ label }: { label?: string }) {
       <div className="pb-skel__post">
         <Meta />
         <div className="pb-skel__lines">
-          <SkelLine kind="title" />
-          <SkelLine kind="title" width={40} />
+          <SkelLine kind="heading" />
+          <SkelLine kind="heading" width={40} />
         </div>
         <div className="pb-skel__lines">
           <SkelLine />

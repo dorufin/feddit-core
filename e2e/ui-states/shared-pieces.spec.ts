@@ -5,32 +5,30 @@ import { galleryStates, settle, stateProblems } from '../support/states.ts';
 
 // The Commons shared pieces (PostRow, the pill vote, LinkPreview, NsfwCover, RailPanel with FactList,
 // CountBadge, the skeleton hosts) through the shared state helper, in light and dark, under forced
-// colours and reduced motion and at a phone's width, whatever brand pack site.brand names. Controls
-// are held to 44px phone targets; a text link inside a line of text (a title, a handle, a domain, a
-// fact) is held to WCAG's 24px, as in the mock.
+// colours and reduced motion and at a phone's width, whatever brand pack site.brand names. Every
+// target is held to WCAG's 24px.
 test.beforeEach(async ({ request }) => skipWithoutKit(request));
 test.setTimeout(240_000);
 
-const compositions: Record<string, { states: string[]; target: 44 | 24 }> = {
-  'post-row-card': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'], target: 24 },
-  'post-row-classic': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'], target: 24 },
-  'post-row-compact': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'], target: 24 },
-  'post-row-sensitive': { states: ['rest', 'selected', 'disabled', 'pending', 'hover', 'focus', 'pressed'], target: 24 },
-  'vote-pill': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'], target: 44 },
-  'link-preview': { states: ['rest', 'disabled', 'hover', 'focus', 'pressed'], target: 24 },
-  // Its revealed sample holds a text link; Show itself is held to 44 below.
-  'nsfw-cover': { states: ['rest', 'selected', 'disabled', 'pending', 'hover', 'focus', 'pressed'], target: 24 },
-  'rail-panel': { states: ['rest', 'hover', 'focus', 'pressed'], target: 24 },
-  'count-badge': { states: ['rest', 'selected', 'hover', 'focus', 'pressed'], target: 24 },
-  skeletons: { states: ['pending'], target: 44 },
+const compositions: Record<string, { states: string[] }> = {
+  'post-row-card': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
+  'post-row-classic': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
+  'post-row-compact': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
+  'post-row-sensitive': { states: ['rest', 'selected', 'disabled', 'pending', 'hover', 'focus', 'pressed'] },
+  'vote-pill': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
+  'link-preview': { states: ['rest', 'disabled', 'hover', 'focus', 'pressed'] },
+  'nsfw-cover': { states: ['rest', 'selected', 'disabled', 'pending', 'hover', 'focus', 'pressed'] },
+  'rail-panel': { states: ['rest', 'hover', 'focus', 'pressed'] },
+  'count-badge': { states: ['rest', 'selected', 'hover', 'focus', 'pressed'] },
+  skeletons: { states: ['pending'] },
 };
 
-for (const [composition, { states, target }] of Object.entries(compositions)) {
+for (const [composition, { states }] of Object.entries(compositions)) {
   test(`/kit/${composition}: every state, scheme and condition passes`, async ({ browser, baseURL }) => {
     const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
     expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
     expect(checks).toHaveLength(states.length * 2 * 4);
-    expect(stateProblems(checks, { target })).toEqual([]);
+    expect(stateProblems(checks)).toEqual([]);
   });
 }
 
@@ -39,7 +37,7 @@ const phone = async (page: Page, baseURL: string, scheme: 'light' | 'dark' = 'li
   await page.context().addCookies([{ ...prefsCookie('card', scheme), url: baseURL }]);
 };
 
-test('on a phone every control in a post row action row is a 44px target', async ({ page, baseURL }) => {
+test('on a phone every control in a post row action row is at least a 24px target', async ({ page, baseURL }) => {
   await phone(page, baseURL!);
   for (const density of ['card', 'classic', 'compact']) {
     await gotoHydrated(page, `/kit/post-row-${density}`);
@@ -51,7 +49,7 @@ test('on a phone every control in a post row action row is a 44px target', async
       );
     expect(boxes.length, density).toBeGreaterThan(0);
     expect(
-      boxes.filter((side) => side < 44),
+      boxes.filter((side) => side < 24),
       density,
     ).toEqual([]);
   }
@@ -91,7 +89,7 @@ test('the cover keeps the concealed content out of the page until Show, then mov
   await expect(page.locator('[data-kit-state="pending"] [data-muxui-state-pending]')).toHaveCount(1);
 });
 
-test('on a phone Show is a 44px target, in a covered slot and in place of a thumbnail, and the thumbnail cover fits', async ({
+test('on a phone Show is at least a 24px target, in a covered slot and in place of a thumbnail, and the thumbnail cover fits', async ({
   page,
   baseURL,
 }) => {
@@ -100,7 +98,7 @@ test('on a phone Show is a 44px target, in a covered slot and in place of a thum
     await gotoHydrated(page, path);
     const rest = page.locator('[data-kit-state="rest"]');
     const box = (await rest.getByRole('button', { name: 'Show' }).boundingBox())!;
-    expect(Math.min(box.width, box.height), path).toBeGreaterThanOrEqual(44);
+    expect(Math.min(box.width, box.height), path).toBeGreaterThanOrEqual(24);
     // Nothing in the cover spills out of it.
     const spill = await rest.locator('.pb-cover').evaluate((cover) => {
       const outer = cover.getBoundingClientRect();

@@ -8,7 +8,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 // so the frame's default bar never stands in for it. Only a navigation in the browser can show one.
 test.use({ viewport: { width: 1440, height: 900 } });
 
-/** The router's data requests answer late, well past its pending delay (150 ms), so the host shows. */
+/** The router's data requests answer late, well past its 200 ms minimum for a loading host, so the host is seen. */
 const slowData = (page: Page) =>
   page.route('**/_serverFn/**', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 2500));

@@ -42,6 +42,8 @@ const fieldOfError: Partial<Record<FormError, readonly string[]>> = {
   'code.invalid': ['code'],
   'code.expired': ['code'],
   'confirm.mismatch': ['confirm'],
+  // No field has this name: the sign-up questions (questions.tsx) take the link themselves.
+  'signup.answer_required': ['signup-questions'],
 };
 
 /**
@@ -49,6 +51,9 @@ const fieldOfError: Partial<Record<FormError, readonly string[]>> = {
  * one form) says it too, and takes `id`, the summary's link target.
  */
 const RefusalContext = createContext<{ error: FormError; id: string; answer: number } | undefined>(undefined);
+
+/** The refusal the enclosing AuthForm shows: its code, the id its summary links to, and which answer it came with. */
+export const useRefusal = () => use(RefusalContext);
 
 /**
  * A form that posts to its route and works without JavaScript (the server answers 303).
@@ -62,12 +67,24 @@ export function AuthForm({
   label,
   error: initial,
   className,
+  beforeSend,
+  onRefused,
   children,
 }: {
   action: string;
   label: string;
   error?: FormError | undefined;
   className?: string;
+  /**
+   * Runs once hydrated, after the press and before the post (the sign-up page's bot check): fields to add to
+   * the body, or an error to show without posting.
+   */
+  beforeSend?: () => Promise<{ fields: Record<string, string> } | { error: FormError }>;
+  /**
+   * After any answer that is not a redirect, or a failed post, with the refusal shown: the bot check resets its
+   * single-use token, and Finish reloads its questions when they changed meanwhile.
+   */
+  onRefused?: (error: FormError) => void;
   children: ReactNode;
 }) {
   const { t } = useTranslate();
@@ -102,23 +119,29 @@ export function AuthForm({
     setBusy(true);
     setAnswer((count) => count + 1);
     let leaving = false;
+    let refused: FormError = 'network';
     try {
-      const response = await fetch(action, { method: 'POST', body, headers: { accept: 'application/json' } });
-      const answer = Answer(await response.json());
-      if (answer instanceof type.errors) return setError('generic');
-      if (answer.redirect) {
-        window.location.assign(answer.redirect);
-        // Held only once the page is on its way: an address assign throws on frees the form, as a refusal does.
-        leaving = true;
-        return;
+      const before = await beforeSend?.();
+      if (before && 'error' in before) refused = before.error;
+      else {
+        for (const [name, value] of Object.entries(before?.fields ?? {})) body.set(name, value);
+        const response = await fetch(action, { method: 'POST', body, headers: { accept: 'application/json' } });
+        const answer = Answer(await response.json());
+        if (answer instanceof type.errors) refused = 'generic';
+        else if (answer.redirect) {
+          window.location.assign(answer.redirect);
+          // Held only once the page is on its way: an address assign throws on frees the form, as a refusal does.
+          leaving = true;
+        } else refused = asFormError(answer.error) ?? 'generic';
       }
-      setError(asFormError(answer.error) ?? 'generic');
     } catch {
-      setError('network');
+      refused = 'network';
     } finally {
       if (!leaving) {
+        setError(refused);
         setBusy(false);
         sending.current = false;
+        onRefused?.(refused);
       }
     }
   }

@@ -20,6 +20,8 @@ const Pending = type({
   google: type({ sub: 'string', name: 'string | null', idToken: 'string' }).or('null'),
   /** The invite code the sign-up page carried, to prefill the Finish step. */
   invite: 'string | null',
+  /** An emailed proof whose challenge passed the sign-up page's bot check (bot-check/config.ts mayFinishSignUp). */
+  'botChecked?': 'boolean',
 });
 export type PendingSignUp = typeof Pending.infer;
 
@@ -47,11 +49,11 @@ export async function pendingSignUp(headers: Headers): Promise<{ id: string; pen
 /** What the Finish page shows: the proven address, how it was proven, the Google name and the carried invite. */
 export async function readPendingSignUp(
   headers: Headers,
-): Promise<{ email: string; via: PendingSignUp['via']; googleName: string | null; invite: string | null } | null> {
+): Promise<{ email: string; via: PendingSignUp['via']; googleName: string | null; invite: string | null; botChecked: boolean } | null> {
   const found = await pendingSignUp(headers);
   if (!found) return null;
-  const { email, via, google, invite } = found.pending;
-  return { email, via, googleName: google?.name ?? null, invite };
+  const { email, via, google, invite, botChecked } = found.pending;
+  return { email, via, googleName: google?.name ?? null, invite, botChecked: botChecked === true };
 }
 
 /** Consumes the pending sign-up `id` inside the registration's transaction; null when it is gone. */

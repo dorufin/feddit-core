@@ -19,7 +19,7 @@ import { accessOf } from '../settings/-access.ts';
 import { Evidence, Failed, Hashes, Review, sections, Status, StatusStrip, SubNav, Warning, type Section } from './-ui/sections.tsx';
 import mediaCss from './-ui/media.css?url';
 import { headTitle } from '../../../shell/title.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
 
@@ -110,8 +110,8 @@ export const Route = createFileRoute('/admin/media/')({
   ...takesOnce,
   loader: { handler: () => loadMedia(), staleReloadMode: 'blocking' },
   head: (context) => ({ meta: headTitle(context, 'mediascan', 'media.title'), links: [{ rel: 'stylesheet', href: mediaCss }] }),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('mediascan', 'media.title'), 'list'),
+  staticData: areaPage({ title: (t) => t('mediascan', 'media.title') }),
+  pendingComponent: adminPending('list'),
   component: MediaTab,
   server: {
     handlers: {
@@ -197,7 +197,7 @@ function MediaTab() {
   useRouteHydrated();
   if (data.access !== 'ok')
     return (
-      <AdminPage title={t('mediascan', 'media.title')} className="media-admin">
+      <div className="media-admin">
         <Denial
           access={data.access}
           copy={{
@@ -206,13 +206,13 @@ function MediaTab() {
             notAdmin: t('mediascan', 'media.notAdmin'),
           }}
         />
-      </AdminPage>
+      </div>
     );
   const { overview, notice } = data;
   const section: Section = sections.find((key) => key === search.section) ?? 'review';
   const error = asErrorCode(search.error);
   return (
-    <AdminPage title={t('mediascan', 'media.title')} className="media-admin">
+    <div className="media-admin">
       <Warning scanner={overview.scanner} />
       <StatusStrip overview={overview} />
       {notice && <NoticeBanner notice={notice} />}
@@ -223,7 +223,7 @@ function MediaTab() {
       )}
       <SubNav section={section} counts={overview.counts} />
       <Sections section={section} overview={overview} item={search.item} value={search.value} manifest={search.manifest} />
-    </AdminPage>
+    </div>
   );
 }
 

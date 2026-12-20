@@ -32,11 +32,11 @@ test('without scripts Save and Unsave land back on the thread’s sort, without 
   await page.goto(here);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(at);
-  await expect(page.getByRole('button', { name: 'Unsave', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved, Unsave', exact: true })).toBeVisible();
 
   // An address that still carries an earlier refusal: the next answer does not bring it back.
   await page.goto(`${here}&error=form.invalid`);
-  await page.getByRole('button', { name: 'Unsave', exact: true }).click();
+  await page.getByRole('button', { name: 'Saved, Unsave', exact: true }).click();
   await expect(page).toHaveURL(at);
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);

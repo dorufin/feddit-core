@@ -29,8 +29,9 @@ import { FactList } from '@feddit-core/ui/components/fact-list';
 import { settingsHead } from '../-head.ts';
 import { EmailCodeField, SendCodeForm } from '../-ui/email-code.tsx';
 import { AppearanceSection } from './-appearance.tsx';
-import { SettingsLayout, SettingsSection, settingsPending } from './-nav.tsx';
-import { ownHeader } from '../../../shell/view-header.tsx';
+import { SettingsPending } from '../-pending.tsx';
+import { SettingsSection } from './-nav.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 
 // ?sent=delete: a code went out for the deletion (EmailCodeField).
 const Search = type({ 'error?': SearchText, 'sent?': SearchText });
@@ -57,8 +58,8 @@ export const Route = createFileRoute('/settings/account/')({
   validateSearch: Search,
   loader: () => loadAccount(),
   head: settingsHead,
-  staticData: ownHeader,
-  pendingComponent: settingsPending((t) => t('settings', 'account.title')),
+  staticData: areaPage({ title: (t) => t('settings', 'account.title') }),
+  pendingComponent: SettingsPending,
   component: Account,
   server: {
     handlers: {
@@ -106,7 +107,7 @@ function Account() {
   const date = useDate();
   useRouteHydrated();
   return (
-    <SettingsLayout admin={account.admin} title={t('settings', 'account.title')}>
+    <>
       <div className="settings__section">
         <div className="settings__body">
           <FactList
@@ -163,6 +164,6 @@ function Account() {
         </AuthForm>
         {!account.hasPassword && <SendCodeForm action="delete" page={page} />}
       </SettingsSection>
-    </SettingsLayout>
+    </>
   );
 }

@@ -302,7 +302,7 @@
     white-space: normal;
   }
 
-  /* A phone: 44px targets for the action row, the share label folded into its name. */
+  /* A phone: the share label folded into its name, its icon alone. */
   @media (max-width: 859.98px) {
     .pb-post {
       padding-inline: var(--muxui-semantic-layout-inset-medium);
@@ -319,8 +319,6 @@
 
     .pb-post__comments,
     .pb-post__action {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-      min-inline-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
       justify-content: center;
     }
 

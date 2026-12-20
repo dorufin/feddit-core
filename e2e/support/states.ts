@@ -46,7 +46,7 @@ const controls =
   'button, a[href], input:not([type="hidden"]), select, textarea, [role="button"], [role="checkbox"], [role="radio"], ' +
   '[role="switch"], [role="tab"], [tabindex]:not([tabindex="-1"])';
 // A form's controls: its fields (a Mux checkbox or radio draws over a hidden native input, so those are left to
-// `controls`) and its buttons. On a phone they are 44px, whatever floor a composition allows its other targets.
+// `controls`) and its buttons.
 const formControls = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea, form button';
 
 /** Waits for every animation that ends (a pending spinner's never does). */
@@ -114,16 +114,33 @@ const smallest = (sample: Locator, selector = controls) =>
         .sort((a, b) => Math.min(a.width, a.height) - Math.min(b.width, b.height))[0],
   );
 
+/**
+ * The sample's first shown control that a pointer reaches at its middle: a row that scrolls sideways (LinkTabs on a
+ * phone, Mux's overflow row) can have its first tab scrolled under the row's edge, to show the current one.
+ */
+async function firstReachable(sample: Locator): Promise<Locator> {
+  const shown = sample.locator(controls).filter({ visible: true });
+  const index = await shown.evaluateAll((nodes) =>
+    nodes.findIndex((node) => {
+      const { left, top, width, height } = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+      return hit !== null && node.contains(hit);
+    }),
+  );
+  return shown.nth(Math.max(index, 0));
+}
+
 async function check(page: Page, state: KitState, condition: Condition): Promise<Omit<StateCheck, 'scheme' | 'condition'>> {
   const shown = (drivenStates as readonly string[]).includes(state) ? 'rest' : state;
   const section = `[data-kit-state="${shown}"]`;
   const sample = page.locator(section).locator('[data-kit-sample]');
-  const marked = sample.locator('[data-kit-target]');
-  const target = (await marked.count()) ? marked.first() : sample.locator(controls).first();
   // In the middle of the window, clear of the frame's fixed bars (a phone's bottom bar would cover a sample
   // that happens to straddle it, and axe would count that as an obscured target).
   await page.locator(section).evaluate((node) => node.scrollIntoView({ block: 'center' }));
   await page.mouse.move(0, 0);
+  // Shown ones only: a sample may hold a piece drawn twice, one per width (LinkTabs' underline row, link-tabs.css).
+  const marked = sample.locator('[data-kit-target]').filter({ visible: true });
+  const target = (await marked.count()) ? marked.first() : await firstReachable(sample);
   // The target's ring and edge at rest, to tell what focus draws from what was always there.
   const rest = state === 'focus' && (await target.count()) ? await colours(target) : undefined;
   if (state === 'hover') await target.hover();
@@ -146,6 +163,13 @@ async function check(page: Page, state: KitState, condition: Condition): Promise
   const painted = await colours(sample);
   const own = (await target.count()) ? await colours(target) : {};
   const field = state === 'focus' && (await target.evaluate((node) => node.matches('input, textarea, select')));
+  // A ring drawn just inside the control (Mux's filled tabs: pill, segment, overflow), which contrast.ts reads as its edge.
+  const inset =
+    state === 'focus' &&
+    (await target.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineOffset) < 0;
+    }));
   const grouped = state === 'focus' && (await target.count()) ? await groupRing(target) : undefined;
   const result = {
     state,
@@ -156,7 +180,7 @@ async function check(page: Page, state: KitState, condition: Condition): Promise
       state === 'focus'
         ? (grouped ??
           (changed(rest?.outline, own.outline) ? own.outline?.ratio : undefined) ??
-          (field && changed(rest?.border, own.border) ? own.border?.ratio : undefined) ??
+          ((field || inset) && changed(rest?.border, own.border) ? own.border?.ratio : undefined) ??
           0)
         : undefined,
     motion,
@@ -189,6 +213,10 @@ export async function galleryStates(browser: Pick<Browser, 'newContext'>, baseUR
       const page = await context.newPage();
       try {
         await gotoHydrated(page, path);
+        // The frame's bottom bar is fixed at a phone's foot: a sample taller than the window straddles it wherever it is
+        // scrolled, and axe would count what is under it as an obscured target. Hidden here, as the page's own end
+        // padding keeps it clear of the last row in use.
+        if (condition === 'phone') await page.addStyleTag({ content: '.pb-app__tabs { visibility: hidden; }' });
         await page.evaluate(() => document.fonts.ready);
         const shown = await page
           .locator('[data-kit-state]')
@@ -205,11 +233,10 @@ export async function galleryStates(browser: Pick<Browser, 'newContext'>, baseUR
 
 /**
  * What fails, one line each: an axe violation; text under 4.5:1 or an icon under 3:1 (a disabled state's are exempt,
- * WCAG 1.4.3 and 1.4.11); a focused target without a 3:1 ring; motion left under reduced motion; a phone target
- * under `target` CSS pixels a side (the state matrix's floor is 44; WCAG 2.5.8's is 24), and a form control under
- * 44 whatever `target` is (the app's phone rule, shell.css).
+ * WCAG 1.4.3 and 1.4.11); a focused target without a 3:1 ring; motion left under reduced motion; a phone target or
+ * form control under `target` CSS pixels a side (WCAG 2.5.8's 24 by default; controls keep Mux's sizes at every width).
  */
-export function stateProblems(checks: readonly StateCheck[], { target = 44 } = {}): string[] {
+export function stateProblems(checks: readonly StateCheck[], { target = 24 } = {}): string[] {
   return checks.flatMap((check) => {
     const where = `${check.scheme} ${check.condition} ${check.state}`;
     const problems = check.axe.map((violation) => `${where}: axe ${violation}`);
@@ -219,7 +246,7 @@ export function stateProblems(checks: readonly StateCheck[], { target = 44 } = {
     for (const animation of check.motion ?? []) problems.push(`${where}: moves under reduced motion: ${animation}`);
     if (check.target && Math.min(check.target.width, check.target.height) < target)
       problems.push(`${where}: target ${check.target.width}×${check.target.height} px`);
-    if (check.formTarget && Math.min(check.formTarget.width, check.formTarget.height) < 44)
+    if (check.formTarget && Math.min(check.formTarget.width, check.formTarget.height) < target)
       problems.push(`${where}: form control ${check.formTarget.width}×${check.formTarget.height} px`);
     return problems;
   });

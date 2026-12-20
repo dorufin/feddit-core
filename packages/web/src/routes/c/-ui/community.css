@@ -270,13 +270,6 @@
     .cm-join {
       justify-content: flex-start;
     }
-    .cm-start__link.muxui-button,
-    .cm-tabs .muxui-link {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
-    .cm-rail .muxui-link {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
   }
 
   /* The form, a group gap under the bar: the community's handle first when it is edited. */

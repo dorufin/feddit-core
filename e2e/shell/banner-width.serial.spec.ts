@@ -7,7 +7,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // The site banner's slot and the frame's widths (shell.tsx, banner.tsx, shell.css), the banner set straight in the
 // lane database: the banner in the same place with scripts off and on, so hydration moves nothing; on a phone at
-// the top of the page with 44px controls; and the centre and the rail from a wide window down to a phone's. It saves
+// the top of the page with controls of at least 24px; and the centre and the rail from a wide window down to a phone's. It saves
 // a setting every page reads, so it is a serial spec, and it puts it back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to set site.banner (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -119,7 +119,7 @@ test('a tab that comes back after five minutes takes a new banner; one that come
   await seedSetting('site.banner', banner);
 });
 
-test('on a phone the banner sits under the top bar, after it in focus order, on a feed and on a page with its own bar; each control 44px', async ({
+test('on a phone the banner sits under the top bar, after it in focus order, on a feed and on a page with its own bar; each control at least 24px', async ({
   browser,
   baseURL,
 }) => {
@@ -160,7 +160,7 @@ test('on a phone the banner sits under the top bar, after it in focus order, on 
     region.getByRole('button', { name: 'Dismiss notice' }),
   ]) {
     const box = (await control.boundingBox())!;
-    expect(Math.min(box.width, box.height), (await control.textContent()) ?? '').toBeGreaterThanOrEqual(44);
+    expect(Math.min(box.width, box.height), (await control.textContent()) ?? '').toBeGreaterThanOrEqual(24);
   }
   // The bar sticks at the top as the banner scrolls away under it.
   await page.mouse.wheel(0, 600);

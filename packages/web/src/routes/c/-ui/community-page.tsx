@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Avatar } from '@feddit-core/ui/components/avatar';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
@@ -17,6 +18,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { useViewState } from '../../../shell/kept-page.ts';
 import { communityPath, createPostPath, moderatorsPath, modlogPath, userPath } from '../../../shell/paths.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import type { CommunityActionProps } from '../../-actions/props.ts';
@@ -50,12 +52,16 @@ export function CommunityPage({
   search,
   tab = 'posts',
   error,
+  loading,
 }: {
   data: CommunityPageData;
+  /** The address being shown or loaded, which the sort follows. */
   search: FeedSearch;
   /** Below the rail's width, which tab shows: the posts or the charter. */
   tab?: CommunityTab;
   error?: string | undefined;
+  /** While another sort, period or batch loads, the last one's posts give way to this ($handle/route.tsx). */
+  loading?: ReactNode;
 }) {
   const { t } = useTranslate();
   useRouteHydrated();
@@ -75,7 +81,7 @@ export function CommunityPage({
 
   return (
     <>
-      <main className="pb-page cm-page" data-state={data.strip ? 'remote' : 'local'} data-tab={tab}>
+      <main className="pb-page cm-page" data-state={data.strip ? 'remote' : 'local'} data-tab={tab} aria-busy={loading ? true : undefined}>
         {data.banner && <Image className="cm-banner" src={data.banner} alt="" radius="md" />}
         <header className="cm-hero">
           <Avatar.Root size="lg" className="cm-icon" aria-hidden="true">
@@ -99,11 +105,12 @@ export function CommunityPage({
             </Text>
           </div>
           <div className="cm-actions">
-            <JoinControl data={data} path={path} />
+            <JoinControl data={data} path={path} at={here} />
             {actions && (
               <>
                 <CommunityReport {...actions} />
-                <CommunityBlock {...actions} />
+                {/* Keyed by the list: a refused Block's notice belongs to the sort it was pressed on, as Join's. */}
+                <CommunityBlock key={here} {...actions} />
                 <ModMenu items={modLinks} onOpen={noDialog} />
               </>
             )}
@@ -153,7 +160,7 @@ export function CommunityPage({
               {t('communities', 'page.posts')}
             </Text>
           </FeedToolbar>
-          <FeedCards path={path} data={data.feed} search={search} empty={empty} />
+          {loading ?? <FeedCards path={path} data={data.feed} search={search} empty={empty} />}
         </section>
       </main>
       {/* The charter, once: the rail beside a wide page, and where the rail gives way, on the About tab, the
@@ -273,11 +280,11 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
 const joinState = (follow: CommunityPageData['follow']): JoinState =>
   follow === 'accepted' ? 'joined' : follow === 'pending' ? 'pending' : 'none';
 
-/** Join, Joined (leave) or Pending (cancel), or what a banned viewer is told. */
-function JoinControl({ data, path }: { data: CommunityPageData; path: string }) {
+/** Join, Joined (leave) or Pending (cancel), or what a banned viewer is told. A refusal belongs to the list `at`. */
+function JoinControl({ data, path, at }: { data: CommunityPageData; path: string; at: string }) {
   const { t } = useTranslate();
   const router = useRouter();
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useViewState<string | null>(at, null);
   const [busy, setBusy] = useState(false);
   if (data.banned)
     return (

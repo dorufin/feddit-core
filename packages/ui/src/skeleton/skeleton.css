@@ -26,14 +26,30 @@
   }
 
   /* The shapes are Mux UI's Skeleton (shape.tsx). A line is one line of the text around it, so each role
-     sets the type its line stands in for; the leading is Mux's content text's (Text/M), as the text it gives way to. */
+     sets the type its line stands in for. The leading is Mux's content text's (Text/M), but for a title, a
+     heading and an excerpt, which take their own (a theme may set a label's apart from the text's): the meta
+     line and a compact row's title are 24px targets whatever their type (post-row.css), as tall as Text/M. */
   .pb-skel-line {
     font-size: var(--muxui-semantic-typography-text-m-font-size);
     line-height: var(--muxui-semantic-typography-text-m-line-height);
   }
 
+  /* A row's title (PostRow's Label/M). */
   .pb-skel-line[data-kind='title'] {
     font-size: var(--muxui-semantic-typography-label-m-font-size);
+    line-height: var(--muxui-semantic-typography-label-m-line-height);
+  }
+
+  /* The post page's title (Heading/S). */
+  .pb-skel-line[data-kind='heading'] {
+    font-size: var(--muxui-semantic-typography-heading-s-font-size);
+    line-height: var(--muxui-semantic-typography-heading-s-line-height);
+  }
+
+  /* A card's excerpt (Text/S). */
+  .pb-skel-line[data-kind='excerpt'] {
+    font-size: var(--muxui-semantic-typography-text-s-font-size);
+    line-height: var(--muxui-semantic-typography-text-s-line-height);
   }
 
   .pb-skel-line[data-kind='meta'] {
@@ -68,6 +84,18 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
+  }
+
+  /* A row's title lines: at least the title's 24px target (post-row.css). Two lines on a phone, where a title
+     mostly wraps; one above it, where it mostly fits (the shell's phone, below 860px). */
+  .pb-skel__title {
+    min-block-size: 24px;
+  }
+
+  @media not (max-width: 859.98px) {
+    .pb-skel__title > .pb-skel-line + .pb-skel-line {
+      display: none;
+    }
   }
 
   .pb-skel__row {

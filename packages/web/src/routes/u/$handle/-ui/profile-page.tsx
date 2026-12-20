@@ -18,6 +18,7 @@ import { ProfileModerate } from '../../-ui/actions/moderate.tsx';
 import { ProfileReport } from '../../-ui/actions/report.tsx';
 import { ModDialogs, ModMenu, ModRailPanel, profileModForms, useModDialog, type ModForm } from '../../../modlog/-ui/mod-tools.tsx';
 import type { ProfileData } from '../-load.ts';
+import type { ProfileView } from '../-search.ts';
 import { softwareName } from '../../../instances/-software.ts';
 import { ModeratesPanel } from './moderates-panel.tsx';
 import { Activity } from './activity.tsx';
@@ -140,9 +141,11 @@ function ProfileRail({ data, moderation }: { data: ProfileData; moderation: Reac
 
 /**
  * A profile (Commons): the person over their activity in the centre, and their home in the rail. A deleted
- * account or a block replaces the activity with a notice.
+ * account or a block replaces the activity with a notice. `search` is the address being shown or loaded, which
+ * the tabs and the sort follow; while another tab, sort or page loads, `data` is the last one's and `loading`
+ * stands in for the list (route.tsx).
  */
-export function ProfilePage({ data }: { data: ProfileData }) {
+export function ProfilePage({ data, search, loading }: { data: ProfileData; search: ProfileView; loading?: ReactNode }) {
   const { t } = useTranslate();
   useRouteHydrated();
   const path = userPath(data.person);
@@ -153,9 +156,19 @@ export function ProfilePage({ data }: { data: ProfileData }) {
   const modDialog = useModDialog(modForms);
   return (
     <>
-      <main className="pb-page prof">
+      <main className="pb-page prof" aria-busy={loading ? true : undefined}>
         <ProfileHero data={data}>
-          {viewer && <Actions data={data} path={path} props={props} modForms={modForms} onOpen={modDialog.open} />}
+          {/* Keyed by the view: a refused Block's notice belongs to the tab, sort and page it was pressed on. */}
+          {viewer && (
+            <Actions
+              key={`${search.tab} ${search.sort} ${search.after ?? ''}`}
+              data={data}
+              path={path}
+              props={props}
+              modForms={modForms}
+              onOpen={modDialog.open}
+            />
+          )}
         </ProfileHero>
         <section className="prof-main" aria-label={t('profiles', 'tabs.label')}>
           {data.state === 'deleted' ? (
@@ -163,7 +176,7 @@ export function ProfilePage({ data }: { data: ProfileData }) {
           ) : data.blocked ? (
             <BlockedNotice data={data} />
           ) : (
-            <Activity data={data} path={path} />
+            <Activity data={data} path={path} search={search} loading={loading} />
           )}
         </section>
       </main>

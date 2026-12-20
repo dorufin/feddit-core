@@ -23,13 +23,15 @@ export interface FeedMenuLabels {
  * A choice in the list: its glyph, its name and, when it is the one in force, a tick and "current"
  * as the item's description (hidden). The description's element is always there: React Aria looks
  * for it only when the item mounts. Mux gap: Menu has no checked or radio items yet (m-collections).
+ * The name is a plain span, so it takes the Mux item's own size; its Menu.Item carries the name as
+ * aria-label, since a name from the item's content would take in the hidden "current" too.
  */
 function Choice({ choice, current, labels }: { choice: MenuChoice<string>; current: boolean; labels: FeedMenuLabels }) {
   const Icon = choice.icon;
   return (
     <span className="pb-feed-menu__choice">
       {Icon && <Icon className="pb-feed-menu__choice-icon" />}
-      <Text className="pb-feed-menu__choice-label">{choice.label}</Text>
+      <span className="pb-feed-menu__choice-label">{choice.label}</span>
       <Text slot="description" className="pb-sr">
         {current ? labels.current : ''}
       </Text>
@@ -128,7 +130,7 @@ export function SortMenu<Sort extends string, Period extends string, View extend
           {sorts.map((choice) =>
             choice.id === periodSort ? (
               <Menu.Submenu key={choice.id}>
-                <Menu.Item id={choice.id} textValue={choice.label}>
+                <Menu.Item id={choice.id} textValue={choice.label} aria-label={choice.label}>
                   <Choice choice={choice} current={choice.id === sort} labels={labels} />
                 </Menu.Item>
                 <Menu.Popup>
@@ -138,6 +140,7 @@ export function SortMenu<Sort extends string, Period extends string, View extend
                         key={option.id}
                         id={`${choice.id}-${option.id}`}
                         textValue={option.label}
+                        aria-label={option.label}
                         onAction={() => onChange(choice.id, option.id)}
                       >
                         <Choice choice={option} current={sort === periodSort && option.id === period} labels={labels} />
@@ -147,7 +150,13 @@ export function SortMenu<Sort extends string, Period extends string, View extend
                 </Menu.Popup>
               </Menu.Submenu>
             ) : (
-              <Menu.Item key={choice.id} id={choice.id} textValue={choice.label} onAction={() => onChange(choice.id)}>
+              <Menu.Item
+                key={choice.id}
+                id={choice.id}
+                textValue={choice.label}
+                aria-label={choice.label}
+                onAction={() => onChange(choice.id)}
+              >
                 <Choice choice={choice} current={choice.id === sort} labels={labels} />
               </Menu.Item>
             ),
@@ -161,6 +170,7 @@ export function SortMenu<Sort extends string, Period extends string, View extend
                     key={choice.id}
                     id={`view-${choice.id}`}
                     textValue={choice.label}
+                    aria-label={choice.label}
                     onAction={() => viewSection.onChange(choice.id)}
                   >
                     <Choice choice={choice} current={choice.id === viewSection.view} labels={labels} />
@@ -193,7 +203,13 @@ export function ViewMenu<View extends string>({ views, view, labels, onChange, d
       <Menu.Popup placement="bottom-end">
         <Menu.List aria-label={labels.group}>
           {views.map((choice) => (
-            <Menu.Item key={choice.id} id={choice.id} textValue={choice.label} onAction={() => onChange(choice.id)}>
+            <Menu.Item
+              key={choice.id}
+              id={choice.id}
+              textValue={choice.label}
+              aria-label={choice.label}
+              onAction={() => onChange(choice.id)}
+            >
               <Choice choice={choice} current={choice.id === view} labels={labels} />
             </Menu.Item>
           ))}

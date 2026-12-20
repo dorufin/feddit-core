@@ -8,7 +8,13 @@ import { Skeleton } from '@muxui/react';
 export type Width = 100 | 90 | 80 | 70 | 60 | 50 | 40 | 30 | 20;
 
 /** One line of text, as tall as the role it stands for (skeleton.css gives each role its type). */
-export function SkelLine({ kind = 'body', width = 100 }: { kind?: 'title' | 'body' | 'meta' | 'label'; width?: Width }) {
+export function SkelLine({
+  kind = 'body',
+  width = 100,
+}: {
+  kind?: 'heading' | 'title' | 'body' | 'excerpt' | 'meta' | 'label';
+  width?: Width;
+}) {
   return <Skeleton.Line className="pb-skel-line" data-kind={kind} width={`${width}%`} />;
 }
 

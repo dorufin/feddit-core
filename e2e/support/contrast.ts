@@ -47,7 +47,7 @@ type Painted = [Rgb, Rgb][];
  * Runs in the page. Each colour is composited in a 1 px canvas over what the element's ancestors paint, from
  * white, so alpha and any CSS colour syntax resolve as the browser paints them; an element with opacity below 1
  * paints itself and what it holds as one group at that opacity (a disabled control). Only ancestors are seen, and
- * the layers Mux paints beside them (a ToggleButtonGroup's chosen fill, under its label copies and its focus ring): a background
+ * the layers Mux paints beside them (a ToggleButtonGroup's or Tabs' chosen fill under its label copies, and the group's focus ring): a background
  * image, or any other element positioned over another that is not its ancestor, is not.
  */
 function paintedColours(element: Element) {
@@ -68,6 +68,11 @@ function paintedColours(element: Element) {
     const copies = node.closest('.muxui-toggle-button-group__motion-foreground');
     const fill = copies?.parentElement?.querySelector(':scope > .muxui-toggle-button-group__motion-indicator');
     if (copies && fill) chain.splice(chain.indexOf(copies), 0, fill);
+    // Mux Tabs (and TabNav) on a filled variant do the same: the selected fill is a layer beside the tabs, and the
+    // label copies over it are what shows there.
+    const tabCopies = node.closest('.muxui-tabs__motion-foreground');
+    const tabFill = tabCopies?.parentElement?.querySelector(':scope > .muxui-tabs__motion-underline');
+    if (tabCopies && tabFill) chain.splice(chain.indexOf(tabCopies), 0, tabFill);
     // Its keyboard focus is an overlay beside the buttons too, cropped to the focused one: behind its ring is the chosen
     // fill when that button is the chosen one and the fill shows (forced colours hide it), else the focused button.
     const focus = node.closest('.muxui-toggle-button-group__focus');

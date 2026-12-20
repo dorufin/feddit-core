@@ -18,7 +18,7 @@ import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../..
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
 import { adminPaths } from '../../../../shell/paths.ts';
 import { SearchText } from '../../../auth/-route.ts';
-import { AdminPage, ownHeader } from '../../-page.tsx';
+import { areaPage } from '../../../../shell/area-page.ts';
 import { adminPending } from '../../-pending.tsx';
 import { adminHead } from '../../settings/-head.ts';
 import { AccessNotice, SectionTitle } from '../../settings/-ui.tsx';
@@ -52,8 +52,8 @@ export const Route = createFileRoute('/admin/sign-in/google/')({
   validateSearch: Search,
   loader: () => loadGoogle(),
   head: adminHead('google.title'),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('admin', 'google.title'), 'form'),
+  staticData: areaPage({ title: (t) => t('admin', 'google.title') }),
+  pendingComponent: adminPending('form'),
   component: GooglePage,
   server: {
     handlers: {
@@ -91,7 +91,7 @@ function GooglePage() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   useRouteHydrated();
-  if (data.access !== 'ok') return <AccessNotice access={data.access} title={t('admin', 'google.title')} />;
+  if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   const { google } = data;
   const state = googleState(google);
   const trail = (
@@ -102,13 +102,13 @@ function GooglePage() {
   );
   if (search.remove && state !== 'server' && state !== 'none')
     return (
-      <AdminPage title={t('admin', 'google.title')} className="adm-page">
+      <div className="adm-page">
         {trail}
         <RemoveStep google={google} />
-      </AdminPage>
+      </div>
     );
   return (
-    <AdminPage title={t('admin', 'google.title')} className="adm-page">
+    <div className="adm-page">
       {trail}
       {search.saved && (
         <Notice role="status" tone="success">
@@ -144,7 +144,7 @@ function GooglePage() {
       )}
       {(state === 'on' || state === 'server') && <PrivacyReminder />}
       {state === 'server' ? <ServerManaged google={google} /> : <GoogleForm google={google} state={state} />}
-    </AdminPage>
+    </div>
   );
 }
 

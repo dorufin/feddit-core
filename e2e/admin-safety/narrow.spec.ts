@@ -90,7 +90,7 @@ for (const width of [375, 320]) {
 }
 
 // The staff pages in the Commons frame: the page's name is the h1 in the frame's view header, the admin
-// tabs sit under it, and the rail holds the queue's communities and the modlog's filters beside a page
+// tabs stand beside the page, and the rail holds the queue's communities and the modlog's filters beside a page
 // wide enough for it; where the rail gives way the modlog's filters show in the page.
 test('the report queue and the modlog put their name in the view header and their places in the rail', async ({ browser }) => {
   test.setTimeout(90_000);
@@ -220,7 +220,7 @@ test('on a computer every admin tab has the column of Settings and never scrolls
 });
 
 for (const width of [320, 390]) {
-  test(`at ${width}px the queue rows’ Open, Show and details links are 44px targets`, async ({ browser }) => {
+  test(`at ${width}px the queue rows’ Open, Show and details links are at least 24px targets`, async ({ browser }) => {
     test.setTimeout(90_000);
     const page = await (await browser.newContext({ storageState: session, viewport: { width, height: 800 } })).newPage();
     await gotoHydrated(page, '/admin/reports');
@@ -232,29 +232,30 @@ for (const width of [320, 390]) {
       }),
     );
     expect(sizes.map((size) => size.name)).toEqual(expect.arrayContaining(['Open', 'Show', 'Reporters and details']));
-    expect(sizes.filter((size) => size.height < 44 || size.width < 44)).toEqual([]);
+    expect(sizes.filter((size) => size.height < 24 || size.width < 24)).toEqual([]);
     await page.context().close();
   });
 }
 
-test('on a phone the admin tabs and the modlog filters are 44px targets', async ({ browser }) => {
+test('on a phone the admin tabs and the modlog filters are at least 24px targets', async ({ browser }) => {
   test.setTimeout(90_000);
   const page = await (await browser.newContext({ storageState: session, viewport: { width: 390, height: 844 } })).newPage();
   const shortest = (links: Locator) => links.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
-  await gotoHydrated(page, '/admin/bans');
+  // A phone shows the admin tabs on /admin, their list; a tab's page leaves them out.
+  await gotoHydrated(page, '/admin');
   const tabs = await shortest(page.getByRole('navigation', { name: 'Admin sections' }).getByRole('link'));
   expect(tabs.length).toBeGreaterThan(1);
-  expect(tabs.filter((height) => height < 44)).toEqual([]);
+  expect(tabs.filter((height) => height < 24)).toEqual([]);
   await gotoHydrated(page, '/admin/reports');
   const queue = await shortest(
     page.getByRole('navigation', { name: 'Report queue' }).getByRole('link').or(page.locator('.rq-filter').locator('select, button')),
   );
   expect(queue.length).toBeGreaterThan(4);
-  expect(queue.filter((height) => height < 44)).toEqual([]);
+  expect(queue.filter((height) => height < 24)).toEqual([]);
   await gotoHydrated(page, '/modlog');
   const filters = await shortest(page.getByRole('main').getByRole('region', { name: 'Filters' }).getByRole('link'));
   expect(filters.length).toBeGreaterThan(1);
-  expect(filters.filter((height) => height < 44)).toEqual([]);
+  expect(filters.filter((height) => height < 24)).toEqual([]);
   await expectAccessibleOnPhone(page);
   await page.context().close();
 });

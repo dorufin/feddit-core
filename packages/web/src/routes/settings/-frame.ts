@@ -4,11 +4,13 @@ import { createServerFn } from '@tanstack/react-start';
 import { pageSession } from '../../server/auth.ts';
 
 /**
- * What every settings tab's layout needs beyond its own page: whether the API tokens tab shows. It does while
- * the site's API is on, and whenever the account has tokens, so they can always be found and revoked.
+ * What the settings frame needs beyond the page it holds (settings/route.tsx): whether the API tokens tab shows, and
+ * whether the Invites tab does. Tokens shows while the site's API is on, and whenever the account has tokens, so they
+ * can always be found and revoked; Invites for an admin account, two-factor or not (the page it opens says what to do).
  */
 export const loadSettingsFrame = createServerFn({ method: 'GET' }).handler(async () => {
-  if (await readSetting('api.enabled')) return { tokensTab: true };
   const session = await pageSession();
-  return { tokensTab: session !== null && (await hasTokens(session.view.userId)) };
+  const admin = session?.role === 'admin';
+  if (await readSetting('api.enabled')) return { tokensTab: true, admin };
+  return { tokensTab: session !== null && (await hasTokens(session.view.userId)), admin };
 });

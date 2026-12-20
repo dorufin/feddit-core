@@ -23,7 +23,7 @@ export interface BottomTab {
  * The phone's bottom bar (Commons' BottomTabBar): a named `nav` of plain links, so it works before
  * hydration and with scripts off. The current destination is marked by `aria-current`, its colour
  * and a filled indicator behind its icon (an outline and an underline under forced colours), never
- * by colour alone. Each tab is at least a 44px target. Where it shows is the frame's to say.
+ * by colour alone. Each tab is as tall as the bar's row. Where it shows is the frame's to say.
  */
 export function BottomTabBar({ label, tabs, className }: { label: string; tabs: readonly BottomTab[]; className?: string }) {
   return (

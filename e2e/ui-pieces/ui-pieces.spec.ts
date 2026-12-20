@@ -137,14 +137,16 @@ for (const scheme of schemes) {
       for (const { name, path, pieces } of pages()) {
         const { context, page } = await open(browser, path, width, scheme);
         await expect(page.locator('html')).toHaveAttribute('data-scheme', scheme);
-        for (const piece of pieces) await expect(page.locator(piece).first(), `${name} shows ${piece}`).toBeVisible();
+        // An underline row is two navs, one shown per width (link-tabs.css): the shown one.
+        for (const piece of pieces)
+          await expect(page.locator(piece).filter({ visible: true }).first(), `${name} shows ${piece}`).toBeVisible();
         await addEveryTone(page);
         await page.screenshot({ path: join(shots, `${name}-${width}-${scheme}.png`), fullPage: true });
 
         expect(await sideways(page), `${name} scrolls sideways`).toBe(0);
-        for (const nav of await page.locator('nav.pb-link-tabs').all()) {
+        for (const nav of await page.locator('nav.pb-link-tabs:visible').all()) {
           const label = await nav.getAttribute('aria-label');
-          const looks = await tabLooks(page, `nav.pb-link-tabs[aria-label="${label}"]`);
+          const looks = await tabLooks(page, `nav.pb-link-tabs[aria-label="${label}"]:visible`);
           expect(looks.current, `${name}: ${label} has a current tab`).not.toBeNull();
           for (const other of looks.others) expect(other, `${name}: ${label}'s current tab looks like a sibling`).not.toBe(looks.current);
         }
@@ -157,26 +159,48 @@ for (const scheme of schemes) {
   }
 }
 
-test('a long translated tab label wraps inside a 320px screen, in both variants', async ({ browser }) => {
-  for (const { path, nav } of [
-    { path: `/u/${seed.owner.name}`, nav: 'nav.pb-link-tabs' },
-    { path: '/communities', nav: 'nav.pb-link-tabs' },
-  ]) {
-    const { context, page } = await open(browser, path, 320, 'light');
-    const tabs = page.locator(nav).first();
-    await tabs
-      .locator('.muxui-tabs__tab')
-      .first()
-      .evaluate((tab, label) => (tab.textContent = label), longLabel);
-    await page.screenshot({ path: join(shots, `long-tab-${path === '/communities' ? 'segment' : 'underline'}-320.png`), fullPage: true });
-    expect(await sideways(page), `${path} scrolls sideways`).toBe(0);
-    const right = await tabs
-      .locator('.muxui-tabs__tab')
-      .first()
-      .evaluate((tab) => tab.getBoundingClientRect().right);
-    expect(right).toBeLessThanOrEqual(320);
-    await context.close();
-  }
+test('a long translated tab label wraps inside a 320px screen in a segment row', async ({ browser }) => {
+  const { context, page } = await open(browser, '/communities', 320, 'light');
+  const tab = page.locator('nav.pb-link-tabs:visible').first().locator('.muxui-tabs__tab').first();
+  await tab.evaluate((tab, label) => (tab.textContent = label), longLabel);
+  await page.screenshot({ path: join(shots, 'long-tab-segment-320.png'), fullPage: true });
+  expect(await sideways(page), '/communities scrolls sideways').toBe(0);
+  expect(await tab.evaluate((tab) => tab.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+  await context.close();
+});
+
+test("on a phone an underline row is Mux's overflow row: one line that scrolls inside the screen, with arrows", async ({ browser }) => {
+  const { context, page } = await open(browser, `/u/${seed.owner.name}`, 320, 'light');
+  // The profile's tabs: one nav exposed, the overflow one.
+  const nav = page.getByRole('navigation', { name: 'Activity', exact: true });
+  await expect(nav).toHaveCount(1);
+  await expect(nav).toHaveAttribute('data-muxui-variant', 'overflow');
+  await nav
+    .locator('.muxui-tabs__tab-label')
+    .first()
+    .evaluate((label, text) => (label.textContent = text), longLabel);
+  await page.screenshot({ path: join(shots, 'long-tab-underline-320.png'), fullPage: true });
+  expect(await sideways(page), 'the profile scrolls sideways').toBe(0);
+  const row = await nav.evaluate((root) => {
+    const viewport = root.querySelector('.muxui-tabs__motion-overflow-viewport')!;
+    return {
+      right: root.getBoundingClientRect().right,
+      tops: [...root.querySelectorAll('.muxui-tabs__tab')].map((tab) => Math.round(tab.getBoundingClientRect().top)),
+      scrolls: viewport.scrollWidth > viewport.clientWidth,
+    };
+  });
+  expect(row.right).toBeLessThanOrEqual(320);
+  expect(new Set(row.tops).size, 'the tabs are on one line').toBe(1);
+  expect(row.scrolls, 'the row scrolls sideways inside itself').toBe(true);
+  await expect(nav.getByRole('button', { name: 'Scroll tabs right' })).toBeVisible();
+  await context.close();
+
+  // Above a phone the same row is underline.
+  const wide = await open(browser, `/u/${seed.owner.name}`, 1280, 'light');
+  const underline = wide.page.getByRole('navigation', { name: 'Activity', exact: true });
+  await expect(underline).toHaveCount(1);
+  await expect(underline).toHaveAttribute('data-muxui-variant', 'underline');
+  await wide.context.close();
 });
 
 test('the current tab stays marked in forced colours, in both variants', async ({ browser }) => {
@@ -190,22 +214,21 @@ test('the current tab stays marked in forced colours, in both variants', async (
       .locator(nav)
       .first()
       .screenshot({ path: join(shots, `forced-colours-${variant}.png`) });
-    // Forced colours replace every colour and background, and the underline variant's border lies
-    // on the list's own border, so the mark must be one that survives: an underline under the text.
+    // Forced colours replace every colour and background; Mux fills the current tab with Highlight, which survives.
     const marks = await page
       .locator(nav)
       .first()
       .evaluate((root) =>
         [...root.querySelectorAll('.muxui-tabs__tab')].map((tab) => ({
           current: tab.getAttribute('aria-current') === 'page',
-          underline: getComputedStyle(tab).textDecorationLine.includes('underline'),
+          filled: !/^rgba\(.*,\s*0\)$/.test(getComputedStyle(tab).backgroundColor),
         })),
       );
     expect(
       marks.filter((mark) => mark.current),
       `${variant} has one current tab`,
     ).toHaveLength(1);
-    for (const mark of marks) expect(mark.underline, `${variant}: only the current tab is underlined`).toBe(mark.current);
+    for (const mark of marks) expect(mark.filled, `${variant}: only the current tab is filled`).toBe(mark.current);
     await context.close();
   }
 });

@@ -188,7 +188,7 @@ export const bannerPieces: Readonly<Record<string, Composition>> = {
     name: 'Site banner, dismiss only',
     states: { rest: () => <Sample banner={{ primary: null, link: null, tone: 'warning', emphasis: 'solid', title: '' }} /> },
   },
-  // One-letter labels: each action still a 44px target both ways on a phone.
+  // One-letter labels: each action still at least a 24px target both ways.
   'site-banner-short': {
     name: 'Site banner, one-letter actions',
     states: {

@@ -6,6 +6,7 @@ import { PostRow } from '@feddit-core/ui/components/post-row';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
 import { useToast } from '@feddit-core/ui/components/toast';
+import { leave, useGone } from '@feddit-core/ui/motion/leave.ts';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
@@ -29,16 +30,13 @@ import { SaveForm } from './save-form.tsx';
 // each remove their own row. A failed Unsave leaves the row and its focus and says so there.
 // With scripts off every Unsave is a plain form (303 back to this page) and paging is links.
 
-const noneGone: ReadonlySet<string> = new Set();
-
 export const savedHref = (cursor?: string) => (cursor ? `${savedPath}?cursor=${encodeURIComponent(cursor)}` : savedPath);
 
 export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: string | undefined; error?: string | undefined }) {
   useRouteHydrated();
   const { t } = useTranslate();
-  // The rows removed from this page's data; a new page of data starts with every one of its rows.
-  const [removedFrom, setRemovedFrom] = useState<{ data: SavedData; ids: ReadonlySet<string> }>({ data, ids: new Set() });
-  const gone = removedFrom.data === data ? removedFrom.ids : noneGone;
+  // The rows removed from this page's data, as they leave; the data that comes next starts with every one of its rows.
+  const { gone, hide } = useGone<string>(data.items);
   const [said, setSaid] = useState('');
   const list = useRef<HTMLDivElement>(null);
   // The row last removed, whose remaining neighbour takes focus once it has left the list.
@@ -47,11 +45,18 @@ export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: s
   const rows = data.items.filter((item) => !gone.has(item.post.id));
   const here = savedHref(cursor);
 
-  // Merged into the latest set: an Unsave that answers after another one keeps the other's removal.
+  // Added to the latest set (useGone): an Unsave that answers after another one keeps the other's removal, and one
+  // that answers after the data was reloaded applies to that data. The row fades out first and what follows glides
+  // up into its place (motion/leave.ts); the status is said at once.
   const removed = (id: string) => {
-    lastRemoved.current = id;
-    setRemovedFrom((latest) => ({ data, ids: new Set(latest.data === data ? latest.ids : noneGone).add(id) }));
     setSaid(t('saves', 'status.unsaved'));
+    const drop = () => {
+      lastRemoved.current = id;
+      hide(id);
+    };
+    // Returned, so the row's Unsave stays locked until it has gone.
+    const row = list.current?.querySelector<HTMLElement>(`[data-saved-post="${CSS.escape(id)}"]`);
+    return row ? leave(row, drop) : drop();
   };
 
   useEffect(() => {
@@ -141,7 +146,17 @@ function SavedPanel() {
 }
 
 /** One saved post: the feed's row, its vote (a failure says so and puts the vote back) and Unsave. */
-function SavedRow({ item, now, back, onRemoved }: { item: SavedItem; now: string; back: string; onRemoved: (id: string) => void }) {
+function SavedRow({
+  item,
+  now,
+  back,
+  onRemoved,
+}: {
+  item: SavedItem;
+  now: string;
+  back: string;
+  onRemoved: (id: string) => Promise<void> | void;
+}) {
   const { t, locale } = useTranslate();
   const { prefs } = usePrefs();
   const toast = useToast();

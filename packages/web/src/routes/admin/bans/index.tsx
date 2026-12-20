@@ -22,7 +22,7 @@ import { NoEnterSubmit } from '../-no-enter-submit.tsx';
 import { type BansData, loadBans } from './-load.ts';
 import bansCss from './-ui/bans.css?url';
 import { headTitle } from '../../../shell/title.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
@@ -53,8 +53,8 @@ export const Route = createFileRoute('/admin/bans/')({
   ...alwaysFresh,
   loader: ({ deps }) => loadBans({ data: deps }),
   head: (context) => ({ meta: headTitle(context, 'bans', 'title'), links: [{ rel: 'stylesheet', href: bansCss }] }),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('bans', 'title'), 'list'),
+  staticData: areaPage({ title: (t) => t('bans', 'title') }),
+  pendingComponent: adminPending('list'),
   component: Bans,
   server: {
     handlers: {
@@ -105,12 +105,12 @@ function Bans() {
   useRouteHydrated();
   if (data.access !== 'ok')
     return (
-      <AdminPage title={t('bans', 'title')} className="bans-page">
+      <div className="bans-page">
         <Denial
           access={data.access}
           copy={{ needsTwoFactor: t('bans', 'needsTwoFactor'), securityLink: t('bans', 'securityLink'), notAdmin: t('bans', 'notAdmin') }}
         />
-      </AdminPage>
+      </div>
     );
   const { bans, candidate } = data;
   const refused = search.modFor?.startsWith('site_unban:') ? search.modFor.slice('site_unban:'.length) : undefined;
@@ -143,7 +143,7 @@ function BansPage({
     if (lifted) void navigate({ to: adminPaths.bans, search: {}, replace: true });
   }, [lifted, navigate]);
   return (
-    <AdminPage title={t('bans', 'title')} className="bans-page">
+    <div className="bans-page">
       <form method="get" action={adminPaths.bans} className="bans-find">
         <TextField
           name="person"
@@ -244,6 +244,6 @@ function BansPage({
           {t('bans', 'liftMissing')}
         </Notice>
       )}
-    </AdminPage>
+    </div>
   );
 }

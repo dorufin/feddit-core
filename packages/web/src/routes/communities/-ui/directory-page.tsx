@@ -1,4 +1,13 @@
-import { directoryHref, directorySorts, nsfwModes, scopes, type DirectoryQuery } from '@feddit-core/core/directory/input';
+import {
+  directoryHref,
+  directorySorts,
+  effectiveNsfw,
+  nsfwModes,
+  resolveDirectoryQuery,
+  scopes,
+  type DirectoryQuery,
+  type DirectorySearch,
+} from '@feddit-core/core/directory/input';
 import type { DirectoryRow } from '@feddit-core/core/directory/read';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
@@ -21,6 +30,7 @@ import { Fragment, useState, type ReactNode } from 'react';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { useViewState } from '../../../shell/kept-page.ts';
 import { communityPath, directoryPaths, newCommunityPath } from '../../../shell/paths.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
@@ -56,10 +66,23 @@ function rich(message: string, parts: Record<string, ReactNode>): ReactNode[] {
   });
 }
 
-export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryData; error: string | undefined }) {
+/**
+ * The directory. While another scope, sort, search or page loads (route.tsx), `data` is the last one's, `pending`
+ * the address being loaded, which the tabs, links and search follow, and `loading` stands in for the list.
+ */
+export function DirectoryPage({
+  data,
+  error: fromAddress,
+  pending,
+  loading,
+}: {
+  data: DirectoryData;
+  error: string | undefined;
+  pending?: DirectorySearch | undefined;
+  loading?: ReactNode;
+}) {
   const { t, locale } = useTranslate();
   useRouteHydrated();
-  const [refused, setRefused] = useState<DirectoryError | undefined>();
   // The loader reads the view from the cookie; a choice made on this page wins until the page is left.
   const [chosen, setChosen] = useState<CommunityView>();
   const view = chosen ?? data.view;
@@ -73,12 +96,17 @@ export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryDat
       else next.delete(id);
       return next;
     });
-  const { query } = data;
-  const error = refused ?? asDirectoryError(fromAddress);
+  // As the loader applies it: NSFW is Hide for a viewer who has not declared 16+ (nsfwControls says they have).
+  const query = pending
+    ? (({ nsfw, ...rest }) => ({ ...rest, nsfw: effectiveNsfw({ nsfw }, { declared: data.nsfwControls }) }))(resolveDirectoryQuery(pending))
+    : data.query;
   const number = new Intl.NumberFormat(locale);
   const href = (change: Partial<DirectoryQuery>) => directoryHref(here, { ...query, page: 1, ...change });
   // Where a join sends the browser back to (without script), and where a signed-out visitor returns after signing in.
   const current = directoryHref(here, query);
+  // A refused Join belongs to the list it was pressed on: another scope, sort, search or page starts clear.
+  const [refused, setRefused] = useViewState<DirectoryError | undefined>(current, undefined);
+  const error = refused ?? asDirectoryError(fromAddress);
   const now = new Date(data.now);
   const pinned = new Set(data.pinned);
   // The viewer's pinned communities, in the sidebar's order, above the first page of an unfiltered list, in the
@@ -135,7 +163,7 @@ export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryDat
 
   return (
     <>
-      <main className="pb-page dir">
+      <main className="pb-page dir" aria-busy={loading ? true : undefined}>
         <ViewHeader
           root
           title={
@@ -225,35 +253,39 @@ export function DirectoryPage({ data, error: fromAddress }: { data: DirectoryDat
           </Notice>
         )}
 
-        {showPins && (
-          // A move goes one place in the whole order: past a pin the scope hides, it would seem to do nothing.
-          <PinnedGroup pinned={pins} movable={pins.length === shellPins.length} view={view} next={current} onStatus={setPinStatus} />
-        )}
         {data.signedIn && (
           <Text role="status" className="pb-sr">
             {pinStatus}
           </Text>
         )}
-        {data.rows.length === 0 ? (
-          <EmptyState
-            title={t('directory', 'directory.empty.title')}
-            action={<Link href={directoryPaths.find}>{t('directory', 'directory.empty.find')}</Link>}
-          >
-            {t('directory', 'directory.empty.body')}
-          </EmptyState>
-        ) : (
-          <CommunityList view={view} label={t('directory', 'directory.table.label')} items={items} />
-        )}
+        {loading ?? (
+          <>
+            {showPins && (
+              // A move goes one place in the whole order: past a pin the scope hides, it would seem to do nothing.
+              <PinnedGroup pinned={pins} movable={pins.length === shellPins.length} view={view} next={current} onStatus={setPinStatus} />
+            )}
+            {data.rows.length === 0 ? (
+              <EmptyState
+                title={t('directory', 'directory.empty.title')}
+                action={<Link href={directoryPaths.find}>{t('directory', 'directory.empty.find')}</Link>}
+              >
+                {t('directory', 'directory.empty.body')}
+              </EmptyState>
+            ) : (
+              <CommunityList view={view} label={t('directory', 'directory.table.label')} items={items} />
+            )}
 
-        <Pager
-          aria-label={t('directory', 'directory.pages.label')}
-          {...(data.page > 1 && {
-            previous: { href: directoryHref(here, { ...query, page: data.page - 1 }), label: t('directory', 'directory.page.prev') },
-          })}
-          {...(data.hasNext && {
-            next: { href: directoryHref(here, { ...query, page: data.page + 1 }), label: t('directory', 'directory.page.next') },
-          })}
-        />
+            <Pager
+              aria-label={t('directory', 'directory.pages.label')}
+              {...(data.page > 1 && {
+                previous: { href: directoryHref(here, { ...query, page: data.page - 1 }), label: t('directory', 'directory.page.prev') },
+              })}
+              {...(data.hasNext && {
+                next: { href: directoryHref(here, { ...query, page: data.page + 1 }), label: t('directory', 'directory.page.next') },
+              })}
+            />
+          </>
+        )}
 
         <footer className="dir-notes">
           <Text as="p" size="sm" color="muted" id="dir-note-counts">

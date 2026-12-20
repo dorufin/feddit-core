@@ -1,3 +1,4 @@
+import type { BotCheckAdminView } from '@feddit-core/core/identity/bot-check/config';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Notice } from '@feddit-core/ui/components/notice';
@@ -10,18 +11,20 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { adminPaths } from '../../../shell/paths.ts';
 import { SearchText } from '../../auth/-route.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { adminHead } from '../settings/-head.ts';
 import { AccessNotice, SectionTitle } from '../settings/-ui.tsx';
+import { BotCheckBadge, botCheckState, providerName } from './-bot-check.tsx';
 import { GoogleBadge, googleState, PrivacyReminder, RedirectUri } from './-google.tsx';
 import { signInData } from './-load.ts';
 
 // The Sign-in tab (pick B, 2026-12-13): the ways in, one row each. The email code is always
 // on and a password is the member's choice, so both rows only inform; Google's row says its state
 // and leads to its own page (google/index.tsx). While Google is not set up, what to do first sits
-// under the rows: the redirect URI to register with Google.
+// under the rows: the redirect URI to register with Google. The bot check on sign-up has a section and
+// row of its own, leading to its page (bot-check/index.tsx).
 
 const Search = type({ 'removed?': SearchText });
 const loadSignIn = createServerFn({ method: 'GET' }).handler(() => signInData(adminPaths.signIn));
@@ -30,8 +33,8 @@ export const Route = createFileRoute('/admin/sign-in/')({
   validateSearch: Search,
   loader: () => loadSignIn(),
   head: adminHead('signin.title'),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('admin', 'signin.title'), 'list'),
+  staticData: areaPage({ title: (t) => t('admin', 'signin.title') }),
+  pendingComponent: adminPending('list'),
   component: SignIn,
 });
 
@@ -43,12 +46,12 @@ function SignIn() {
   const data = Route.useLoaderData();
   const search = Route.useSearch();
   useRouteHydrated();
-  if (data.access !== 'ok') return <AccessNotice access={data.access} title={t('admin', 'signin.title')} />;
+  if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   const { google } = data;
   const state = googleState(google);
   const googlePage = `${adminPaths.signIn}/google`;
   return (
-    <AdminPage title={t('admin', 'signin.title')} className="adm-page">
+    <div className="adm-page">
       {search.removed && (
         <Notice role="status" tone="success">
           {t('admin', 'signin.google.removed')}
@@ -93,6 +96,7 @@ function SignIn() {
           }
         />
       </AdminRows>
+      <BotCheckSection botCheck={data.botCheck} />
       {state === 'none' && (
         <section className="adm-section" aria-labelledby="google-before">
           <SectionTitle id="google-before">{t('admin', 'signin.google.before')}</SectionTitle>
@@ -100,6 +104,30 @@ function SignIn() {
           <RedirectUri uri={google.returnUri} />
         </section>
       )}
-    </AdminPage>
+    </div>
+  );
+}
+
+/** The bot check's row: its state, the provider, and where it asks. */
+function BotCheckSection({ botCheck }: { botCheck: BotCheckAdminView }) {
+  const { t } = useTranslate();
+  const state = botCheckState(botCheck);
+  const name = providerName(botCheck);
+  return (
+    <section className="adm-section" aria-labelledby="bot-check">
+      <SectionTitle id="bot-check">{t('admin', 'signin.botCheck')}</SectionTitle>
+      <AdminRows label={t('admin', 'signin.botCheck')}>
+        <AdminRow
+          title={t('admin', 'signin.botCheck')}
+          status={<BotCheckBadge state={state} />}
+          details={name ? [name, t('admin', 'signin.botCheck.where')] : []}
+          end={
+            <ButtonLink href={`${adminPaths.signIn}/bot-check`} size="sm" variant={state === 'none' ? 'primary' : 'neutral'}>
+              {t('admin', state === 'none' ? 'signin.botCheck.setUp' : 'signin.botCheck.edit')}
+            </ButtonLink>
+          }
+        />
+      </AdminRows>
+    </section>
   );
 }

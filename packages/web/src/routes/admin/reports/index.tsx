@@ -25,9 +25,9 @@ import { queueHref, type QueueView } from './-href.ts';
 import { QueueGroups } from './-ui/groups.tsx';
 import queueCss from './-ui/queue.css?url';
 import { headTitle } from '../../../shell/title.ts';
-import { AdminPage, ownHeader } from '../-page.tsx';
+import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
-import { alwaysFresh } from '../../../shell/kept-pages.ts';
+import { alwaysFresh, pendingInPlace } from '../../../shell/kept-pages.ts';
 
 // /admin/reports: the report queue, open to moderators (their communities' groups, and their
 // own escalations read only) and to admins (everything). The admin layout draws the tab bar and
@@ -77,8 +77,9 @@ export const Route = createFileRoute('/admin/reports/')({
     return data;
   },
   head: (context) => ({ meta: headTitle(context, 'reports', 'queue.title'), links: [{ rel: 'stylesheet', href: queueCss }] }),
-  staticData: ownHeader,
-  pendingComponent: adminPending((t) => t('reports', 'queue.title'), 'list', { root: true }),
+  staticData: areaPage({ title: (t) => t('reports', 'queue.title'), root: true, rail: QueueRail }),
+  pendingComponent: adminPending('list'),
+  ...pendingInPlace,
   component: Queue,
   server: {
     handlers: {
@@ -122,14 +123,85 @@ function Queue() {
   const search = Route.useSearch();
   if (data.access !== 'ok') {
     return (
-      <AdminPage title={t('reports', 'queue.title')} className="rq-page">
+      <div className="rq-page">
         <Notice tone="danger" role="alert">
           {t('reports', 'queue.notStaff')}
         </Notice>
-      </AdminPage>
+      </div>
     );
   }
-  const view: QueueView = {
+  const view = viewOf(data, search);
+  const tabs = data.admin
+    ? (['open', 'escalated', 'admins', 'resolved', 'dismissed'] as const)
+    : (['open', 'escalated', 'resolved', 'dismissed'] as const);
+  const error = asReportError(search.error);
+  return (
+    <div className="rq-page">
+      <Text as="p" size="sm" color="muted">
+        {t('reports', data.admin ? 'queue.intro.admin' : 'queue.intro.moderator')}
+      </Text>
+      <LinkTabs
+        aria-label={t('reports', 'queue.tabs')}
+        variant="segment"
+        items={tabs.map((tab) => ({
+          to: queueHref(view, { tab, cursor: null, show: null, details: null, remove: null }),
+          label: t('reports', `queue.tab.${tab}`),
+          active: tab === data.tab,
+        }))}
+      />
+      {/* Keyed on the address's filter: the selects start from it, and a choice in the rail is a client navigation
+          that would otherwise leave them showing the one before, so Apply would undo it. */}
+      <form method="get" action="/admin/reports" className="rq-filter" key={`${data.community ?? ''} ${data.sort}`}>
+        <input type="hidden" name="tab" value={data.tab} />
+        <Select
+          name="community"
+          size="sm"
+          label={t('reports', 'queue.community')}
+          defaultValue={data.community ?? ''}
+          items={[
+            { id: '', label: t('reports', 'queue.community.all') },
+            ...data.communities.map((community) => ({ id: community.id, label: `!${community.handle}` })),
+          ]}
+        />
+        <Select
+          name="sort"
+          size="sm"
+          label={t('reports', 'queue.sort')}
+          defaultValue={data.sort}
+          items={(['oldest', 'newest', 'most'] as const).map((sort) => ({ id: sort, label: t('reports', `queue.sort.${sort}`) }))}
+        />
+        <Button type="submit" variant="neutral" size="sm">
+          {t('reports', 'queue.apply')}
+        </Button>
+      </form>
+      {error && (
+        <Notice tone="danger" role="alert">
+          {t('reports', errorKey(error))}
+        </Notice>
+      )}
+      {data.groups.length === 0 ? (
+        <EmptyState title={t('reports', data.tab === 'open' ? 'queue.empty.open' : 'queue.empty.other')} />
+      ) : (
+        <QueueGroups groups={data.groups} tab={data.tab} admin={data.admin} view={view} now={data.now} />
+      )}
+      {data.next && (
+        <Pager
+          aria-label={t('reports', 'queue.pages')}
+          next={{
+            href: queueHref(view, { cursor: data.next, show: null, details: null, remove: null }),
+            label: t('reports', 'queue.more'),
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+type QueueData = ReturnType<typeof Route.useLoaderData>;
+
+/** The queue the address shows, as its links and forms keep it. */
+function viewOf(data: Extract<QueueData, { access: 'ok' }>, search: ReturnType<typeof Route.useSearch>): QueueView {
+  return {
     tab: data.tab,
     community: data.community,
     sort: data.sort,
@@ -139,83 +211,30 @@ function Queue() {
     details: search.details ?? null,
     remove: search.remove ?? null,
   };
-  const tabs = data.admin
-    ? (['open', 'escalated', 'admins', 'resolved', 'dismissed'] as const)
-    : (['open', 'escalated', 'resolved', 'dismissed'] as const);
-  const error = asReportError(search.error);
+}
+
+/**
+ * The queue's rail: the communities it covers, each a link to the queue for that one. The admin layout draws it
+ * beside its <main> once the queue's data has come (`areaPage`'s `rail`, admin/route.tsx).
+ */
+function QueueRail() {
+  const { t } = useTranslate();
+  const data = Route.useLoaderData();
+  const search = Route.useSearch();
+  if (data.access !== 'ok' || data.communities.length === 0) return null;
+  const view = viewOf(data, search);
   return (
-    <>
-      <AdminPage title={t('reports', 'queue.title')} className="rq-page" root>
-        <Text as="p" size="sm" color="muted">
-          {t('reports', data.admin ? 'queue.intro.admin' : 'queue.intro.moderator')}
-        </Text>
-        <LinkTabs
-          aria-label={t('reports', 'queue.tabs')}
-          items={tabs.map((tab) => ({
-            to: queueHref(view, { tab, cursor: null, show: null, details: null, remove: null }),
-            label: t('reports', `queue.tab.${tab}`),
-            active: tab === data.tab,
+    <Rail label={t('shell', 'rail.label')}>
+      <RailPanel title={t('reports', data.admin ? 'queue.rail.admin' : 'queue.rail.moderator')}>
+        <RailLinks
+          items={data.communities.map((community) => ({
+            key: community.id,
+            href: queueHref(view, { community: community.id, cursor: null, show: null, details: null, remove: null }),
+            label: <Handle prefix="!" handle={community.handle} />,
+            current: community.id === data.community,
           }))}
         />
-        {/* Keyed on the address's filter: the selects start from it, and a choice in the rail is a client navigation
-            that would otherwise leave them showing the one before, so Apply would undo it. */}
-        <form method="get" action="/admin/reports" className="rq-filter" key={`${data.community ?? ''} ${data.sort}`}>
-          <input type="hidden" name="tab" value={data.tab} />
-          <Select
-            name="community"
-            size="sm"
-            label={t('reports', 'queue.community')}
-            defaultValue={data.community ?? ''}
-            items={[
-              { id: '', label: t('reports', 'queue.community.all') },
-              ...data.communities.map((community) => ({ id: community.id, label: `!${community.handle}` })),
-            ]}
-          />
-          <Select
-            name="sort"
-            size="sm"
-            label={t('reports', 'queue.sort')}
-            defaultValue={data.sort}
-            items={(['oldest', 'newest', 'most'] as const).map((sort) => ({ id: sort, label: t('reports', `queue.sort.${sort}`) }))}
-          />
-          <Button type="submit" variant="neutral" size="sm">
-            {t('reports', 'queue.apply')}
-          </Button>
-        </form>
-        {error && (
-          <Notice tone="danger" role="alert">
-            {t('reports', errorKey(error))}
-          </Notice>
-        )}
-        {data.groups.length === 0 ? (
-          <EmptyState title={t('reports', data.tab === 'open' ? 'queue.empty.open' : 'queue.empty.other')} />
-        ) : (
-          <QueueGroups groups={data.groups} tab={data.tab} admin={data.admin} view={view} now={data.now} />
-        )}
-        {data.next && (
-          <Pager
-            aria-label={t('reports', 'queue.pages')}
-            next={{
-              href: queueHref(view, { cursor: data.next, show: null, details: null, remove: null }),
-              label: t('reports', 'queue.more'),
-            }}
-          />
-        )}
-      </AdminPage>
-      {data.communities.length > 0 && (
-        <Rail label={t('shell', 'rail.label')}>
-          <RailPanel title={t('reports', data.admin ? 'queue.rail.admin' : 'queue.rail.moderator')}>
-            <RailLinks
-              items={data.communities.map((community) => ({
-                key: community.id,
-                href: queueHref(view, { community: community.id, cursor: null, show: null, details: null, remove: null }),
-                label: <Handle prefix="!" handle={community.handle} />,
-                current: community.id === data.community,
-              }))}
-            />
-          </RailPanel>
-        </Rail>
-      )}
-    </>
+      </RailPanel>
+    </Rail>
   );
 }

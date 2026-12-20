@@ -90,7 +90,7 @@ test('a profile’s comment row keeps Reply, Report and Block, and has the same 
     await expect(button).toHaveClass(/pb-comment__menu/);
     if (size.width === 390) {
       const box = (await button.boundingBox())!;
-      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     }
     await button.click();
     await expect(page.getByRole('menu').getByText('Mod tools', { exact: true })).toBeVisible();

@@ -28,15 +28,10 @@
     flex-wrap: wrap;
     gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-content-gap);
   }
-  /* Each page link is a 24px target, 44px on a phone. */
+  /* Each page link is a 24px target. */
   .legal-page .legal-links .muxui-link {
     display: inline-flex;
     align-items: center;
     min-block-size: 24px;
-  }
-  @media (max-width: 859.98px) {
-    .legal-page .legal-links .muxui-link {
-      min-block-size: calc(var(--muxui-semantic-control-size-lg) + 2 * var(--muxui-semantic-layout-dense-gap));
-    }
   }
 }

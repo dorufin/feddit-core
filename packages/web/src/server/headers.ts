@@ -13,9 +13,32 @@ export const securityHeaders = {
   'referrer-policy': 'strict-origin-when-cross-origin',
   'content-security-policy': "frame-ancestors 'none'",
   'x-frame-options': 'DENY',
-  'content-security-policy-report-only': "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+  'content-security-policy-report-only': reportOnlyPolicy(),
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
+
+/**
+ * The report-only policy, with `extra` hosts allowed beside the page's own origin: the sign-up page sets it
+ * with its bot check provider's hosts while a check is on (routes/auth/sign-up.tsx), and only there.
+ */
+export function reportOnlyPolicy(extra?: {
+  script: readonly string[];
+  frame: readonly string[];
+  style: readonly string[];
+  connect: readonly string[];
+}): string {
+  const base = "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+  if (!extra) return base;
+  const directives = Object.entries({
+    'script-src': extra.script,
+    'frame-src': extra.frame,
+    'style-src': extra.style,
+    'connect-src': extra.connect,
+  });
+  return [base, ...directives.filter(([, hosts]) => hosts.length > 0).map(([name, hosts]) => `${name} 'self' ${hosts.join(' ')}`)].join(
+    '; ',
+  );
+}
 
 export function withSecurityHeaders<O>(next: Fetch<O>) {
   return async (request: Request, opts?: O): Promise<Response> => {

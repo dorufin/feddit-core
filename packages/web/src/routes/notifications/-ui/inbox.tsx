@@ -15,12 +15,14 @@ import { Quote } from '@feddit-core/ui/components/quote';
 import { Text } from '@feddit-core/ui/components/text';
 import { Time } from '@feddit-core/ui/components/time';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { leave, useGone } from '@feddit-core/ui/motion/leave.ts';
 import { getRouteApi, rootRouteId, useLocation, useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { useViewState } from '../../../shell/kept-page.ts';
 import { commentPath, communityPath, inboxPath, modlogEntryPath } from '../../../shell/paths.ts';
 import { useHeadingInView, ViewHeader } from '../../../shell/view-header.tsx';
 import { asCommentError, errorKey } from '../../post/$id/comments/-ui/errors.ts';
@@ -90,7 +92,11 @@ function InboxHeader({ trailing }: { trailing?: ReactNode }) {
 
 const root = getRouteApi('__root__');
 
-export function Inbox({ data, search }: { data: InboxData; search: InboxSearch }) {
+/**
+ * The inbox. `search` is the address being shown or loaded, which the filter tabs follow; while another filter or
+ * page loads, `data` is the last one's and `loading` stands in for the notices (route.tsx).
+ */
+export function Inbox({ data, search, loading }: { data: InboxData; search: InboxSearch; loading?: ReactNode }) {
   const { t } = useTranslate();
   useRouteHydrated();
   const viewer = root.useLoaderData({ select: ({ session }) => session?.actorId ?? '' });
@@ -115,7 +121,7 @@ export function Inbox({ data, search }: { data: InboxData; search: InboxSearch }
   // account starts with none.
   return (
     <ReplyDrafts key={viewer}>
-      <SignedInbox data={data} search={search} />
+      <SignedInbox data={data} search={search} loading={loading} />
     </ReplyDrafts>
   );
 }
@@ -170,12 +176,13 @@ function keepFocus(row: Element | null | undefined): (() => void) | null {
   };
 }
 
-function SignedInbox({ data, search }: { data: Signed; search: InboxSearch }) {
+function SignedInbox({ data, search, loading }: { data: Signed; search: InboxSearch; loading: ReactNode }) {
   const { t } = useTranslate();
   const router = useRouter();
-  const [failed, setFailed] = useState<string | null>(null);
   const filter = search.filter ?? 'all';
   const page = { filter, cursor: search.cursor };
+  // A refusal belongs to the filter and page it came on: another one, kept on screen around its list, starts clear.
+  const [failed, setFailed] = useViewState<string | null>(`${filter} ${search.cursor ?? ''}`, null);
   const shownError = failed ?? search.error;
   const errorKey = errorKeys.find((key) => key === shownError);
 
@@ -191,14 +198,35 @@ function SignedInbox({ data, search }: { data: Signed; search: InboxSearch }) {
     keep?.();
   }, [data.items]);
 
+  // Under the Unread filter a notice marked read leaves: it fades out and goes at once, the rows below gliding up, and
+  // the reload then says what is listed. Focus that was in it moves on as keepFocus says.
+  const { gone, hide } = useGone<string>(data.items);
+  const items = data.items.filter((item) => !gone.has(item.id));
+
   // Hydrated, a form posts by fetch and the page reloads its data; before that the browser posts it and follows the 303.
+  // The row forms whose post and fade are under way (by action): a second press on one meanwhile posts nothing.
+  const sending = useRef(new Set<string>());
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const keep = keepFocus(event.currentTarget.closest('li'));
-    const answer = await post(event.currentTarget.action);
-    setFailed('ok' in answer ? null : answer.error === 'network' ? 'generic' : answer.error);
-    if (keep) afterReload(keep);
-    await router.invalidate();
+    const form = event.currentTarget;
+    // Read once: a reload can redraw this form with the other intent's action before the finally below runs.
+    const action = form.action;
+    if (sending.current.has(action)) return;
+    sending.current.add(action);
+    try {
+      const row = form.closest('li');
+      const keep = keepFocus(row);
+      const answer = await post(form.action);
+      setFailed('ok' in answer ? null : answer.error === 'network' ? 'generic' : answer.error);
+      const params = new URL(form.action, window.location.href).searchParams;
+      const id = params.get('id');
+      if ('ok' in answer && filter === 'unread' && params.get('intent') === 'read' && id && row)
+        await leave(row, () => hide(id), { ...(keep && { refocus: keep }) });
+      else if (keep) afterReload(keep);
+      await router.invalidate();
+    } finally {
+      sending.current.delete(action);
+    }
   }
 
   // Mark all read and its Undo go to the address the plain form's 303 would (marked.tsx reads it), then reload the data.
@@ -249,7 +277,7 @@ function SignedInbox({ data, search }: { data: Signed; search: InboxSearch }) {
   }, [focusNext, entry, data, search.marked, search.restored]);
 
   return (
-    <main className="pb-inbox">
+    <main className="pb-inbox" aria-busy={loading ? true : undefined}>
       <InboxHeader
         trailing={
           <form
@@ -303,30 +331,34 @@ function SignedInbox({ data, search }: { data: Signed; search: InboxSearch }) {
             };
           })}
         />
-        {data.items.length === 0 ? (
-          // Focusable by script only: it takes focus when the last notice it was on leaves the list (keepFocus).
-          <EmptyState id={emptyId} tabIndex={-1} title={t('notifications', 'empty')} />
-        ) : (
-          <NoticeGroups
-            items={data.items}
-            now={data.now}
-            row={(item) => (
-              <NoticeRow
-                key={item.id}
-                item={item}
+        {loading ?? (
+          <>
+            {items.length === 0 ? (
+              // Focusable by script only: it takes focus when the last notice it was on leaves the list (keepFocus).
+              <EmptyState id={emptyId} tabIndex={-1} title={t('notifications', 'empty')} />
+            ) : (
+              <NoticeGroups
+                items={items}
                 now={data.now}
-                submit={submit}
-                page={page}
-                afterReload={afterReload}
-                contact={data.contact}
+                row={(item) => (
+                  <NoticeRow
+                    key={item.id}
+                    item={item}
+                    now={data.now}
+                    submit={submit}
+                    page={page}
+                    afterReload={afterReload}
+                    contact={data.contact}
+                  />
+                )}
               />
             )}
-          />
+            <Pager
+              aria-label={t('notifications', 'pages')}
+              next={data.next ? { href: inboxHref({ filter, cursor: data.next }), label: t('notifications', 'older') } : undefined}
+            />
+          </>
         )}
-        <Pager
-          aria-label={t('notifications', 'pages')}
-          next={data.next ? { href: inboxHref({ filter, cursor: data.next }), label: t('notifications', 'older') } : undefined}
-        />
       </div>
     </main>
   );

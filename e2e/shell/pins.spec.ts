@@ -8,7 +8,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // The sidebar's pins (f-pins): the pinned communities first in the viewer's order, a divider, then the
 // rest A to Z; a pending follow marked; a pinned row's menu moving and unpinning it with focus kept and the
-// change said politely; nothing moving when the page hydrates; 44px on a phone. Each test seeds its own
+// change said politely; nothing moving when the page hydrates; targets of at least 24px on a phone. Each test seeds its own
 // person (packages/core/src/testing/seed-pins.ts) on the lane database.
 
 type Ref = { id: string; name: string; title: string };
@@ -287,7 +287,7 @@ test.describe('seeded', () => {
     await context.close();
   });
 
-  test('on a phone the drawer’s pinned rows keep their menu, a 44px target', async ({ browser }) => {
+  test('on a phone the drawer’s pinned rows keep their menu, at least a 24px target', async ({ browser }) => {
     const seed = seedWorld();
     const { context, page } = await signedIn(browser, seed, { viewport: { width: 390, height: 844 }, hasTouch: true });
     await gotoHydrated(page, '/local');
@@ -296,7 +296,7 @@ test.describe('seeded', () => {
     const menu = menuOf(drawer, `Elm ${seed.suffix}`);
     await expect(menu).toBeVisible();
     const box = (await menu.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     await context.close();
   });
 });
@@ -309,7 +309,7 @@ test.describe('gallery', () => {
     const checks = await galleryStates(browser, baseURL!, '/kit/sidebar-pins');
     expect([...new Set(checks.map(({ state }) => state))]).toEqual(['rest', 'selected', 'hover', 'focus', 'pressed']);
     // The folded rail never shows at a phone's width (the drawer opens instead, tested above), where Mux sizes
-    // a row's action to the rail; the open sample takes the phone's 44px.
-    expect(stateProblems(checks, { target: 44 }).filter((problem) => !/ phone selected: target /.test(problem))).toEqual([]);
+    // a row's action to the rail.
+    expect(stateProblems(checks).filter((problem) => !/ phone selected: target /.test(problem))).toEqual([]);
   });
 });

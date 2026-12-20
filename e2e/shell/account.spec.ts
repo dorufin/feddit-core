@@ -21,9 +21,15 @@ test('the account menu opens the account pages and signs out', async ({ page }) 
   const trigger = banner.getByRole('button', { name: `Account: ${people[0]}` });
   await trigger.click();
   const menu = page.getByRole('menu', { name: 'Account' });
-  for (const name of ['Profile', 'Settings', 'Security', 'Sign out']) await expect(menu.getByRole('menuitem', { name })).toBeVisible();
+  for (const name of ['Profile', 'Settings', 'Security', 'Appearance', 'Sign out'])
+    await expect(menu.getByRole('menuitem', { name })).toBeVisible();
   // Not an admin: no Invites or Admin entries.
   await expect(menu.getByRole('menuitem', { name: 'Admin' })).toHaveCount(0);
+  // Appearance opens a submenu, and choosing Dark applies it at once and closes the menu.
+  await menu.getByRole('menuitem', { name: 'Appearance' }).click();
+  await page.getByRole('menu', { name: 'Appearance' }).getByRole('menuitemradio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');
+  await trigger.click();
   await menu.getByRole('menuitem', { name: 'Settings' }).click();
   await page.waitForURL('**/settings/account');
 
