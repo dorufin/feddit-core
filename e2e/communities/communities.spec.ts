@@ -318,6 +318,20 @@ test.describe('the community page', () => {
       await expect(link).toHaveAccessibleName(`@${name}@${remote.host}`);
       await expect(link.locator('.muxui-avatar[aria-hidden="true"]')).toHaveCount(1);
     }
+    // Beside the page, and on the About tab where the rail gives way, each role and note sits under its handle, never across it.
+    for (const width of [1440, 1280, 390]) {
+      if (width < 1440) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoHydrated(page, `${community(remote.handle)}?tab=about`);
+      }
+      for (const index of [0, 1, 2]) {
+        const handle = (await mods.nth(index).locator('.pb-handle').boundingBox())!;
+        const note = (await mods.nth(index).locator('.cm-mod__note').boundingBox())!;
+        expect(note.y, `note ${index} at ${width}px`).toBeGreaterThanOrEqual(handle.y + handle.height - 1);
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoHydrated(page, community(remote.handle));
     await expect(stat(page, 'Posts held locally')).toHaveText('1');
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
