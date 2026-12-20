@@ -97,6 +97,7 @@ describe('rewriteSubstrateImports', () => {
 // (revealFocusInScrollPadding), PreviewTrigger's open state and registry (previewRegistry, PREVIEW_COOLDOWN,
 // relatedPreviews, coolPreviews, PreviewAncestorsContext, usePreviewTriggerState, INSTANT_TRANSITION), and scroll
 // containment and tab stops for overlay content (canScroll, containWheel, useScrollTabStop and their helpers).
+// 0.0.6 changes neither file's count.
 describe('the installed Mux UI files', () => {
   const generated = join(import.meta.dirname, '../../ui/node_modules/@muxui/react/generated');
   test('substrate.js splits into 81 wrappers', () => expect(splitSubstrate(join(generated, 'substrate.js')).wrappers.size).toBe(81));

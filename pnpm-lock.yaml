@@ -116,8 +116,8 @@ importers:
   packages/ui:
     dependencies:
       '@muxui/react':
-        specifier: 0.0.5
-        version: 0.0.5(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        specifier: 0.0.6
+        version: 0.0.6(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       '@feddit-core/schema':
         specifier: workspace:*
         version: link:../schema
@@ -947,8 +947,8 @@ packages:
   '@multiformats/base-x@4.0.1':
     resolution: {integrity: sha512-eMk0b9ReBbV23xXU693TAIrLyeO5iTgBZGSJfpqriG8UkYvr/hC9u9pyMlAakDNHWmbhMZCDs6KQO0jzKD8OTw==}
 
-  '@muxui/react@0.0.5':
-    resolution: {integrity: sha512-I86j18img7hOlZgGLais7eTWeVYHFF3XC+oOlxKWikd31p/XgxrRWj9uhl3E50wcR3R2rxrpbG8ywXe93/Eznw==}
+  '@muxui/react@0.0.6':
+    resolution: {integrity: sha512-O5qsQJXTlxihVMo3QXbP1ETMWm32UgN8HAiTE45h8a7x9O03WSS/kXN1CmV+zOFp6jKnaw/eNuhRYWzAMJPW+w==}
     engines: {node: '>=24.19.0 <27'}
     peerDependencies:
       react: '>=19.2.0 <20'
@@ -3556,7 +3556,7 @@ snapshots:
 
   '@multiformats/base-x@4.0.1': {}
 
-  '@muxui/react@0.0.5(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@muxui/react@0.0.6(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
     dependencies:
       '@internationalized/date': 3.12.4
       '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)
