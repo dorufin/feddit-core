@@ -22,13 +22,9 @@ import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
 import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
 import {
   FlameIcon,
-  HouseIcon,
-  MapPinIcon,
-  ShieldIcon,
   SortNewIcon,
   SortOldIcon,
   SortTopIcon,
-  UserCheckIcon,
   ViewCardIcon,
   ViewClassicIcon,
   ViewCompactIcon,
@@ -76,13 +72,6 @@ import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, 
 // and the rows' Share and Copy link (`rowActions`) only when asked, and is otherwise as it was.
 
 const root = getRouteApi('__root__');
-
-const feedIcons: Record<FeedRoute, ComponentType<IconProps>> = {
-  home: HouseIcon,
-  subscribed: UserCheckIcon,
-  local: MapPinIcon,
-  moderating: ShieldIcon,
-};
 
 const sortIcons: Record<Sort, ComponentType<IconProps>> = { hot: FlameIcon, new: SortNewIcon, old: SortOldIcon, top: SortTopIcon };
 const viewIcons: Record<Density, ComponentType<IconProps>> = { card: ViewCardIcon, classic: ViewClassicIcon, compact: ViewCompactIcon };
@@ -142,7 +131,6 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
   const hydrated = useHydrated();
   const { prefs, setPrefs } = usePrefs();
   const densityLabels = useDensityLabels();
-  const Icon = feedIcons[feed];
   const sortChoices: MenuChoice<Sort>[] = sorts.map((id) => ({ id, label: t('feeds', `sort.${id}`), icon: sortIcons[id] }));
   const periodChoices: MenuChoice<Period>[] = periods.map((id) => ({ id, label: t('feeds', `period.${id}`) }));
   const viewChoices: MenuChoice<Density>[] = densities.map((id) => ({ id, label: densityLabels[id], icon: viewIcons[id] }));
@@ -176,12 +164,9 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
       <ViewHeader
         root
         title={
-          <span className="feed-name">
-            <Icon className="feed-name__icon" />
-            <Text as="h1" variant="label" truncate className="pb-frame-vh__title feed-title">
-              {t('shell', feedTitleKeys[feed])}
-            </Text>
-          </span>
+          <Text as="h1" variant="label" truncate className="pb-frame-vh__title">
+            {t('shell', feedTitleKeys[feed])}
+          </Text>
         }
         trailing={
           <span className="feed-menus">

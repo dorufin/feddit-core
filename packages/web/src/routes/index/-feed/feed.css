@@ -9,10 +9,6 @@
     border-block-end: 1px solid var(--muxui-semantic-border-subtle);
   }
 
-  .feed-toolbar .feed-title {
-    margin: 0 var(--muxui-semantic-layout-tight-gap) 0 0;
-  }
-
   .feed-space {
     flex: 1;
   }
@@ -30,25 +26,9 @@
   }
 }
 
-/* The feed's view header (Commons): the feed's glyph and name, then Sort and View. With scripts off the
+/* The feed's view header (Commons): the feed's name, then Sort and View. With scripts off the
    menus cannot open, so they give way to the sort and period links under the bar. */
 @layer app {
-  .feed-name {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
-    min-inline-size: 0;
-  }
-
-  .feed-name__icon {
-    flex: none;
-    color: var(--muxui-semantic-content-muted);
-  }
-
-  .feed-name .feed-title {
-    margin: 0;
-  }
-
   .feed-menus {
     display: inline-flex;
     align-items: center;
@@ -85,14 +65,13 @@
       min-inline-size: calc(2 * var(--muxui-semantic-control-size-md) + var(--muxui-semantic-layout-tight-gap));
     }
 
-    .feed .pb-vh:has(.pb-bar-brand > .muxui-text) .feed-title {
+    .feed .pb-vh:has(.pb-bar-brand > .muxui-text) .pb-frame-vh__title {
       max-inline-size: 5.75rem;
     }
   }
 
-  /* The phone's bar is narrow: the feed's glyph gives way to its name, and the sort's name to its glyph. */
+  /* The phone's bar is narrow: the sort's name gives way to its glyph. */
   @media (max-width: 859.98px) {
-    .feed-name__icon,
     .feed .feed-menus__named {
       display: none;
     }
