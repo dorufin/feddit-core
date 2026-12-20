@@ -170,6 +170,9 @@ test('an admin reorders, hides, renames and adds a link and a section; each read
   await expect(save).toHaveAttribute('aria-busy', 'true');
   await expect(admin.getByRole('status').filter({ hasText: 'Sidebar saved.' })).toBeVisible();
   await expect(admin.getByTestId('sidebar-unsaved')).toHaveCount(0);
+  // The save is one private modlog row, which the admin's modlog shows.
+  await gotoHydrated(admin, '/modlog');
+  await expect(admin.getByTestId('modlog-entry').first()).toContainText('Changed site settings');
 
   // A visitor: Start after Local, no Wiki, Get involved with Volunteer, and no Instances.
   const out = await visitor(browser);
@@ -289,4 +292,13 @@ test('Restore default, after a danger confirmation, brings back the sidebar as s
     '/instances',
   ]);
   await out.context().close();
+  // In the same page: a change saved, then Restore default again, leaves no draft behind.
+  await options(admin, 'Local', 'Hide');
+  await admin.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(admin.getByRole('status').filter({ hasText: 'Sidebar saved.' })).toBeVisible();
+  await admin.getByRole('button', { name: 'Restore default', exact: true }).click();
+  await admin.getByRole('dialog', { name: 'Restore the default sidebar?' }).getByRole('button', { name: 'Restore default' }).click();
+  await expect(admin.getByRole('status').filter({ hasText: 'The default sidebar is back.' })).toBeVisible();
+  await expect(admin.getByTestId('sidebar-unsaved')).toHaveCount(0);
+  await expect(row(admin, 'Local')).not.toContainText('Hidden');
 });

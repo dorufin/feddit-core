@@ -456,8 +456,12 @@ export function SidebarEditor({
     const started = Date.now();
     const answer = await saveSidebarLayout({ data: { layout } }).catch(() => ({ ok: false }) as const);
     await heldFrom(started);
-    // The saved layout comes back with the page's data; the draft, which began from the one before, then gives way.
-    if (answer.ok) await router.invalidate();
+    // The saved layout comes back with the page's data, then the draft goes: kept, it would come back the next time
+    // that same layout is the saved one (Save, then Restore default, on a site that had none).
+    if (answer.ok) {
+      await router.invalidate();
+      draft.discard();
+    }
     setBusy(null);
     setRestoring(false);
     setNotice(answer.ok ? (kind === 'save' ? 'saved' : 'restored') : 'failed');

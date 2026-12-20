@@ -2,7 +2,8 @@
    dialogs' icon grid. Layout only; colour, type and shape come from Mux components and tokens. Linked by the admin
    Sidebar route, so no other page carries it. */
 @layer app {
-  /* The list beside the preview; the preview goes under the list on a narrow page. */
+  /* The list beside the preview; below 1100px, where the page beside the tabs is too narrow for both, the preview
+     goes under the list. */
   .se-split {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -10,7 +11,7 @@
     align-items: start;
   }
 
-  @container (max-width: 44rem) {
+  @media (max-width: 1099.98px) {
     .se-split {
       grid-template-columns: minmax(0, 1fr);
     }

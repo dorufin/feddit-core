@@ -17,7 +17,7 @@ import { Sidebar } from '@feddit-core/ui/components/sidebar';
 import { Text } from '@feddit-core/ui/components/text';
 import { Tooltip } from '@feddit-core/ui/components/tooltip';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { useTranslate } from '../i18n/use-translate.ts';
 import { openInRouter } from './client-links.ts';
 import type { ShellData, SidebarCommunity } from './data.ts';
@@ -121,9 +121,11 @@ export function SidebarNav({
 }) {
   const { t } = useTranslate();
   const folds = useSectionFolds();
-  // A link that opens a new tab gets its target here, after each render: Mux's NavItem draws the link itself.
+  // A link that opens a new tab gets its target here, after each render: Mux's NavItem draws the link itself. Only in
+  // this list, which has hydrated by the time its effect runs; elsewhere the page may still be hydrating.
+  const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    for (const link of document.querySelectorAll<HTMLAnchorElement>(`.${newTabClass} a.muxui-sidebar__nav-link`)) {
+    for (const link of list.current?.querySelectorAll<HTMLAnchorElement>(`.${newTabClass} a.muxui-sidebar__nav-link`) ?? []) {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
     }
@@ -193,7 +195,7 @@ export function SidebarNav({
 
   return (
     <>
-      <Sidebar.NavList className="pb-nav" navLabel={navLabel ?? t('shell', 'nav.label')}>
+      <Sidebar.NavList ref={list} className="pb-nav" navLabel={navLabel ?? t('shell', 'nav.label')}>
         {sidebar.top.map(row)}
         {/* A Mux divider before each section. */}
         {sidebar.sections.map((section) => [
