@@ -69,8 +69,7 @@
     color: var(--muxui-semantic-content-strong);
   }
   /* The rail's link to Find a community, a 24px target (WCAG 2.2, 2.5.8). */
-  .dir-rail-note .muxui-link,
-  .dir-new {
+  .dir-rail-note .muxui-link {
     display: inline-flex;
     align-items: center;
     min-block-size: 24px;
