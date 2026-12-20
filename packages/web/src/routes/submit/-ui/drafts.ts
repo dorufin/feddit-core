@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import { pageNames } from '../../../shell/browser-names.ts';
 
 // "Save draft" keeps what was written in this browser, one draft per person and community (and
 // one for no community yet), and Browse one more, the draft it carries to the directory. Nothing
@@ -15,11 +16,8 @@ export type DraftScope = { actorId: string; community: string | null } | { actor
 /** The draft Browse took to the directory: read wherever Create post opens next, for any community or none. */
 export const carried = (actorId: string): DraftScope => ({ actorId, carried: true });
 
-const prefix = 'feddit-core.draft:';
-/** The key before drafts were scoped to a person: `feddit-core.draft.<community>`. */
-const unscopedPrefix = 'feddit-core.draft.';
-
-const key = (scope: DraftScope) => `${prefix}${scope.actorId}:${'carried' in scope ? 'carried' : (scope.community ?? 'none')}`;
+// Keys start with pageNames().draft; before drafts were scoped to a person, with unscopedDraft and the community.
+const key = (scope: DraftScope) => `${pageNames().draft}${scope.actorId}:${'carried' in scope ? 'carried' : (scope.community ?? 'none')}`;
 
 export function readDraft(scope: DraftScope): Draft | null {
   try {
@@ -66,6 +64,7 @@ export function clearDraft(scope: DraftScope): void {
 /** Removes the drafts that no person owns (the unscoped keys an earlier version wrote). */
 export function removeUnscopedDrafts(): void {
   try {
+    const unscopedPrefix = pageNames().unscopedDraft;
     const stale: string[] = [];
     for (let index = 0; index < localStorage.length; index++) {
       const name = localStorage.key(index);

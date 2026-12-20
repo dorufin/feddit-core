@@ -1,11 +1,13 @@
+import { createHmac } from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { db } from '../db/read.ts';
 import { authSession, authUser, authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
+import { cookieNames } from '../site-names.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedAccount, seedLocalInstance } from '../testing/seed-a.ts';
-import { auth, authErrorCode } from './auth.ts';
+import { auth, authErrorCode, derivedKey } from './auth.ts';
 import { recordingTransport, useMailTransport, type MailMessage, type MailTransport } from './mail.ts';
 import { maskEmail, verifyEmailToken } from './verify.ts';
 
@@ -17,7 +19,10 @@ beforeEach(async () => {
   mail.sent.length = 0;
   useMailTransport(mail);
 });
-afterEach(() => useMailTransport(undefined));
+afterEach(() => {
+  useMailTransport(undefined);
+  vi.unstubAllEnvs();
+});
 
 const linkIn = (text: string | undefined) => new URL(/https:\/\/\S+/.exec(text ?? '')?.[0] ?? 'about:blank');
 
@@ -134,4 +139,14 @@ test('two resets racing with one link: one password wins, the other is refused',
   expect([...outcomes].sort()).toEqual(['INVALID_TOKEN', 'accepted']);
   const winner = outcomes[0] === 'accepted' ? 'first new passphrase' : 'second new passphrase';
   await api.signInEmail({ body: { email: mira.email, password: winner } });
+});
+
+test('derived keys are made under AUTH_KEY_LABEL, and the session cookie is named from COOKIE_PREFIX', async () => {
+  const { secret, authCookies } = await (await auth()).$context;
+  const under = (label: string) => createHmac('sha256', secret).update(`${label}:api-tokens`).digest();
+  expect((await derivedKey('api-tokens')).equals(under('feddit-core'))).toBe(true);
+  vi.stubEnv('AUTH_KEY_LABEL', 'example-site');
+  expect((await derivedKey('api-tokens')).equals(under('example-site'))).toBe(true);
+  // An https origin: better-auth adds __Secure-, which the render cap's check allows for (web's render-cap.ts).
+  expect(authCookies.sessionToken.name).toBe(`__Secure-${cookieNames().session}`);
 });

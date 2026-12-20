@@ -1,4 +1,5 @@
 import { createSlots } from '@feddit-core/core/media/slots';
+import { cookieNames } from '@feddit-core/core/site-names';
 import { negotiateLocale, type SupportedLocale } from '../i18n/negotiate.ts';
 import type { Fetch } from './fetch.ts';
 
@@ -35,13 +36,13 @@ export function renderCapSetting(value: string | undefined): RenderCap | null {
 }
 
 /**
- * Better Auth's session cookie, named from core/identity/auth.ts's cookiePrefix (`feddit-core`):
- * with the __Secure- prefix on an https origin, without it on plain http (development).
+ * Whether the Cookie header carries a session cookie with a value: Better Auth's, named from COOKIE_PREFIX,
+ * with the __Secure- prefix on an https origin, without it on plain http (development). Not whether the
+ * session is valid: that needs the database.
  */
-const sessionCookies = new Set(['feddit-core.session_token', '__Secure-feddit-core.session_token']);
-
-/** Whether the Cookie header carries a session cookie with a value. Not whether the session is valid: that needs the database. */
 export function hasSessionCookie(header: string | null): boolean {
+  const { session } = cookieNames();
+  const sessionCookies = new Set([session, `__Secure-${session}`]);
   return (header ?? '').split(';').some((pair) => {
     const eq = pair.indexOf('=');
     return eq > 0 && sessionCookies.has(pair.slice(0, eq).trim()) && pair.slice(eq + 1).trim() !== '';

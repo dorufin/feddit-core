@@ -44,7 +44,9 @@ export const LedgerRow = type({
   createdAt: 'string',
 });
 export type LedgerRow = typeof LedgerRow.infer;
-const LedgerExport = type({ format: "'feddit-core.ledger/1'", exportedAt: 'string', rows: LedgerRow.array() });
+// exportLedger writes the format feddit-core.ledger/1; any `<name>.ledger/1` is read, so exports
+// written under an earlier project name still load.
+const LedgerExport = type({ format: /^[a-z]+(-[a-z]+)*\.ledger\/1$/, exportedAt: 'string', rows: LedgerRow.array() });
 
 /** The client tools' major version must be the server's or newer, or pg_dump refuses. */
 export async function clientMajor(binary: string): Promise<number | null> {

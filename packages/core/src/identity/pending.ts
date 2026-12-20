@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/read.ts';
 import { authVerification } from '../db/tables/auth.ts';
 import type { WriteTx } from '../db/write.ts';
+import { authKeyLabel } from '../site-names.ts';
 import { putRow, randomId, takeRow } from './codes.ts';
 import { readOwnCookie, setOwnCookie } from './cookies.ts';
 
@@ -25,7 +26,7 @@ const Pending = type({
 });
 export type PendingSignUp = typeof Pending.infer;
 
-const identifier = (id: string) => `feddit-core-signup:${id}`;
+const identifier = (id: string) => `${authKeyLabel()}-signup:${id}`;
 
 /** Keeps a proven address for its Finish step; the Set-Cookie value that binds it to this browser. */
 export async function createPending(tx: WriteTx, pending: PendingSignUp): Promise<string> {

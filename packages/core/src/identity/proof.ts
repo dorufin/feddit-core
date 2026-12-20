@@ -6,6 +6,7 @@ import { authVerification } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { logLine } from '../log-line.ts';
 import { registrationSettings } from '../registration/settings.ts';
+import { authKeyLabel } from '../site-names.ts';
 import { lockRow, putRow, randomId, sameHash, secretHash, sixDigits, typedCode } from './codes.ts';
 import { clearOwnCookie, readOwnCookie, setOwnCookie } from './cookies.ts';
 import { localHandles, loginEmail } from './handles.ts';
@@ -52,7 +53,7 @@ const Challenge = type({
 });
 type Challenge = typeof Challenge.infer;
 
-const identifier = (id: string) => `feddit-core-proof:${id}`;
+const identifier = (id: string) => `${authKeyLabel()}-proof:${id}`;
 const codeHash = (id: string, code: string) => secretHash('email-proof-code', `${id}:${code}`);
 const linkHash = (id: string, secret: string) => secretHash('email-proof-link', `${id}:${secret}`);
 
