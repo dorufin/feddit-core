@@ -1,7 +1,7 @@
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
-import { Avatar } from '@feddit-core/ui/components/avatar';
 import { EllipsisIcon } from '@feddit-core/ui/components/icons';
 import { Menu } from '@feddit-core/ui/components/menu';
+import { RowAvatar } from '@feddit-core/ui/components/row-avatar';
 import { Sidebar } from '@feddit-core/ui/components/sidebar';
 import { Text } from '@feddit-core/ui/components/text';
 import { useId, useRef, useState, type ComponentType } from 'react';
@@ -14,27 +14,37 @@ import { pinErrorKey, usePinAction, type PinFields, type PinPlace } from './pin-
 /** The Communities section's most rows while unpinned ones show; pinned ones always show in full (Commons). */
 export const communityRows = 50;
 
-// A community's row draws a small Mux Avatar with its initial (the label's first character, whole, as the
-// shell's data has it from the server: data.ts) as Sidebar.NavItem's icon (the shell's data has no community
-// pictures yet), so folded into the rail the row keeps a mark and its tooltip. A pending follow rings it in
-// dashes, since Mux hides a row's badge in the rail. One component per initial and state, so a row keeps its
-// icon across renders.
-const initialIcons = new Map<string, ComponentType<{ className?: string }>>();
-export function initialIcon(initial: string, pending = false): ComponentType<{ className?: string }> {
-  const key = `${pending ? 'p' : ''}${initial}`;
-  let Icon = initialIcons.get(key);
-  if (!Icon) {
-    const ring = pending ? ' pb-nav__avatar--pending' : '';
-    Icon = function CommunityInitial({ className }: { className?: string }) {
-      return (
-        <Avatar.Root size="sm" className={`${className ?? ''} pb-nav__avatar${ring}`} aria-hidden="true">
-          <Avatar.Fallback>{initial}</Avatar.Fallback>
-        </Avatar.Root>
-      );
-    };
-    initialIcons.set(key, Icon);
-  }
-  return Icon;
+// A community's row draws its picture as Sidebar.NavItem's icon, in the feed rows' small Mux Avatar (RowAvatar), over
+// its initial (the label's first character, whole, as the shell's data has it from the server: data.ts), which shows
+// while it has none or it fails. The avatar sits inside Mux's icon slot (the class Mux passes), smaller than the slot
+// as an icon's drawing is (shell.css). Folded into the rail the row keeps that mark and its tooltip. A pending follow
+// rings it in dashes, since Mux hides a row's badge in the rail.
+type CommunityIcon = ComponentType<{ className?: string }>;
+export function communityIcon(initial: string, src: string | null, pending = false): CommunityIcon {
+  const ring = pending ? ' pb-nav__avatar--pending' : '';
+  return function CommunityAvatar({ className }: { className?: string }) {
+    return (
+      <span className={`${className ?? ''} pb-nav__icon`} aria-hidden="true">
+        <RowAvatar src={src} initial={initial} className={`pb-nav__avatar${ring}`} />
+      </span>
+    );
+  };
+}
+
+// One icon component per community, kept while its picture, initial and state stay the same, so a row keeps its
+// icon (and a picture already drawn) when the router's data comes again, as it does after each pin action.
+function useCommunityIcons() {
+  const icons = useRef(new Map<string, { key: string; Icon: CommunityIcon }>());
+  return ({ id, initial, iconSrc, followState }: SidebarCommunity) => {
+    const pending = followState === 'pending';
+    const key = `${pending ? 'p' : ''}|${initial}|${iconSrc ?? ''}`;
+    let entry = icons.current.get(id);
+    if (entry?.key !== key) {
+      entry = { key, Icon: communityIcon(initial, iconSrc, pending) };
+      icons.current.set(id, entry);
+    }
+    return entry.Icon;
+  };
 }
 
 /**
@@ -70,6 +80,7 @@ export function SidebarCommunities({
   const [openings, setOpenings] = useState(0);
   const anchor = useRef<HTMLLIElement>(null);
   const action = usePinAction();
+  const iconOf = useCommunityIcons();
   const collator = new Intl.Collator(locale);
   const rows = [...local, ...remote].map((community) => ({ community, label: communityLabel(community) }));
   const pinned = rows
@@ -162,7 +173,7 @@ export function SidebarCommunities({
       <Sidebar.NavItem
         key={community.id}
         href={href}
-        icon={initialIcon(community.initial, pending)}
+        icon={iconOf(community)}
         current={pathname === href}
         badge={pending ? t('pins', 'pins.pending') : undefined}
         action={menu}

@@ -9,10 +9,15 @@ import type { SiteBanner } from '@feddit-core/schema/banner';
 import type { SiteBrand } from '@feddit-core/schema/site-settings';
 import type { ShellCommunity } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
+import { createMarkdownRenderer } from '../server/markdown.ts';
 import { communityLabel } from './community-label.ts';
 
-/** A community in the sidebar, with the initial its row draws (worked out here, on the server: avatar-initial.ts). */
-export type SidebarCommunity = ShellCommunity & { initial: string };
+/**
+ * A community in the sidebar, with the initial its row draws (worked out here, on the server: avatar-initial.ts) and
+ * where its picture loads from, null for none: this instance's own address or the signed media proxy's, never the
+ * stored one (server/markdown.ts image()).
+ */
+export type SidebarCommunity = Omit<ShellCommunity, 'iconUrl'> & { initial: string; iconSrc: string | null };
 
 /**
  * What the sidebar shows beyond its fixed links, and the viewer's avatar initial. The root loader fetches it once per
@@ -71,10 +76,16 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
     customCodeOn() && customCodeSet(),
   ]);
   const staff = session !== null && (communities.moderating > 0 || session.siteRole === 'admin');
-  const reportCount = staff ? await openReportCount({ actorId: session.actorId, siteRole: session.siteRole }) : null;
-  const withInitial = (community: ShellCommunity): SidebarCommunity => ({
+  const pictured = [...communities.local, ...communities.remote].some(({ iconUrl }) => iconUrl);
+  const [reportCount, renderer] = await Promise.all([
+    staff ? openReportCount({ actorId: session.actorId, siteRole: session.siteRole }) : null,
+    pictured ? createMarkdownRenderer() : null,
+  ]);
+  // A pending follow's community was fetched, picture and all, before the follow was sent, so it shows the picture too.
+  const withInitial = ({ iconUrl, ...community }: ShellCommunity): SidebarCommunity => ({
     ...community,
     initial: avatarInitial(communityLabel(community), ''),
+    iconSrc: renderer?.image(iconUrl, { kind: 'actor', id: community.id, apId: community.apId }, { avatar: true }) ?? null,
   });
   return {
     siteName: name || host(),

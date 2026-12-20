@@ -38,16 +38,17 @@ export function subscribeFailedAvatars(listener: () => void) {
 /**
  * A row's small avatar, decorative: the handle beside it names the person or community. It sits
  * inside that link, so it opens the same page and stays with the handle. A picture that failed
- * here or on another row shows the initial instead. The post page's byline draws the same one.
+ * here or on another row shows the initial instead. The post page's byline draws the same one, and
+ * the sidebar's community rows too, with their own `className` in place of the feed row's.
  */
-export function RowAvatar({ src, initial }: { src: string | null; initial: string }) {
+export function RowAvatar({ src, initial, className = 'pb-post__avatar' }: { src: string | null; initial: string; className?: string }) {
   const gone = useSyncExternalStore(
     subscribeFailedAvatars,
     () => src !== null && avatarFailed(src),
     () => false,
   );
   return (
-    <Avatar.Root size="sm" className="pb-post__avatar" aria-hidden="true">
+    <Avatar.Root size="sm" className={className} aria-hidden="true">
       {src && !gone && <Avatar.Image src={src} alt="" loading="lazy" decoding="async" onError={() => recordFailedAvatar(src)} />}
       <Avatar.Fallback>{initial}</Avatar.Fallback>
     </Avatar.Root>

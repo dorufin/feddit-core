@@ -422,11 +422,18 @@
     padding-block-start: 0;
   }
 
-  /* A community's initial in its row: Mux's Avatar at the navigation icon's size (its smallest size is
-     the control height, too tall for a row). */
+  /* A community's picture or initial in its row (sidebar-communities.tsx): Mux's Avatar at Mux's nested-row icon
+     size, centred in the row's icon slot. Its smallest size is the control height, too tall for a row; at the slot's
+     full size the disc would come closer to the label than the icons' drawings, which leave the slot's edge clear,
+     and a pending follow's ring (pins.css) would cross into the gap. */
+  .pb-nav__icon {
+    display: inline-grid;
+    place-items: center;
+  }
+
   .pb-nav__avatar.muxui-avatar {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
+    inline-size: 1rem;
+    block-size: 1rem;
     font-size: var(--muxui-semantic-typography-badge-size);
   }
 

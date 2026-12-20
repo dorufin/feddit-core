@@ -77,8 +77,10 @@ test.describe('seeded', () => {
     await gotoHydrated(page, '/local');
     expect(await titles(page, seed)).toEqual(['Elm', 'Yew', 'Birch', 'Ash', 'Cedar', 'Damson']);
     const side = page.locator('.pb-side');
-    // One divider, between Birch (the last pin) and Ash (the first of the rest).
-    const divider = side.locator('li.muxui-sidebar__nav-divider, li[role="separator"]');
+    // One divider in the Communities section, between Birch (the last pin) and Ash (the first of the rest); the
+    // others part the sidebar's groups.
+    const communities = side.locator('.muxui-sidebar__section').filter({ hasText: seed.suffix });
+    const divider = communities.locator('li.muxui-sidebar__nav-divider, li[role="separator"]');
     await expect(divider).toHaveCount(1);
     const yew = rows(page, seed).filter({ hasText: 'Yew' });
     await expect(yew).toContainText('Pending');
@@ -86,6 +88,25 @@ test.describe('seeded', () => {
     // Only pinned rows have a menu, and a community they do not follow is not listed.
     await expect(side.getByRole('button', { name: new RegExp(`^Options for .* ${seed.suffix}$`) })).toHaveCount(3);
     await expect(rows(page, seed).filter({ hasText: 'Fir' })).toHaveCount(0);
+    await context.close();
+  });
+
+  test('a community’s picture shows in its row, a pending follow’s too, and the initial where there is none', async ({ browser }) => {
+    const seed = seedWorld();
+    const { context, page } = await signedIn(browser, seed);
+    // Elm's picture is this instance's own, Yew's comes through the media proxy (seed-pins.ts): neither host serves it here.
+    const body = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#888"/></svg>';
+    for (const path of ['**/pins-pictures/**', '**/media/proxy/**'])
+      await page.route(path, (route) => route.fulfill({ contentType: 'image/svg+xml', body }));
+    await gotoHydrated(page, '/local');
+    const picture = (title: string) => rows(page, seed).filter({ hasText: title }).locator('.pb-nav__avatar img');
+    await expect(picture('Elm')).toHaveAttribute('src', '/pins-pictures/elm.png');
+    await expect(picture('Yew')).toHaveAttribute('src', /^\/media\/proxy\//);
+    for (const title of ['Elm', 'Yew'])
+      await expect.poll(() => picture(title).evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    await expect(rows(page, seed).filter({ hasText: 'Yew' }).locator('.pb-nav__avatar--pending')).toHaveCount(1);
+    await expect(picture('Ash')).toHaveCount(0);
+    await expect(rows(page, seed).filter({ hasText: 'Ash' }).locator('.pb-nav__avatar')).toHaveText('A');
     await context.close();
   });
 

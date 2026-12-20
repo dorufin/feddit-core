@@ -17,7 +17,7 @@ import { ageClear } from '../posts/feed-predicate.ts';
 // The lists the sidebar shows beyond its fixed links (web's shell/data.ts calls this).
 
 export type SidebarCommunities = {
-  /** Each with the viewer's follow state ('none' when signed out) and pin (pins.ts). */
+  /** Each with the viewer's follow state ('none' when signed out), pin (pins.ts) and stored picture address, raw (web's shell/data.ts resolves it). */
   local: ShellCommunity[];
   remote: ShellCommunity[];
   /** How many communities the viewer moderates now; the Moderating feed link shows above 0. */
@@ -44,7 +44,13 @@ const open = and(
 export async function sidebarCommunities(viewerId: Uuid | null, q: Queryable = db()): Promise<SidebarCommunities> {
   if (!viewerId) {
     const listed = await listLocalCommunities({ limit: sidebarLimit }, q);
-    const local = listed.map(({ actor }): ShellCommunity => ({ ...actor, followState: 'none', pinned: false, pinPosition: null }));
+    const local = listed.map(({ actor, iconUrl }): ShellCommunity => ({
+      ...actor,
+      iconUrl,
+      followState: 'none',
+      pinned: false,
+      pinPosition: null,
+    }));
     return { local, remote: [], moderating: 0 };
   }
   // What the joined list and the count of roles both keep to: the feeds' age gate (ageClear), and
@@ -64,6 +70,7 @@ export async function sidebarCommunities(viewerId: Uuid | null, q: Queryable = d
         displayName: actors.displayName,
         local: actors.local,
         host: instances.domain,
+        iconUrl: actors.iconUrl,
         followState: follows.state,
       })
       .from(follows)

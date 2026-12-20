@@ -49,7 +49,11 @@ export type CommunityDetail = CommunityView & {
 };
 
 /** A row of the community list: what the composer's picker and the sidebar show. */
-export type CommunityListItem = Pick<CommunityView, 'actor' | 'sensitive' | 'postingRestrictedToMods' | 'subscribers'> & { nsfl: boolean };
+export type CommunityListItem = Pick<CommunityView, 'actor' | 'sensitive' | 'postingRestrictedToMods' | 'subscribers'> & {
+  nsfl: boolean;
+  /** The stored picture address, raw: a page loads it only through the renderer's image() (CommunityDetail.iconUrl). */
+  iconUrl: string | null;
+};
 
 export type CommunityModerator = { actor: ActorRef; role: 'owner' | 'moderator' };
 
@@ -250,6 +254,7 @@ export async function listLocalCommunities(
       sensitive: actors.sensitive,
       nsfl: actors.nsfl,
       postingRestrictedToMods: actors.postingRestrictedToMods,
+      iconUrl: actors.iconUrl,
       subscribers: subscriberCount,
     })
     .from(actors)
@@ -273,6 +278,7 @@ export async function listLocalCommunities(
     sensitive: row.sensitive,
     nsfl: row.nsfl,
     postingRestrictedToMods: row.postingRestrictedToMods,
+    iconUrl: row.iconUrl,
     subscribers: row.subscribers,
   }));
 }

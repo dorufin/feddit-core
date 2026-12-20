@@ -10,7 +10,8 @@ import { seedFollow } from './seed-c1.ts';
 
 // The pins lane's browser specs' world on the lane database (DATABASE_URL from scripts/lane.sh): one
 // person who follows five local communities and asked to join a remote one, three of them pinned (the
-// remote pending one among them), plus a local community they do not follow. Fresh names every run, so
+// remote pending one among them), plus a local community they do not follow. Elm and the pending Yew have
+// pictures (at /pins-pictures/ on their hosts, which nothing serves: a spec answers for them). Fresh names every run, so
 // the lane database keeps earlier runs. `node packages/core/src/testing/seed-pins.ts e2e` prints it as
 // JSON. Test code only.
 export async function seedPinsWorld() {
@@ -19,15 +20,16 @@ export async function seedPinsWorld() {
   const [local] = await db().select().from(instances).where(eq(instances.local, true));
   if (!local) throw new Error('the lane database has no local instance');
   const far = await seedInstance(`pins-${suffix}.example`, false);
-  const make = (name: string, title: string, instance = local) => seedActor(instance, 'Group', `${name}_${suffix}`, { displayName: title });
+  const make = (name: string, title: string, instance = local, iconUrl: string | null = null) =>
+    seedActor(instance, 'Group', `${name}_${suffix}`, { displayName: title, iconUrl });
   const [ash, birch, cedar, damson, elm, fir, remote] = await Promise.all([
     make('ash', `Ash ${suffix}`),
     make('birch', `Birch ${suffix}`),
     make('cedar', `Cedar ${suffix}`),
     make('damson', `Damson ${suffix}`),
-    make('elm', `Elm ${suffix}`),
+    make('elm', `Elm ${suffix}`, local, `https://${local.domain}/pins-pictures/elm.png`),
     make('fir', `Fir ${suffix}`),
-    make('yew', `Yew ${suffix}`, far),
+    make('yew', `Yew ${suffix}`, far, `https://${far.domain}/pins-pictures/yew.png`),
   ]);
   for (const community of [ash!, birch!, cedar!, damson!, elm!]) await seedFollow({ id: account.actorId }, community);
   await seedFollow({ id: account.actorId }, remote!, 'pending');
