@@ -1,7 +1,12 @@
 # Local development services. One Postgres serves every lane: each lane gets its own
 # database (feddit_core_<lane>) through scripts/lane.sh. Ports avoid the spike range
 # 18100-18299 and the lane app ports 18300-18399.
-name: feddit-core-dev
+#
+# To reuse services made under other names, set FEDDIT_DEV_PROJECT (the Compose project) and
+# DEV_SERVICE_USER (the user, password and database name Postgres was created with, also MinIO's
+# root user) in an untracked .env at the checkout's root, or in the environment. Set both or
+# neither: Compose recreates a container whose settings differ, and scripts/lane.sh refuses to.
+name: ${FEDDIT_DEV_PROJECT:-feddit-core-dev}
 
 services:
   postgres:
@@ -9,14 +14,14 @@ services:
     # Five lanes at a time each run web, worker and tests, two pools of up to 10 each.
     command: ['postgres', '-c', 'max_connections=300']
     environment:
-      POSTGRES_USER: feddit-core
-      POSTGRES_PASSWORD: feddit-core
-      POSTGRES_DB: feddit-core
+      POSTGRES_USER: ${DEV_SERVICE_USER:-feddit-core}
+      POSTGRES_PASSWORD: ${DEV_SERVICE_USER:-feddit-core}
+      POSTGRES_DB: ${DEV_SERVICE_USER:-feddit-core}
     ports: ['127.0.0.1:18432:5432']
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD', 'pg_isready', '-U', 'feddit-core', '-d', 'feddit-core']
+      test: ['CMD', 'pg_isready', '-U', '${DEV_SERVICE_USER:-feddit-core}', '-d', '${DEV_SERVICE_USER:-feddit-core}']
       interval: 2s
       retries: 30
 
@@ -26,8 +31,8 @@ services:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     command: ['server', '/data', '--console-address', ':9001']
     environment:
-      MINIO_ROOT_USER: feddit-core
-      MINIO_ROOT_PASSWORD: feddit-core-dev-secret
+      MINIO_ROOT_USER: ${DEV_SERVICE_USER:-feddit-core}
+      MINIO_ROOT_PASSWORD: ${DEV_SERVICE_USER:-feddit-core}-dev-secret
     ports: ['127.0.0.1:18490:9000', '127.0.0.1:18491:9001']
     volumes:
       - minio:/data
