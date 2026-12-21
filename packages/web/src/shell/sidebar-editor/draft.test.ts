@@ -1,7 +1,19 @@
 import { checkSidebarLayout } from '@feddit-core/schema/sidebar-check';
 import { mergeSidebarLayout, type SidebarLayout } from '@feddit-core/schema/sidebar';
 import { expect, test } from 'vitest';
-import { added, addedSection, changeCount, editedEntry, editedSection, find, moved, placed, removed } from './draft.ts';
+import {
+  added,
+  addedSection,
+  changeCount,
+  editedEntry,
+  editedSection,
+  find,
+  moved,
+  movedTo,
+  placed,
+  removed,
+  sectionsGroup,
+} from './draft.ts';
 
 const base = mergeSidebarLayout(null);
 const wiki = { kind: 'link', id: 'wiki', label: 'Wiki', href: 'https://wiki.example' } as const;
@@ -29,6 +41,27 @@ test('a section moves among the sections, never above the top items', () => {
   expect(moved(base, 'moderation', 'up')).toBeNull();
   expect(order(moved(base, 'communities', 'up')!).slice(1, 3)).toEqual(['communities: community-list browse', 'moderation: queue']);
   expect(moved(base, 'site', 'down')).toBeNull();
+});
+
+test('a drop puts a row at a place in its group, in another group or in an empty section, and a section among the sections', () => {
+  const start = added(addedSection(base, { kind: 'custom', id: 'involved', label: 'Get involved', items: [] }), wiki, 'top');
+  // The index is the place once the row is out of its old one.
+  expect(order(movedTo(start, 'home', 'top', 3)!)[0]).toEqual(['subscribed', 'local', 'moderating', 'home', 'saved', 'wiki']);
+  const between = movedTo(start, 'wiki', 'communities', 1)!;
+  expect(order(between)[2]).toBe('communities: community-list wiki browse');
+  expect(find(between, 'wiki')).toMatchObject({ group: 'communities', index: 1, size: 3 });
+  const empty = movedTo(start, 'wiki', 'involved', 0)!;
+  expect(find(empty, 'wiki')).toMatchObject({ group: 'involved', index: 0, size: 1 });
+  const section = movedTo(start, 'site', sectionsGroup, 0)!;
+  expect(order(section).slice(1, 3)).toEqual(['site: about rules privacy terms instances', 'moderation: queue']);
+  for (const layout of [between, empty, section]) {
+    expect(checkSidebarLayout(layout).ok).toBe(true);
+    expect(changeCount(start, layout)).toBe(1);
+  }
+  // A built-in stays in its group, a section holds no section, and a row is not one.
+  expect(movedTo(start, 'home', 'site', 0)).toBeNull();
+  expect(movedTo(start, 'site', 'involved', 0)).toBeNull();
+  expect(movedTo(start, 'wiki', sectionsGroup, 0)).toBeNull();
 });
 
 test('an edit drops emptied fields; Section moves a row to the end of another group; a section goes with its rows', () => {

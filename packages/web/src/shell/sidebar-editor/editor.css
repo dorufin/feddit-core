@@ -53,9 +53,9 @@
 
   .se-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
+    column-gap: var(--muxui-semantic-layout-tight-gap);
     padding-block: var(--muxui-semantic-layout-dense-gap);
     border-block-end: 1px solid var(--muxui-semantic-border-faint);
   }
@@ -68,10 +68,32 @@
     padding-block-start: var(--muxui-semantic-layout-group-gap);
   }
 
+  /* Where the dragged row is, and lands. */
+  .se-row[data-dragged] {
+    background: var(--muxui-semantic-surface-hover);
+    border-radius: var(--muxui-semantic-shape-option-radius);
+  }
+
+  /* A touch on the handle drags; anywhere else on the list it scrolls. */
+  .se-row__grip {
+    touch-action: none;
+    cursor: grab;
+  }
+
+  /* The browser would scroll to keep a row in place as the dragged one passes it. */
+  .se-list[data-dragging] {
+    overflow-anchor: none;
+  }
+
+  .se-list[data-dragging],
+  .se-list[data-dragging] .se-row__grip {
+    cursor: grabbing;
+  }
+
   .se-row__name {
     display: flex;
     align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
+    gap: var(--muxui-semantic-layout-inset-tiny);
     min-inline-size: 0;
   }
 
@@ -96,7 +118,10 @@
     align-items: center;
     gap: var(--muxui-semantic-layout-tight-gap);
     padding-block: var(--muxui-semantic-layout-dense-gap);
-    padding-inline-start: var(--muxui-semantic-layout-inset-large);
+    /* In line with the names of a section's rows, past their handles. */
+    padding-inline-start: calc(
+      var(--muxui-semantic-layout-inset-large) + var(--muxui-semantic-control-size-sm) + var(--muxui-semantic-layout-tight-gap)
+    );
     border-block-end: 1px solid var(--muxui-semantic-border-faint);
   }
 
@@ -183,7 +208,14 @@
   .se-inline__body {
     min-block-size: 0;
     overflow: auto;
-    padding-inline: var(--muxui-semantic-layout-inset-small);
+    /* Room for a focused button's ring, which the scrolling box would cut off. */
+    padding: var(--muxui-semantic-layout-inset-tight);
+  }
+
+  /* The rows' buttons hold their icons in from their edges, so the rows reach further out than the text around them. */
+  .se-inline__body > :not(.se-editor),
+  .se-editor[data-narrow] > :not(.se-list) {
+    margin-inline: var(--muxui-semantic-layout-inset-tiny);
   }
 
   .se-inline__foot {
@@ -196,16 +228,25 @@
     margin-inline-start: auto;
   }
 
-  /* Narrow, a row is its name and Options; a section's rows keep a small indent. */
+  /* Narrow, a row is its handle, its name and Options; a section's rows keep a small indent. */
   .se-editor[data-narrow] .se-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0;
     padding-block: 0;
     border-block-end: 0;
   }
 
-  .se-editor[data-narrow] .se-row[data-depth='1'],
+  /* A long name may run up to the Options icon, into the button's own inset: "Browse all communities" fits on one line. */
+  .se-editor[data-narrow] .se-row__name {
+    margin-inline-end: calc(-1 * var(--muxui-semantic-layout-inset-tiny));
+  }
+
+  .se-editor[data-narrow] .se-row[data-depth='1'] {
+    padding-inline-start: var(--muxui-semantic-layout-inset-tiny);
+  }
+
   .se-editor[data-narrow] .se-empty {
-    padding-inline-start: var(--muxui-semantic-layout-inset-small);
+    padding-inline-start: calc(var(--muxui-semantic-layout-inset-tiny) + var(--muxui-semantic-control-size-sm));
   }
 
   .se-editor[data-narrow] .se-list,

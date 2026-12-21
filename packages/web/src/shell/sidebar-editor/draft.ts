@@ -1,15 +1,15 @@
 import { topGroup, type SidebarAudience, type SidebarEntry, type SidebarLayout, type SidebarSection } from '@feddit-core/schema/sidebar';
 
-// The sidebar editor's changes to a draft layout (schema sidebar.ts), each a new layout: a move one step up or down,
-// an edit, a hide, an addition or a deletion. Pure, so the settings page and the sidebar's own editing (round 2) share
-// them. A built-in row moves only within its group; an admin's link or divider moving past its group's edge goes
-// into the group next to it; a section moves among the sections, after the top items.
+// The sidebar editor's changes to a draft layout (schema sidebar.ts), each a new layout: a move one step up or down or
+// to where it is dropped, an edit, a hide, an addition or a deletion. Pure, so the settings page and the sidebar's own
+// editing (round 2) share them. A built-in row moves only within its group; an admin's link or divider moving past its
+// group's edge goes into the group next to it; a section moves among the sections, after the top items.
 
 export type Direction = 'up' | 'down';
 
-/** A group of rows: the top items, or a section's. */
 type Group = { id: string; items: SidebarEntry[] };
-const groupsOf = (layout: SidebarLayout): Group[] => [{ id: topGroup, items: layout.top }, ...layout.sections];
+/** The groups of rows in order: the top items, then each section's. */
+export const groupsOf = (layout: SidebarLayout): Group[] => [{ id: topGroup, items: layout.top }, ...layout.sections];
 
 export type Found =
   | { kind: 'entry'; entry: SidebarEntry; group: string; index: number; size: number }
@@ -33,33 +33,41 @@ const copy = (layout: SidebarLayout): SidebarLayout => ({
   sections: layout.sections.map((section) => ({ ...section, items: [...section.items] })),
 });
 
+/** The group a section is in, for `movedTo`: it moves among the sections only. */
+export const sectionsGroup = '';
+
+/**
+ * The layout with `id` taken out and put back at `index` of `group` (a section, with its rows, in `sectionsGroup`), as
+ * a drop leaves it; null where it may not go: a built-in stays in its group, and sections hold rows only.
+ */
+export function movedTo(layout: SidebarLayout, id: string, group: string, index: number): SidebarLayout | null {
+  const found = find(layout, id);
+  if (!found) return null;
+  const next = removed(layout, id);
+  if (found.kind === 'section') {
+    if (group !== sectionsGroup) return null;
+    next.sections.splice(index, 0, found.section);
+    return next;
+  }
+  const target = groupsOf(next).find((each) => each.id === group);
+  if (!target || (found.entry.kind === 'builtin' && group !== found.group)) return null;
+  target.items.splice(index, 0, found.entry);
+  return next;
+}
+
 /** The layout with `id` one step `direction`, or null when it cannot go that way. */
 export function moved(layout: SidebarLayout, id: string, direction: Direction): SidebarLayout | null {
   const found = find(layout, id);
   if (!found) return null;
   const step = direction === 'up' ? -1 : 1;
-  const next = copy(layout);
-  if (found.kind === 'section') {
-    const to = found.index + step;
-    if (to < 0 || to >= found.size) return null;
-    [next.sections[found.index], next.sections[to]] = [next.sections[to]!, next.sections[found.index]!];
-    return next;
-  }
-  const groups = groupsOf(next);
-  const from = groups.findIndex((group) => group.id === found.group);
-  const items = groups[from]!.items;
   const to = found.index + step;
-  if (to >= 0 && to < items.length) {
-    [items[found.index], items[to]] = [items[to]!, items[found.index]!];
-    return next;
-  }
+  const within = to >= 0 && to < found.size;
+  if (found.kind === 'section') return within ? movedTo(layout, id, sectionsGroup, to) : null;
+  if (within) return movedTo(layout, id, found.group, to);
   // Past the group's edge: only an admin's row goes on, to the end of the group above or the start of the one below.
-  const neighbour = groups[from + step];
-  if (found.entry.kind === 'builtin' || !neighbour) return null;
-  items.splice(found.index, 1);
-  if (direction === 'up') neighbour.items.push(found.entry);
-  else neighbour.items.unshift(found.entry);
-  return next;
+  const groups = groupsOf(layout);
+  const neighbour = groups[groups.findIndex((group) => group.id === found.group) + step];
+  return neighbour ? movedTo(layout, id, neighbour.id, direction === 'up' ? neighbour.items.length : 0) : null;
 }
 
 /** Whether `id` can move `direction` one step. */
@@ -169,7 +177,7 @@ export function changeCount(saved: SidebarLayout, draft: SidebarLayout): number 
   const index = (layout: SidebarLayout) => {
     const where = new Map<string, { group: string; fields: string }>();
     for (const group of groupsOf(layout)) for (const entry of group.items) where.set(entry.id, { group: group.id, fields: fields(entry) });
-    for (const section of layout.sections) where.set(section.id, { group: '', fields: fields(section) });
+    for (const section of layout.sections) where.set(section.id, { group: sectionsGroup, fields: fields(section) });
     return where;
   };
   const before = index(saved);
@@ -182,7 +190,7 @@ export function changeCount(saved: SidebarLayout, draft: SidebarLayout): number 
   }
   const order = (layout: SidebarLayout) =>
     new Map<string, string[]>([
-      ['', layout.sections.map((section) => section.id)],
+      [sectionsGroup, layout.sections.map((section) => section.id)],
       ...groupsOf(layout).map((group) => [group.id, group.items.map((entry) => entry.id)] as const),
     ]);
   const was = order(saved);

@@ -6,8 +6,8 @@ import { seedAdm, signInAdmin } from './support.ts';
 
 // The admin Sidebar tab (mocks A and C): with no layout the sidebar is today's; an admin reorders, hides, renames and
 // adds a link with an icon and a section, saves, and each kind of reader sees the result in the column, the rail's
-// site menu and the phone drawer; the moves work by keyboard and say where a row went; leaving with a draft asks
-// first; a member's save is refused by the server; Restore default brings today's sidebar back. The sidebar is on
+// site menu and the phone drawer; the moves work by keyboard and by dragging, and say where a row went; leaving with a
+// draft asks first; a member's save is refused by the server; Restore default brings today's sidebar back. The sidebar is on
 // every page, so this is a serial spec; it takes the layout away before and after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -323,6 +323,38 @@ test('an admin edits the sidebar in its own place: moves a row by keyboard from 
     'href',
     '/admin/sidebar',
   );
+  await admin.setViewportSize({ width: 1280, height: 720 });
+});
+
+test('an admin drags a row by its handle into another section, moves it on with the arrow keys, saves, and sees it', async () => {
+  // Tall enough for the whole list.
+  await admin.setViewportSize({ width: 1280, height: 1000 });
+  await gotoHydrated(admin, '/');
+  await admin.locator('.pb-app__side').getByRole('button', { name: 'Edit sidebar' }).click();
+  const inline = admin.getByTestId('sidebar-inline-editor');
+  const handle = inline.getByRole('button', { name: 'Move Wiki', exact: true });
+  await expect(handle).toBeVisible();
+  const from = (await handle.boundingBox())!;
+  const to = (await row(admin, 'Volunteer').boundingBox())!;
+  const x = from.x + from.width / 2;
+  await admin.mouse.move(x, from.y + from.height / 2);
+  await admin.mouse.down();
+  await admin.mouse.move(x, to.y + to.height / 2, { steps: 10 });
+  // The list shows where it lands; the draft changes with the drop.
+  await expect(inline.getByTestId('sidebar-editor-row').last()).toContainText('Wiki');
+  await expect(inline.getByTestId('sidebar-inline-unsaved')).toHaveCount(0);
+  await admin.mouse.up();
+  await expect(inline.locator('.se-live')).toHaveText('Wiki, in Get involved, position 2 of 2');
+  await expect(inline.getByTestId('sidebar-inline-unsaved')).toHaveText('1 unsaved change');
+
+  await expect(handle).toBeFocused();
+  await admin.keyboard.press('ArrowUp');
+  await expect(inline.locator('.se-live')).toHaveText('Wiki, position 1 of 2');
+  await expect(handle).toBeFocused();
+  await inline.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(inline).toHaveCount(0);
+  await gotoHydrated(admin, '/');
+  expect((await columnLinks(admin)).slice(-2).map(({ label }) => label)).toEqual(['Wiki', 'Volunteer']);
   await admin.setViewportSize({ width: 1280, height: 720 });
 });
 

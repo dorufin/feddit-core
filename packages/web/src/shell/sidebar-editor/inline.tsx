@@ -1,5 +1,4 @@
 import { mergeSidebarLayout, type SidebarLayout } from '@feddit-core/schema/sidebar';
-import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Notice } from '@feddit-core/ui/components/notice';
@@ -47,7 +46,6 @@ export default function InlineSidebarEditor({ siteName }: { siteName: string }) 
         <Text variant="label" size="sm">
           {t('sidebar', 'inline.title')}
         </Text>
-        <Badge tone="brand">{t('sidebar', 'inline.admins')}</Badge>
       </div>
       {loaded === null ? (
         <div className="se-inline__body" aria-busy="true">
@@ -78,7 +76,7 @@ function InlineBody({ saved, siteName }: { saved: SidebarLayout | null; siteName
   const { busy, store } = useSidebarStore(draft);
   const [failed, setFailed] = useState(false);
   const body = useRef<HTMLDivElement>(null);
-  // Opened, focus goes to the first row's Options, where the keyboard starts.
+  // Opened, focus goes to the first row's handle, where the keyboard starts: the arrow keys move the row.
   useEffect(() => {
     body.current?.querySelector<HTMLElement>('.se-row button')?.focus();
   }, []);

@@ -3,6 +3,8 @@
     "builtin.communityList": "Your communities",
     "list.label": "Sidebar items",
     "section.top": "Top items",
+    "row.grip": "Move {name}",
+    "row.gripHint": "Drag it, or press the up and down arrow keys.",
     "row.moveUp": "Move {name} up",
     "row.moveDown": "Move {name} down",
     "row.options": "Options for {name}",
@@ -89,7 +91,6 @@
     "row.down": "Move down",
     "edit": "Edit sidebar",
     "inline.title": "Editing the sidebar",
-    "inline.admins": "Admins only",
     "inline.open": "Open in settings",
     "inline.loading": "Loading the sidebar",
     "inline.loadFailed": "The sidebar could not be loaded. Try again."
@@ -98,6 +99,8 @@
     "builtin.communityList": "Deine Gemeinschaften",
     "list.label": "Einträge der Seitenleiste",
     "section.top": "Obere Einträge",
+    "row.grip": "{name} verschieben",
+    "row.gripHint": "Ziehen oder die Pfeiltasten nach oben und unten drücken.",
     "row.moveUp": "{name} nach oben",
     "row.moveDown": "{name} nach unten",
     "row.options": "Optionen für {name}",
@@ -184,7 +187,6 @@
     "row.down": "Nach unten",
     "edit": "Seitenleiste bearbeiten",
     "inline.title": "Seitenleiste bearbeiten",
-    "inline.admins": "Nur für Admins",
     "inline.open": "In den Einstellungen öffnen",
     "inline.loading": "Die Seitenleiste wird geladen",
     "inline.loadFailed": "Die Seitenleiste konnte nicht geladen werden. Versuch es noch einmal."

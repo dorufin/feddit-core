@@ -10,13 +10,21 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
-import { ChevronDown, ChevronUpIcon, EllipsisIcon, ExternalLinkIcon, HeadingIcon, PlusIcon } from '@feddit-core/ui/components/icons';
+import {
+  ChevronDown,
+  ChevronUpIcon,
+  EllipsisIcon,
+  ExternalLinkIcon,
+  GripVerticalIcon,
+  HeadingIcon,
+  PlusIcon,
+} from '@feddit-core/ui/components/icons';
 import { MinusIcon, sidebarIcons } from '@feddit-core/ui/components/icons-sidebar';
 import { Menu } from '@feddit-core/ui/components/menu';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { translatePlural } from '../../i18n/translate.ts';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import type { SidebarContent } from '../sidebar.tsx';
@@ -30,22 +38,26 @@ import {
   find,
   freshId,
   moved,
+  movedTo,
   placed,
   removed,
+  sectionsGroup,
   type Direction,
 } from './draft.ts';
 import { entryIcon, entryName, groupName, sectionName } from './names.ts';
 import { SidebarPreview, type PreviewViewer } from './preview.tsx';
 import { saveSidebarLayout } from './save.ts';
 import { useSidebarDraft } from './store.ts';
+import { useRowDrag } from './use-row-drag.ts';
 
 // The sidebar editor (admin Sidebar tab; mocks A and C, "settings page first"). SidebarEditorList is the editor
 // itself, one list mirroring the sidebar with its moves, options, additions and dialogs, working on the shared draft
 // (store.ts); the sidebar's own Edit sidebar (round 2) is to draw it again in the sidebar's place. SidebarEditor is the
 // settings page around it: the preview by kind of reader, and Save, Discard changes and Restore default.
 //
-// Moves are Move up and Move down on each row (Mux has no drag and drop): focus stays on the pressed button, or goes
-// to the other one at an edge, and a polite live region says where the row went, naming the section when it changed.
+// A row moves by its handle, dragged (use-row-drag.ts) or with the up and down arrow keys, and by Move up and Move down.
+// After a move focus stays on the handle or button used, or goes to the other button at an edge, and a polite live
+// region says where the row went, naming the section when it changed.
 
 /** How long Save and Restore show they are pending at least, from the press: a quicker answer would only flicker. */
 const MIN_PENDING_MS = 1000;
@@ -58,6 +70,8 @@ type Open =
 
 const moveId = (id: string, direction: Direction) => `se-move-${id}-${direction}`;
 const addLinkId = 'se-add-link';
+/** Whose focus a move keeps: the pressed Move up or Move down, or the row's handle. */
+type MovedBy = 'button' | 'handle';
 
 /** One row of the list: a section's heading, or a row of the top items or of a section (indented). */
 type Row = { key: string; depth: 0 | 1; group: string } & ({ entry: SidebarEntry } | { section: SidebarSection });
@@ -66,7 +80,7 @@ function rowsOf(layout: SidebarLayout): Row[] {
   return [
     ...layout.top.map((entry): Row => ({ key: entry.id, depth: 0, group: topGroup, entry })),
     ...layout.sections.flatMap((section): Row[] => [
-      { key: section.id, depth: 0, group: '', section },
+      { key: section.id, depth: 0, group: sectionsGroup, section },
       ...section.items.map((entry): Row => ({ key: entry.id, depth: 1, group: section.id, entry })),
     ]),
   ];
@@ -74,9 +88,9 @@ function rowsOf(layout: SidebarLayout): Row[] {
 
 /**
  * The editor: every row and section of `layout` in the sidebar's order, a section's rows indented under its heading.
- * Each row has Move up, Move down and Options (Edit, Hide or Show, Delete for an admin's own); under the list, Add
- * link, Add section and Add divider. `narrow`, in the sidebar's place, moves Move up and Move down into Options and
- * makes the three one Add menu. Every change goes through `change`, onto the draft.
+ * Each row has its handle, Move up, Move down and Options (Edit, Hide or Show, Delete for an admin's own); under the
+ * list, Add link, Add section and Add divider. `narrow`, in the sidebar's place, moves Move up and Move down into
+ * Options and makes the three one Add menu. Every change goes through `change`, onto the draft.
  */
 export function SidebarEditorList({
   layout,
@@ -93,8 +107,10 @@ export function SidebarEditorList({
   const { t } = useTranslate();
   const [open, setOpen] = useState<Open | null>(null);
   const [status, setStatus] = useState('');
-  // Where focus goes once the change it follows is drawn: a move's button, or Add link after a deletion.
-  const focusAfter = useRef<{ id: string; direction: Direction } | { add: true } | null>(null);
+  // Where focus goes once the change it follows is drawn: a move's button or handle, or Add link after a deletion.
+  const focusAfter = useRef<{ id: string; direction: Direction } | { handle: string } | { add: true } | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const gripHint = useId();
   const said = useRef(0);
 
   // A polite message, emptied first so the same words twice are read twice.
@@ -104,38 +120,54 @@ export function SidebarEditorList({
     requestAnimationFrame(() => turn === said.current && setStatus(message));
   };
 
-  // After a move, focus stays on the pressed button, or on the other one once the row reached an edge.
-  useEffect(() => {
-    const target = focusAfter.current;
-    focusAfter.current = null;
-    if (!target) return;
-    if ('add' in target) return void document.getElementById(addLinkId)?.focus();
-    const other: Direction = target.direction === 'up' ? 'down' : 'up';
-    const pressed = document.getElementById(moveId(target.id, target.direction));
-    const usable = (button: HTMLElement | null) => button instanceof HTMLButtonElement && !button.disabled;
-    (usable(pressed) ? pressed : document.getElementById(moveId(target.id, other)))?.focus();
-  }, [layout]);
-
   const nameOf = (id: string, within = layout) => {
     const found = find(within, id);
     if (!found) return '';
     return found.kind === 'section' ? sectionName(t, found.section, siteName) : entryName(t, found.entry);
   };
 
-  const move = (id: string, direction: Direction) => {
-    const next = moved(layout, id, direction);
-    if (!next) return;
+  /** Says where `id` is in `next`, and which section it is in when that changed. */
+  const sayMoved = (id: string, next: SidebarLayout) => {
     const before = find(layout, id);
     const after = find(next, id);
-    change((from) => moved(from, id, direction) ?? from);
-    // In Options, the menu gives focus back to its button, which stays with the row.
-    if (!narrow) focusAfter.current = { id, direction };
     if (!after) return;
-    const name = nameOf(id);
-    const place = { name, place: after.index + 1, total: after.size };
+    const place = { name: nameOf(id), place: after.index + 1, total: after.size };
     if (after.kind === 'entry' && before?.kind === 'entry' && before.group !== after.group)
       say(t('sidebar', 'movedInto', { ...place, section: groupName(t, next, after.group, siteName) }));
     else say(t('sidebar', 'moved', place));
+  };
+
+  const { drag, press } = useRowDrag(list, layout, (id, place) => {
+    focusAfter.current = { handle: id };
+    const next = place && movedTo(layout, id, place.group, place.index);
+    // Back where it was is no change.
+    if (!next || changeCount(layout, next) === 0) return;
+    change((from) => movedTo(from, id, place.group, place.index) ?? from);
+    sayMoved(id, next);
+  });
+
+  // After a move, focus stays on the pressed button, or on the other one once the row reached an edge.
+  useEffect(() => {
+    const target = focusAfter.current;
+    focusAfter.current = null;
+    if (!target) return;
+    if ('add' in target) return void document.getElementById(addLinkId)?.focus();
+    if ('handle' in target)
+      return void list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(target.handle)}"] .se-row__grip`)?.focus();
+    const other: Direction = target.direction === 'up' ? 'down' : 'up';
+    const pressed = document.getElementById(moveId(target.id, target.direction));
+    const usable = (button: HTMLElement | null) => button instanceof HTMLButtonElement && !button.disabled;
+    (usable(pressed) ? pressed : document.getElementById(moveId(target.id, other)))?.focus();
+  }, [layout, drag]);
+
+  const move = (id: string, direction: Direction, by: MovedBy) => {
+    const next = drag ? null : moved(layout, id, direction);
+    if (!next) return;
+    change((from) => moved(from, id, direction) ?? from);
+    if (by === 'handle') focusAfter.current = { handle: id };
+    // In Options, the menu gives focus back to its button, which stays with the row.
+    else if (!narrow) focusAfter.current = { id, direction };
+    sayMoved(id, next);
   };
 
   const toggleHidden = (id: string) => {
@@ -162,7 +194,14 @@ export function SidebarEditorList({
     say(t('sidebar', 'added', { name: t('sidebar', 'row.divider') }));
   };
 
-  const rows = rowsOf(layout);
+  // A section's own rows fold away while it is dragged, so a long one is no longer than its heading.
+  const rows = rowsOf(drag?.layout ?? layout).filter((row) => row.group !== drag?.id);
+  // A section of an admin's with nothing in it says so; one the drag has just emptied not until the drop, so that no
+  // row moves but the dragged one.
+  const isEmpty = ({ kind, id, items }: SidebarSection) =>
+    kind === 'custom' &&
+    items.length === 0 &&
+    (!drag || (id !== drag.id && layout.sections.some((section) => section.id === id && section.items.length === 0)));
   const dialog = () => {
     if (!open) return null;
     const close = () => setOpen(null);
@@ -244,7 +283,7 @@ export function SidebarEditorList({
 
   return (
     <div className="se-editor" data-narrow={narrow || undefined}>
-      <ol className="se-list" aria-label={t('sidebar', 'list.label')}>
+      <ol ref={list} className="se-list" aria-label={t('sidebar', 'list.label')} data-dragging={drag !== null || undefined}>
         {rows.map((row) => (
           <EditorRow
             key={row.key}
@@ -252,7 +291,11 @@ export function SidebarEditorList({
             name={'section' in row ? sectionName(t, row.section, siteName) : entryName(t, row.entry)}
             canUp={moved(layout, row.key, 'up') !== null}
             canDown={moved(layout, row.key, 'down') !== null}
-            onMove={(direction) => move(row.key, direction)}
+            onMove={(direction, by) => move(row.key, direction, by)}
+            onGrip={(event) => press(row.key, event)}
+            gripHint={gripHint}
+            dragged={drag?.id === row.key}
+            empty={'section' in row && isEmpty(row.section)}
             onEdit={() => {
               if ('section' in row) setOpen({ kind: 'section', id: row.key });
               else if (row.entry.kind === 'builtin') setOpen({ kind: 'builtin', id: row.key });
@@ -265,6 +308,9 @@ export function SidebarEditorList({
           />
         ))}
       </ol>
+      <Text id={gripHint} className="pb-sr">
+        {t('sidebar', 'row.gripHint')}
+      </Text>
       <Text size="sm" color="muted" className="se-live" aria-live="polite" aria-atomic="true">
         {status}
       </Text>
@@ -310,9 +356,9 @@ export function SidebarEditorList({
 }
 
 /**
- * One row: its icon, its name with who sees it and whether it is hidden, Move up and Move down, and Options. Divider
- * rows have no Edit; the communities list, which is every reader's own, may only move and hide; only an admin's own
- * rows and sections may be deleted. An admin's section with nothing in it says so, with Add link.
+ * One row: its handle, its icon, its name with who sees it and whether it is hidden, Move up and Move down, and
+ * Options. Divider rows have no Edit; the communities list, which is every reader's own, may only move and hide; only
+ * an admin's own rows and sections may be deleted. An `empty` section says so, with Add link.
  */
 function EditorRow({
   row,
@@ -320,6 +366,10 @@ function EditorRow({
   canUp,
   canDown,
   onMove,
+  onGrip,
+  gripHint,
+  dragged,
+  empty,
   onEdit,
   onToggleHidden,
   onDelete,
@@ -330,7 +380,13 @@ function EditorRow({
   name: string;
   canUp: boolean;
   canDown: boolean;
-  onMove: (direction: Direction) => void;
+  onMove: (direction: Direction, by: MovedBy) => void;
+  /** The handle's pointer down, which may begin a drag. */
+  onGrip: (event: PointerEvent) => void;
+  /** The id of the text that says how the handle works. */
+  gripHint: string;
+  dragged: boolean;
+  empty: boolean;
   onEdit: () => void;
   onToggleHidden: () => void;
   onDelete: () => void;
@@ -345,10 +401,32 @@ function EditorRow({
   const audience = item.kind === 'link' || item.kind === 'custom' ? item.audience : undefined;
   const iconName = 'entry' in row ? entryIcon(t, row.entry) : null;
   const Icon = iconName ? sidebarIcons[iconName] : kind === 'divider' ? MinusIcon : null;
-  const empty = 'section' in row && row.section.kind === 'custom' && row.section.items.length === 0;
   return (
     <li className="se-li">
-      <div className="se-row" data-kind={kind} data-depth={row.depth} data-testid="sidebar-editor-row" data-id={row.key}>
+      <div
+        className="se-row"
+        data-kind={kind}
+        data-depth={row.depth}
+        data-testid="sidebar-editor-row"
+        data-id={row.key}
+        data-dragged={dragged || undefined}
+      >
+        <IconButton
+          variant="ghost"
+          size="sm"
+          className="se-row__grip"
+          aria-label={t('sidebar', 'row.grip', { name })}
+          aria-describedby={gripHint}
+          // In the capture phase: a Mux button keeps the pointer down it gets for its own press.
+          onPointerDownCapture={onGrip}
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+            event.preventDefault();
+            onMove(event.key === 'ArrowUp' ? 'up' : 'down', 'handle');
+          }}
+        >
+          <GripVerticalIcon />
+        </IconButton>
         <span className="se-row__name">
           {Icon ? (
             <Text color="muted" className="se-row__icon">
@@ -357,8 +435,8 @@ function EditorRow({
           ) : null}
           <span className="se-row__text">
             <Text
-              variant="label"
-              size={kind === 'section' ? 'sm' : 'md'}
+              variant={kind === 'section' ? 'label' : 'body'}
+              size={kind === 'section' ? 'xs' : 'sm'}
               color={item.hidden || kind === 'section' || kind === 'divider' ? 'muted' : undefined}
             >
               {name}
@@ -380,7 +458,7 @@ function EditorRow({
               size="sm"
               disabled={!canUp}
               aria-label={t('sidebar', 'row.moveUp', { name })}
-              onActivate={() => onMove('up')}
+              onActivate={() => onMove('up', 'button')}
             >
               <ChevronUpIcon />
             </IconButton>
@@ -390,7 +468,7 @@ function EditorRow({
               size="sm"
               disabled={!canDown}
               aria-label={t('sidebar', 'row.moveDown', { name })}
-              onActivate={() => onMove('down')}
+              onActivate={() => onMove('down', 'button')}
             >
               <ChevronDown />
             </IconButton>
@@ -408,12 +486,12 @@ function EditorRow({
                 </Menu.Item>
               )}
               {narrow && (
-                <Menu.Item id="up" textValue={t('sidebar', 'row.up')} disabled={!canUp} onAction={() => onMove('up')}>
+                <Menu.Item id="up" textValue={t('sidebar', 'row.up')} disabled={!canUp} onAction={() => onMove('up', 'button')}>
                   {t('sidebar', 'row.up')}
                 </Menu.Item>
               )}
               {narrow && (
-                <Menu.Item id="down" textValue={t('sidebar', 'row.down')} disabled={!canDown} onAction={() => onMove('down')}>
+                <Menu.Item id="down" textValue={t('sidebar', 'row.down')} disabled={!canDown} onAction={() => onMove('down', 'button')}>
                   {t('sidebar', 'row.down')}
                 </Menu.Item>
               )}
