@@ -17,7 +17,9 @@ export function glyphFor(data: SidebarGlyphData): ComponentType<SidebarGlyphProp
   let Glyph = made.get(key);
   if (!Glyph) {
     // Lucide types an element's attributes as React's SVG props; the data holds only their string values.
-    const icon = { ...data, size: 24 } as LucideIconData;
+    // Icon lists the elements as they are, so each needs a key; the data sent with a page leaves it out.
+    const node = data.node.map(([tag, attributes], index) => [tag, { key: `${index}`, ...attributes }]);
+    const icon = { ...data, node, size: 24 } as LucideIconData;
     Glyph = (props: SidebarGlyphProps) => <Icon icon={icon} size="1em" focusable="false" {...props} />;
     made.set(key, Glyph);
   }
