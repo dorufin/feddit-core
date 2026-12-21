@@ -174,10 +174,10 @@ export function CommunityPage({
 }
 
 /**
- * The community's charter (the mock's Charter): About with the community's own text, its numbers as this server holds
- * them, then where it lives, its languages and who posts; its rules (always shown in full: they are content); its
- * moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's Moderation panel has it
- * already. In the rail, which on a narrower page is the About tab's content.
+ * The community's charter (the mock's Charter): About this community, with its numbers as this server holds them,
+ * where it lives, its languages and who posts, then its own text, however long; its rules (always shown in full: they
+ * are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
+ * Moderation panel has it already. In the rail, which on a narrower page is the About tab's content.
  */
 function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean }) {
   const { t } = useTranslate();
@@ -198,7 +198,16 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
   ];
   return (
     <>
-      <RailPanel title={t('communities', 'page.about')}>
+      <RailPanel title={t('communities', 'page.aboutTitle')}>
+        <FactList
+          layout="stats"
+          items={[
+            { key: 'subscribers', ...data.stats.subscribers },
+            { key: 'posts', ...data.stats.posts },
+            { key: 'created', ...data.stats.created },
+          ]}
+        />
+        <FactList size="xs" items={facts} />
         {data.about ? (
           <Prose className="cm-about" size="sm" html={data.about} />
         ) : (
@@ -211,15 +220,6 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
             {t('communities', 'page.pendingNote', { host: data.strip.home })}
           </Text>
         )}
-        <FactList
-          layout="stats"
-          items={[
-            { key: 'subscribers', ...data.stats.subscribers },
-            { key: 'posts', ...data.stats.posts },
-            { key: 'created', ...data.stats.created },
-          ]}
-        />
-        <FactList size="xs" items={facts} />
       </RailPanel>
       <RailPanel title={t('communities', 'page.rules')}>
         {data.rules.length === 0 ? (

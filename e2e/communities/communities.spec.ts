@@ -257,14 +257,15 @@ test.describe('the community page', () => {
     await expect(stat(page, 'Subscribers')).toBeVisible();
     await expect(page.getByRole('link', { name: `Plain post ${seed.suffix}` })).toBeVisible();
     const rail = page.getByRole('complementary', { name: `About Open ${seed.suffix}` });
-    const about = rail.getByRole('region', { name: 'About' });
+    const about = rail.getByRole('region', { name: 'About this community' });
     await expect(about).toContainText('A friendly place');
     await expect(page.locator('.cm-hero')).not.toContainText('Subscribers');
-    // The numbers stand clear of the text above and the facts below them by the same space.
-    const [text, numbers, facts] = await Promise.all(
-      ['.cm-about', '.pb-facts--stats', '.pb-facts--rows'].map(async (part) => (await about.locator(part).boundingBox())!),
+    // The numbers, the facts and the text, in that order, stand clear of each other by the same space.
+    const [numbers, facts, text] = await Promise.all(
+      ['.pb-facts--stats', '.pb-facts--rows', '.cm-about'].map(async (part) => (await about.locator(part).boundingBox())!),
     );
-    expect(numbers!.y - text!.y - text!.height).toBeCloseTo(facts!.y - numbers!.y - numbers!.height, 0);
+    expect(facts!.y - numbers!.y - numbers!.height).toBeCloseTo(24, 0);
+    expect(text!.y - facts!.y - facts!.height).toBeCloseTo(24, 0);
     await expect(page.locator('.cm-rules > li')).toContainText(['Be civil', 'Stay on topic']);
     await expect(page.locator('.cm-mods')).toContainText('local');
     await expect(rail.getByRole('link', { name: 'Modlog for this community' })).toHaveAttribute('href', /\/modlog\?community=/);

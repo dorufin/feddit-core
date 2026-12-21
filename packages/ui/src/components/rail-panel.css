@@ -38,12 +38,11 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  /* Numbers (a stats FactList) stand clear of what is above and below them, by the same space: twice the gap between
-     their own rows. The space above belongs to what is above, so it goes with it (a profile's bio is not drawn on the
-     About tab, shell.css's pb-with-rail, whose own box takes no margin). */
-  .pb-panel > :not(.pb-panel__head, .pb-with-rail):has(+ .pb-facts--stats),
-  .pb-panel > .pb-with-rail:has(+ .pb-facts--stats) > :last-child,
-  .pb-panel > .pb-facts--stats:not(:last-child) {
-    margin-block-end: var(--muxui-semantic-layout-group-gap);
+  /* What follows a card's numbers (a stats FactList), and their rows, stands clear of them by twice the gap between the
+     numbers' own rows. The space belongs to what follows, so it goes with it (a profile's bio is not drawn on the About
+     tab, shell.css's pb-with-rail, whose own box takes no margin). */
+  .pb-panel > :is(.pb-facts--stats, .pb-facts--stats + .pb-facts) + :not(.pb-with-rail),
+  .pb-panel > .pb-facts--stats + .pb-with-rail > :first-child {
+    margin-block-start: var(--muxui-semantic-layout-group-gap);
   }
 }

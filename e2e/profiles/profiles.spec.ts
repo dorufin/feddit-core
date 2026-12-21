@@ -222,7 +222,7 @@ test.describe('anyone', () => {
     }
   });
 
-  test('a remote person: beside the aside About has the bio and the facts; where it gives way the bio is in the header and About is a tab', async ({
+  test('a remote person: beside the aside About has the facts and the bio; where it gives way the bio is in the header and About is a tab', async ({
     page,
   }) => {
     const card = personOf(page);
@@ -235,13 +235,15 @@ test.describe('anyone', () => {
     await expect(card.getByRole('heading', { level: 1, name: 'Remote Rita' })).toBeVisible();
     await expect(about).toContainText('Hello from elsewhere');
     await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
-    // The numbers stand clear of the bio by twice the gap between their own rows, and with no bio drawn sit under the title.
-    const clear = (above: string) =>
-      about.locator('.pb-facts--stats').evaluate((numbers, selector) => {
-        const top = numbers.closest('.pb-panel')!.querySelector(selector)!.getBoundingClientRect().bottom;
-        return (numbers.getBoundingClientRect().top - top) / parseFloat(getComputedStyle(numbers).rowGap);
-      }, above);
-    expect(await clear('.pb-prose')).toBeCloseTo(2, 1);
+    // The bio stands clear of the numbers above it by twice the gap between their own rows; where it is not drawn, no space is left at the card's foot.
+    const below = () =>
+      about.locator('.pb-facts--stats').evaluate((numbers) => {
+        const panel = numbers.closest('.pb-panel')!;
+        const bio = panel.querySelector('.pb-prose')!.getBoundingClientRect();
+        const end = bio.height ? bio.top : panel.getBoundingClientRect().bottom - parseFloat(getComputedStyle(panel).paddingBottom);
+        return (end - numbers.getBoundingClientRect().bottom) / parseFloat(getComputedStyle(numbers).rowGap);
+      });
+    expect(await below()).toBeCloseTo(2, 1);
     // Once on the screen; the handle alone names the server.
     await expect(card.getByText('Hello from elsewhere')).toBeHidden();
     await expect(about).not.toContainText(seed.remoteHost);
@@ -257,7 +259,7 @@ test.describe('anyone', () => {
     await expect(tabs.filter({ hasText: 'About' })).toHaveAttribute('aria-current', 'page');
     await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
     await expect(about.getByText('Hello from elsewhere')).toBeHidden();
-    expect(await clear('.pb-panel__head')).toBeCloseTo(1, 1);
+    expect(await below()).toBeCloseTo(0, 1);
     await expect(menus).toBeHidden();
     await expect(list).toBeHidden();
     await expectAccessible(page);
