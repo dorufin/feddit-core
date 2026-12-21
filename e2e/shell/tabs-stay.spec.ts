@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
+import { pickSort } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // A page whose tabs each load their own data keeps its header and tab row while the next tab loads
@@ -70,7 +71,7 @@ test('a profile keeps its person, tabs and sort while the next tab loads', async
     main.getByRole('region', { name: 'Activity' }),
   );
   await expect(main.getByRole('region', { name: 'Profile' })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Sort' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sort: New' })).toBeVisible();
 });
 
 test('the inbox keeps its header and filters while the next filter loads', async ({ page }) => {
@@ -108,7 +109,17 @@ test('a community keeps its header and sort while another sort loads', async ({ 
   const seed = seedE1();
   await gotoHydrated(page, `/c/${seed.community.name}`);
   const main = page.locator('#pb-main main.cm-page');
-  await staysWhileLoading(page, main.getByRole('navigation', { name: 'Sort' }), /^New$/, main.locator('.cm-posts'));
+  const toolbar = await main.locator('.feed-toolbar').elementHandle();
+  const skeleton = main.locator('.cm-posts .muxui-skeleton__line');
+  const release = await holdData(page);
+  await pickSort(page, 'New');
+  await expect(skeleton.first()).toBeVisible();
+  // The menu names the sort being loaded, and focus is back on its button.
+  await expect(main.getByRole('button', { name: 'Sort: New' })).toBeFocused();
+  release();
+  await expect(skeleton).toHaveCount(0);
+  expect(await toolbar!.evaluate((node) => node.isConnected)).toBe(true);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(main.locator('.cm-hero')).toBeVisible();
 });

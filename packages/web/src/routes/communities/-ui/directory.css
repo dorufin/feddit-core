@@ -62,7 +62,7 @@
   .dir-pending {
     flex-basis: 100%;
   }
-  .dir-toolbar .pb-cview {
+  .dir-view {
     margin-inline-start: auto;
   }
   .dir-title {

@@ -19,6 +19,7 @@ import { pageSession } from '../../../server/auth.ts';
 import { createMarkdownRenderer } from '../../../server/markdown.ts';
 import { userPath } from '../../../shell/paths.ts';
 import { feedItem, type FeedItem } from '../../index/-feed/items.ts';
+import { withStandings } from '../../index/-feed/standings.ts';
 import { input } from '../../../server/input.ts';
 
 /** One line of the activity list. A comment carries its rendered text and where it was said. */
@@ -96,7 +97,7 @@ async function buildProfile(
         viewer,
       )
     : { items: [], next: null };
-  const entries = page.items.map((item): ProfileEntry => {
+  const listed = page.items.map((item): ProfileEntry => {
     if (item.kind === 'post') return { kind: 'post', item: feedItem(item.post, renderer.image) };
     const { view, body, post, community } = item.comment;
     const contentHtml =
@@ -107,6 +108,12 @@ async function buildProfile(
           : null;
     return { kind: 'comment', view: { ...view, contentHtml }, post, community: publicActorRef(community) };
   });
+  // The post rows' Join reads the viewer's standing with each community: one query for the page's posts.
+  const standing = await withStandings(
+    listed.flatMap((entry) => (entry.kind === 'post' ? [entry.item] : [])),
+    viewer?.actorId ?? null,
+  );
+  const entries = listed.map((entry) => (entry.kind === 'post' ? { kind: 'post' as const, item: standing.shift()! } : entry));
 
   // The rail's facts: not for a deleted account, and no list of a person the viewer blocks.
   const [moderates, homeSoftware, bannedFrom] = await Promise.all([

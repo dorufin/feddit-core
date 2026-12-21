@@ -7,6 +7,7 @@ import { input } from '../../server/input.ts';
 import { createMarkdownRenderer } from '../../server/markdown.ts';
 import { savedPath } from '../../shell/paths.ts';
 import { feedItem, type FeedItem } from '../index/-feed/items.ts';
+import { withStandings } from '../index/-feed/standings.ts';
 
 /** One saved post: the feed's item (its picture already through the proxy rule) and when it was saved. */
 export type SavedItem = FeedItem & { savedAt: string };
@@ -27,7 +28,10 @@ export const loadSaved = createServerFn({ method: 'GET' })
     const page = await readSaved({ actorId: session.view.actorId, siteRole: session.view.siteRole }, { cursor: data.cursor });
     const renderer = await createMarkdownRenderer();
     return {
-      items: page.items.map(({ savedAt, ...post }) => ({ ...feedItem(post, renderer.image), savedAt })),
+      items: await withStandings(
+        page.items.map(({ savedAt, ...post }) => ({ ...feedItem(post, renderer.image), savedAt })),
+        session.view.actorId,
+      ),
       next: page.nextCursor,
       now: new Date().toISOString(),
     };

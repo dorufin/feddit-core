@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { Avatar } from './avatar.tsx';
 import { Card } from './card.tsx';
-import { BulletListIcon, LayoutGridIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { Text } from './text.tsx';
-import { ToggleButton, ToggleButtonGroup } from './toggle-button-group.tsx';
 import { SkelCircle, SkelLine, SkelPill, type Width } from '../skeleton/shape.tsx';
 
 /** How the directory lists communities: rows (the default) or a grid of cards. */
@@ -105,50 +103,6 @@ export function CommunityList({ view, label, items }: { view: CommunityView; lab
         ),
       )}
     </ul>
-  );
-}
-
-export interface CommunityViewLabels {
-  /** The group's name: "View". */
-  group: string;
-  list: string;
-  cards: string;
-}
-
-/**
- * List or Cards: a Mux ToggleButtonGroup with single selection (a radio group named "View"), as the
- * feed's density switch is. It reports the choice; the page keeps it (a browser preference).
- */
-export function CommunityViewControl({
-  value,
-  onChange,
-  labels,
-}: {
-  value: CommunityView;
-  onChange: (view: CommunityView) => void;
-  labels: CommunityViewLabels;
-}) {
-  return (
-    <ToggleButtonGroup
-      className="pb-cview"
-      aria-label={labels.group}
-      size="sm"
-      selectionMode="single"
-      disallowEmptySelection
-      selectedIds={[value]}
-      onSelectionChange={([id]) => {
-        if (isCommunityView(id)) onChange(id);
-      }}
-    >
-      <ToggleButton id="list">
-        <BulletListIcon />
-        {labels.list}
-      </ToggleButton>
-      <ToggleButton id="cards">
-        <LayoutGridIcon />
-        {labels.cards}
-      </ToggleButton>
-    </ToggleButtonGroup>
   );
 }
 

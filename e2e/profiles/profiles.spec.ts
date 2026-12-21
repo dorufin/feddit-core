@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { signInAdmin } from '../admin/support.ts';
 import { expectAccessible, landed, signIn, type Admin } from '../auth/support.ts';
+import { pickSort, pickView, viewSwitch } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane E1 end to end, on the built server and the lane database: a profile in each state (local,
@@ -86,10 +87,15 @@ test.describe('anyone', () => {
     await expect(page.getByRole('link', { name: 'reply' }).first()).toHaveAttribute('href', /\/post\/.+\/comments\/.+/);
   });
 
-  test('the Top sort is a link and a bad cursor starts again at the first page', async ({ page }) => {
+  test('the Sort menu has New and Top, keeps the tab, and a bad cursor starts again at the first page', async ({ page }) => {
     await gotoHydrated(page, `${profile(seed.owner.name)}?tab=posts`);
-    await page.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name: 'Top' }).click();
-    await expect(page).toHaveURL(/sort=top/);
+    await page.getByRole('button', { name: 'Sort: New' }).click();
+    // No periods, unlike a feed's Top.
+    await expect(page.getByRole('menuitem')).toHaveText([/^New/, /^Top/]);
+    await page.keyboard.press('Escape');
+    await pickSort(page, 'Top');
+    await expect(page).toHaveURL(/\?tab=posts&sort=top$/);
+    await expect(page.getByRole('button', { name: 'Sort: Top' })).toHaveText('Top');
     await expect(page.getByText(seed.posts.owner[0]!)).toBeVisible();
     await gotoHydrated(page, `${profile(seed.owner.name)}?tab=posts&after=garbage&sort=nonsense`);
     await expect(page.getByText(seed.posts.owner[0]!)).toBeVisible();
@@ -123,7 +129,88 @@ test.describe('anyone', () => {
     await plain.goto(`${profile(seed.owner.name)}?tab=posts`);
     await expect(plain.getByRole('heading', { level: 1, name: 'Pat Profile' })).toBeVisible();
     await expect(plain.getByText(seed.posts.owner[1]!)).toBeVisible();
+    // The sort is links there, in place of its menu.
+    await expect(plain.getByRole('button', { name: /^(Sort|View): / })).toHaveCount(0);
+    await plain.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name: 'Top' }).click();
+    await expect(plain).toHaveURL(/\?tab=posts&sort=top$/);
     await plain.context().close();
+  });
+
+  test('a community page and a profile have the same Sort and View menus as home, at the end of the toolbar, and a view chosen there stays', async ({
+    page,
+    context,
+  }) => {
+    const stored = async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value;
+    const sort = page.getByRole('button', { name: 'Sort: New', exact: true });
+    /** A menu's button as drawn: its box, look and words, and its glyph. */
+    const look = (menu: Locator) =>
+      menu.evaluate((button) => {
+        const { width, height } = button.getBoundingClientRect();
+        return {
+          width,
+          height,
+          variant: button.dataset.muxuiVariant,
+          size: button.dataset.muxuiSize,
+          text: button.textContent,
+          glyph: button.querySelector('svg')!.innerHTML,
+        };
+      });
+    const looks = async () => ({ sort: await look(sort), view: await look(viewSwitch(page, 'Card')) });
+    const home = new Map<number, Awaited<ReturnType<typeof looks>>>();
+    // Home folds View into Sort on a narrow phone; a toolbar keeps the two buttons home has on a wider one.
+    for (const [width, like] of [
+      [320, 600],
+      [1280, 1280],
+    ] as const) {
+      await page.setViewportSize({ width: like, height: 900 });
+      await gotoHydrated(page, '/?sort=new');
+      home.set(width, await looks());
+    }
+    for (const [path, toolbar] of [
+      [`/c/${seed.community.name}?sort=new`, '.feed-toolbar'],
+      [`${profile(seed.owner.name)}?tab=posts`, '.prof-toolbar'],
+    ] as const) {
+      await context.clearCookies({ name: 'feddit_core_prefs' });
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoHydrated(page, path);
+        expect(await looks(), `${path} at ${width}`).toEqual(home.get(width));
+        const end = (box: { x: number; width: number }) => box.x + box.width;
+        const bar = (await page.locator(toolbar).boundingBox())!;
+        const [sortBox, viewBox] = [(await sort.boundingBox())!, (await viewSwitch(page, 'Card').boundingBox())!];
+        expect(Math.abs(end(viewBox) - end(bar)), `${path} at ${width}`).toBeLessThan(1);
+        expect(end(sortBox), `${path} at ${width}`).toBeLessThanOrEqual(viewBox.x);
+        expect(sortBox.y).toBe(viewBox.y);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      }
+      await expect(page.getByRole('radiogroup', { name: 'View' })).toHaveCount(0);
+      await pickView(page, 'Compact');
+      await expect(page.locator('article').first()).toHaveAttribute('data-density', 'compact');
+      await expect.poll(stored).toContain('density=compact');
+      await page.reload();
+      await expect(page.locator('article').first()).toHaveAttribute('data-density', 'compact');
+      await expect(viewSwitch(page, 'Compact')).toBeEnabled();
+    }
+  });
+
+  test('at 320px each toolbar is one line, in English and German', async ({ browser }) => {
+    for (const locale of ['en', 'de']) {
+      const context = await browser.newContext({ locale, viewport: { width: 320, height: 900 } });
+      const page = await context.newPage();
+      for (const [path, toolbar] of [
+        [`/c/${seed.community.name}?sort=top&period=all`, '.feed-toolbar'],
+        [`${profile(seed.owner.name)}?tab=posts&sort=top`, '.prof-toolbar'],
+      ] as const) {
+        await gotoHydrated(page, path);
+        const parts = page.locator(toolbar).locator('h2, a, button').filter({ visible: true });
+        const boxes = await parts.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect));
+        expect(boxes.length, `${path} ${locale}`).toBeGreaterThanOrEqual(2);
+        // One line: every part is beside the others, none under another.
+        expect(Math.max(...boxes.map(({ top }) => top)), `${path} ${locale}`).toBeLessThan(Math.min(...boxes.map(({ bottom }) => bottom)));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      }
+      await context.close();
+    }
   });
 
   test('a remote person shows their home and when the copy was refreshed', async ({ page }) => {
@@ -159,7 +246,8 @@ test.describe('anyone', () => {
     const sides = await controls.evaluateAll((nodes) =>
       nodes.map((node) => Math.round(Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height))),
     );
-    expect(sides.length).toBeGreaterThanOrEqual(8);
+    // Three tabs, the Sort and View menus and Next page.
+    expect(sides.length).toBeGreaterThanOrEqual(6);
     expect(sides.filter((side) => side < 24)).toEqual([]);
   });
 
@@ -435,7 +523,7 @@ test.describe('review cases', () => {
       'aria-current',
       'page',
     );
-    await expect(page.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name: 'Top' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('button', { name: 'Sort: Top' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Next page' })).toHaveCount(0);
     await page.getByRole('link', { name: 'First page' }).click();
     await expect(page).toHaveURL(new RegExp(`${profile(review.prolific.name)}\\?tab=posts&sort=top$`));

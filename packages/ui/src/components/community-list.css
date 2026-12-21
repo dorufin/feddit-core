@@ -137,15 +137,4 @@
   .pb-clist__card > .pb-skel-pill {
     align-self: flex-end;
   }
-
-  .pb-cview {
-    flex: none;
-  }
-
-  /* The view switch needs scripts; without them the page lists in the view last chosen. */
-  @media (scripting: none) {
-    .pb-cview {
-      display: none;
-    }
-  }
 }

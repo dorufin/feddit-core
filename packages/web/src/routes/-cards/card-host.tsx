@@ -10,6 +10,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
+import { setJoinPress, useJoinPress } from '../../shell/join-state.ts';
 import { errorKey as joinErrorKey } from '../c/-errors.ts';
 import { dateText } from '../c/-format.ts';
 import { preloadReportDialog, useReportDialog } from '../report/-ui/report-control.tsx';
@@ -177,16 +178,22 @@ const JoinAnswer = type({ 'ok?': 'boolean', 'error?': 'string' });
 /** The minimum time a Join shows it is busy, so a quick answer does not flicker. */
 const MIN_PENDING_MS = 1000;
 
-/** Join, Joined or Pending: the community page's form and its answer, then the card's summary again. */
+/**
+ * Join, Joined or Pending: the community page's form and its answer, then the card's summary again. What a press did
+ * is shared with the feed rows of the community (join-state.ts), so the card and the rows always agree.
+ */
 function Join({ card, refresh, say }: { card: CommunityCard; refresh: () => Promise<void>; say: (message: string) => void }) {
   const { t } = useTranslate();
-  const [busy, setBusy] = useState(false);
-  const state = card.follow === 'accepted' ? 'joined' : card.follow === 'pending' ? 'pending' : 'none';
+  const press = useJoinPress(card.id);
+  const standing = card.follow === 'accepted' ? 'joined' : card.follow === 'pending' ? 'pending' : 'none';
+  const state = press?.state ?? standing;
+  const busy = press?.busy ?? false;
   const intent = state === 'none' ? 'follow' : 'unfollow';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true);
+    setJoinPress(card.id, { from: standing, state, busy: true });
+    let next = state;
     const shown = new Promise((resolve) => setTimeout(resolve, MIN_PENDING_MS));
     try {
       const response = await fetch(card.href, {
@@ -197,6 +204,8 @@ function Join({ card, refresh, say }: { card: CommunityCard; refresh: () => Prom
       const answer = JoinAnswer(await response.json());
       const refused = answer instanceof type.errors ? 'generic' : answer.ok ? null : (answer.error ?? 'generic');
       if (refused) say(t('communities', joinErrorKey(refused)));
+      // A local community takes the follow at once; a remote one (`home`) waits for its server's Accept.
+      else next = intent === 'follow' ? (card.home ? 'pending' : 'joined') : 'none';
       // The card reads its summary again. The page's data is left alone: reloading it would draw the
       // feed again, card and all; the sidebar's communities catch up at the next navigation.
       await refresh();
@@ -204,7 +213,7 @@ function Join({ card, refresh, say }: { card: CommunityCard; refresh: () => Prom
       say(t('communities', joinErrorKey('generic')));
     } finally {
       await shown;
-      setBusy(false);
+      setJoinPress(card.id, { from: standing, state: next, busy: false });
     }
   }
   return (

@@ -63,7 +63,7 @@ import {
 } from 'lucide-react';
 import type { BrandPack } from '../brand/pack.ts';
 // The feed lane's sort and view menus and its row actions (feed-menus, feed-row-actions).
-import { History, LayoutList, Link2, Rows3, Sparkles, StretchHorizontal, Trophy } from 'lucide-react';
+import { History, Link2, Rows3, Sparkles, StretchHorizontal, Trophy } from 'lucide-react';
 // The signed-out welcome's reasons (web routes/index/-welcome).
 import { BookOpen, MessagesSquare, Sprout, Waypoints } from 'lucide-react';
 
@@ -167,7 +167,6 @@ export const SortNewIcon = icon(Sparkles);
 export const SortOldIcon = icon(History);
 export const SortTopIcon = icon(Trophy);
 export const ViewCardIcon = icon(StretchHorizontal);
-export const ViewClassicIcon = icon(LayoutList);
 export const ViewCompactIcon = icon(Rows3);
 export const CopyLinkIcon = icon(Link2);
 // The inbox (inbox-row and its route): a reply or a mention on the person's avatar, a ban or its end, and Mark all read.
@@ -209,6 +208,8 @@ export { AlertIcon, CalendarIcon, MegaphoneIcon, SparklesIcon, WrenchIcon } from
 export { ChevronUpIcon, PinIcon } from './icons-pins.tsx';
 // Following a thread (lane f-notify): the post's bell, off and on.
 export { BellIcon, BellRingIcon } from './icons-watches.tsx';
+// Compact's expand toggle (post-row.tsx): open and close a post's picture or text in its row.
+export { CollapseIcon, ExpandIcon } from './icons-expand.tsx';
 // The hover cards' menus (name-card-body.tsx): Report, Block community and Ban.
 export { BanIcon, FlagIcon, ShieldBanIcon } from './icons-cards.tsx';
 // A post's More menu (post-menu.tsx): the author's Edit and Delete.
