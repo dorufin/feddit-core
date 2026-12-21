@@ -1,5 +1,5 @@
-import type { CommentMenuLabels, CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
-import { useCallback, useMemo, useState } from 'react';
+import type { CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
+import { useCallback, useState } from 'react';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
 import { contentModForms, ModDialogs, type ModDialogState } from '../../../../modlog/-ui/mod-tools.tsx';
@@ -29,14 +29,8 @@ export function useRowMod() {
     // oxlint-disable-next-line react/exhaustive-deps
     [locale],
   );
-  const labels = useMemo<CommentMenuLabels>(
-    () => ({ more: t('comments', 'action.more'), menu: t('comments', 'action.menu') }),
-    // oxlint-disable-next-line react/exhaustive-deps
-    [locale],
-  );
   return {
     sectionOf,
-    labels,
     /** The comment whose form is open or closing, for the caller to find its slot props. */
     target: shown?.target ?? null,
     /**

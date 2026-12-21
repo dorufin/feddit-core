@@ -3,7 +3,7 @@ import { prefsCookie, skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { galleryStates, settle, stateProblems } from '../support/states.ts';
 
-// The Commons shared pieces (PostRow, the pill vote, LinkPreview, NsfwCover, RailPanel with FactList,
+// The Commons shared pieces (PostRow, CommentRow, the pill vote, LinkPreview, NsfwCover, RailPanel with FactList,
 // CountBadge, the skeleton hosts) through the shared state helper, in light and dark, under forced
 // colours and reduced motion and at a phone's width, whatever brand pack site.brand names. Every
 // target is held to WCAG's 24px.
@@ -13,6 +13,8 @@ test.setTimeout(240_000);
 const compositions: Record<string, { states: string[] }> = {
   'post-row-card': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
   'post-row-compact': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
+  'comment-row-card': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
+  'comment-row-compact': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
   'post-row-sensitive': { states: ['rest', 'selected', 'disabled', 'pending', 'hover', 'focus', 'pressed'] },
   'vote-pill': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
   'link-preview': { states: ['rest', 'disabled', 'hover', 'focus', 'pressed'] },

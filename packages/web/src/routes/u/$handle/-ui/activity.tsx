@@ -1,31 +1,28 @@
-import { CommentMoreMenu } from '@feddit-core/ui/components/comment-thread';
+import { profileSorts, profileTabs } from '@feddit-core/core/profiles/input';
+import { CommentRow } from '@feddit-core/ui/components/comment-row';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
-import { Handle } from '@feddit-core/ui/components/handle';
-import { ButtonLink } from '@feddit-core/ui/components/button-link';
-import { Link } from '@feddit-core/ui/components/link';
+import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Pager } from '@feddit-core/ui/components/pager';
-import { PostRow } from '@feddit-core/ui/components/post-row';
-import { Prose } from '@feddit-core/ui/components/prose';
-import { Text } from '@feddit-core/ui/components/text';
-import { Time } from '@feddit-core/ui/components/time';
-import { profileSorts, profileTabs } from '@feddit-core/core/profiles/input';
+import type { Density } from '@feddit-core/ui/components/post-row';
+import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import type { ReactNode } from 'react';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { usePostCardLabels } from '../../../../shell/labels.ts';
-import { communityPath, postPath, commentPath, userPath } from '../../../../shell/paths.ts';
+import { commentPath, communityPath, postPath, userPath } from '../../../../shell/paths.ts';
 import { usePrefs } from '../../../../shell/prefs.tsx';
 import { ListMenus } from '../../../../shell/sort-switch.tsx';
+import type { ContentActionProps, SlotViewer } from '../../../-actions/props.ts';
+import { FeedRow, useVoteFailedToast } from '../../../index/-feed/feed-row.tsx';
+import { useReportBlock, useRowShare } from '../../../index/-feed/row-menu.ts';
 import { acknowledgeVote } from '../../../index/-feed/votes.ts';
-import { castVoteFn } from '../../../post/-vote.ts';
 import { CommentBlock } from '../../../post/$id/comments/-ui/actions/block.tsx';
 import { CommentModerate } from '../../../post/$id/comments/-ui/actions/moderate.tsx';
 import { CommentReport } from '../../../post/$id/comments/-ui/actions/report.tsx';
 import { useRowMod } from '../../../post/$id/comments/-ui/row-mod.tsx';
-import type { ContentActionProps, SlotViewer } from '../../../-actions/props.ts';
+import { voteOnComment } from '../../../post/$id/comments/-ui/vote.ts';
 import type { ProfileData, ProfileEntry } from '../-load.ts';
 import { profileHref, type ProfileView } from '../-search.ts';
-import type { ReactNode } from 'react';
-import { RowJoin } from '../../../index/-feed/row-join.tsx';
 
 type Comment = Extract<ProfileEntry, { kind: 'comment' }>;
 
@@ -50,139 +47,190 @@ function slotOf({ view, community }: Comment, data: ProfileData, path: string): 
 }
 
 /**
- * A comment in the list: a flat row like the post rows beside it (PostRow), in every density. Reply, Report and
- * Block in its action row; a moderator's tools in its More actions menu, as a thread's row has them (row-mod.tsx).
- * The author's own Edit and Delete are not here: they open in the thread, on the comment's page, where Reply leads.
+ * A comment in the list: CommentRow with the thread's vote, Reply to the comment's own page, and a post row's Share
+ * and menu (Copy link, Report, Block), whose Mod tools are a thread row's (row-mod.tsx). Without scripts Report, Block
+ * and the moderator's forms are in place under the row. The author's own Edit and Delete are not here: they open in
+ * the thread, on the comment's page.
  */
-function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileData; path: string; mod: ReturnType<typeof useRowMod> }) {
+function ProfileComment({
+  entry,
+  data,
+  path,
+  density,
+  mod,
+  voteFailed,
+}: {
+  entry: Comment;
+  data: ProfileData;
+  path: string;
+  density: Density;
+  mod: ReturnType<typeof useRowMod>;
+  voteFailed: () => void;
+}) {
   const { t, locale } = useTranslate();
-  const { view, post, community } = entry;
+  const { vote, badges, share: shareLabel } = usePostCardLabels();
+  const hydrated = useHydrated();
+  const { view, post, community, replyTo } = entry;
   const slot = slotOf(entry, data, path);
+  const href = commentPath(post.id, view.id);
+  const { status, copy, share, shareInMenu } = useRowShare(href, post.title, density);
+  const more = useReportBlock(
+    { target: { kind: 'comment', id: view.id }, author: data.person, removed: false, deleted: false },
+    `${path}#comment-${view.id}`,
+  );
   return (
-    <li className="prof-comment" id={`comment-${view.id}`}>
-      <div className="prof-comment-body">
-        <Text as="p" size="sm" color="muted" className="prof-comment-meta">
-          <Text variant="label" size="sm" color="default">
-            {t('profiles', 'comment.score', { count: view.counts.upvotes - view.counts.downvotes })}
-          </Text>{' '}
-          {t('profiles', 'comment.on')} <Link href={postPath(post.id)}>{post.title}</Link> {t('profiles', 'comment.in')}{' '}
-          <Link href={communityPath(community)}>
-            <Handle prefix="!" handle={community.handle} />
-          </Link>
-          {' · '}
-          {/* Against the loader's clock, so the server and the browser print the same age. */}
-          <Time iso={view.publishedAt} locale={locale} now={new Date(data.now)} />
-        </Text>
-        {view.contentHtml && <Prose html={view.contentHtml} className="prof-comment-text" />}
-        {/* A div: the slots hold forms and menus, which a <p> cannot contain (the parser would close it). */}
-        <div className="prof-comment-actions">
-          <ButtonLink href={commentPath(post.id, view.id)} variant="ghost" size="sm">
-            {t('profiles', 'comment.reply')}
-          </ButtonLink>
-          {slot && (
-            <>
-              <CommentReport {...slot} />
-              <CommentBlock {...slot} />
-              <CommentMoreMenu labels={mod.labels} sections={[mod.sectionOf(slot)]} />
-              <CommentModerate {...slot} />
-            </>
-          )}
+    <li id={`comment-${view.id}`}>
+      <CommentRow
+        comment={view}
+        community={community}
+        post={post}
+        replyTo={replyTo}
+        hrefs={{ comment: href, post: postPath(post.id), community: communityPath(community), replyTo: replyTo && userPath(replyTo) }}
+        density={density}
+        labels={{
+          vote,
+          badges,
+          repliedTo: t('profiles', 'comment.repliedTo'),
+          commented: t('profiles', 'comment.commented'),
+          reply: t('profiles', 'comment.reply'),
+          share: shareLabel,
+        }}
+        locale={locale}
+        communityAvatarSrc={entry.communityAvatarSrc}
+        communityInitial={entry.communityInitial}
+        onVote={async (value) => {
+          try {
+            await voteOnComment(view.id, value);
+          } catch (error) {
+            voteFailed();
+            throw error;
+          }
+        }}
+        voteDisabled={!data.viewer}
+        onShare={share}
+        corner={
+          <>
+            <FeedRowActions
+              labels={{
+                more: t('profiles', 'comment.more', { title: post.title }),
+                list: t('comments', 'action.menu'),
+                copy: t('feeds', 'row.copy'),
+              }}
+              onCopy={copy}
+              status={status}
+              disabled={!hydrated}
+              share={shareInMenu ? { label: shareLabel, run: share } : undefined}
+              report={more.report}
+              block={more.block}
+              sections={slot ? [mod.sectionOf(slot)] : []}
+              busy={more.busy}
+            />
+            {more.dialog}
+          </>
+        }
+        // Against the loader's clock, so the server and the browser print the same age.
+        now={new Date(data.now)}
+      />
+      {slot && !hydrated && (
+        <div className="prof-fallback prof-fallback--row">
+          <CommentReport {...slot} />
+          <CommentBlock {...slot} />
+          <CommentModerate {...slot} />
         </div>
-      </div>
+      )}
     </li>
   );
 }
 
 /**
- * The tabs, the Sort and View menus, the list and its page links (profile-side.html). The tabs and the sort
- * follow `search`, the address being shown or loaded; `loading` stands in for the list and its page links while
- * the next ones load (route.tsx).
+ * The tabs with the Sort and View menus at the end of their row (under them on a phone), then the list and its page
+ * links. The tabs and the sort follow `search`, the address being shown or loaded; `loading` stands in for the list
+ * and its page links while the next ones load (route.tsx). About is a tab only where the aside gives way: the tabs
+ * are drawn with and without it, and shell.css shows one. On it (`about`) the aside comes back in place of the menus
+ * and the list, which stay in the page for a window wide enough for both (profile.css).
  */
-export function Activity({ data, path, search, loading }: { data: ProfileData; path: string; search: ProfileView; loading?: ReactNode }) {
-  const { t, locale } = useTranslate();
+export function Activity({
+  data,
+  path,
+  search,
+  about,
+  loading,
+}: {
+  data: ProfileData;
+  path: string;
+  search: ProfileView;
+  about: boolean;
+  loading?: ReactNode;
+}) {
+  const { t } = useTranslate();
   const { prefs } = usePrefs();
-  const postLabels = usePostCardLabels();
+  const hydrated = useHydrated();
+  const voteFailed = useVoteFailedToast();
   const here = { tab: data.tab, sort: data.sort };
+  const listPath = profileHref(path, here);
   const mod = useRowMod();
   const modEntry = data.entries.find((entry): entry is Comment => entry.kind === 'comment' && entry.view.id === mod.target);
-  const countOf = { overview: null, posts: data.counts.posts, comments: data.counts.comments } as const;
+  const tabs = (withAbout: boolean) => (
+    <LinkTabs
+      aria-label={t('profiles', 'tabs.label')}
+      items={[...profileTabs, ...(withAbout ? (['about'] as const) : [])].map((tab) => ({
+        to: profileHref(path, { tab, sort: search.sort }),
+        active: tab === (withAbout && about ? 'about' : search.tab),
+        label: t('profiles', `tab.${tab}`),
+      }))}
+    />
+  );
   return (
     <>
-      <LinkTabs
-        aria-label={t('profiles', 'tabs.label')}
-        items={profileTabs.map((tab) => {
-          const count = countOf[tab];
-          return {
-            to: profileHref(path, { tab, sort: search.sort }),
-            active: tab === search.tab,
-            label: (
-              <>
-                {t('profiles', `tab.${tab}`)}
-                {count !== null && (
-                  <Text color="muted" className="prof-tab-count">
-                    {' '}
-                    {new Intl.NumberFormat(locale).format(count)}
-                  </Text>
-                )}
-              </>
-            ),
-          };
-        })}
-      />
-      <div className="prof-toolbar">
+      <div className="prof-tabs">
+        <div className="pb-with-rail">{tabs(false)}</div>
+        <div className="pb-without-rail">{tabs(true)}</div>
         <ListMenus list={{ sorts: profileSorts, sort: search.sort, href: (sort) => profileHref(path, { tab: search.tab, sort }) }} />
       </div>
-
-      {loading ?? (
-        <>
-          {data.entries.length === 0 ? (
-            <EmptyState title={t('profiles', `empty.${data.tab}`)} />
-          ) : (
-            <ul className="prof-list pb-rows" data-density={prefs.density} aria-label={t('profiles', 'list.posts')}>
-              {data.entries.map((entry) =>
-                entry.kind === 'post' ? (
-                  <li key={entry.item.post.id}>
-                    <PostRow
-                      post={entry.item.post}
+      <div className="prof-activity">
+        {loading ?? (
+          <>
+            {data.entries.length === 0 ? (
+              <EmptyState title={t('profiles', `empty.${data.tab}`)} />
+            ) : (
+              <ul className="prof-list pb-rows" aria-label={t('profiles', 'list.posts')}>
+                {data.entries.map((entry) =>
+                  entry.kind === 'post' ? (
+                    <li key={entry.item.post.id}>
+                      <FeedRow
+                        row={{ ...entry.item, now: data.now }}
+                        density={prefs.density}
+                        signedIn={data.viewer !== null}
+                        actions
+                        hydrated={hydrated}
+                        voteFailed={voteFailed}
+                        voted={acknowledgeVote}
+                        hideAuthor
+                      />
+                    </li>
+                  ) : (
+                    <ProfileComment
+                      key={entry.view.id}
+                      entry={entry}
+                      data={data}
+                      path={listPath}
                       density={prefs.density}
-                      hrefs={{
-                        post: postPath(entry.item.post.id),
-                        community: communityPath(entry.item.post.community),
-                        author: userPath(entry.item.post.author),
-                      }}
-                      labels={postLabels}
-                      locale={locale}
-                      onVote={async (value) => {
-                        const result = await castVoteFn({ data: { target: { kind: 'post', id: entry.item.post.id }, value } });
-                        if (!result.ok) throw new Error(result.reason);
-                        acknowledgeVote(entry.item.post.id, result.value, result.tally);
-                      }}
-                      voteDisabled={!data.viewer || entry.item.post.deleted}
-                      now={new Date(data.now)}
-                      thumbnailSrc={entry.item.thumbnailSrc}
-                      authorAvatarSrc={entry.item.authorAvatarSrc}
-                      authorInitial={entry.item.authorInitial}
-                      communityAvatarSrc={entry.item.communityAvatarSrc}
-                      communityInitial={entry.item.communityInitial}
-                      join={entry.item.standing && <RowJoin community={entry.item.post.community} standing={entry.item.standing} />}
+                      mod={mod}
+                      voteFailed={voteFailed}
                     />
-                  </li>
-                ) : (
-                  <CommentRow key={entry.view.id} entry={entry} data={data} path={profileHref(path, here)} mod={mod} />
-                ),
-              )}
-            </ul>
-          )}
-
-          {mod.dialogs(modEntry ? slotOf(modEntry, data, profileHref(path, here)) : null)}
-
-          <Pager
-            aria-label={t('profiles', 'pages.label')}
-            first={data.after ? { href: profileHref(path, here), label: t('profiles', 'pages.first') } : undefined}
-            next={data.next ? { href: profileHref(path, { ...here, after: data.next }), label: t('profiles', 'pages.next') } : undefined}
-          />
-        </>
-      )}
+                  ),
+                )}
+              </ul>
+            )}
+            <Pager
+              aria-label={t('profiles', 'pages.label')}
+              first={data.after ? { href: listPath, label: t('profiles', 'pages.first') } : undefined}
+              next={data.next ? { href: profileHref(path, { ...here, after: data.next }), label: t('profiles', 'pages.next') } : undefined}
+            />
+          </>
+        )}
+      </div>
+      {mod.dialogs(modEntry ? slotOf(modEntry, data, listPath) : null)}
     </>
   );
 }

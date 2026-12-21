@@ -1,23 +1,22 @@
-/* A profile (Commons, the mock's person header over the person's list) and its edit page: layout only,
-   on Mux UI tokens. The tabs and sort are LinkTabs, notices are Notice, the rail is the frame's. */
+/* A profile (the person over their list) and its edit page: layout only, on Mux UI tokens. The tabs are LinkTabs,
+   notices are Notice, the rows are post-row.css's and comment-row.css's, the aside is the frame's. */
 @layer app {
   .prof {
     display: grid;
     gap: var(--muxui-semantic-layout-section-gap);
   }
 
+  /* The picture, the name and handle, and the actions on one row; what follows runs across. */
   .prof-hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--muxui-semantic-layout-group-gap);
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-group-gap) var(--muxui-semantic-layout-action-gap);
     padding-block-start: var(--muxui-semantic-layout-inset-medium);
   }
 
-  .prof-hero__head {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: var(--muxui-semantic-layout-action-gap);
+  .prof-hero :is(.prof-bio, .prof-hero__facts, .prof-fallback) {
+    grid-column: 1 / -1;
   }
 
   .prof-hero__id {
@@ -59,43 +58,98 @@
     gap: var(--muxui-semantic-layout-micro-gap);
   }
 
-  /* Beside the rail the rail holds the person's home; where the rail gives way (shell.css: below WIDE_AT,
-     side-state.ts's 1289px, or 62rem of page) it is here. */
-  @media (width >= 1289px) {
-    @container page (width >= 62rem) {
-      .prof-hero__home {
-        display: none;
-      }
-    }
+  .prof-actions,
+  .prof-fallback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-control-gap);
   }
 
   .prof-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-action-gap);
+    justify-content: flex-end;
   }
 
-  /* A tab's count is muted beside its name; under forced colours it takes the tab's own colour, so on the
-     current tab's Highlight it is HighlightText as the name is. */
-  @media (forced-colors: active) {
-    .prof-tab-count {
-      color: inherit;
+  /* A refused Unblock's notice takes a row of its own with the button, and on a narrow phone a button beside the
+     menu always does, so the name keeps the row. */
+  .prof-actions:has(.pb-notice) {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 539.98px) {
+    .prof-actions[data-wide] {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
     }
   }
 
-  .prof-main {
-    display: grid;
-    gap: var(--muxui-semantic-layout-group-gap);
-    min-width: 0;
+  /* The menus' choices as forms in place, for a browser without scripts, where the header's menu cannot open. */
+  .prof-fallback--row {
+    padding-block: var(--muxui-semantic-layout-inset-small);
   }
 
-  .prof-toolbar {
-    display: flex;
-    flex-wrap: wrap;
+  @media (scripting: enabled) {
+    .prof-fallback {
+      display: none;
+    }
+  }
+
+  @media (scripting: none) {
+    .prof-actions .pb-save-trigger {
+      display: none;
+    }
+  }
+
+  .prof-main,
+  .prof-activity {
+    display: grid;
+    gap: var(--muxui-semantic-layout-group-gap);
+    min-inline-size: 0;
+  }
+
+  /* The tabs, their track the column's width, with Sort and View over its end; under them on a phone, as the sort's
+     links are at every width without scripts. */
+  .prof-tabs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--muxui-semantic-layout-action-gap);
+    row-gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .prof-tabs .pb-link-tabs,
+  .prof-tabs > .pb-sort-links {
+    grid-column: 1 / -1;
+  }
+
+  .prof-tabs .pb-link-tabs {
+    grid-row: 1;
+  }
+
+  .prof-tabs > .pb-list-menus {
+    grid-area: 1 / 2;
+    z-index: 1;
+  }
+
+  @media (max-width: 859.98px) {
+    .prof-tabs > .pb-list-menus {
+      grid-area: 2 / 2;
+    }
+  }
+
+  /* The About tab, where the aside gives way (shell.css's two queries): the aside is in the page's flow, in place of
+     the menus and the list, and a moderator's tools are in the header's menu. */
+  @container page (width < 62rem) {
+    .prof[data-rail='tab'] :is(.pb-list-menus, .pb-sort-links, .prof-activity),
+    .prof[data-rail='tab'] ~ .pb-rail .mod-rail {
+      display: none;
+    }
+  }
+
+  @media (width < 1289px) {
+    .prof[data-rail='tab'] :is(.pb-list-menus, .pb-sort-links, .prof-activity),
+    .prof[data-rail='tab'] ~ .pb-rail .mod-rail {
+      display: none;
+    }
   }
 
   .prof-list {
@@ -103,29 +157,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  /* A comment is a flat row as a post row is (post-row.css): the gutter inside it, a faint line under it. */
-  .prof-comment {
-    padding-block: var(--muxui-semantic-layout-inset-medium);
-    padding-inline: var(--muxui-semantic-layout-inset-large);
-    border-block-end: 1px solid var(--muxui-semantic-border-faint);
-  }
-
-  .prof-comment-body {
-    display: grid;
-    gap: var(--muxui-semantic-layout-tight-gap);
-  }
-
-  .prof-comment-meta {
-    margin: 0;
-  }
-
-  .prof-comment-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-micro-gap) var(--muxui-semantic-layout-action-gap);
   }
 
   .prof-form {

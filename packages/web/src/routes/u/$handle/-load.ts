@@ -18,13 +18,25 @@ import { negotiateLocale } from '../../../i18n/negotiate.ts';
 import { pageSession } from '../../../server/auth.ts';
 import { createMarkdownRenderer } from '../../../server/markdown.ts';
 import { userPath } from '../../../shell/paths.ts';
-import { feedItem, type FeedItem } from '../../index/-feed/items.ts';
+import { communityPicture, feedItem, type FeedItem } from '../../index/-feed/items.ts';
 import { withStandings } from '../../index/-feed/standings.ts';
 import { input } from '../../../server/input.ts';
 
-/** One line of the activity list. A comment carries its rendered text and where it was said. */
+/**
+ * One line of the activity list. A comment carries its rendered text, where it was said (with the
+ * community's picture and initial, as a post's row has them) and whom it answers, as core tells this viewer (ProfileComment).
+ */
 export type ProfileEntry =
-  { kind: 'post'; item: FeedItem } | { kind: 'comment'; view: CommentView; post: { id: Uuid; title: string }; community: ActorRef };
+  | { kind: 'post'; item: FeedItem }
+  | {
+      kind: 'comment';
+      view: CommentView;
+      post: { id: Uuid; title: string; byPerson: boolean };
+      community: ActorRef;
+      communityAvatarSrc: string | null;
+      communityInitial: string;
+      replyTo: ActorRef | null;
+    };
 
 export type ProfileData = {
   person: ActorRef;
@@ -34,6 +46,8 @@ export type ProfileData = {
   avatarSrc: string | null;
   /** The bio, rendered and sanitised; null when there is none. */
   bioHtml: string | null;
+  /** The bio again for the About card, where its ids (a footnote's) are its own: the page holds both, one shown per width. Absent when the two are the same. */
+  aboutHtml?: string;
   joinedAt: string;
   counts: Profile['counts'];
   badges: Profile['badges'];
@@ -99,14 +113,21 @@ async function buildProfile(
     : { items: [], next: null };
   const listed = page.items.map((item): ProfileEntry => {
     if (item.kind === 'post') return { kind: 'post', item: feedItem(item.post, renderer.image) };
-    const { view, body, post, community } = item.comment;
+    const { view, body, post, community, communityIconUrl, replyTo } = item.comment;
     const contentHtml =
       body?.kind === 'markdown'
         ? renderer.render(body.source, { idPrefix: view.id, content: { kind: 'comment', id: view.id, apId: view.apId } }).html
         : body
           ? renderer.sanitize(body.html, { baseUrl: body.baseUrl, content: { kind: 'comment', id: view.id, apId: view.apId } }).html
           : null;
-    return { kind: 'comment', view: { ...view, contentHtml }, post, community: publicActorRef(community) };
+    return {
+      kind: 'comment',
+      view: { ...view, contentHtml },
+      post: { id: post.id, title: post.title, byPerson: post.byPerson },
+      community: publicActorRef(community),
+      ...communityPicture(community, communityIconUrl, renderer.image),
+      replyTo: replyTo && publicActorRef(replyTo),
+    };
   });
   // The post rows' Join reads the viewer's standing with each community: one query for the page's posts.
   const standing = await withStandings(
@@ -126,12 +147,14 @@ async function buildProfile(
   ]);
 
   const person = { kind: 'actor', id: profile.actor.id, apId: profile.actor.apId } as const;
-  const bioHtml =
+  const bioWith = (idPrefix: string) =>
     profile.bio?.kind === 'markdown'
-      ? renderer.render(profile.bio.source, { idPrefix: 'bio', content: person }).html
+      ? renderer.render(profile.bio.source, { idPrefix, content: person }).html
       : profile.bio
         ? renderer.sanitize(profile.bio.html, { baseUrl: profile.bio.baseUrl, content: person }).html
         : null;
+  const bioHtml = bioWith('bio');
+  const aboutHtml = bioWith('about');
   const ref = publicActorRef(profile.actor);
   return {
     profile,
@@ -139,8 +162,10 @@ async function buildProfile(
       // Only the allowlisted fields are dehydrated into the page.
       person: ref,
       initial: avatarInitial(neutraliseBidi(ref.displayName || ref.name, ''), ''),
+      // The picture whole, without the avatar mark a row's asks a small copy with: the page draws it large (profile-hero.tsx).
       avatarSrc: renderer.image(profile.iconUrl, person),
       bioHtml: bioHtml || null,
+      ...(aboutHtml && aboutHtml !== bioHtml && { aboutHtml }),
       joinedAt: profile.joinedAt,
       counts: profile.counts,
       badges: profile.badges,

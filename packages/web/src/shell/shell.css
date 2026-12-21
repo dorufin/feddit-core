@@ -574,6 +574,11 @@
     display: none;
   }
 
+  /* Its opposite: what a page draws only beside the rail, as it stands elsewhere without it (a profile's bio, its tabs). */
+  .pb-with-rail {
+    display: contents;
+  }
+
   /* Too narrow for the centre and the rail side by side (the centre would go under 42.5rem, 680px): the rail
      gives way, before the phone layout does, and the centre takes the page's width up to its 60.5rem. Every
      page's column, a rail's or not, then sits in the middle of the page beside the sidebar rather than on the
@@ -592,8 +597,26 @@
       max-inline-size: var(--pb-centre-w);
     }
 
-    .pb-rail {
+    .pb-rail,
+    .pb-with-rail {
       display: none;
+    }
+
+    /* On a page's About tab (data-rail="tab": a community's, a profile's) the rail comes back in the page's flow, under
+       the page's head in place of its list and at the page's gutter, rather than sticking beside it. */
+    .pb-frame:has(> [data-rail='tab']) {
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .pb-frame:has(> [data-rail='tab']) > .pb-rail {
+      display: flex;
+      grid-column: 1;
+      grid-row: 3;
+      position: static;
+      max-block-size: none;
+      overflow: visible;
+      padding: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
+      border-inline: 0;
     }
 
     /* Where it gives way, the view header's info button (rail-info.tsx) opens its panels. */
@@ -615,8 +638,24 @@
       max-inline-size: var(--pb-centre-w);
     }
 
-    .pb-rail {
+    .pb-rail,
+    .pb-with-rail {
       display: none;
+    }
+
+    .pb-frame:has(> [data-rail='tab']) {
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    .pb-frame:has(> [data-rail='tab']) > .pb-rail {
+      display: flex;
+      grid-column: 1;
+      grid-row: 3;
+      position: static;
+      max-block-size: none;
+      overflow: visible;
+      padding: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
+      border-inline: 0;
     }
 
     .pb-rail-info,
@@ -772,7 +811,8 @@
     }
 
     /* A phone's gutter is the rows' (inset medium), on every page. */
-    .pb-frame .pb-page {
+    .pb-frame .pb-page,
+    .pb-frame:has(> [data-rail='tab']) > .pb-rail {
       padding-inline: var(--muxui-semantic-layout-inset-medium);
     }
 

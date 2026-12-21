@@ -17,14 +17,9 @@ import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { FeedEnd, FeedSkip, type FeedEndState } from '@feddit-core/ui/components/feed-end';
 import { SortMenu } from '@feddit-core/ui/components/feed-menus';
-import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
-import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
 import { Pager } from '@feddit-core/ui/components/pager';
-import { PostRow, type Density } from '@feddit-core/ui/components/post-row';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
-import { absoluteUrl, copyLink, shareLink } from '@feddit-core/ui/components/share-link.ts';
 import { Text } from '@feddit-core/ui/components/text';
-import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { FeedSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { fadeIn } from '@feddit-core/ui/motion/arrive.ts';
@@ -32,8 +27,7 @@ import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
-import { usePostCardLabels } from '../../../shell/labels.ts';
-import { communityPath, directoryPaths, feedPaths, postPath, userPath } from '../../../shell/paths.ts';
+import { directoryPaths, feedPaths } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
 import { recentKey, subscribeRecent } from '../../../shell/recent-posts.ts';
 import { Rail } from '../../../shell/rail.tsx';
@@ -42,14 +36,11 @@ import { ListMenus, SortLinks, SortSwitch, useSortMenu, type ListSort } from '..
 import { ViewHeader } from '../../../shell/view-header.tsx';
 import { useViewChoices, ViewSwitch } from '../../../shell/view-switch.tsx';
 import { NameCardsProvider } from '../../-cards/name-cards.tsx';
-import { castVoteFn } from '../../post/-vote.ts';
-import { useRowSave } from '../../saved/-ui/use-row-save.ts';
+import { FeedRow, useVoteFailedToast, type Row } from './feed-row.tsx';
 import type { FeedItem } from './items.ts';
 import { loadFeed, type FeedData } from './load.ts';
 import { feedTitleKeys, type FeedRoute } from './names.ts';
 import { dropPlace, keepPlace, scrolledSinceTraversal, takePlace } from './places.ts';
-import { RowJoin } from './row-join.tsx';
-import { usePhone, useRowReportBlock } from './row-menu.ts';
 import { grow, isGrowth, isReading, noReads, onScreen, readsNow, subscribeReads } from './reads.ts';
 import { depth, feedHref, resolveFeedSearch, type FeedPosition, type FeedSearch } from './search.ts';
 import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, withVotes } from './votes.ts';
@@ -192,9 +183,6 @@ export interface Batch {
 export interface FeedMore {
   load: (cursor: string, signal: AbortSignal) => Promise<Batch>;
 }
-
-/** A row and the clock its age prints against (the server's, for the answer it came with). */
-type Row = FeedItem & { now: string };
 
 /** The list beyond its page's data: the batches loaded after it (each with when it was asked for), and the next one's state. */
 interface Loaded {
@@ -584,127 +572,6 @@ export function FeedCards({
       )}
     </div>
   );
-}
-
-/**
- * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
- * arrows and the score back) and, with `actions`, Share and the menu with Save, Copy link, Report and Block
- * (row-menu.ts), Copy link's result said by a polite status beside them for a few seconds.
- */
-function FeedRow({
-  row: { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now, standing },
-  density,
-  signedIn,
-  actions,
-  hydrated,
-  voteFailed,
-  voted,
-}: {
-  row: Row;
-  density: Density;
-  signedIn: boolean;
-  actions: boolean;
-  hydrated: boolean;
-  voteFailed: () => void;
-  voted: typeof acknowledgeVote;
-}) {
-  const { t, locale } = useTranslate();
-  const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
-  const [status, say] = useStatus();
-  const save = useRowSave(post);
-  const more = useRowReportBlock(post);
-  // Compact on a phone draws no Share in the row (post-row.css): it is in the menu, after Copy link.
-  const shareInMenu = usePhone() && density === 'compact';
-  const link = () => absoluteUrl(postPath(post.id));
-  const copy = async () => say(t('feeds', (await copyLink(link())) === 'copied' ? 'row.copied' : 'row.copyFailed'));
-  const share = async () => {
-    const result = await shareLink(link(), post.title);
-    if (result === 'copied') say(t('feeds', 'row.copied'));
-    else if (result === 'failed') say(t('feeds', 'row.copyFailed'));
-  };
-  return (
-    <PostRow
-      post={post}
-      density={density}
-      hrefs={{ post: postPath(post.id), community: communityPath(post.community), author: userPath(post.author) }}
-      labels={postLabels}
-      locale={locale}
-      onVote={async (value) => {
-        try {
-          const result = await castVoteFn({ data: { target: { kind: 'post', id: post.id }, value } });
-          if (!result.ok) throw new Error(result.reason);
-          voted(post.id, result.value, result.tally);
-        } catch (error) {
-          voteFailed();
-          throw error;
-        }
-      }}
-      voteDisabled={!signedIn || post.deleted}
-      now={new Date(now)}
-      thumbnailSrc={thumbnailSrc}
-      authorAvatarSrc={authorAvatarSrc}
-      authorInitial={authorInitial}
-      communityAvatarSrc={communityAvatarSrc}
-      communityInitial={communityInitial}
-      savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}
-      onShare={actions ? () => void share() : undefined}
-      // Only where the page sent a standing: signed in, and not Subscribed, Moderating or the community's own page.
-      join={standing && <RowJoin community={post.community} standing={standing} />}
-      corner={
-        actions && (
-          <>
-            <FeedRowActions
-              labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
-              onCopy={() => void copy()}
-              status={status}
-              disabled={!hydrated}
-              save={signedIn && !post.deleted ? save : undefined}
-              share={shareInMenu ? { label: postLabels.share, run: () => void share() } : undefined}
-              report={more.report}
-              block={more.block}
-              busy={more.busy}
-            />
-            {more.dialog}
-          </>
-        )
-      }
-    />
-  );
-}
-
-/** A short status: what `say` was given, for five seconds. */
-function useStatus(): [string, (message: string) => void] {
-  const [status, setStatus] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const say = useCallback((message: string) => {
-    clearTimeout(timer.current);
-    setStatus(message);
-    timer.current = setTimeout(() => setStatus(''), 5000);
-  }, []);
-  return [status, say];
-}
-
-/**
- * Says that a vote was not saved, in a Mux toast (the root's ToastProvider; announced, since a
- * toast is an alert). A burst of failures (several queued votes, or votes on several posts with an
- * expired session) gives one toast: no other is added while it shows.
- */
-function useVoteFailedToast() {
-  const toast = useToast();
-  const { t } = useTranslate();
-  const showing = useRef(false);
-  return () => {
-    if (showing.current) return;
-    showing.current = true;
-    toast.add(t('feeds', 'vote.failed.body'), {
-      title: t('feeds', 'vote.failed.title'),
-      variant: 'danger',
-      onDismiss: () => {
-        showing.current = false;
-      },
-    });
-  };
 }
 
 /** The feed's rail (FeedPanel, then Recent posts); where it has given way, the view header's info button opens the same panels. */

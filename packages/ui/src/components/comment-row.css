@@ -1,0 +1,42 @@
+@layer app {
+  /* CommentRow: PostRow's grid (post-row.css), its body one column of who the comment answers and its text. A press on
+     the row does nothing (comment-row.tsx), so it takes neither the pointer nor the hover fill. */
+  .pb-said {
+    cursor: auto;
+  }
+
+  .pb-said:hover {
+    background: none;
+  }
+
+  .pb-said__post {
+    font-weight: var(--muxui-semantic-typography-strong-font-weight);
+    overflow-wrap: anywhere;
+  }
+
+  .pb-said[data-density] > .pb-post__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .pb-said[data-density='compact'] > .pb-post__body {
+    gap: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  /* Two lines of the text, whatever it holds: the clamp counts a tall picture as one line. */
+  .pb-said[data-density='compact'] .pb-said__text {
+    display: -webkit-box;
+    overflow: hidden;
+    max-block-size: 2lh;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  /* On a phone the post's title mostly takes a line of its own, so no dot before it. */
+  @media (max-width: 859.98px) {
+    .pb-said__dot {
+      display: none;
+    }
+  }
+}

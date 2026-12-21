@@ -45,13 +45,14 @@ test.describe('seeded', () => {
     ).toBeVisible();
   });
 
-  test('a remote person’s home names its software, or says it is unknown', async ({ page }) => {
+  test('a remote person’s About names their home’s software, or leaves it out when it is unknown', async ({ page }) => {
     await gotoHydrated(page, `/u/${seed.remote}`);
     const rail = page.getByRole('complementary', { name: 'About this person' });
     await expect(rail.getByText('Software', { exact: true })).toBeVisible();
     await expect(rail.getByText('Mbin', { exact: true })).toBeVisible();
     await gotoHydrated(page, `/u/${seed.quiet}`);
-    await expect(page.getByRole('complementary', { name: 'About this person' }).getByText('Unknown', { exact: true })).toBeVisible();
+    await expect(rail.getByText('Copy refreshed', { exact: true })).toBeVisible();
+    await expect(rail.getByText('Software', { exact: true })).toHaveCount(0);
   });
 
   test('the thread rail counts its people and names its language and last activity', async ({ page }) => {

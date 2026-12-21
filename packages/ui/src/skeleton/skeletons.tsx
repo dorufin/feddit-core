@@ -96,6 +96,48 @@ export function FeedSkeleton({ density, label }: { density: Density; label?: str
   );
 }
 
+/** Comment rows in the viewer's density (CommentRow's layout), for a list of a person's comments. */
+export function CommentRowsSkeleton({ density, label }: { density: Density; label?: string }) {
+  return (
+    <Group label={label}>
+      {compactWidths.map((width, index) => (
+        <div key={index} className="pb-post pb-said" data-density={density}>
+          {density === 'compact' && (
+            <div className="pb-post__tile">
+              <SkelBlock ratio="thumb" />
+            </div>
+          )}
+          <Meta />
+          <div className="pb-post__body">
+            <Meta />
+            <div className="pb-skel__lines">
+              <SkelLine kind={density === 'compact' ? 'excerpt' : 'body'} />
+              <SkelLine kind={density === 'compact' ? 'excerpt' : 'body'} width={width} />
+            </div>
+          </div>
+          <Actions />
+        </div>
+      ))}
+    </Group>
+  );
+}
+
+/** The head of a person's page: their picture, name and handle, then the tabs' row. Its page's list says what is loading. */
+export function PersonSkeleton() {
+  return (
+    <Group className="pb-skeleton--person">
+      <div className="pb-skel__row">
+        <SkelCircle size="lg" />
+        <div className="pb-skel__lines">
+          <SkelLine kind="heading" width={40} />
+          <SkelLine kind="excerpt" width={30} />
+        </div>
+      </div>
+      <div className="pb-skel__tabs" />
+    </Group>
+  );
+}
+
 /** The rail's blocks: what the place is (a heading, two lines, a fact), then a list of communities. */
 export function RailSkeleton({ label }: { label?: string }) {
   return (

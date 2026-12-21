@@ -103,6 +103,8 @@ export interface PostRowProps {
   join?: ReactNode;
   /** Leaves the community out of the meta line, on the community's own page. */
   hideCommunity?: boolean;
+  /** Leaves the author out of the meta line, on the author's own page. */
+  hideAuthor?: boolean;
   /** The viewer's Saved marker in the meta line, after the age (PostMeta's `marker`). */
   savedMarker?: ReactNode;
   cover?: PostRowCover;
@@ -120,7 +122,7 @@ export interface PostMetaProps {
   /** The community's icon and the initial it shows without one, as PostRow's. */
   communityAvatarSrc: string | null;
   communityInitial: string;
-  /** The author's avatar, as PostRow's; null leaves the author out (one withheld from this reader). */
+  /** The author's avatar, as PostRow's; null leaves the author out (one withheld from this reader, or on their own page). */
   author: { src: string | null; initial: string } | null;
   hideCommunity?: boolean | undefined;
   now?: Date | undefined;
@@ -240,6 +242,7 @@ export function PostRow({
   corner,
   join,
   hideCommunity,
+  hideAuthor,
   savedMarker,
   cover = {},
   headingLevel = 2,
@@ -431,7 +434,7 @@ export function PostRow({
         now={now}
         communityAvatarSrc={communityAvatarSrc}
         communityInitial={communityInitial}
-        author={{ src: authorAvatarSrc, initial: authorInitial }}
+        author={hideAuthor ? null : { src: authorAvatarSrc, initial: authorInitial }}
         hideCommunity={hideCommunity}
         marker={savedMarker}
       >

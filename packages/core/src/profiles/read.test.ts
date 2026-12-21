@@ -478,6 +478,26 @@ describe('readActivity', () => {
     });
   });
 
+  test("a comment carries its community's picture, the one a post there carries, or none", async () => {
+    const w = await world();
+    const iconUrl = 'https://feddit.test/media/art.png';
+    const art = await seedActor(w.local, 'Group', 'art', { iconUrl });
+    for (const community of [art, w.news]) await seedComment(w.local, await seedFeedPost(w.local, community, w.alice), w.alice);
+    const { items } = await readActivity({ personId: w.alice.id, tab: 'overview', sort: 'new' }, null);
+    const pictures = (kind: ProfileItem['kind']) =>
+      Object.fromEntries(
+        items
+          .filter((item) => item.kind === kind)
+          .map((item) =>
+            item.kind === 'post'
+              ? [item.post.community.name, item.post.communityIconUrl]
+              : [item.comment.community.name, item.comment.communityIconUrl],
+          ),
+      );
+    expect(pictures('comment')).toEqual({ art: iconUrl, news: null });
+    expect(pictures('comment')).toEqual(pictures('post'));
+  });
+
   test("comment votes are the viewer's own", async () => {
     const w = await world();
     const post = await seedFeedPost(w.local, w.news, w.alice);

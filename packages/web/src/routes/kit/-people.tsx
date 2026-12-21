@@ -1,7 +1,8 @@
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
-import { InfoIcon, LockIcon, SettingsIcon, UserRoundIcon } from '@feddit-core/ui/components/icons';
+import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
+import { InfoIcon, LockIcon, PencilIcon, SettingsIcon, UserRoundIcon } from '@feddit-core/ui/components/icons';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
-import { Text } from '@feddit-core/ui/components/text';
+import { Prose } from '@feddit-core/ui/components/prose';
 import type { ReactNode } from 'react';
 import type { ProfileData } from '../u/$handle/-load.ts';
 import { ProfileHero } from '../u/$handle/-ui/profile-hero.tsx';
@@ -51,53 +52,43 @@ const person: ProfileData = {
   now: now.toISOString(),
 };
 
+/** One's own: Edit profile, then the menu. */
 function Hero() {
   return (
     <Styled href={profileCss} className="prof">
-      <ProfileHero data={person}>
-        <ButtonLink href="/kit/profile-header#edit" variant="neutral">
-          Edit profile
-        </ButtonLink>
-        <ButtonLink href="/kit/profile-header#settings" variant="neutral">
-          Settings
-        </ButtonLink>
+      <ProfileHero
+        data={person}
+        wide
+        actions={
+          <>
+            <ButtonLink href="/kit/profile-header#edit" variant="neutral">
+              <PencilIcon />
+              Edit profile
+            </ButtonLink>
+            <FeedRowActions
+              size="md"
+              labels={{ more: 'More actions for Mira', list: 'Profile actions', copy: 'Copy link' }}
+              onCopy={() => undefined}
+              status=""
+              settings={{ label: 'Settings', run: () => undefined }}
+            />
+          </>
+        }
+      >
+        <Prose html={person.bioHtml ?? ''} className="prof-bio" />
       </ProfileHero>
     </Styled>
   );
 }
 
-/** A profile's tabs and sort, as link tabs; `current` is the tab and sort shown. */
+/** A profile's tabs where the aside gives way, About among them; `current` is the tab shown. */
 function Tabs({ current }: { current?: 'posts' }) {
-  const tab = (id: string, label: string, count?: string) => ({
-    to: `/kit/profile-tabs?tab=${id}`,
-    active: current === id,
-    label: (
-      <>
-        {label}
-        {count && (
-          <Text color="muted" className="prof-tab-count">
-            {' '}
-            {count}
-          </Text>
-        )}
-      </>
-    ),
-  });
-  const state = current ? 'Posts current' : 'none current';
+  const tab = (id: string, label: string) => ({ to: `/kit/profile-tabs?tab=${id}`, active: current === id, label });
   return (
     <Styled href={profileCss} className="prof">
       <LinkTabs
-        aria-label={`Activity, ${state}`}
-        items={[tab('overview', 'Overview'), tab('posts', 'Posts', '128'), tab('comments', 'Comments', '2,045')]}
-      />
-      <LinkTabs
-        aria-label={`Sort, ${state}`}
-        variant="segment"
-        size="sm"
-        items={[
-          { to: '/kit/profile-tabs?sort=new', active: current !== undefined, label: 'New' },
-          { to: '/kit/profile-tabs?sort=top', label: 'Top' },
-        ]}
+        aria-label={`Activity, ${current ? 'Posts current' : 'none current'}`}
+        items={[tab('overview', 'Overview'), tab('posts', 'Posts'), tab('comments', 'Comments'), tab('about', 'About')]}
       />
     </Styled>
   );
@@ -127,7 +118,7 @@ function Links() {
 export const peoplePieces: Readonly<Record<string, Composition>> = {
   'profile-header': { name: 'Profile header', states: { rest: Hero } },
   'profile-tabs': {
-    name: 'Profile tabs and sort',
+    name: 'Profile tabs',
     states: { rest: () => <Tabs />, selected: () => <Tabs current="posts" /> },
   },
   'you-links': { name: 'You page links', states: { rest: Links } },

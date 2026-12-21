@@ -2,7 +2,7 @@ import type { CommunityStanding } from '@feddit-core/core/communities/standing';
 import { isImageContentType } from '@feddit-core/core/media/image-src';
 import type { ImageContent } from '@feddit-core/core/media/image-src';
 import type { ProxyOptions } from '@feddit-core/core/media/proxy-url';
-import type { PostView } from '@feddit-core/schema/views';
+import type { ActorRef, PostView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 
@@ -30,6 +30,14 @@ function originOf(url: string): string | null {
   }
 }
 
+type ImageOf = (url: string | null, content: ImageContent, options?: ProxyOptions) => string | null;
+
+/** What a row draws for its community, a post's or a comment's: the picture, asked for with the avatar mark, and the initial it shows without one. */
+export const communityPicture = (community: ActorRef, iconUrl: string | null, image: ImageOf) => ({
+  communityAvatarSrc: image(iconUrl, { kind: 'actor', id: community.id, apId: community.apId }, { avatar: true }),
+  communityInitial: avatarInitial(neutraliseBidi(community.displayName || community.name, ''), '?'),
+});
+
 /**
  * A post for the page data. The card draws `thumbnailSrc` and the two avatars (`image` is the
  * renderer's resolver: own-origin path, signed proxy URL or null), so no picture address goes into
@@ -43,11 +51,7 @@ function originOf(url: string): string | null {
  * `pinned` is whether the row shows Pinned, as `featured` in the page's copy: where the list itself pins (Home and
  * Local a site pin). Left out, it is the post's pin in its community, as a community page and every other list show.
  */
-export function feedItem(
-  post: PostView,
-  image: (url: string | null, content: ImageContent, options?: ProxyOptions) => string | null,
-  pinned = post.featured,
-): FeedItem {
+export function feedItem(post: PostView, image: ImageOf, pinned = post.featured): FeedItem {
   const isImage = isImageContentType(post.urlContentType);
   const { author, community } = post;
   return {
@@ -62,7 +66,6 @@ export function feedItem(
     thumbnailSrc: image(post.thumbnailUrl ?? (isImage ? post.url : null), { kind: 'post', id: post.id, apId: post.apId }),
     authorAvatarSrc: image(post.authorIconUrl, { kind: 'actor', id: author.id, apId: author.apId }, { avatar: true }),
     authorInitial: avatarInitial(neutraliseBidi(author.displayName || author.name, ''), '?'),
-    communityAvatarSrc: image(post.communityIconUrl, { kind: 'actor', id: community.id, apId: community.apId }, { avatar: true }),
-    communityInitial: avatarInitial(neutraliseBidi(community.displayName || community.name, ''), '?'),
+    ...communityPicture(community, post.communityIconUrl, image),
   };
 }

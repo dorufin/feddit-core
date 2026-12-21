@@ -262,7 +262,11 @@ test('Share needs scripts: the server draws it disabled and marked to give way w
 });
 
 /** The author link's own markup, the community link's and the meta line's, from a row drawn in `density`. */
-function authorOf(density: Density, avatar: string | null, extra: { hideCommunity?: boolean; communityAvatarSrc?: string | null } = {}) {
+function authorOf(
+  density: Density,
+  avatar: string | null,
+  extra: { hideCommunity?: boolean; hideAuthor?: boolean; communityAvatarSrc?: string | null } = {},
+) {
   const html = renderToStaticMarkup(
     <PostRow
       post={post}
@@ -306,6 +310,15 @@ test('without a picture the avatar shows the initial and loads nothing', () => {
 test('on a community own page the row leads with the avatar', () => {
   const { meta } = authorOf('compact', null, { hideCommunity: true });
   expect(meta).toMatch(/^<span class="pb-post__by"><a [^>]*pb-post__author[^>]*><span aria-hidden="true" class="muxui-avatar/);
+});
+
+test('on the author own page the row leaves them out, and one dot parts the community from the age', () => {
+  for (const density of ['card', 'compact'] as const) {
+    const { link, community, meta } = authorOf(density, null, { hideAuthor: true });
+    expect(link, density).toBe('');
+    expect(community, density).toContain('pb-handle');
+    expect(meta.match(/>·</g), density).toHaveLength(1);
+  }
 });
 
 test('a failed avatar address is kept for half a minute, and rows are told', () => {

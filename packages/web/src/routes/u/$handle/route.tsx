@@ -1,8 +1,8 @@
 import { createFileRoute, Outlet, useMatch } from '@tanstack/react-router';
 import { useKeptPage } from '../../../shell/kept-page.ts';
-import { FeedPending } from '../../../shell/pending.tsx';
 import { resolveProfileSearch } from './-search.ts';
 import { ProfilePage } from './-ui/profile-page.tsx';
+import { ProfilePending } from './-ui/profile-pending.tsx';
 
 // /u/<handle> and the pages under it. The profile itself (index.tsx) is drawn here, from its data, so the person,
 // the tabs and the sort stay mounted while another tab, sort or page of the list loads (shell/kept-page.ts): only
@@ -15,7 +15,19 @@ export const Route = createFileRoute('/u/$handle')({
 function ProfileLayout() {
   const match = useMatch({ from: '/u/$handle/', shouldThrow: false });
   const page = useKeptPage(match, match?.params.handle);
-  if (page === 'loading') return <FeedPending />;
+  if (page === 'loading')
+    return (
+      <ProfilePending>
+        <Outlet />
+      </ProfilePending>
+    );
   if (!page) return <Outlet />;
-  return <ProfilePage data={page.data} search={resolveProfileSearch(page.search)} loading={page.busy ? <Outlet /> : undefined} />;
+  return (
+    <ProfilePage
+      data={page.data}
+      search={resolveProfileSearch(page.search)}
+      about={page.search.tab === 'about'}
+      loading={page.busy ? <Outlet /> : undefined}
+    />
+  );
 }

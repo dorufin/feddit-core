@@ -283,6 +283,8 @@ export type ProfileComment = {
   /** `byPerson`: the profile's person wrote the post too. When they did not, nothing here says who did. */
   post: { id: Uuid; title: string; byPerson: boolean };
   community: ActorRef;
+  /** The community's raw picture URL, as PostView's: pages pass it through the renderer's `image()`. */
+  communityIconUrl: string | null;
   /**
    * Who wrote the comment this one answers. Null when it answers the post itself, and when the
    * viewer is not told: the parent is deleted or removed (for staff too), its author's account is
@@ -484,6 +486,7 @@ async function commentsPage(q: Queryable, request: ActivityRequest, viewer: View
         name: actors.name,
         displayName: actors.displayName,
         local: actors.local,
+        iconUrl: actors.iconUrl,
         domain: instances.domain,
       })
       .from(actors)
@@ -508,7 +511,8 @@ async function commentsPage(q: Queryable, request: ActivityRequest, viewer: View
   ]);
   const person = author[0] ? refOf(author[0]) : null;
   if (!person) return [];
-  const communityRefs = new Map(communities.map((row) => [row.id, refOf(row)]));
+  // Like a post's (posts/read.ts): a deleted community's comments are never listed, so its picture needs no check here.
+  const communityRefs = new Map(communities.map((row) => [row.id, { ref: refOf(row), iconUrl: row.iconUrl }]));
   const repliedTo = new Map(parents.map((row) => [row.parentId, refOf(row)]));
   const myVote = new Map(mine.flatMap(({ commentId, value }) => (commentId ? [[commentId, value === 1 ? 1 : -1] as const] : [])));
   return rows.flatMap((row) => {
@@ -544,7 +548,8 @@ async function commentsPage(q: Queryable, request: ActivityRequest, viewer: View
         view,
         body,
         post: { id: row.postId, title: row.postTitle, byPerson: row.postAuthorId === request.personId },
-        community,
+        community: community.ref,
+        communityIconUrl: community.iconUrl,
         replyTo: (row.parentId && repliedTo.get(row.parentId)) || null,
       },
     };
