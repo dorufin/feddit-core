@@ -856,12 +856,13 @@
   }
 
   @media (scripting: none) {
-    /* The light and dark switch (with its foot in the sidebar), the fold and a page's info button need scripts. */
+    /* The light and dark switch (with its foot in the sidebar), the fold, a page's info button and the View menu need scripts. */
     .pb-account__trigger:not(.pb-account__no-script),
     .pb-theme,
     .pb-side > .pb-side__theme,
     .pb-app__fold,
-    .pb-rail-info {
+    .pb-rail-info,
+    .pb-view-switch {
       display: none;
     }
 

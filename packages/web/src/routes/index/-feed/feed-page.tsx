@@ -17,18 +17,10 @@ import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { FeedEnd, FeedSkip, type FeedEndState } from '@feddit-core/ui/components/feed-end';
-import { SortMenu, ViewMenu, type MenuChoice } from '@feddit-core/ui/components/feed-menus';
+import { SortMenu, type MenuChoice } from '@feddit-core/ui/components/feed-menus';
 import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
 import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
-import {
-  FlameIcon,
-  SortNewIcon,
-  SortOldIcon,
-  SortTopIcon,
-  ViewCardIcon,
-  ViewCompactIcon,
-  type IconProps,
-} from '@feddit-core/ui/components/icons';
+import { FlameIcon, SortNewIcon, SortOldIcon, SortTopIcon, type IconProps } from '@feddit-core/ui/components/icons';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { PostRow, type Density } from '@feddit-core/ui/components/post-row';
@@ -39,19 +31,19 @@ import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { FeedSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { fadeIn } from '@feddit-core/ui/motion/arrive.ts';
-import { DensityControl, densities } from '@feddit-core/ui/density/density-control';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { openInRouter } from '../../../shell/client-links.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
-import { useDensityLabels, usePostCardLabels } from '../../../shell/labels.ts';
+import { usePostCardLabels } from '../../../shell/labels.ts';
 import { communityPath, directoryPaths, feedPaths, postPath, userPath } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
 import { recentKey, subscribeRecent } from '../../../shell/recent-posts.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
+import { useViewChoices, ViewSwitch } from '../../../shell/view-switch.tsx';
 import { NameCardsProvider } from '../../-cards/name-cards.tsx';
 import { castVoteFn } from '../../post/-vote.ts';
 import { useRowSave } from '../../saved/-ui/use-row-save.ts';
@@ -74,7 +66,6 @@ import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, 
 const root = getRouteApi('__root__');
 
 const sortIcons: Record<Sort, ComponentType<IconProps>> = { hot: FlameIcon, new: SortNewIcon, old: SortOldIcon, top: SortTopIcon };
-const viewIcons: Record<Density, ComponentType<IconProps>> = { card: ViewCardIcon, compact: ViewCompactIcon };
 
 /** `welcome` is drawn between the view header and the posts (the home page's signed-out welcome, routes/index/-welcome). */
 export function FeedPage({
@@ -129,13 +120,10 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
   const { t } = useTranslate();
   const router = useRouter();
   const hydrated = useHydrated();
-  const { prefs, setPrefs } = usePrefs();
-  const densityLabels = useDensityLabels();
+  const { name: viewName, ...viewSection } = useViewChoices();
   const sortChoices: MenuChoice<Sort>[] = sorts.map((id) => ({ id, label: t('feeds', `sort.${id}`), icon: sortIcons[id] }));
   const periodChoices: MenuChoice<Period>[] = periods.map((id) => ({ id, label: t('feeds', `period.${id}`) }));
-  const viewChoices: MenuChoice<Density>[] = densities.map((id) => ({ id, label: densityLabels[id], icon: viewIcons[id] }));
   const sortName = t('feeds', `sort.${search.sort}`);
-  const setDensity = (density: Density) => setPrefs({ density });
   const sortProps = {
     sorts: sortChoices,
     sort: search.sort,
@@ -173,26 +161,15 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
             {/* The sort names itself where the bar has room, and is its glyph alone on a phone (feed.css). */}
             <SortMenu {...sortProps} className="feed-menus__wide feed-menus__named" />
             <SortMenu {...sortProps} iconOnly className="feed-menus__wide feed-menus__glyph" />
-            <ViewMenu
-              views={viewChoices}
-              view={prefs.density}
-              labels={{
-                group: densityLabels.group,
-                current: t('feeds', 'menu.current'),
-                trigger: t('feeds', 'header.view', { view: densityLabels[prefs.density] }),
-              }}
-              onChange={setDensity}
-              disabled={!hydrated}
-              className="feed-menus__wide"
-            />
+            <ViewSwitch className="feed-menus__wide" />
             {/* A narrow phone's bar has room for one menu: Sort holds the views too (feed.css). */}
             <SortMenu
               {...sortProps}
               labels={{
                 ...sortProps.labels,
-                trigger: t('feeds', 'header.sortView', { sort: sortProps.labels.trigger, view: densityLabels[prefs.density] }),
+                trigger: t('feeds', 'header.sortView', { sort: sortProps.labels.trigger, view: viewName }),
               }}
-              viewSection={{ title: densityLabels.group, views: viewChoices, view: prefs.density, onChange: setDensity }}
+              viewSection={viewSection}
               iconOnly
               className="feed-menus__narrow"
             />
@@ -248,19 +225,17 @@ function SortLinks({ path, search, shown }: { path: string; search: ReturnType<t
 }
 
 /**
- * The sort and Top period as links to `path`, and the density switch. `children` come first in
+ * The sort and Top period as links to `path`, and at the end the feed bar's own View menu. `children` come first in
  * the bar (a feed's heading). For any page that lists posts the feed way (a community, a profile).
  */
 export function FeedToolbar({ path, search: address, children }: { path: string; search: FeedSearch; children?: ReactNode }) {
   const search = resolveFeedSearch(address);
-  const { prefs, setPrefs } = usePrefs();
-  const densityLabels = useDensityLabels();
   return (
     <div className="feed-toolbar">
       {children}
       <SortLinks path={path} search={search} />
       <span className="feed-space" />
-      <DensityControl value={prefs.density} onChange={(density) => setPrefs({ density })} labels={densityLabels} />
+      <ViewSwitch />
     </div>
   );
 }

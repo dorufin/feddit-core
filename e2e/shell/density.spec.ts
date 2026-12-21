@@ -1,8 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { skipWithoutKit } from '../support/kit.ts';
+import { pickView, skipWithoutKit, viewSwitch } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
-// PostRow (PostCard) in Card and Compact, the always-visible density control, and the display cookie:
+// PostRow (PostCard) in Card and Compact, the View menu that switches them, and the display cookie:
 // the chosen density and scheme survive a reload and are in the server's HTML, so nothing flashes.
 test.beforeEach(({ request }) => skipWithoutKit(request));
 
@@ -44,9 +44,9 @@ test('a stored Classic renders as Compact, and the switch offers Card and Compac
   expect(/data-testid="kit-feed"[^]*?<article[^>]*data-density="(\w+)"/.exec(html)?.[1]).toBe('compact');
   await context.addCookies([{ name: 'feddit_core_prefs', value: 'density=classic&scheme=system', url: baseURL! }]);
   await gotoHydrated(page, '/kit');
-  const control = page.getByRole('radiogroup', { name: 'View' });
-  await expect(control.getByRole('radio')).toHaveText(['Card', 'Compact']);
-  await expect(control.getByRole('radio', { name: 'Compact' })).toHaveAttribute('aria-checked', 'true');
+  await viewSwitch(page, 'Compact').click();
+  await expect(page.getByRole('menuitem')).toHaveText([/^Card/, /^Compact/]);
+  await expect(page.getByRole('menuitem', { name: 'Compact' })).toHaveAccessibleDescription('current');
   await expect(page.getByTestId('kit-feed').locator('article').first()).toHaveAttribute('data-density', 'compact');
 });
 
@@ -163,16 +163,15 @@ test('a sensitive post is covered until shown, and covered again by Hide', async
   await expect(post.getByRole('button', { name: 'Show', exact: true })).toBeFocused();
 });
 
-test('the density control switches the feed and the choice survives a reload', async ({ page, context, request }) => {
+test('the View menu switches the feed and the choice survives a reload', async ({ page, context, request }) => {
   await gotoHydrated(page, '/kit');
   const feed = page.getByTestId('kit-feed').locator('article').first();
-  const control = page.getByRole('radiogroup', { name: 'View' });
   // A reader with no saved choice gets Card.
-  await expect(control.getByRole('radio', { name: 'Card' })).toHaveAttribute('aria-checked', 'true');
+  await expect(viewSwitch(page, 'Card')).toBeVisible();
   await expect(feed).toHaveAttribute('data-density', 'card');
 
   // The first tap after the marker works, and the cookie is stored before the page reloads.
-  await control.getByRole('radio', { name: 'Compact' }).click();
+  await pickView(page, 'Compact');
   await expect(feed).toHaveAttribute('data-density', 'compact');
   await expect
     .poll(async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value)
@@ -180,10 +179,7 @@ test('the density control switches the feed and the choice survives a reload', a
 
   await page.reload();
   await expect(page.getByTestId('kit-feed').locator('article').first()).toHaveAttribute('data-density', 'compact');
-  await expect(page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Compact' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(viewSwitch(page, 'Compact')).toBeVisible();
 
   // The server rendered it: the HTML itself carries the density, so there is no flash before hydration.
   // A stored true black (no longer offered) renders as Mux UI's dark scheme.
@@ -203,7 +199,7 @@ test('two quick changes both reach the cookie, on a slow connection', async ({ p
   await session.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: -1, uploadThroughput: -1 });
 
   await darkModeSwitch(page).click();
-  await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Compact' }).click();
+  await pickView(page, 'Compact');
   const stored = async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value;
   await expect.poll(stored, { timeout: 10_000 }).toBe('density=compact&scheme=dark');
   // The last answer has landed: the cookie does not drift back.

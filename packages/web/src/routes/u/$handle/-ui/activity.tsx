@@ -9,12 +9,12 @@ import { PostRow } from '@feddit-core/ui/components/post-row';
 import { Prose } from '@feddit-core/ui/components/prose';
 import { Text } from '@feddit-core/ui/components/text';
 import { Time } from '@feddit-core/ui/components/time';
-import { DensityControl } from '@feddit-core/ui/density/density-control';
 import { profileSorts, profileTabs } from '@feddit-core/core/profiles/input';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
-import { useDensityLabels, usePostCardLabels } from '../../../../shell/labels.ts';
+import { usePostCardLabels } from '../../../../shell/labels.ts';
 import { communityPath, postPath, commentPath, userPath } from '../../../../shell/paths.ts';
 import { usePrefs } from '../../../../shell/prefs.tsx';
+import { ViewSwitch } from '../../../../shell/view-switch.tsx';
 import { acknowledgeVote } from '../../../index/-feed/votes.ts';
 import { castVoteFn } from '../../../post/-vote.ts';
 import { CommentBlock } from '../../../post/$id/comments/-ui/actions/block.tsx';
@@ -94,14 +94,13 @@ function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileD
 }
 
 /**
- * The tabs, the sort and density controls, the list and its page links (profile-side.html). The tabs and the sort
+ * The tabs, the sort and the View menu, the list and its page links (profile-side.html). The tabs and the sort
  * follow `search`, the address being shown or loaded; `loading` stands in for the list and its page links while
  * the next ones load (route.tsx).
  */
 export function Activity({ data, path, search, loading }: { data: ProfileData; path: string; search: ProfileView; loading?: ReactNode }) {
   const { t, locale } = useTranslate();
-  const { prefs, setPrefs } = usePrefs();
-  const densityLabels = useDensityLabels();
+  const { prefs } = usePrefs();
   const postLabels = usePostCardLabels();
   const here = { tab: data.tab, sort: data.sort };
   const mod = useRowMod();
@@ -141,7 +140,7 @@ export function Activity({ data, path, search, loading }: { data: ProfileData; p
             label: t('profiles', `sort.${sort}`),
           }))}
         />
-        <DensityControl value={prefs.density} onChange={(density) => setPrefs({ density })} labels={densityLabels} />
+        <ViewSwitch />
       </div>
 
       {loading ?? (

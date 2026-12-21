@@ -6,7 +6,7 @@ import { Dialog } from '@feddit-core/ui/components/dialog';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Menu } from '@feddit-core/ui/components/menu';
-import { PostCard, type Density } from '@feddit-core/ui/components/post-card';
+import { PostCard } from '@feddit-core/ui/components/post-card';
 import { Prose } from '@feddit-core/ui/components/prose';
 import { Quote } from '@feddit-core/ui/components/quote';
 import { ReplyBar } from '@feddit-core/ui/components/reply-bar';
@@ -21,14 +21,14 @@ import { ToggleButton, ToggleButtonGroup } from '@feddit-core/ui/components/togg
 import { Toolbar } from '@feddit-core/ui/components/toolbar';
 import { Tooltip } from '@feddit-core/ui/components/tooltip';
 import { VoteControl } from '@feddit-core/ui/components/vote-control';
-import { DensityControl } from '@feddit-core/ui/density/density-control';
 import { createFileRoute, notFound, useLocation } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
-import { useDensityLabels, usePostCardLabels, useReplyBarLabels, useVoteLabels } from '../../shell/labels.ts';
+import { usePostCardLabels, useReplyBarLabels, useVoteLabels } from '../../shell/labels.ts';
 import { commentPath, communityPath, postPath, userPath } from '../../shell/paths.ts';
 import { usePrefs } from '../../shell/prefs.tsx';
+import { densities, ViewSwitch } from '../../shell/view-switch.tsx';
 import { useTreeLabels } from '../post/$id/comments/-ui/thread-section.tsx';
 import { kitEnabled } from './-enabled.ts';
 import { SlowVotes } from './-slow-votes.tsx';
@@ -52,7 +52,6 @@ export const Route = createFileRoute('/kit/')({
   component: Kit,
 });
 
-const densities: readonly Density[] = ['card', 'compact'];
 const tabSamples = ['Posts', 'Comments', 'About'];
 
 // Toasts need a provider above the page that raises them; the shell has none, because Mux
@@ -67,13 +66,12 @@ function Kit() {
 
 function KitPage() {
   const { locale, t } = useTranslate();
-  const { prefs, setPrefs } = usePrefs();
+  const { prefs } = usePrefs();
   const postLabels = usePostCardLabels();
   // The thread page's own labels (thread-section.tsx), so the sample has the comment menu: Copy link, and Share where the browser has a share sheet.
   const threadLabels = useTreeLabels();
   const replyLabels = useReplyBarLabels();
   const voteLabels = useVoteLabels();
-  const densityLabels = useDensityLabels();
   const toast = useToast();
   const { thread, deepThread, markdown, remote } = Route.useLoaderData();
   // The LinkTabs samples link to /kit?tab=<label>, so following one moves their selected mark.
@@ -129,7 +127,7 @@ function KitPage() {
           Feed
         </Text>
         <div className="kit-toolbar">
-          <DensityControl value={prefs.density} onChange={(density) => setPrefs({ density })} labels={densityLabels} />
+          <ViewSwitch />
         </div>
         <div data-testid="kit-feed">
           {feed.map((post) => (

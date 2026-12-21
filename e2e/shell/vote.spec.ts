@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { skipWithoutKit } from '../support/kit.ts';
+import { pickView, skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The first tap right after the hydration marker, with the CPU slowed 6x (Chrome DevTools
@@ -157,13 +157,13 @@ for (const reduced of [false, true]) {
   });
 }
 
-test(`the first tap on the density control works at 6x CPU throttling (${attempts} cold loads)`, async ({ browser }) => {
+test(`the first tap on the View menu works at 6x CPU throttling (${attempts} cold loads)`, async ({ browser }) => {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const context = await browser.newContext();
     const page = await context.newPage();
     await throttled(page, 6);
     await gotoHydrated(page, '/kit');
-    await page.getByRole('radiogroup', { name: 'View' }).getByRole('radio', { name: 'Compact' }).click({ timeout: 10_000 });
+    await pickView(page, 'Compact', { timeout: 10_000 });
     await expect(page.getByTestId('kit-feed').locator('article').first(), `attempt ${attempt + 1}`).toHaveAttribute(
       'data-density',
       'compact',

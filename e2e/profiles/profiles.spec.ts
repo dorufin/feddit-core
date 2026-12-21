@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { signInAdmin } from '../admin/support.ts';
 import { expectAccessible, landed, signIn, type Admin } from '../auth/support.ts';
+import { pickView, viewSwitch } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane E1 end to end, on the built server and the lane database: a profile in each state (local,
@@ -126,6 +127,49 @@ test.describe('anyone', () => {
     await plain.context().close();
   });
 
+  test('a community page and a profile have the same View menu as home, at the end of the toolbar, and a choice made there stays', async ({
+    page,
+    context,
+  }) => {
+    const stored = async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value;
+    /** The switch as drawn: its button's box and look, and its glyph. */
+    const look = () =>
+      viewSwitch(page, 'Card').evaluate((button) => {
+        const { width, height } = button.getBoundingClientRect();
+        return {
+          width,
+          height,
+          variant: button.dataset.muxuiVariant,
+          size: button.dataset.muxuiSize,
+          glyph: button.querySelector('svg')!.innerHTML,
+        };
+      });
+    await gotoHydrated(page, '/');
+    const home = await look();
+    for (const [path, toolbar] of [
+      [`/c/${seed.community.name}`, '.feed-toolbar'],
+      [`${profile(seed.owner.name)}?tab=posts`, '.prof-toolbar'],
+    ] as const) {
+      await context.clearCookies({ name: 'feddit_core_prefs' });
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoHydrated(page, path);
+        expect(await look(), `${path} at ${width}`).toEqual(home);
+        const end = (box: { x: number; width: number }) => box.x + box.width;
+        const bar = (await page.locator(toolbar).boundingBox())!;
+        expect(Math.abs(end((await viewSwitch(page, 'Card').boundingBox())!) - end(bar)), `${path} at ${width}`).toBeLessThan(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      }
+      await expect(page.getByRole('radiogroup', { name: 'View' })).toHaveCount(0);
+      await pickView(page, 'Compact');
+      await expect(page.locator('article').first()).toHaveAttribute('data-density', 'compact');
+      await expect.poll(stored).toContain('density=compact');
+      await page.reload();
+      await expect(page.locator('article').first()).toHaveAttribute('data-density', 'compact');
+      await expect(viewSwitch(page, 'Compact')).toBeEnabled();
+    }
+  });
+
   test('a remote person shows their home and when the copy was refreshed', async ({ page }) => {
     await gotoHydrated(page, profile(seed.remote.handle));
     const card = personOf(page);
@@ -159,7 +203,8 @@ test.describe('anyone', () => {
     const sides = await controls.evaluateAll((nodes) =>
       nodes.map((node) => Math.round(Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height))),
     );
-    expect(sides.length).toBeGreaterThanOrEqual(8);
+    // Three tabs, two sorts, the View menu and Next page.
+    expect(sides.length).toBeGreaterThanOrEqual(7);
     expect(sides.filter((side) => side < 24)).toEqual([]);
   });
 
