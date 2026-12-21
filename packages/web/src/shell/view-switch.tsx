@@ -26,14 +26,26 @@ export function useViewChoices() {
 }
 
 /**
- * The one Card / Compact switch, on every page that lists posts: the view's glyph as an icon button that opens the
- * View menu. It reads and stores the preference itself (prefs.tsx). It needs scripts: disabled until the page has
- * hydrated, and gone without them (shell.css).
+ * A view switch: the view in force as an icon button that opens the View menu. It needs scripts: disabled until the
+ * page has hydrated, and gone without them (shell.css).
  */
-export function ViewSwitch({ className }: { className?: string }) {
+export function ViewPicker<View extends string>({
+  title,
+  views,
+  view,
+  onChange,
+  className,
+}: {
+  /** The menu's name: "View". */
+  title: string;
+  views: readonly MenuChoice<View>[];
+  view: View;
+  onChange: (view: View) => void;
+  className?: string | undefined;
+}) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
-  const { title, views, view, name, onChange } = useViewChoices();
+  const name = views.find(({ id }) => id === view)?.label ?? '';
   return (
     <ViewMenu
       views={views}
@@ -44,4 +56,10 @@ export function ViewSwitch({ className }: { className?: string }) {
       className={['pb-view-switch', className].filter(Boolean).join(' ')}
     />
   );
+}
+
+/** The one Card / Compact switch, on every page that lists posts. It reads and stores the preference itself (prefs.tsx). */
+export function ViewSwitch({ className }: { className?: string }) {
+  const { name: _name, ...choices } = useViewChoices();
+  return <ViewPicker {...choices} className={className} />;
 }

@@ -855,13 +855,45 @@
     display: none;
   }
 
+  /* Sort and View over a list of posts (sort-switch.tsx, view-switch.tsx). The Sort button names the sort; on a phone
+     its glyph stands alone. Without scripts neither menu can open, and the sort is plain links instead. */
+  .pb-list-menus {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-dense-gap);
+    margin-inline-start: auto;
+  }
+
+  .pb-sort--glyph,
+  .pb-sort-links {
+    display: none;
+  }
+
+  @media (max-width: 859.98px) {
+    .pb-sort--named {
+      display: none;
+    }
+
+    .pb-sort--glyph {
+      display: block;
+    }
+  }
+
   @media (scripting: none) {
-    /* The light and dark switch (with its foot in the sidebar), the fold, a page's info button and the View menu need scripts. */
+    .pb-sort-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-group-gap);
+      min-inline-size: 0;
+    }
+
+    /* The light and dark switch (with its foot in the sidebar), the fold, a page's info button and the Sort and View menus need scripts. */
     .pb-account__trigger:not(.pb-account__no-script),
     .pb-theme,
     .pb-side > .pb-side__theme,
     .pb-app__fold,
     .pb-rail-info,
+    .pb-list-menus,
     .pb-view-switch {
       display: none;
     }

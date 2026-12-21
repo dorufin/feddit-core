@@ -1,4 +1,4 @@
-import type { Period, Sort } from '@feddit-core/core/feeds/input';
+import type { Sort } from '@feddit-core/core/feeds/input';
 import {
   lazy,
   Suspense,
@@ -9,19 +9,16 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentType,
   type ReactNode,
 } from 'react';
-import { defaultPageSize, defaultPeriod, defaultSort, maxDepth, periods, sorts } from '@feddit-core/core/feeds/input';
+import { defaultPageSize, defaultPeriod, defaultSort, maxDepth, sorts } from '@feddit-core/core/feeds/input';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { FeedEnd, FeedSkip, type FeedEndState } from '@feddit-core/ui/components/feed-end';
-import { SortMenu, type MenuChoice } from '@feddit-core/ui/components/feed-menus';
+import { SortMenu } from '@feddit-core/ui/components/feed-menus';
 import { FeedRowActions } from '@feddit-core/ui/components/feed-row-actions';
 import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
-import { FlameIcon, SortNewIcon, SortOldIcon, SortTopIcon, type IconProps } from '@feddit-core/ui/components/icons';
-import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Pager } from '@feddit-core/ui/components/pager';
 import { PostRow, type Density } from '@feddit-core/ui/components/post-row';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
@@ -34,7 +31,6 @@ import { fadeIn } from '@feddit-core/ui/motion/arrive.ts';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
-import { openInRouter } from '../../../shell/client-links.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { usePostCardLabels } from '../../../shell/labels.ts';
 import { communityPath, directoryPaths, feedPaths, postPath, userPath } from '../../../shell/paths.ts';
@@ -42,6 +38,7 @@ import { usePrefs } from '../../../shell/prefs.tsx';
 import { recentKey, subscribeRecent } from '../../../shell/recent-posts.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
+import { ListMenus, SortLinks, SortSwitch, useSortMenu, type ListSort } from '../../../shell/sort-switch.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
 import { useViewChoices, ViewSwitch } from '../../../shell/view-switch.tsx';
 import { NameCardsProvider } from '../../-cards/name-cards.tsx';
@@ -60,12 +57,10 @@ import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, 
 // A feed (Commons): its own view header with the feed's name and the Sort and View menus (with scripts
 // off, the sort and Top period as LinkTabs instead), the posts, which load their next batch by
 // themselves as the reader nears the end, and the rail. FeedToolbar and FeedCards are the parts for
-// other pages that list posts (a community page, a profile); FeedCards takes the auto-load (`more`)
-// and the rows' Share and Copy link (`rowActions`) only when asked, and is otherwise as it was.
+// a community's page; FeedCards takes the auto-load (`more`) and the rows' Share and Copy link
+// (`rowActions`) only when asked, and is otherwise as it was.
 
 const root = getRouteApi('__root__');
-
-const sortIcons: Record<Sort, ComponentType<IconProps>> = { hot: FlameIcon, new: SortNewIcon, old: SortOldIcon, top: SortTopIcon };
 
 /** `welcome` is drawn between the view header and the posts (the home page's signed-out welcome, routes/index/-welcome). */
 export function FeedPage({
@@ -118,35 +113,9 @@ export function FeedPage({
 function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedRoute; search: FeedSearch }) {
   const search = resolveFeedSearch(address);
   const { t } = useTranslate();
-  const router = useRouter();
-  const hydrated = useHydrated();
+  const list = feedSort(path, search);
+  const sortMenu = useSortMenu(list);
   const { name: viewName, ...viewSection } = useViewChoices();
-  const sortChoices: MenuChoice<Sort>[] = sorts.map((id) => ({ id, label: t('feeds', `sort.${id}`), icon: sortIcons[id] }));
-  const periodChoices: MenuChoice<Period>[] = periods.map((id) => ({ id, label: t('feeds', `period.${id}`) }));
-  const sortName = t('feeds', `sort.${search.sort}`);
-  const sortProps = {
-    sorts: sortChoices,
-    sort: search.sort,
-    periodSort: 'top' as const,
-    periods: periodChoices,
-    period: search.period,
-    labels: {
-      group: t('feeds', 'sort.group'),
-      periodGroup: t('feeds', 'period.group'),
-      current: t('feeds', 'menu.current'),
-      trigger:
-        search.sort === 'top'
-          ? t('feeds', 'header.sortTop', { period: t('feeds', `period.${search.period}`) })
-          : t('feeds', 'header.sort', { sort: sortName }),
-    },
-    // The sort (and period) already chosen changes nothing: the address keeps its `n`, the list its rows.
-    // Another one is another list, from its first batch.
-    onChange: (sort: Sort, period = search.period) => {
-      if (sort === search.sort && (sort !== 'top' || period === search.period)) return;
-      openInRouter(router, feedHref(path, { sort, period }));
-    },
-    disabled: !hydrated,
-  };
   return (
     <>
       <ViewHeader
@@ -158,16 +127,14 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
         }
         trailing={
           <span className="feed-menus">
-            {/* The sort names itself where the bar has room, and is its glyph alone on a phone (feed.css). */}
-            <SortMenu {...sortProps} className="feed-menus__wide feed-menus__named" />
-            <SortMenu {...sortProps} iconOnly className="feed-menus__wide feed-menus__glyph" />
+            <SortSwitch list={list} className="feed-menus__wide" />
             <ViewSwitch className="feed-menus__wide" />
             {/* A narrow phone's bar has room for one menu: Sort holds the views too (feed.css). */}
             <SortMenu
-              {...sortProps}
+              {...sortMenu}
               labels={{
-                ...sortProps.labels,
-                trigger: t('feeds', 'header.sortView', { sort: sortProps.labels.trigger, view: viewName }),
+                ...sortMenu.labels,
+                trigger: t('feeds', 'header.sortView', { sort: sortMenu.labels.trigger, view: viewName }),
               }}
               viewSection={viewSection}
               iconOnly
@@ -180,62 +147,25 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
           </span>
         }
       />
-      <div className="feed-no-script">
-        <SortLinks path={path} search={search} shown={feedHref(path, { ...search, n: address.n })} />
-      </div>
+      <SortLinks list={list} shown={feedHref(path, { ...search, n: address.n })} className="feed-no-script" />
     </>
   );
 }
 
-/**
- * The sort and, for Top, its period as LinkTabs: real links, which work before hydration and without scripts. With
- * `shown` (a feed's own address, its page and depth `n` kept), the one already chosen leads there, so following it
- * changes nothing and adds no history entry; another is another list, from its first batch.
- */
-function SortLinks({ path, search, shown }: { path: string; search: ReturnType<typeof resolveFeedSearch>; shown?: string }) {
-  const { t } = useTranslate();
-  return (
-    <>
-      <LinkTabs
-        aria-label={t('feeds', 'sort.group')}
-        className="feed-tabs"
-        variant="segment"
-        size="sm"
-        items={sorts.map((value: Sort) => ({
-          to: (search.sort === value && shown) || feedHref(path, { ...search, sort: value, cursor: undefined }),
-          label: t('feeds', `sort.${value}`),
-          active: search.sort === value,
-        }))}
-      />
-      {search.sort === 'top' && (
-        <LinkTabs
-          aria-label={t('feeds', 'period.group')}
-          className="feed-tabs"
-          variant="segment"
-          size="sm"
-          items={periods.map((value: Period) => ({
-            to: (search.period === value && shown) || feedHref(path, { sort: 'top', period: value }),
-            label: t('feeds', `period.${value}`),
-            active: search.period === value,
-          }))}
-        />
-      )}
-    </>
-  );
-}
+/** A feed's or a community's sorts, with Top's periods, at `path`. */
+const feedSort = (path: string, { sort, period }: FeedPosition): ListSort<Sort> => ({
+  sorts,
+  sort,
+  period,
+  href: (next, nextPeriod = period) => feedHref(path, { sort: next, period: nextPeriod }),
+});
 
-/**
- * The sort and Top period as links to `path`, and at the end the feed bar's own View menu. `children` come first in
- * the bar (a feed's heading). For any page that lists posts the feed way (a community, a profile).
- */
-export function FeedToolbar({ path, search: address, children }: { path: string; search: FeedSearch; children?: ReactNode }) {
-  const search = resolveFeedSearch(address);
+/** The bar over a community's posts: `children` (their heading), then the feed's Sort and View menus at the end. */
+export function FeedToolbar({ path, search, children }: { path: string; search: FeedSearch; children?: ReactNode }) {
   return (
     <div className="feed-toolbar">
       {children}
-      <SortLinks path={path} search={search} />
-      <span className="feed-space" />
-      <ViewSwitch />
+      <ListMenus list={feedSort(path, resolveFeedSearch(search))} />
     </div>
   );
 }

@@ -9,6 +9,19 @@ export async function skipWithoutKit(request: APIRequestContext): Promise<void> 
   test.skip(response.status() === 404, 'the component gallery needs FEDDIT_CORE_UI_KIT=1 on the server');
 }
 
+/**
+ * Opens the Sort menu over a list of posts (shell/sort-switch.tsx) and picks `sort`; a Top with periods takes one
+ * from its submenu. Mux names a menu by its trigger ("Sort: Hot") and a submenu by its item, so the items are found
+ * by their own names.
+ */
+export async function pickSort(page: Page, sort: 'Hot' | 'New' | 'Old' | 'Top', period?: string) {
+  await page.getByRole('button', { name: /^Sort: / }).click();
+  const item = page.getByRole('menuitem', { name: sort, exact: true });
+  if (!period) return item.click();
+  await item.hover();
+  await page.getByRole('menuitem', { name: period, exact: true }).click();
+}
+
 /** The Card / Compact switch (shell/view-switch.tsx): an icon button named for the view in force. */
 export const viewSwitch = (page: Page, view: 'Card' | 'Compact') => page.getByRole('button', { name: `View: ${view}`, exact: true });
 

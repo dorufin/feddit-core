@@ -9,16 +9,6 @@
     border-block-end: 1px solid var(--muxui-semantic-border-subtle);
   }
 
-  .feed-space {
-    flex: 1;
-  }
-
-  /* The sort and period tabs wrap inside the bar instead of widening the page. */
-  .feed-toolbar .feed-tabs {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-
   .feed-list {
     margin: 0;
     padding: 0;
@@ -35,9 +25,7 @@
     gap: var(--muxui-semantic-layout-dense-gap);
   }
 
-  .feed-no-script,
-  .feed-menus__narrow,
-  .feed-menus__glyph {
+  .feed-menus__narrow {
     display: none;
   }
 
@@ -53,29 +41,12 @@
     }
   }
 
-  /* The phone's bar is narrow: the sort's name gives way to its glyph. */
-  @media (max-width: 859.98px) {
-    .feed .feed-menus__named {
-      display: none;
-    }
-  }
-
-  /* Wider than a narrow phone (where Sort holds the views, above), the glyph-alone sort stands beside View. */
-  @media (min-width: 420px) and (max-width: 859.98px) {
-    .feed .feed-menus__glyph {
-      display: block;
-    }
-  }
-
   @media (scripting: none) {
     .feed-menus {
       display: none;
     }
 
     .feed-no-script {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-group-gap);
       padding-block: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-inset-small);
       border-block-end: 1px solid var(--muxui-semantic-border-subtle);
     }

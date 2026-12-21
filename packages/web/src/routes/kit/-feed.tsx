@@ -25,12 +25,9 @@ function Sort({ top = false, disabled }: { top?: boolean; disabled?: boolean }) 
     <SortMenu
       sorts={sorts}
       sort={top ? 'top' : 'hot'}
-      periodSort="top"
-      periods={periods}
-      period="week"
+      periods={{ sort: 'top', group: t('feeds', 'period.group'), choices: periods, current: 'week' }}
       labels={{
         group: t('feeds', 'sort.group'),
-        periodGroup: t('feeds', 'period.group'),
         current: t('feeds', 'menu.current'),
         trigger: top
           ? t('feeds', 'header.sortTop', { period: t('feeds', 'period.week') })

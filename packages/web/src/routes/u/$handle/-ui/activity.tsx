@@ -14,7 +14,7 @@ import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { usePostCardLabels } from '../../../../shell/labels.ts';
 import { communityPath, postPath, commentPath, userPath } from '../../../../shell/paths.ts';
 import { usePrefs } from '../../../../shell/prefs.tsx';
-import { ViewSwitch } from '../../../../shell/view-switch.tsx';
+import { ListMenus } from '../../../../shell/sort-switch.tsx';
 import { acknowledgeVote } from '../../../index/-feed/votes.ts';
 import { castVoteFn } from '../../../post/-vote.ts';
 import { CommentBlock } from '../../../post/$id/comments/-ui/actions/block.tsx';
@@ -94,7 +94,7 @@ function CommentRow({ entry, data, path, mod }: { entry: Comment; data: ProfileD
 }
 
 /**
- * The tabs, the sort and the View menu, the list and its page links (profile-side.html). The tabs and the sort
+ * The tabs, the Sort and View menus, the list and its page links (profile-side.html). The tabs and the sort
  * follow `search`, the address being shown or loaded; `loading` stands in for the list and its page links while
  * the next ones load (route.tsx).
  */
@@ -130,17 +130,7 @@ export function Activity({ data, path, search, loading }: { data: ProfileData; p
         })}
       />
       <div className="prof-toolbar">
-        <LinkTabs
-          aria-label={t('profiles', 'sort.label')}
-          variant="segment"
-          size="sm"
-          items={profileSorts.map((sort) => ({
-            to: profileHref(path, { tab: search.tab, sort }),
-            active: sort === search.sort,
-            label: t('profiles', `sort.${sort}`),
-          }))}
-        />
-        <ViewSwitch />
+        <ListMenus list={{ sorts: profileSorts, sort: search.sort, href: (sort) => profileHref(path, { tab: search.tab, sort }) }} />
       </div>
 
       {loading ?? (

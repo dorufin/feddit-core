@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
+import { pickSort } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane C1 end to end, on the built server and the lane database: the four feeds hydrate and
@@ -52,17 +53,6 @@ const titles = (page: Page) => page.locator('.feed-list .pb-post__title a').allT
 /** The posts' addresses: titles repeat across runs on a lane database, so a page-overlap check compares these. */
 const postLinks = (page: Page) =>
   page.locator('.feed-list .pb-post__title a').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-
-/**
- * Opens the header's Sort menu and picks `sort`; Top takes a period from its submenu. Mux names a menu
- * by its trigger ("Sort: Hot") and a submenu by its item, so the items are found by their own names.
- */
-async function sortBy(page: Page, sort: 'Hot' | 'New' | 'Old' | 'Top', period?: string) {
-  await page.getByRole('button', { name: /^Sort: / }).click();
-  if (sort !== 'Top') return page.getByRole('menuitem', { name: sort, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Top', exact: true }).hover();
-  await page.getByRole('menuitem', { name: period, exact: true }).click();
-}
 
 /** Opens the header's View menu and picks a density; `saved` waits until the choice is in the cookie. */
 async function view(page: Page, density: 'Card' | 'Compact', { saved = false } = {}) {
@@ -139,14 +129,14 @@ test.describe('anyone', () => {
     await page.getByRole('button', { name: 'Sort: Hot' }).click();
     await expect(page.getByRole('menuitem', { name: 'Hot' })).toHaveAccessibleDescription('current');
     await page.keyboard.press('Escape');
-    await sortBy(page, 'Top', 'Day');
+    await pickSort(page, 'Top', 'Day');
     await page.waitForURL('**/?sort=top');
     await expect(page.getByRole('button', { name: 'Sort: Top, Day' })).toContainText('Top Day');
     // The period is in Top's submenu: the top of the week is the best scored post first.
-    await sortBy(page, 'Top', 'Week');
+    await pickSort(page, 'Top', 'Week');
     await page.waitForURL('**/?sort=top&period=week');
     await expect.poll(async () => (await titles(page))[0]).toBe(`Picture ${seed.suffix}`);
-    await sortBy(page, 'New');
+    await pickSort(page, 'New');
     await page.waitForURL('**/?sort=new');
     await expect(page.getByRole('button', { name: 'Sort: New' })).toBeVisible();
     await gotoHydrated(page, '/?sort=bogus&period=nonsense');
@@ -470,9 +460,9 @@ test.describe('a viewer', () => {
     await expect(page.locator('.feed-list > li').nth(30).locator('.pb-post__title a')).toHaveText(title!);
     expect(await page.evaluate(() => scrollY)).toBe(y);
     // A new visit to the same address (not Back) starts again at the first batch.
-    await sortBy(page, 'Old');
+    await pickSort(page, 'Old');
     await page.waitForURL('**/subscribed?sort=old');
-    await sortBy(page, 'New');
+    await pickSort(page, 'New');
     await page.waitForURL('**/subscribed?sort=new');
     await expect(page.locator('.feed-list > li')).toHaveCount(20);
   });

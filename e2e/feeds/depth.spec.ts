@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
+import { pickSort } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The feed's place is in its address: the list writes how many rows it holds into its own history entry
@@ -144,12 +145,6 @@ async function slowPages(page: Page) {
     },
   );
   return go;
-}
-
-/** Opens the Sort menu and picks a sort (Mux names the menu by its trigger, "Sort: Hot"). */
-async function sortBy(page: Page, sort: 'New' | 'Old') {
-  await page.getByRole('button', { name: /^Sort: / }).click();
-  await page.getByRole('menuitem', { name: sort, exact: true }).click();
 }
 
 test('signed out, with batch two still loading when the reader opens a slow post, Back draws no row before the fresh answer, and a post removed meanwhile never appears', async ({
@@ -369,7 +364,7 @@ test('from 80 New rows, Back to a slow Old sort, then Forward: 80 rows, and the 
 }) => {
   await signedIn(page);
   await gotoHydrated(page, '/subscribed?sort=old');
-  await sortBy(page, 'New');
+  await pickSort(page, 'New');
   await page.waitForURL('**/subscribed?sort=new');
   await loadTo(page, 80);
   await link(page, title(61)).scrollIntoViewIfNeeded();
@@ -741,7 +736,7 @@ test('choosing the sort already chosen, at depth, changes nothing; another sort 
   await agrees(page);
   const reads: Request[] = [];
   page.on('request', (request) => isFeedRead(new URL(request.url())) && reads.push(request));
-  await sortBy(page, 'Old');
+  await pickSort(page, 'Old');
   await settled(page);
   await expect(page).toHaveURL(/\/\?sort=old&n=100$/);
   expect(reads).toHaveLength(0);
@@ -752,7 +747,7 @@ test('choosing the sort already chosen, at depth, changes nothing; another sort 
   await page.goBack();
   await expect(rows(page)).toHaveCount(100);
   await agrees(page);
-  await sortBy(page, 'New');
+  await pickSort(page, 'New');
   await page.waitForURL((url) => url.pathname === '/' && url.search === '?sort=new');
   await expect(rows(page)).toHaveCount(20);
   await agrees(page);
