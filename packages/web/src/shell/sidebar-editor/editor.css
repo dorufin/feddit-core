@@ -90,11 +90,6 @@
     display: inline-flex;
   }
 
-  /* A hidden row's name is struck through as well as marked Hidden. */
-  .se-row[data-hidden] .se-row__text > .muxui-text:first-child {
-    text-decoration: line-through;
-  }
-
   .se-empty {
     display: flex;
     flex-wrap: wrap;

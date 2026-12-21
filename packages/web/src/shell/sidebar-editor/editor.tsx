@@ -348,14 +348,7 @@ function EditorRow({
   const empty = 'section' in row && row.section.kind === 'custom' && row.section.items.length === 0;
   return (
     <li className="se-li">
-      <div
-        className="se-row"
-        data-kind={kind}
-        data-depth={row.depth}
-        data-hidden={item.hidden || undefined}
-        data-testid="sidebar-editor-row"
-        data-id={row.key}
-      >
+      <div className="se-row" data-kind={kind} data-depth={row.depth} data-testid="sidebar-editor-row" data-id={row.key}>
         <span className="se-row__name">
           {Icon ? (
             <Text color="muted" className="se-row__icon">
@@ -366,7 +359,7 @@ function EditorRow({
             <Text
               variant="label"
               size={kind === 'section' ? 'sm' : 'md'}
-              color={kind === 'section' || kind === 'divider' ? 'muted' : undefined}
+              color={item.hidden || kind === 'section' || kind === 'divider' ? 'muted' : undefined}
             >
               {name}
             </Text>
