@@ -94,12 +94,6 @@
     }
   }
 
-  @media (scripting: none) {
-    .prof-actions .pb-save-trigger {
-      display: none;
-    }
-  }
-
   .prof-main,
   .prof-activity {
     display: grid;

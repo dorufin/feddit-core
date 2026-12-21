@@ -80,6 +80,7 @@ function Said({
         counts: { upvotes: 14, downvotes: 2, comments: 0 },
         myVote,
       }}
+      excerpt="Half a percent of cobalt, and let the iron do the work."
       community={post.community}
       post={{ title: post.title, byPerson: own }}
       replyTo={own ? null : people.mira}

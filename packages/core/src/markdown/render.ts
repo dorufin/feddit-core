@@ -83,6 +83,7 @@ export function renderMarkdown(source: string, options: RenderOptions & RenderHo
       rewriteImageUrl,
       maxDepth: htmlMaxDepth,
       excerptLength: checked.excerptLength ?? defaultExcerptLength,
+      excerptOwnWords: checked.excerptOwnWords ?? false,
     },
     Number.MAX_SAFE_INTEGER,
   );

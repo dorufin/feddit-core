@@ -18,8 +18,11 @@ import type { ProfileData } from '../-load.ts';
 
 const settings = '/settings/account';
 
-/** Whether the aside's Moderation panel is on the page now: CSS decides (shell.css's two queries, and profile.css's About tab). */
-const asideHasTools = () => document.querySelector('.mod-rail')?.checkVisibility() ?? false;
+/**
+ * Whether the aside's Moderation panel is on the page now: CSS decides (shell.css's two queries, and profile.css's About
+ * tab). Not when the browser cannot tell (checkVisibility is missing before Safari 17.4), so the menu has the tools too.
+ */
+const asideHasTools = () => document.querySelector('.mod-rail')?.checkVisibility?.() ?? false;
 
 /**
  * The header's More menu, a feed row's (FeedRowActions): Copy link for everyone, Settings on one's own page, Report

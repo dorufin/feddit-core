@@ -68,7 +68,7 @@ try {
       id: replyId,
       parentId: above.id,
       path: `${label(above.id)}.${label(replyId)}`,
-      bodyMd: `Reply ${suffix}. ${longText}`,
+      bodyMd: `> Quoted from above.\n\nReply ${suffix}.\n\n[The second](https://example.com/second) paragraph. ${longText}`,
     }),
     onPost: await seedComment(local, first!, by, { bodyMd: `On the post ${suffix}`, ...at(20) }),
     onOwn: await seedComment(local, own, by, { bodyMd: `On my own ${suffix}`, ...at(30) }),

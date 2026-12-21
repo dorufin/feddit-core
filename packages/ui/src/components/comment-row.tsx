@@ -27,8 +27,10 @@ export interface CommentRowLabels {
 }
 
 export interface CommentRowProps {
-  /** `contentHtml` is rendered and sanitised (Prose). */
+  /** `contentHtml` is rendered and sanitised (Prose): the text Card shows. */
   comment: Pick<CommentView, 'id' | 'contentHtml' | 'publishedAt' | 'counts' | 'myVote'>;
+  /** The start of the text without its markup or quotes, which Compact shows; null when nothing of it is plain text. */
+  excerpt: string | null;
   community: ActorRef;
   /** The post it is under; `byPerson` when the comment's author wrote that too, which the row marks OP. */
   post: { title: string; byPerson: boolean };
@@ -54,11 +56,13 @@ export interface CommentRowProps {
  * One comment in a list that is not a thread (a profile's), beside PostRow in Card or Compact and on its grid
  * (post-row.css): where it was said (the community, the post), whom it answers and when, its text, and the action
  * row (vote, Reply, Share). Its author is the page's to name. Compact has PostRow's tile, with a comment's glyph, and
- * shows two lines of the text. Unlike a post's row, a press on its own space does nothing: the text holds links and
- * spoilers of its own, and Reply opens the comment's page.
+ * two lines of `excerpt` in place of the text, so no link in it is cut off and still takes focus. Unlike a post's row,
+ * a press on its own space does nothing: the text holds links and spoilers of its own, and Reply opens the comment's
+ * page.
  */
 export function CommentRow({
   comment,
+  excerpt,
   community,
   post,
   replyTo,
@@ -122,7 +126,13 @@ export function CommentRow({
           <Time iso={comment.publishedAt} locale={locale} now={now} />
           {post.byPerson && <Badge kind="op" labels={labels.badges} />}
         </Text>
-        {comment.contentHtml && <Prose html={comment.contentHtml} size={compact ? 'sm' : 'md'} className="pb-said__text" />}
+        {compact
+          ? excerpt && (
+              <Text as="p" size="sm" className="pb-post__excerpt">
+                {excerpt}
+              </Text>
+            )
+          : comment.contentHtml && <Prose html={comment.contentHtml} />}
       </div>
       <div className="pb-post__actions">
         <VoteControl

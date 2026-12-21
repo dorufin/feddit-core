@@ -611,7 +611,7 @@
     .pb-frame:has(> [data-rail='tab']) > .pb-rail {
       display: flex;
       grid-column: 1;
-      grid-row: 3;
+      grid-row: auto;
       position: static;
       max-block-size: none;
       overflow: visible;
@@ -650,7 +650,7 @@
     .pb-frame:has(> [data-rail='tab']) > .pb-rail {
       display: flex;
       grid-column: 1;
-      grid-row: 3;
+      grid-row: auto;
       position: static;
       max-block-size: none;
       overflow: visible;
@@ -797,6 +797,11 @@
     /* Under the shell's own bar the banner is a row of the frame's grid, so the page keeps the stretching row. */
     .pb-frame:has(> .pb-app__banner--view) {
       grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    /* With the rail under the page (an About tab), that is a row more. */
+    .pb-frame:has(> .pb-app__banner--view):has(> [data-rail='tab']) {
+      grid-template-rows: auto auto auto minmax(0, 1fr);
     }
 
     .pb-app__page {

@@ -31,6 +31,8 @@ export type ProfileEntry =
   | {
       kind: 'comment';
       view: CommentView;
+      /** The start of its text as plain words, quotes left out: what Compact shows. */
+      excerpt: string | null;
       post: { id: Uuid; title: string; byPerson: boolean };
       community: ActorRef;
       communityAvatarSrc: string | null;
@@ -114,15 +116,15 @@ async function buildProfile(
   const listed = page.items.map((item): ProfileEntry => {
     if (item.kind === 'post') return { kind: 'post', item: feedItem(item.post, renderer.image) };
     const { view, body, post, community, communityIconUrl, replyTo } = item.comment;
-    const contentHtml =
+    const options = { content: { kind: 'comment', id: view.id, apId: view.apId }, excerptOwnWords: true } as const;
+    const text =
       body?.kind === 'markdown'
-        ? renderer.render(body.source, { idPrefix: view.id, content: { kind: 'comment', id: view.id, apId: view.apId } }).html
-        : body
-          ? renderer.sanitize(body.html, { baseUrl: body.baseUrl, content: { kind: 'comment', id: view.id, apId: view.apId } }).html
-          : null;
+        ? renderer.render(body.source, { idPrefix: view.id, ...options })
+        : body && renderer.sanitize(body.html, { baseUrl: body.baseUrl, ...options });
     return {
       kind: 'comment',
-      view: { ...view, contentHtml },
+      view: { ...view, contentHtml: text?.html ?? null },
+      excerpt: text?.excerpt || null,
       post: { id: post.id, title: post.title, byPerson: post.byPerson },
       community: publicActorRef(community),
       ...communityPicture(community, communityIconUrl, renderer.image),

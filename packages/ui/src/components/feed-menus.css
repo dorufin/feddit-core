@@ -34,4 +34,11 @@
   .pb-save-trigger {
     --pb-confirm-translate: 0 -0.25em;
   }
+
+  /* A More menu needs scripts, so its button is gone without them, wherever it is: a row's or a page's. */
+  @media (scripting: none) {
+    .pb-save-trigger {
+      display: none;
+    }
+  }
 }

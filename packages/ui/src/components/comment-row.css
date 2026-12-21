@@ -14,6 +14,32 @@
     overflow-wrap: anywhere;
   }
 
+  /* The community and the post's title share the line, and a long title wraps beside the community. */
+  @media (min-width: 860px) {
+    .pb-said > .pb-post__meta {
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+
+    .pb-said > .pb-post__meta > .pb-post__community {
+      flex-shrink: 0;
+      max-inline-size: 60%;
+    }
+
+    /* As tall as the links beside it (post-row.css), so it sits on their first line. */
+    .pb-said > .pb-post__meta > .pb-said__dot {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 24px;
+    }
+
+    /* The first of two lines sits where a single one does, centred in that height. */
+    .pb-said > .pb-post__meta > .pb-said__post {
+      box-sizing: border-box;
+      padding-block: calc((24px - 1lh) / 2); /* layout */
+    }
+  }
+
   .pb-said[data-density] > .pb-post__body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -24,13 +50,8 @@
     gap: var(--muxui-semantic-layout-dense-gap);
   }
 
-  /* Two lines of the text, whatever it holds: the clamp counts a tall picture as one line. */
-  .pb-said[data-density='compact'] .pb-said__text {
-    display: -webkit-box;
-    overflow: hidden;
-    max-block-size: 2lh;
+  .pb-said .pb-post__excerpt {
     -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
   }
 
   /* On a phone the post's title mostly takes a line of its own, so no dot before it. */

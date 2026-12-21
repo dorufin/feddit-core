@@ -42,9 +42,12 @@ type Content = { content?: ImageContent };
 
 export interface MarkdownRenderer {
   /** A local or remote Markdown body. idPrefix keeps footnote anchors apart on a page with many bodies. */
-  render(source: string, options?: { idPrefix?: string; maxLength?: number; excerptLength?: number } & Content): RenderedMarkdown;
+  render(
+    source: string,
+    options?: { idPrefix?: string; maxLength?: number; excerptLength?: number; excerptOwnWords?: boolean } & Content,
+  ): RenderedMarkdown;
   /** A remote object's HTML `content`; baseUrl is the object's URL. */
-  sanitize(html: string, options?: { baseUrl?: string; excerptLength?: number } & Content): SanitizedHtml;
+  sanitize(html: string, options?: { baseUrl?: string; excerptLength?: number; excerptOwnWords?: boolean } & Content): SanitizedHtml;
   /**
    * Where a page loads an image from, such as a post's `thumbnailUrl` or an image post's `url`:
    * the URL itself on this instance, the signed proxy path for a remote one (for `content`), or

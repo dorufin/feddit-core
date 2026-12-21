@@ -689,18 +689,30 @@ test.describe('review cases', () => {
     await expect(page.locator('.pb-post__author')).toHaveCount(0);
   });
 
-  test('a post’s row has the feed’s menu, and Compact clamps a comment’s text to two lines', async ({ page }) => {
+  test('a post’s row has the feed’s menu, and Compact shows two whole lines of a comment’s own words', async ({ page }) => {
     await signedIn(page, review.visitor.name);
     await gotoHydrated(page, profile(review.talker.name));
     await page.getByRole('button', { name: `More actions for ${review.talker.post.title}`, exact: true }).click();
     await expect(items(page)).toHaveText(['Save', 'Copy link', 'Report', 'Block']);
     await page.keyboard.press('Escape');
-    const text = page.locator(`#comment-${review.talker.comments.reply} .pb-prose`);
-    await expect(text).toContainText(review.suffix);
+    // Card shows the whole comment, the quote it starts with too. Compact shows two whole lines of the person's own words.
+    const comment = page.locator(`#comment-${review.talker.comments.reply}`);
+    await expect(comment.locator('blockquote')).toContainText('Quoted');
     await pickView(page, 'Compact');
-    const lines = () =>
-      text.evaluate((node) => Math.round(node.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(node).lineHeight)));
-    await expect.poll(lines).toBe(2);
+    await expect(comment.locator('blockquote')).toHaveCount(0);
+    const text = comment.locator('.pb-post__body > :last-child');
+    await expect(text).toHaveText(new RegExp(`^Reply ${review.suffix}\\. The second paragraph\\. Drop`));
+    await expect(text.locator('a')).toHaveCount(0);
+    const lines = await text.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const shown = [...range.getClientRects()].map(
+        (line) => (Math.min(line.bottom, box.bottom) - Math.max(line.top, box.top)) / line.height,
+      );
+      return { whole: shown.filter((part) => part > 0.95).length, cut: shown.filter((part) => part > 0.05 && part <= 0.95).length };
+    });
+    expect(lines).toEqual({ whole: 2, cut: 0 });
   });
 
   test('a moderator sees the community ban, an admin the instance ban, and a visitor neither, in the aside', async ({ page, browser }) => {
@@ -723,6 +735,11 @@ test.describe('review cases', () => {
     await openMenu(moderator);
     await expect(items(moderator)).toHaveText(['Copy link', 'Report', 'Block']);
     await expect(moderator.getByTestId('profile-moderate')).toHaveCount(0);
+    // A browser that cannot tell whether the aside shows (Safari before 17.4) opens the menu all the same, with the tools.
+    await moderator.addInitScript(() => Reflect.deleteProperty(Element.prototype, 'checkVisibility'));
+    await gotoHydrated(moderator, profile(review.prolific.name));
+    await openMenu(moderator);
+    await expect(items(moderator)).toHaveText(['Copy link', 'Report', 'Block', `Ban from !${review.community.name}`]);
     await moderator.context().close();
 
     const admin = await (await browser.newContext({ viewport: wide })).newPage();
@@ -840,6 +857,14 @@ test.describe('review cases', () => {
         await expect(tools).toBeHidden();
       }
     }
+    // A comment's forms come back to the page of the list it is on, and its menu's button, which needs scripts, is not drawn.
+    await plain.goto(`${profile(review.talker.name)}?tab=comments&after=page2`);
+    const row = plain.locator(`#comment-${review.talker.comments.reply}`);
+    const report = new URL((await row.getByRole('link', { name: 'Report' }).getAttribute('href'))!, plain.url());
+    expect(report.searchParams.get('back')).toBe(
+      `${profile(review.talker.name)}?tab=comments&after=page2#comment-${review.talker.comments.reply}`,
+    );
+    await expect(row.locator('.pb-save-trigger')).toBeHidden();
     await plain.goto(`${profile(review.banned.name)}?${new URLSearchParams({ modFor: `unban:${review.banned.id}` })}`);
     const form = plain.locator(`#mod-unban-${review.banned.id}`);
     await expect(form.getByRole('textbox', { name: 'Reason' })).toBeVisible();

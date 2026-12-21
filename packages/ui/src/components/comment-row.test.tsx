@@ -23,6 +23,7 @@ const row = (props: Partial<CommentRowProps> = {}) =>
         counts: { upvotes: 5, downvotes: 2, comments: 0 },
         myVote: 0,
       }}
+      excerpt="The words"
       community={actor('Group', 'news')}
       post={{ title: 'A \u202Epost', byPerson: false }}
       replyTo={null}
@@ -68,6 +69,15 @@ test('the article is named by its post, whose title is a link to it without dire
   expect(title?.[0]).toContain('href="/post/1"');
   expect(title?.[1]).not.toContain('\u202E');
   expect(html).toMatch(/<a [^>]*href="\/post\/1\/comments\/c1"[^>]*>.*?Reply<\/span><\/a>/);
+});
+
+test('Card shows the text; Compact its excerpt alone, or nothing without one', () => {
+  expect(row()).toContain('<p>The text</p>');
+  expect(row()).not.toContain('The words');
+  const compact = row({ density: 'compact' });
+  expect(compact).toMatch(/<p class="[^"]*pb-post__excerpt[^"]*">The words<\/p>/);
+  expect(compact).not.toContain('The text');
+  expect(row({ density: 'compact', excerpt: null })).not.toContain('pb-post__excerpt');
 });
 
 test('Compact has the tile, out of the tab order; Card has none', () => {

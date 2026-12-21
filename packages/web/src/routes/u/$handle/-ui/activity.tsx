@@ -82,6 +82,7 @@ function ProfileComment({
     <li id={`comment-${view.id}`}>
       <CommentRow
         comment={view}
+        excerpt={entry.excerpt}
         community={community}
         post={post}
         replyTo={replyTo}
@@ -168,6 +169,8 @@ export function Activity({
   const voteFailed = useVoteFailedToast();
   const here = { tab: data.tab, sort: data.sort };
   const listPath = profileHref(path, here);
+  // Where a row's form comes back to: the page of the list the row is on.
+  const pagePath = profileHref(path, { ...here, after: data.after ?? undefined });
   const mod = useRowMod();
   const modEntry = data.entries.find((entry): entry is Comment => entry.kind === 'comment' && entry.view.id === mod.target);
   const tabs = (withAbout: boolean) => (
@@ -213,7 +216,7 @@ export function Activity({
                       key={entry.view.id}
                       entry={entry}
                       data={data}
-                      path={listPath}
+                      path={pagePath}
                       density={prefs.density}
                       mod={mod}
                       voteFailed={voteFailed}
@@ -230,7 +233,7 @@ export function Activity({
           </>
         )}
       </div>
-      {mod.dialogs(modEntry ? slotOf(modEntry, data, listPath) : null)}
+      {mod.dialogs(modEntry ? slotOf(modEntry, data, pagePath) : null)}
     </>
   );
 }
