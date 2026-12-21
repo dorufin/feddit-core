@@ -67,7 +67,7 @@
     margin: 0;
   }
   /* A refused join or leave's Notice takes a line of its own under the button and the menu, and the two a row under
-     the name; on a narrow phone they always do, as a profile's, so the name keeps the row. */
+     the name; on a narrow phone a button beside the menu always does, as a profile's, so the name keeps the row. */
   .cm-actions:has(.pb-join__error) {
     grid-column: 1 / -1;
   }
@@ -78,7 +78,7 @@
     order: 1;
   }
   @media (max-width: 539.98px) {
-    .cm-actions {
+    .cm-actions[data-wide] {
       grid-column: 1 / -1;
       justify-content: flex-start;
     }

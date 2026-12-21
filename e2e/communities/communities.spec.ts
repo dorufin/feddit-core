@@ -371,7 +371,7 @@ test.describe('the community page', () => {
     context,
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    const { handle } = seed.communities.quiet;
+    const { handle } = seed.communities.open;
     await gotoHydrated(page, community(handle));
     await expect(await openMenu(page)).toHaveText(['Copy link']);
     await page.getByRole('menuitem', { name: 'Copy link' }).click();
@@ -389,15 +389,27 @@ test.describe('the community page', () => {
     await expect(dialog).toHaveCount(0);
     await expect(more).toBeFocused();
 
+    // A block takes the posts, Join and the way to post with it; Unblock brings them back, from another sort too.
+    const offered = [
+      page.getByRole('link', { name: `Plain post ${seed.suffix}` }),
+      page.getByRole('button', { name: 'Join', exact: true }),
+      page.getByRole('link', { name: 'Create a post', exact: true }),
+    ];
+    for (const part of offered) await expect(part).toBeVisible();
     await openMenu(page);
     await page.getByRole('menuitem', { name: 'Block community' }).click();
     await expect(page.getByText('You blocked this community.')).toBeVisible();
+    for (const part of offered) await expect(part).toHaveCount(0);
     await expect(more).toBeFocused();
     await expect(await openMenu(page)).toHaveText(['Copy link', 'Report']);
     await page.keyboard.press('Escape');
     await expectAccessible(page);
+    await gotoHydrated(page, `${community(handle)}?sort=new`);
     await page.getByRole('button', { name: 'Unblock' }).click();
     await expect(page.getByText('You blocked this community.')).toHaveCount(0);
+    for (const part of offered) await expect(part).toBeVisible();
+    // The button that was pressed has gone: focus is on the menu's.
+    await expect(more).toBeFocused();
     await expect(await openMenu(page)).toHaveText(['Copy link', 'Report', 'Block community']);
   });
 

@@ -5,7 +5,7 @@ import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts'
 import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useRouter } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { openInRouter } from '../../shell/client-links.ts';
 import { useReportBlock } from '../index/-feed/row-menu.ts';
@@ -21,7 +21,8 @@ const asideHasTools = () => document.querySelector('.mod-rail')?.checkVisibility
  * The More menu in the header of a person's or a community's page at `path`, a feed row's (FeedRowActions): Copy link
  * for everyone, `settings` when given, Report, and Block unless the viewer blocks them already. A moderator's `tools`
  * join it where the aside that holds them gives way, decided as the menu opens: a link opens in the app, a form its
- * dialog (`onOpen`). Copy link answers in a toast.
+ * dialog (`onOpen`). Copy link answers in a toast. Once an Unblock on the page has gone through, its button is gone:
+ * focus, if it went with it, comes to the menu's trigger.
  */
 export function PageMenu({
   kind,
@@ -49,6 +50,13 @@ export function PageMenu({
   const hydrated = useHydrated();
   const more = useReportBlock({ kind, target: { kind: 'actor', id: actor.id }, author: actor, removed: false, deleted: false }, path);
   const [withTools, setWithTools] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const blockedId = useRef<string>(undefined);
+  useEffect(() => {
+    if (!blocked && blockedId.current === actor.id && document.activeElement === document.body)
+      trigger.current?.focus({ preventScroll: true });
+    blockedId.current = blocked ? actor.id : undefined;
+  }, [blocked, actor.id]);
   const copy = async () => {
     const copied = (await copyLink(absoluteUrl(path))) === 'copied';
     toast.add(t('feeds', copied ? 'row.copied' : 'row.copyFailed'), { variant: copied ? 'success' : 'danger' });
@@ -86,6 +94,7 @@ export function PageMenu({
         }
         onOpen={() => setWithTools(!asideHasTools())}
         busy={more.busy}
+        triggerRef={trigger}
       />
       {more.dialog}
     </>

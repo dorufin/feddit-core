@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { CommentMenuSection } from './comment-thread.tsx';
 import { IconButton } from './icon-button.tsx';
 import { BanIcon, BookmarkIcon, CopyLinkIcon, EllipsisIcon, FlagIcon, SettingsIcon, ShareIcon, UserXIcon } from './icons.tsx';
@@ -83,6 +83,7 @@ export function FeedRowActions({
   busy,
   size = 'sm',
   onOpen,
+  triggerRef,
 }: {
   labels: FeedRowActionsLabels;
   onCopy: () => void;
@@ -99,9 +100,12 @@ export function FeedRowActions({
   size?: 'sm' | 'md';
   /** As the menu opens, before its items are drawn. */
   onOpen?: () => void;
+  /** The trigger, for a page that moves focus to it. */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const own = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? own;
   const after = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (open || !after.current) return;
@@ -109,7 +113,7 @@ export function FeedRowActions({
     after.current = null;
     trigger.current?.focus({ preventScroll: true });
     run();
-  }, [open]);
+  }, [open, trigger]);
   /** An item's choice: run once the menu has closed and focus is back on the trigger (the effect above). */
   const choose = (run: () => void) => () => {
     after.current = run;

@@ -235,6 +235,13 @@ test.describe('anyone', () => {
     await expect(card.getByRole('heading', { level: 1, name: 'Remote Rita' })).toBeVisible();
     await expect(about).toContainText('Hello from elsewhere');
     await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
+    // The numbers stand clear of the bio by twice the gap between their own rows, and with no bio drawn sit under the title.
+    const clear = (above: string) =>
+      about.locator('.pb-facts--stats').evaluate((numbers, selector) => {
+        const top = numbers.closest('.pb-panel')!.querySelector(selector)!.getBoundingClientRect().bottom;
+        return (numbers.getBoundingClientRect().top - top) / parseFloat(getComputedStyle(numbers).rowGap);
+      }, above);
+    expect(await clear('.pb-prose')).toBeCloseTo(2, 1);
     // Once on the screen; the handle alone names the server.
     await expect(card.getByText('Hello from elsewhere')).toBeHidden();
     await expect(about).not.toContainText(seed.remoteHost);
@@ -250,6 +257,7 @@ test.describe('anyone', () => {
     await expect(tabs.filter({ hasText: 'About' })).toHaveAttribute('aria-current', 'page');
     await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
     await expect(about.getByText('Hello from elsewhere')).toBeHidden();
+    expect(await clear('.pb-panel__head')).toBeCloseTo(1, 1);
     await expect(menus).toBeHidden();
     await expect(list).toBeHidden();
     await expectAccessible(page);
@@ -381,6 +389,8 @@ test.describe('signed in', () => {
     await card.getByRole('button', { name: 'Unblock' }).click();
     await expect(page.getByRole('navigation', { name: 'Activity' })).toBeVisible();
     await expect(page.getByText(seed.posts.owner[0]!)).toBeVisible();
+    // The button that was pressed has gone: focus is on the menu's.
+    await expect(card.getByRole('button', { name: /^More actions for / })).toBeFocused();
     await expectAccessible(page);
     // A member's comment rows, with the action slots in place until they hydrate: they hydrate cleanly.
     const log = recordConsole(page);

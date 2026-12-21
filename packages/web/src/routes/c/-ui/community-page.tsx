@@ -72,6 +72,8 @@ export function CommunityPage({
   const actions: CommunityActionProps | null = data.viewer ? { community: data.actor, viewer: data.viewer, back: path } : null;
   const modLinks = actions ? communityModLinks(t, actions) : [];
   const composeHref = `${createPostPath}?community=${encodeURIComponent(data.handle)}`;
+  // A community the viewer blocks takes no new subscription or post from here; one still held can be left.
+  const joinable = data.blocked === null || data.follow !== 'none';
   const empty = (
     <EmptyState
       title={t('communities', 'page.empty.title')}
@@ -117,8 +119,8 @@ export function CommunityPage({
               {(data.nsfw || data.nsfl) && data.viewer && <HideNsfwForm handle={data.handle} back={path} />}
             </Text>
           </div>
-          <div className="cm-actions">
-            <JoinControl data={data} path={path} at={here} />
+          <div className="cm-actions" data-wide={joinable || undefined}>
+            {joinable && <JoinControl data={data} path={path} at={here} />}
             <CommunityMenu data={data} path={path} modLinks={modLinks} />
           </div>
           {actions && <CommunityMenuFallback data={data} actions={actions} modLinks={modLinks} />}
@@ -141,8 +143,8 @@ export function CommunityPage({
             )}
           </Notice>
         )}
-        {data.blocked && <BlockedNotice data={data} back={path} />}
-        <StartPost data={data} href={composeHref} />
+        {/* Keyed by the list: a refused Unblock's notice belongs to the sort it was pressed on, as Join's. */}
+        {data.blocked ? <BlockedNotice key={here} data={data} back={path} /> : <StartPost data={data} href={composeHref} />}
         <LinkTabs
           aria-label={t('communities', 'page.tabs')}
           className="cm-tabs"
