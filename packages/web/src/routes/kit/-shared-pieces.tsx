@@ -10,6 +10,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import { VoteControl, type Vote } from '@feddit-core/ui/components/vote-control';
 import {
   CommentRowsSkeleton,
+  CommunityHeadSkeleton,
   FeedSkeleton,
   InboxSkeleton,
   PersonSkeleton,
@@ -227,6 +228,7 @@ export const sharedPieces: Readonly<Record<string, Composition>> = {
           <CommentRowsSkeleton density="card" />
           <CommentRowsSkeleton density="compact" />
           <PersonSkeleton />
+          <CommunityHeadSkeleton />
           <RailSkeleton />
           <ThreadSkeleton />
           <InboxSkeleton />

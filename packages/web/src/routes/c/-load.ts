@@ -106,6 +106,7 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
           }
         : null,
       follow: page.followState,
+      blocked: page.blocked,
       banned: page.banned,
       canPost: page.canPost,
       canModerate: page.canModerate,

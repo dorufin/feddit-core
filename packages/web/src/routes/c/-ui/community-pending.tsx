@@ -1,11 +1,11 @@
-import { FeedSkeleton, RailSkeleton } from '@feddit-core/ui/skeleton/skeletons';
+import { CommunityHeadSkeleton, FeedSkeleton, RailSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
 import { Rail } from '../../../shell/rail.tsx';
 
 /**
- * The community page's loading host (the mock's notes/loading.md): a busy <main> holding the posts'
- * rows in the viewer's density, and the rail's blocks, with one status saying what is loading.
+ * The community page's loading host (the mock's notes/loading.md): a busy <main> holding the header and
+ * the posts' rows in the viewer's density, and the rail's blocks, with one status saying what is loading.
  */
 export function CommunityPending() {
   const { t } = useTranslate();
@@ -13,6 +13,7 @@ export function CommunityPending() {
   return (
     <>
       <main className="pb-page cm-page" aria-busy="true">
+        <CommunityHeadSkeleton />
         <div className="pb-rows">
           <FeedSkeleton density={prefs.density} label={t('communities', 'page.loading')} />
         </div>

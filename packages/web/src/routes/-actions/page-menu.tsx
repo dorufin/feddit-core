@@ -1,0 +1,93 @@
+import type { ActorRef } from '@feddit-core/schema/views';
+import { FeedRowActions, type FeedRowChoice } from '@feddit-core/ui/components/feed-row-actions';
+import { neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts';
+import { useToast } from '@feddit-core/ui/components/toast';
+import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { useRouter } from '@tanstack/react-router';
+import { useState } from 'react';
+import { useTranslate } from '../../i18n/use-translate.ts';
+import { openInRouter } from '../../shell/client-links.ts';
+import { useReportBlock } from '../index/-feed/row-menu.ts';
+import { isLink, type ModForm, type ModItem } from '../modlog/-ui/mod-tools.tsx';
+
+/**
+ * Whether the aside's Moderation panel is on the page now: CSS decides (shell.css's two queries, and the page's own
+ * About tab). Not when the browser cannot tell (checkVisibility is missing before Safari 17.4), so the menu has the tools too.
+ */
+const asideHasTools = () => document.querySelector('.mod-rail')?.checkVisibility?.() ?? false;
+
+/**
+ * The More menu in the header of a person's or a community's page at `path`, a feed row's (FeedRowActions): Copy link
+ * for everyone, `settings` when given, Report, and Block unless the viewer blocks them already. A moderator's `tools`
+ * join it where the aside that holds them gives way, decided as the menu opens: a link opens in the app, a form its
+ * dialog (`onOpen`). Copy link answers in a toast.
+ */
+export function PageMenu({
+  kind,
+  actor,
+  path,
+  list,
+  blocked,
+  settings,
+  tools,
+  onOpen,
+}: {
+  kind: 'person' | 'community';
+  actor: ActorRef;
+  path: string;
+  /** The menu's name: "Profile actions". */
+  list: string;
+  blocked: boolean;
+  settings?: FeedRowChoice | undefined;
+  tools: readonly ModItem[];
+  onOpen?: (form: ModForm) => void;
+}) {
+  const { t } = useTranslate();
+  const router = useRouter();
+  const toast = useToast();
+  const hydrated = useHydrated();
+  const more = useReportBlock({ kind, target: { kind: 'actor', id: actor.id }, author: actor, removed: false, deleted: false }, path);
+  const [withTools, setWithTools] = useState(false);
+  const copy = async () => {
+    const copied = (await copyLink(absoluteUrl(path))) === 'copied';
+    toast.add(t('feeds', copied ? 'row.copied' : 'row.copyFailed'), { variant: copied ? 'success' : 'danger' });
+  };
+  return (
+    <>
+      <FeedRowActions
+        size="md"
+        labels={{
+          more: t('feeds', 'row.more', { title: neutraliseBidi(actor.displayName || actor.name, '') }),
+          list,
+          copy: t('feeds', 'row.copy'),
+        }}
+        onCopy={() => void copy()}
+        status=""
+        disabled={!hydrated}
+        settings={settings}
+        report={more.report}
+        block={blocked ? undefined : more.block}
+        blocks={kind}
+        sections={
+          withTools
+            ? [
+                {
+                  id: 'mod',
+                  title: t('modlog', 'tools.menu'),
+                  items: tools.map((item) => ({
+                    id: item.id,
+                    label: item.label,
+                    onAction: () => (isLink(item) ? openInRouter(router, item.href) : onOpen?.(item)),
+                  })),
+                },
+              ]
+            : []
+        }
+        onOpen={() => setWithTools(!asideHasTools())}
+        busy={more.busy}
+      />
+      {more.dialog}
+    </>
+  );
+}

@@ -5,7 +5,7 @@ import { signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The Block buttons in the action slots (PR #26: BlockForm puts its fixed fields in the form's
-// address), pressed for real: a post's More menu, a comment row and a community page with scripts on,
+// address), pressed for real: a post's and a community's More menu and a comment row with scripts on,
 // and the post's form with scripts off. Then two things a hydrated block must not do: reload the
 // page's data after a refusal, and pull the visitor back to the page they left while a block
 // was still on its way. Each test has a viewer of its own from a fresh seed.
@@ -85,8 +85,13 @@ test('Block on a post row, a comment row and a community page blocks, with scrip
   // The community page: blocks the community.
   await gotoHydrated(page, `/c/${seed.community.name}`);
   const community = page.waitForResponse((response) => isBlockPost(response.request()));
-  await page.getByRole('button', { name: 'Block community', exact: true }).click();
+  await page
+    .locator('.cm-hero')
+    .getByRole('button', { name: /^More actions for / })
+    .click();
+  await page.getByRole('menuitem', { name: 'Block community', exact: true }).click();
   expect((await community).status()).toBe(200);
+  await expect(page.getByText('You blocked this community.')).toBeVisible();
 
   expect(await blockedOn(page, 'people')).toContain(seed.friend.name);
   expect(await blockedOn(page, 'people')).toContain(seed.noisy.name);
@@ -151,7 +156,7 @@ test('a block answered after the visitor moved on does not throw or pull them ba
     .first()
     .click();
   await page.waitForURL(`/c/${seed.community.name}`);
-  await expect(page.getByRole('button', { name: 'Block community', exact: true })).toBeVisible();
+  await expect(page.locator('.cm-hero').getByRole('button', { name: /^More actions for / })).toBeEnabled();
   release();
   expect((await answer).status()).toBe(200);
   // Give a navigation back the time it would take, then check the visitor is where they went.

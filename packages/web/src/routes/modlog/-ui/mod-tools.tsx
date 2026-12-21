@@ -26,7 +26,8 @@ import { placeholders, withNames } from './rich.tsx';
  *    author from the community; a post: lock, pin) or `profileModForms(t, props)` (ban from a community and lift a community ban,
  *    each with a picker when there are several, and an admin's instance ban). Either returns [] to a viewer who
  *    may do none of it. A page with plain links (a community's Reports, Edit, Modlog) passes ModLink items beside
- *    or instead of forms.
+ *    or instead of forms, and one whose header has a More menu (a profile, a community) gives them to it
+ *    (-actions/page-menu.tsx) in place of ModMenu.
  * 2. Calls `const dialog = useModDialog(forms)` once.
  * 3. Renders `<ModRailPanel items onOpen={dialog.open} />` inside its <Rail>, `<ModMenu items onOpen={dialog.open} />`
  *    where the menu belongs in the page (an action row), and `<ModDialogs forms shown={dialog.shown}
@@ -73,7 +74,7 @@ export type ModLink = { id: string; label: string; href: string };
 
 export type ModItem = ModForm | ModLink;
 
-const isLink = (item: ModItem): item is ModLink => 'href' in item;
+export const isLink = (item: ModItem): item is ModLink => 'href' in item;
 
 type Translate = ReturnType<typeof useTranslate>['t'];
 

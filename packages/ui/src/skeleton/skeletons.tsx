@@ -138,6 +138,23 @@ export function PersonSkeleton() {
   );
 }
 
+/** The head of a community's page: its picture, name and handle, the way to post, then the row its list starts with. */
+export function CommunityHeadSkeleton() {
+  return (
+    <Group className="pb-skeleton--community">
+      <div className="pb-skel__row">
+        <SkelCircle size="lg" />
+        <div className="pb-skel__lines">
+          <SkelLine kind="heading" width={40} />
+          <SkelLine kind="excerpt" width={30} />
+        </div>
+      </div>
+      <SkelField />
+      <div className="pb-skel__tabs" />
+    </Group>
+  );
+}
+
 /** The rail's blocks: what the place is (a heading, two lines, a fact), then a list of communities. */
 export function RailSkeleton({ label }: { label?: string }) {
   return (

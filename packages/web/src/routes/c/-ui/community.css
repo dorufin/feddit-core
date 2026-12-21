@@ -27,8 +27,8 @@
     max-block-size: 160px;
     margin-block-start: var(--muxui-semantic-layout-content-gap);
   }
-  /* The header: the icon, the name and handle, Join at the end; the facts under them (and, without scripts where
-     the rail gives way, a moderator's links). */
+  /* The header: the icon, the name and handle, Join and the More menu at the end; without scripts the menu's choices
+     under them. */
   .cm-hero {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -63,28 +63,38 @@
     justify-content: flex-end;
     gap: var(--muxui-semantic-layout-control-gap);
   }
-  .cm-stats,
-  .cm-mod-links {
+  .cm-join {
+    margin: 0;
+  }
+  /* A refused join or leave's Notice takes a line of its own under the button and the menu, and the two a row under
+     the name; on a narrow phone they always do, as a profile's, so the name keeps the row. */
+  .cm-actions:has(.pb-join__error) {
     grid-column: 1 / -1;
   }
-  /* A refused join or leave puts its Notice on a line of its own under the button. */
-  .cm-join {
+  .cm-join:has(.pb-join__error) {
+    display: contents;
+  }
+  .cm-join > .pb-join__error {
+    order: 1;
+  }
+  @media (max-width: 539.98px) {
+    .cm-actions {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
+  }
+  /* The menu's choices as forms and links in place, for a browser without scripts, where the menu cannot open. */
+  .cm-fallback {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--muxui-semantic-layout-control-gap);
-    margin: 0;
+    grid-column: 1 / -1;
   }
-  /* A moderator's links in place (actions/moderate.tsx), in one row. */
-  .cm-mod-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--muxui-semantic-layout-content-gap);
-    margin: 0;
-    padding: 0;
-    list-style: none;
+  @media (scripting: enabled) {
+    .cm-fallback {
+      display: none;
+    }
   }
   .cm-notice {
     margin-block-end: var(--muxui-semantic-layout-content-gap);
@@ -173,21 +183,10 @@
     .cm-page[data-rail='tab'] .cm-posts {
       display: none;
     }
-    /* The About tab's rail is the charter alone: Mod tools in the header (or, without scripts, the links in
-       place) stand in for its Moderation panel here. */
+    /* The About tab's rail is the charter alone: the header's menu (or, without scripts, the links in place) has
+       its Moderation panel's links here. */
     .cm-rail .mod-rail {
       display: none;
-    }
-    /* With Mod tools beside them, the community's actions take a row of their own, as on a phone, so the name
-       keeps its width. */
-    .cm-hero:has(.mod-menu) {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-    .cm-hero:has(.mod-menu) .cm-actions {
-      grid-column: 1 / -1;
-    }
-    .cm-hero:has(.mod-menu) :is(.cm-actions, .cm-join) {
-      justify-content: flex-start;
     }
     /* The Posts tab names the list here; its heading stays for assistive technology. */
     .cm-posts-title {
@@ -211,15 +210,6 @@
     .cm-rail .mod-rail {
       display: none;
     }
-    .cm-hero:has(.mod-menu) {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-    .cm-hero:has(.mod-menu) .cm-actions {
-      grid-column: 1 / -1;
-    }
-    .cm-hero:has(.mod-menu) :is(.cm-actions, .cm-join) {
-      justify-content: flex-start;
-    }
     .cm-posts-title {
       position: absolute;
       inline-size: 1px;
@@ -227,19 +217,6 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
-    }
-  }
-  /* A phone: the header wraps, Join and the community's actions take a row of their own. */
-  @media (max-width: 859.98px) {
-    .cm-hero {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-    .cm-actions {
-      grid-column: 1 / -1;
-      justify-content: flex-start;
-    }
-    .cm-join {
-      justify-content: flex-start;
     }
   }
 

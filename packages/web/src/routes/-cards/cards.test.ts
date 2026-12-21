@@ -49,6 +49,7 @@ const page = (extra: Partial<CommunityPage> = {}): CommunityPage => ({
     since: '2026-01-01T00:00:00.000Z',
   })),
   followState: 'pending',
+  blocked: null,
   banned: false,
   canPost: true,
   canModerate: false,
