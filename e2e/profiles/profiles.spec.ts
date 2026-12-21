@@ -234,8 +234,7 @@ test.describe('anyone', () => {
     await gotoHydrated(page, profile(seed.remote.handle));
     await expect(card.getByRole('heading', { level: 1, name: 'Remote Rita' })).toBeVisible();
     await expect(about).toContainText('Hello from elsewhere');
-    await expect(about.locator('dt').first()).toHaveText('Joined');
-    await expect(about).toContainText('Copy refreshed3h');
+    await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
     // Once on the screen; the handle alone names the server.
     await expect(card.getByText('Hello from elsewhere')).toBeHidden();
     await expect(about).not.toContainText(seed.remoteHost);
@@ -249,7 +248,7 @@ test.describe('anyone', () => {
     await tabs.filter({ hasText: 'About' }).click();
     await expect(page).toHaveURL(/\?tab=about$/);
     await expect(tabs.filter({ hasText: 'About' })).toHaveAttribute('aria-current', 'page');
-    await expect(about).toContainText('Copy refreshed3h');
+    await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
     await expect(about.getByText('Hello from elsewhere')).toBeHidden();
     await expect(menus).toBeHidden();
     await expect(list).toBeHidden();
@@ -561,7 +560,7 @@ test.describe('review cases', () => {
       await expect(card.locator('.pb-handle__host')).toHaveText(`@${review.long.host}`);
       await expectUnclipped(card);
       await page.getByRole('navigation', { name: 'Activity' }).getByRole('link', { name: 'About' }).click();
-      await expect(railOf(page).getByText('Copy refreshed')).toBeVisible();
+      await expect(railOf(page).getByText('Joined')).toBeVisible();
       await expectUnclipped(railOf(page));
     });
   }

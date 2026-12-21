@@ -238,8 +238,8 @@ test('the current tab stays marked in forced colours, in both variants', async (
 
 test('a long translated fact label leaves room for its value, in both layouts', async ({ browser }) => {
   for (const width of widths) {
-    const { context, page } = await open(browser, `/u/${seed.owner.name}?tab=about`, width, 'light');
-    // The About card's list uses the rows layout; a copy of it in the inline layout covers the other one.
+    const { context, page } = await open(browser, '/kit/thread-facts', width, 'light');
+    // A thread's facts use the rows layout; a copy of it in the inline layout covers the other one.
     await expect(page.locator('dl.pb-facts--rows')).toHaveCount(1);
     const inline = await page.locator('dl.pb-facts--inline').count();
     await page
@@ -261,7 +261,7 @@ test('a long translated fact label leaves room for its value, in both layouts', 
         list: list.getBoundingClientRect(),
         dt: list.querySelector('dt')!.getBoundingClientRect(),
         dd: list.querySelector('dd')!.getBoundingClientRect(),
-        /** The heights of the short labels after the long one ("Posts", "Comments"). */
+        /** The heights of the short labels after the long one ("Last activity", "Language"). */
         short: [...list.querySelectorAll('dt')].slice(1).map((dt) => dt.getBoundingClientRect().height),
       })),
     );
@@ -280,7 +280,7 @@ test('a long translated fact label leaves room for its value, in both layouts', 
 
 test('each fact’s label sits on its value’s baseline in the rows layout', async ({ browser }) => {
   for (const width of widths) {
-    const { context, page } = await open(browser, `/u/${seed.owner.name}?tab=about`, width, 'light');
+    const { context, page } = await open(browser, '/kit/thread-facts', width, 'light');
     const offsets = await page.locator('dl.pb-facts--rows .pb-facts__item').evaluateAll((items) =>
       items.map((item) => {
         // A zero-size inline-block set before a cell's first text sits on that line's baseline.

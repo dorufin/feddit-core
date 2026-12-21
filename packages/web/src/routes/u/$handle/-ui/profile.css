@@ -33,9 +33,8 @@
     min-inline-size: 0;
   }
 
-  /* A long remote handle breaks at its @ first (post-row.css), then anywhere, host included; so does a long value. */
-  .prof-hero .pb-handle,
-  .prof-hero dd {
+  /* A long remote handle breaks at its @ first (post-row.css), then anywhere, host included. */
+  .prof-hero .pb-handle {
     white-space: normal;
     overflow-wrap: anywhere;
   }

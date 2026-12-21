@@ -50,8 +50,8 @@ async function peers() {
 
 /**
  * `profile`: a local person who moderates an open community, a removed one and a sensitive one;
- * a remote person on a peer whose software is known and one on a peer whose software is not; and a
- * post in German in the open community with comments by two others (three people in the thread).
+ * and a post in German in the open community with comments by two people of a peer (three people in
+ * the thread).
  */
 async function profile() {
   const suffix = Math.random().toString(36).slice(2, 8);
@@ -64,19 +64,15 @@ async function profile() {
   const sensitive = await seedActor(here, 'Group', `e2f_nsfw_${suffix}`, { sensitive: true });
   for (const community of [open, removed, sensitive]) await seedModerator(community, subject);
   await seedCommunityRemoval(removed);
-  const known = await seedInstance(`known-${suffix}.peers.example`, false);
-  await writer().update(instances).set({ software: 'mbin' }).where(eq(instances.id, known.id));
-  const unknown = await seedInstance(`unknown-${suffix}.peers.example`, false);
-  const remote = await seedActor(known, 'Person', `e2f_far_${suffix}`);
-  const quiet = await seedActor(unknown, 'Person', `e2f_quiet_${suffix}`);
+  const peer = await seedInstance(`far-${suffix}.peers.example`, false);
+  const first = await seedActor(peer, 'Person', `e2f_first_${suffix}`);
+  const second = await seedActor(peer, 'Person', `e2f_second_${suffix}`);
   const post = await seedPost(here, open, subject, { title: `Facts thread ${suffix}`, language: 'de' });
-  for (const author of [remote, quiet, remote]) await seedComment(here, post, author);
+  for (const author of [first, second, first]) await seedComment(here, post, author);
   return {
     subject: subject.name,
     open: open.name,
     hidden: [removed.name, sensitive.name],
-    remote: `${remote.name}@${known.domain}`,
-    quiet: `${quiet.name}@${unknown.domain}`,
     post: post.id,
   };
 }

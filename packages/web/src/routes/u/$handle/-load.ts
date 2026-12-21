@@ -1,7 +1,6 @@
 import { parseNsfwChoice } from '@feddit-core/core/communities/gate';
 import { defaultPageSize } from '@feddit-core/core/feeds/input';
 import type { Viewer } from '@feddit-core/core/posts/read';
-import { peerSoftware } from '@feddit-core/core/peers/public';
 import { readModerates } from '@feddit-core/core/profiles/moderates';
 import { profileSorts, profileTabs } from '@feddit-core/core/profiles/input';
 import { liftableBans, publicActorRef, readActivity, readProfile, type Profile } from '@feddit-core/core/profiles/read';
@@ -9,12 +8,10 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
-import { compactAge } from '@feddit-core/ui/components/time';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
-import { negotiateLocale } from '../../../i18n/negotiate.ts';
 import { pageSession } from '../../../server/auth.ts';
 import { createMarkdownRenderer } from '../../../server/markdown.ts';
 import { userPath } from '../../../shell/paths.ts';
@@ -53,8 +50,6 @@ export type ProfileData = {
   joinedAt: string;
   counts: Profile['counts'];
   badges: Profile['badges'];
-  /** A remote person's home host and how long ago this copy was refreshed, as text in the request's locale. */
-  home: { host: string; age: string | null } | null;
   state: Profile['state'];
   blocked: Profile['blocked'];
   moderatedCommunities: ActorRef[];
@@ -64,8 +59,6 @@ export type ProfileData = {
   moderates: ActorRef[];
   /** More communities than `moderates` lists. */
   moderatesMore: boolean;
-  /** A remote person's home software from its NodeInfo, null when unknown; always null for a local person. */
-  homeSoftware: string | null;
   indexable: boolean;
   /** The person has an Atom feed (core's readSyndication), so the page's head links to it: any live account, as the feed answers whenever this page lists posts. */
   hasFeed: boolean;
@@ -96,7 +89,6 @@ async function buildProfile(
   const profile = await readProfile(data.handle, viewer, undefined, nsfw);
   if (!profile) return null;
   const renderer = await createMarkdownRenderer();
-  const locale = negotiateLocale(getRequestHeader('accept-language'));
   const now = new Date();
 
   const shown = withActivity && profile.state === 'live' && profile.blocked === null;
@@ -138,12 +130,11 @@ async function buildProfile(
   );
   const entries = listed.map((entry) => (entry.kind === 'post' ? { kind: 'post' as const, item: standing.shift()! } : entry));
 
-  // The rail's facts: not for a deleted account, and no list of a person the viewer blocks.
-  const [moderates, homeSoftware, bannedFrom] = await Promise.all([
+  // The rail's Moderates: not for a deleted account, nor a person the viewer blocks.
+  const [moderates, bannedFrom] = await Promise.all([
     withActivity && profile.state === 'live' && profile.blocked === null
       ? readModerates(profile.actor.id, viewer)
       : { communities: [], more: false },
-    withActivity && profile.home ? peerSoftware(profile.home.host) : null,
     // The moderator's tools: not on the edit page, nor for a deleted account (no actions there).
     withActivity && viewer && profile.state === 'live' ? liftableBans(viewer, profile.actor.id) : [],
   ]);
@@ -171,17 +162,12 @@ async function buildProfile(
       joinedAt: profile.joinedAt,
       counts: profile.counts,
       badges: profile.badges,
-      home: profile.home && {
-        host: profile.home.host,
-        age: profile.home.refreshedAt ? compactAge(profile.home.refreshedAt, now, locale) : null,
-      },
       state: profile.state,
       blocked: profile.blocked,
       moderatedCommunities: profile.moderatedCommunities.map(publicActorRef),
       bannedFrom: bannedFrom.map(publicActorRef),
       moderates: moderates.communities.map(publicActorRef),
       moderatesMore: moderates.more,
-      homeSoftware,
       indexable: profile.indexable,
       hasFeed: profile.state === 'live',
       viewer: viewer && { actorId: viewer.actorId, admin: viewer.siteRole === 'admin' },

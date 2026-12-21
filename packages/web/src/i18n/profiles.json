@@ -59,9 +59,7 @@
     "edit.error.target.deleted": "This account was deleted, so nothing can be saved.",
     "edit.error.generic": "Could not save. Nothing was changed. Try again.",
     "edit.error.network": "Could not save. The server did not answer. Nothing was changed. Try again.",
-    "rail.label": "About this person",
-    "rail.refreshed": "Copy refreshed",
-    "rail.never": "Not yet"
+    "rail.label": "About this person"
   },
   "de": {
     "title": "{name} ({handle})",
@@ -123,8 +121,6 @@
     "edit.error.target.deleted": "Dieses Konto wurde gelöscht, deshalb lässt sich nichts speichern.",
     "edit.error.generic": "Konnte nicht speichern. Nichts wurde geändert. Versuche es noch einmal.",
     "edit.error.network": "Konnte nicht speichern. Der Server hat nicht geantwortet. Nichts wurde geändert. Versuche es noch einmal.",
-    "rail.label": "Über diese Person",
-    "rail.refreshed": "Kopie aktualisiert",
-    "rail.never": "Noch nicht"
+    "rail.label": "Über diese Person"
   }
 }
