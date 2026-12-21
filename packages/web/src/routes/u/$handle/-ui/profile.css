@@ -69,10 +69,19 @@
     justify-content: flex-end;
   }
 
-  /* A refused Unblock's notice takes a row of its own with the button, and on a narrow phone a button beside the
-     menu always does, so the name keeps the row. */
-  .prof-actions:has(.pb-notice) {
+  /* A refused Unblock's notice (block-form.tsx) takes a line of its own under the button and the menu, and the two a
+     row under the name; on a narrow phone a button beside the menu always does, so the name keeps the row. */
+  .prof-actions:has([role='alert']) {
     grid-column: 1 / -1;
+  }
+
+  .prof-actions > form:has([role='alert']) {
+    display: contents;
+  }
+
+  .prof-actions [role='alert'] {
+    order: 1;
+    flex-basis: 100%;
   }
 
   @media (max-width: 539.98px) {
