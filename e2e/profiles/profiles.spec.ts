@@ -5,6 +5,7 @@ import { signInAdmin } from '../admin/support.ts';
 import { expectAccessible, landed, signIn, type Admin } from '../auth/support.ts';
 import { pickSort, pickView, prefsCookie, viewSwitch } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { siteHost } from '../support/site-host.ts';
 
 // Lane E1 end to end, on the built server and the lane database: a profile in each state (local,
 // remote, bot, deleted, signed out, member, own, blocked, unknown, opted out of search), its
@@ -731,7 +732,7 @@ test.describe('review cases', () => {
     // First in the aside, as on a post, so not in the menu; and the forms in place are gone.
     await expect(railOf(moderator).getByRole('heading').first()).toHaveText('Moderation');
     await expect(moderationOf(moderator).getByRole('button', { name: `Ban from !${review.community.name}`, exact: true })).toBeVisible();
-    await expect(moderationOf(moderator).getByText('Ban from this instance', { exact: true })).toHaveCount(0);
+    await expect(moderationOf(moderator).getByText(`Ban from ${siteHost()}`, { exact: true })).toHaveCount(0);
     await openMenu(moderator);
     await expect(items(moderator)).toHaveText(['Copy link', 'Report', 'Block']);
     await expect(moderator.getByTestId('profile-moderate')).toHaveCount(0);
@@ -745,7 +746,7 @@ test.describe('review cases', () => {
     const admin = await (await browser.newContext({ viewport: wide })).newPage();
     await signInAdmin(admin, review.admin);
     await gotoHydrated(admin, profile(review.prolific.name));
-    await expect(moderationOf(admin).getByRole('button', { name: 'Ban from this instance', exact: true })).toBeVisible();
+    await expect(moderationOf(admin).getByRole('button', { name: `Ban from ${siteHost()}`, exact: true })).toBeVisible();
     await expect(moderationOf(admin).getByText(/^Ban from !/)).toHaveCount(0);
     await admin.context().close();
   });

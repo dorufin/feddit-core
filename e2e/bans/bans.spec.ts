@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible } from '../auth/support.ts';
 import { freshPage, seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { siteHost } from '../support/site-host.ts';
 
 // Lane MODF end to end: the Bans tab. The admin bans a person of a peer by handle after seeing
 // what the ban would remove, the ban shows in the list and the public modlog, and Lift ends it.
@@ -14,7 +15,10 @@ let world: World;
 
 /** A ban's item in the list, by the banned handle (the items hold a link to the person). */
 const banRow = (page: Page, name: string) =>
-  page.getByRole('list', { name: 'Banned from this instance' }).getByRole('listitem').filter({ hasText: name });
+  page
+    .getByRole('list', { name: `Banned from ${siteHost()}` })
+    .getByRole('listitem')
+    .filter({ hasText: name });
 test.beforeAll(() => {
   world = seedWorld();
 });
@@ -36,7 +40,7 @@ test('the admin bans a peer’s person by handle, sees it listed and in the publ
   await page.getByLabel('Ban someone').fill(`@${world.peer.person}`);
   await page.getByRole('button', { name: 'Check' }).click();
   const confirm = page.getByTestId('ban-confirm');
-  await expect(confirm).toContainText(`Ban @${world.peer.person} from this instance?`);
+  await expect(confirm).toContainText(`Ban @${world.peer.person} from ${siteHost()}?`);
   await expect(confirm).toContainText('posts: 1, comments: 0');
   await confirm.getByLabel('Length').selectOption('permanent');
   // A Mux checkbox draws over a hidden native input, which Playwright will not click: press its label.
@@ -75,7 +79,7 @@ test('the admin bans a local bot (a Service actor) by handle, and lifts it', asy
   await page.getByLabel('Ban someone').fill(`@${world.bot.name}`);
   await page.getByRole('button', { name: 'Check' }).click();
   const confirm = page.getByTestId('ban-confirm');
-  await expect(confirm).toContainText(`Ban @${world.bot.name} from this instance?`);
+  await expect(confirm).toContainText(`Ban @${world.bot.name} from ${siteHost()}?`);
   await confirm.getByLabel('Length').selectOption('permanent');
   await confirm.getByRole('textbox', { name: 'Reason' }).fill('Spam bot');
   await confirm.getByRole('button', { name: 'Ban', exact: true }).click();

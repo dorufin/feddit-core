@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { freshPage, seedWorld, signedInAdmin, type World } from '../modlog/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { siteHost } from '../support/site-host.ts';
 import { enterDoesNothing, hydrated, postsTo, tick, withoutScripts } from './support.ts';
 
 // The Bans tab's two panels: a choice made for one person ("Also remove their content", a reason,
@@ -17,12 +18,15 @@ test.beforeAll(() => {
 
 /** A ban's item in the list, by the banned handle. */
 const banRow = (page: Page, name: string) =>
-  page.getByRole('list', { name: 'Banned from this instance' }).getByRole('listitem').filter({ hasText: name });
+  page
+    .getByRole('list', { name: `Banned from ${siteHost()}` })
+    .getByRole('listitem')
+    .filter({ hasText: name });
 
 async function check(page: Page, name: string) {
   await page.getByLabel('Ban someone').fill(`@${name}`);
   await page.getByRole('button', { name: 'Check' }).click();
-  await expect(page.getByTestId('ban-confirm')).toContainText(`Ban @${name} from this instance?`);
+  await expect(page.getByTestId('ban-confirm')).toContainText(`Ban @${name} from ${siteHost()}?`);
   await hydrated(page);
   return page.getByTestId('ban-confirm');
 }
@@ -82,7 +86,7 @@ test('without scripts, Enter in the ban panel bans nobody and comes back to the 
   for (const field of ['date', 'checkbox', 'find'] as const) {
     await plain.goto(panel);
     const confirm = plain.getByTestId('ban-confirm');
-    await expect(confirm).toContainText(`Ban @${world.moderator.name} from this instance?`);
+    await expect(confirm).toContainText(`Ban @${world.moderator.name} from ${siteHost()}?`);
     await confirm.getByRole('textbox', { name: 'Reason' }).fill('typed without scripts');
     const target =
       field === 'date'
@@ -93,7 +97,7 @@ test('without scripts, Enter in the ban panel bans nobody and comes back to the 
     await target.focus();
     await plain.keyboard.press('Enter');
     await plain.waitForLoadState();
-    await expect(plain.getByTestId('ban-confirm'), field).toContainText(`Ban @${world.moderator.name} from this instance?`);
+    await expect(plain.getByTestId('ban-confirm'), field).toContainText(`Ban @${world.moderator.name} from ${siteHost()}?`);
     expect(sent, field).toHaveLength(0);
   }
   await expect(banRow(plain, world.moderator.name)).toHaveCount(0);

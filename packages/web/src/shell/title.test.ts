@@ -18,6 +18,15 @@ test("a route's title is given only while its own match is a success: an error o
   expect(ownTitle(at('success'), undefined)).toEqual([]);
 });
 
+test('a title names the site by its address, in the locale', () => {
+  const root = (locale: string) => [
+    { routeId: '__root__', loaderData: { locale, shell: { siteName: 'Test Feddit', siteHost: 'lab.test' } } },
+  ];
+  const title = (locale: string) => headTitle({ match: { status: 'success' }, matches: root(locale) }, 'bans', 'title');
+  expect(title('en-US')).toEqual([{ title: 'Banned from lab.test · Test Feddit' }]);
+  expect(title('de-DE')).toEqual([{ title: 'Von lab.test gesperrt · Test Feddit' }]);
+});
+
 test("the view header's name is the page's part of its title; the site's name alone gives none", () => {
   expect(pageName('Inbox · Test Feddit', 'Test Feddit')).toBe('Inbox');
   expect(pageName('Test Feddit', 'Test Feddit')).toBe('');
