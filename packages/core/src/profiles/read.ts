@@ -276,8 +276,21 @@ export async function readProfile(
   };
 }
 
-/** A comment in the activity list: its own view and text, and where it was said. */
-export type ProfileComment = { view: CommentView; body: PostBody | null; post: { id: Uuid; title: string }; community: ActorRef };
+/** A comment in the activity list: its own view and text, where it was said, and whom it answers. */
+export type ProfileComment = {
+  view: CommentView;
+  body: PostBody | null;
+  /** `byPerson`: the profile's person wrote the post too. When they did not, nothing here says who did. */
+  post: { id: Uuid; title: string; byPerson: boolean };
+  community: ActorRef;
+  /**
+   * Who wrote the comment this one answers. Null when it answers the post itself, and when the
+   * viewer is not told: the parent is deleted or removed (for staff too), its author's account is
+   * deleted, or the viewer blocks them, directly or through their instance. Null never says which
+   * (the view's `parentId` still tells a reply from a comment on the post).
+   */
+  replyTo: ActorRef | null;
+};
 export type ProfileItem = { kind: 'post'; post: PostView } | { kind: 'comment'; comment: ProfileComment };
 
 export type ActivityRequest = {
@@ -403,6 +416,7 @@ function commentsQuery(q: Queryable, request: ActivityRequest, viewer: Viewer, c
       downvotes: comments.downvotes,
       childCount: comments.childCount,
       postTitle: posts.title,
+      postAuthorId: posts.authorId,
       communityId: posts.communityId,
       pub: publishedMicros(sql`${comments.publishedAt}`),
     })
@@ -413,11 +427,42 @@ function commentsQuery(q: Queryable, request: ActivityRequest, viewer: Viewer, c
     .limit(want);
 }
 
+/**
+ * Who wrote each of the parent comments `parentIds` names, for the viewer (ProfileComment's
+ * `replyTo`). A parent whose author is not told has no row, so nothing after this can tell why.
+ */
+function parentAuthors(q: Queryable, parentIds: Uuid[], viewer: Viewer) {
+  return q
+    .select({
+      parentId: comments.id,
+      id: actors.id,
+      apId: actors.apId,
+      kind: actors.kind,
+      name: actors.name,
+      displayName: actors.displayName,
+      local: actors.local,
+      domain: instances.domain,
+    })
+    .from(comments)
+    .innerJoin(actors, eq(actors.id, comments.authorId))
+    .innerJoin(instances, eq(instances.id, actors.instanceId))
+    .where(
+      and(
+        inArray(comments.id, parentIds),
+        isNull(comments.deletedAt),
+        isNull(comments.removedAt),
+        isNull(actors.deletedAt),
+        viewer ? sql`not ${actorBlockedBy(viewer.actorId, sql`${comments.authorId}`)}` : undefined,
+      ),
+    );
+}
+
 async function commentsPage(q: Queryable, request: ActivityRequest, viewer: Viewer, cursor: Cursor | null, asOf: number, want: number) {
   const rows = await commentsQuery(q, request, viewer, cursor, asOf, want);
   if (rows.length === 0) return [];
+  const parentIds = [...new Set(rows.flatMap((row) => row.parentId ?? []))];
 
-  const [author, communities, mine, instance] = await Promise.all([
+  const [author, communities, mine, instance, parents] = await Promise.all([
     q
       .select({
         id: actors.id,
@@ -459,10 +504,12 @@ async function commentsPage(q: Queryable, request: ActivityRequest, viewer: View
           )
       : [],
     localInstance(q),
+    parentIds.length > 0 ? parentAuthors(q, parentIds, viewer) : [],
   ]);
   const person = author[0] ? refOf(author[0]) : null;
   if (!person) return [];
   const communityRefs = new Map(communities.map((row) => [row.id, refOf(row)]));
+  const repliedTo = new Map(parents.map((row) => [row.parentId, refOf(row)]));
   const myVote = new Map(mine.flatMap(({ commentId, value }) => (commentId ? [[commentId, value === 1 ? 1 : -1] as const] : [])));
   return rows.flatMap((row) => {
     const community = communityRefs.get(row.communityId);
@@ -491,12 +538,17 @@ async function commentsPage(q: Queryable, request: ActivityRequest, viewer: View
       permalink: commentPermalink(instance.origin, row.postId, row.id),
       isNew: false,
     };
-    return [
-      {
-        key: { id: row.id, pub: row.pub, score: row.upvotes - row.downvotes } satisfies Key,
-        item: { kind: 'comment', comment: { view, body, post: { id: row.postId, title: row.postTitle }, community } } as ProfileItem,
+    const item: ProfileItem = {
+      kind: 'comment',
+      comment: {
+        view,
+        body,
+        post: { id: row.postId, title: row.postTitle, byPerson: row.postAuthorId === request.personId },
+        community,
+        replyTo: (row.parentId && repliedTo.get(row.parentId)) || null,
       },
-    ];
+    };
+    return [{ key: { id: row.id, pub: row.pub, score: row.upvotes - row.downvotes } satisfies Key, item }];
   });
 }
 
