@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { expectAccessible, freshTotp, landed, signIn } from '../auth/support.ts';
+import { pickSort } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { iconMoves } from '../support/confirm-motion.ts';
 
@@ -484,21 +485,35 @@ test.describe('the community page', () => {
     await plain.context().close();
   });
 
-  test("Top applies its period to the community's posts, by plain links", async ({ page }) => {
+  test("Top applies its period to the community's posts, from the Sort menu, and by plain links without JavaScript", async ({
+    page,
+    browser,
+  }) => {
     const { handle } = seed.communities.open;
     await gotoHydrated(page, community(handle));
     const posts = page.locator('.cm-posts');
     await expect(posts.getByRole('link', { name: `Older post ${seed.suffix}` })).toBeVisible();
-    await posts.getByRole('link', { name: 'Top', exact: true }).click();
-    await page.waitForURL(/[?&]sort=top/);
+    await expect(posts.getByRole('navigation', { name: 'Sort' })).toHaveCount(0);
+    await pickSort(page, 'Top', 'Day');
     // Day is Top's default period, so the address leaves it out.
-    await expect(posts.getByRole('link', { name: 'Day', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.waitForURL(/[?&]sort=top$/);
+    await expect(posts.getByRole('button', { name: 'Sort: Top, Day' })).toContainText('Top Day');
     // Two days old: outside Top of the day, inside Top of the week.
     await expect(posts.getByRole('link', { name: `Plain post ${seed.suffix}` })).toBeVisible();
     await expect(posts.getByRole('link', { name: `Older post ${seed.suffix}` })).toHaveCount(0);
-    await posts.getByRole('link', { name: 'Week', exact: true }).click();
+    await pickSort(page, 'Top', 'Week');
     await page.waitForURL(/[?&]period=week/);
     await expect(posts.getByRole('link', { name: `Older post ${seed.suffix}` })).toBeVisible();
+
+    const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+    await plain.goto(community(handle));
+    await expect(plain.getByRole('button', { name: /^(Sort|View): / })).toHaveCount(0);
+    await plain.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name: 'Top' }).click();
+    await plain.waitForURL(/[?&]sort=top$/);
+    await plain.getByRole('navigation', { name: 'Top of' }).getByRole('link', { name: 'Week' }).click();
+    await plain.waitForURL(/[?&]period=week/);
+    await expect(plain.getByRole('link', { name: `Older post ${seed.suffix}` })).toBeVisible();
+    await plain.context().close();
   });
 
   test('where the rail gives way, Posts and About are link tabs; About shows the charter in place of the posts, without JavaScript too', async ({

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
+import { pickSort } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The feed's place is in its address: the list writes how many rows it holds into its own history entry
@@ -144,12 +145,6 @@ async function slowPages(page: Page) {
     },
   );
   return go;
-}
-
-/** Opens the Sort menu and picks a sort (Mux names the menu by its trigger, "Sort: Hot"). */
-async function sortBy(page: Page, sort: 'New' | 'Old') {
-  await page.getByRole('button', { name: /^Sort: / }).click();
-  await page.getByRole('menuitem', { name: sort, exact: true }).click();
 }
 
 test('signed out, with batch two still loading when the reader opens a slow post, Back draws no row before the fresh answer, and a post removed meanwhile never appears', async ({
@@ -369,7 +364,7 @@ test('from 80 New rows, Back to a slow Old sort, then Forward: 80 rows, and the 
 }) => {
   await signedIn(page);
   await gotoHydrated(page, '/subscribed?sort=old');
-  await sortBy(page, 'New');
+  await pickSort(page, 'New');
   await page.waitForURL('**/subscribed?sort=new');
   await loadTo(page, 80);
   await link(page, title(61)).scrollIntoViewIfNeeded();
@@ -741,7 +736,7 @@ test('choosing the sort already chosen, at depth, changes nothing; another sort 
   await agrees(page);
   const reads: Request[] = [];
   page.on('request', (request) => isFeedRead(new URL(request.url())) && reads.push(request));
-  await sortBy(page, 'Old');
+  await pickSort(page, 'Old');
   await settled(page);
   await expect(page).toHaveURL(/\/\?sort=old&n=100$/);
   expect(reads).toHaveLength(0);
@@ -752,7 +747,7 @@ test('choosing the sort already chosen, at depth, changes nothing; another sort 
   await page.goBack();
   await expect(rows(page)).toHaveCount(100);
   await agrees(page);
-  await sortBy(page, 'New');
+  await pickSort(page, 'New');
   await page.waitForURL((url) => url.pathname === '/' && url.search === '?sort=new');
   await expect(rows(page)).toHaveCount(20);
   await agrees(page);
@@ -980,7 +975,7 @@ test("a Card's link to another of the feed's posts makes the card the place, not
 });
 
 /** Picks a view from the View menu, and waits until it is stored. */
-async function view(page: Page, density: 'Card' | 'Classic') {
+async function view(page: Page, density: 'Card' | 'Compact') {
   const stored = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/_serverFn/'));
   await page.getByRole('button', { name: /^View: / }).click();
   await page.getByRole('menuitem', { name: density, exact: true }).click();
@@ -1025,8 +1020,8 @@ const picturesOf = (page: Page, titles: string[]) =>
     titles,
   );
 
-/** The pictures of `titles` once they have all loaded: each whole in a 16:9 box in Card, cropped to a 4:3 thumbnail in Classic. */
-async function picturesLoaded(page: Page, titles: string[], density: 'Card' | 'Classic') {
+/** The pictures of `titles` once they have all loaded: each whole in a 16:9 box in Card, cropped to Compact's 4:3 tile. */
+async function picturesLoaded(page: Page, titles: string[], density: 'Card' | 'Compact') {
   await expect.poll(async () => (await picturesOf(page, titles)).every((picture) => picture.loaded)).toBe(true);
   const expected = density === 'Card' ? { loaded: true, fit: 'contain', ratio: 1.78 } : { loaded: true, fit: 'cover', ratio: 1.33 };
   expect(await picturesOf(page, titles)).toEqual(titles.map(() => expected));
@@ -1069,7 +1064,7 @@ test('a picture that comes after its row is drawn moves no row, in the views tha
   const shown = [title(2), title(3), title(4)];
   run('picture', 'true', ...shown);
   try {
-    for (const density of ['Card', 'Classic'] as const) {
+    for (const density of ['Card', 'Compact'] as const) {
       await gotoHydrated(page, '/subscribed?sort=new');
       await view(page, density);
       pictures.hold();

@@ -2,13 +2,11 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import {
   CommunityList,
   CommunityListSkeleton,
-  CommunityViewControl,
   type CommunityListItem,
   type CommunityView,
 } from '@feddit-core/ui/components/community-list';
 import { Handle } from '@feddit-core/ui/components/handle';
 import { JoinButton, type JoinState } from '@feddit-core/ui/components/join-button';
-import { useState } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import type { Composition } from './-states.tsx';
 
@@ -87,22 +85,6 @@ function List({ view }: { view: CommunityView }) {
   return <CommunityList view={view} label={`Sample communities, ${view}`} items={items} />;
 }
 
-function View({ initial }: { initial: CommunityView }) {
-  const { t } = useTranslate();
-  const [view, setView] = useState(initial);
-  return (
-    <CommunityViewControl
-      value={view}
-      onChange={setView}
-      labels={{
-        group: t('directory', 'directory.view.group'),
-        list: t('directory', 'directory.view.list'),
-        cards: t('directory', 'directory.view.cards'),
-      }}
-    />
-  );
-}
-
 function Skeleton({ view }: { view: CommunityView }) {
   const { t } = useTranslate();
   return <CommunityListSkeleton view={view} label={t('directory', 'directory.loading')} />;
@@ -128,10 +110,6 @@ export const communityPieces: Readonly<Record<string, Composition>> = {
   },
   'community-list': { name: 'Directory, List', states: { rest: () => <List view="list" /> } },
   'community-cards': { name: 'Directory, Cards', states: { rest: () => <List view="cards" /> } },
-  'community-view': {
-    name: 'Directory view, List or Cards',
-    states: { rest: () => <View initial="list" />, selected: () => <View initial="cards" /> },
-  },
   'community-skeleton': {
     name: 'Directory loading',
     states: { pending: () => <Skeleton view="list" /> },

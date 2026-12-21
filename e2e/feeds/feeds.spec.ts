@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
+import { pickSort } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane C1 end to end, on the built server and the lane database: the four feeds hydrate and
@@ -53,19 +54,8 @@ const titles = (page: Page) => page.locator('.feed-list .pb-post__title a').allT
 const postLinks = (page: Page) =>
   page.locator('.feed-list .pb-post__title a').evaluateAll((links) => links.map((link) => link.getAttribute('href')));
 
-/**
- * Opens the header's Sort menu and picks `sort`; Top takes a period from its submenu. Mux names a menu
- * by its trigger ("Sort: Hot") and a submenu by its item, so the items are found by their own names.
- */
-async function sortBy(page: Page, sort: 'Hot' | 'New' | 'Old' | 'Top', period?: string) {
-  await page.getByRole('button', { name: /^Sort: / }).click();
-  if (sort !== 'Top') return page.getByRole('menuitem', { name: sort, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Top', exact: true }).hover();
-  await page.getByRole('menuitem', { name: period, exact: true }).click();
-}
-
 /** Opens the header's View menu and picks a density; `saved` waits until the choice is in the cookie. */
-async function view(page: Page, density: 'Card' | 'Classic' | 'Compact', { saved = false } = {}) {
+async function view(page: Page, density: 'Card' | 'Compact', { saved = false } = {}) {
   const stored =
     saved && page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/_serverFn/'));
   await page.getByRole('button', { name: /^View: / }).click();
@@ -139,14 +129,14 @@ test.describe('anyone', () => {
     await page.getByRole('button', { name: 'Sort: Hot' }).click();
     await expect(page.getByRole('menuitem', { name: 'Hot' })).toHaveAccessibleDescription('current');
     await page.keyboard.press('Escape');
-    await sortBy(page, 'Top', 'Day');
+    await pickSort(page, 'Top', 'Day');
     await page.waitForURL('**/?sort=top');
     await expect(page.getByRole('button', { name: 'Sort: Top, Day' })).toContainText('Top Day');
     // The period is in Top's submenu: the top of the week is the best scored post first.
-    await sortBy(page, 'Top', 'Week');
+    await pickSort(page, 'Top', 'Week');
     await page.waitForURL('**/?sort=top&period=week');
     await expect.poll(async () => (await titles(page))[0]).toBe(`Picture ${seed.suffix}`);
-    await sortBy(page, 'New');
+    await pickSort(page, 'New');
     await page.waitForURL('**/?sort=new');
     await expect(page.getByRole('button', { name: 'Sort: New' })).toBeVisible();
     await gotoHydrated(page, '/?sort=bogus&period=nonsense');
@@ -164,8 +154,13 @@ test.describe('anyone', () => {
       await expect(avatars()).toHaveCount(2);
       for (const each of await avatars().all()) await expect(each).toBeVisible();
     };
-    await expect(first).toHaveAttribute('data-density', 'classic');
-    await expect(page.getByRole('button', { name: 'View: Classic' })).toBeVisible();
+    // A reader with no saved choice gets Card.
+    await expect(first).toHaveAttribute('data-density', 'card');
+    await expect(page.getByRole('button', { name: 'View: Card' })).toBeVisible();
+    // Two views: Card and Compact.
+    await page.getByRole('button', { name: 'View: Card' }).click();
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([/^Card/, /^Compact/]);
+    await page.keyboard.press('Escape');
     await view(page, 'Compact', { saved: true });
     await expect(first).toHaveAttribute('data-density', 'compact');
     await avatar();
@@ -174,17 +169,14 @@ test.describe('anyone', () => {
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'compact');
     // A second selection persists as well, not only the first.
-    await view(page, 'Card');
+    await view(page, 'Card', { saved: true });
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'card');
-    await avatar();
-    await view(page, 'Classic', { saved: true });
-    await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'classic');
     await avatar();
     await page.reload();
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
-    await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'classic');
-    await page.getByRole('button', { name: 'View: Classic' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Classic' })).toHaveAccessibleDescription('current');
+    await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'card');
+    await page.getByRole('button', { name: 'View: Card' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Card' })).toHaveAccessibleDescription('current');
   });
 
   test('each post is named by its title, and so is its vote group', async ({ page }) => {
@@ -207,10 +199,11 @@ test.describe('anyone', () => {
     // The card shows the link's domain as text, but the picture's URL (the thumbnail's and the image post's own link) is never in the page.
     expect(text).not.toContain(`images.example.test/${seed.suffix}.png`);
     expect(text).not.toMatch(/<img[^>]*images\.example\.test/);
-    // Cutting the address to its host keeps what the card draws from it: the image mark and the domain.
+    // Cutting the address to its host keeps what the card draws from it: the image mark, and no domain (an image
+    // post's tile carries no badge).
     const card = page.locator('.feed-list article', { hasText: `Picture ${seed.suffix}` });
     await expect(card).toHaveAttribute('data-kind', 'image');
-    await expect(card.locator('.pb-post__domain')).toHaveText('(images.example.test)');
+    await expect(card.locator('.pb-post__domain, .pb-post__tile-domain')).toHaveCount(0);
   });
 
   /**
@@ -226,7 +219,8 @@ test.describe('anyone', () => {
         }
         return article;
       };
-      const pieces = [...article.querySelectorAll('.pb-handle__name, .pb-handle__host, .pb-post__domain, .pb-link-preview__domain')];
+      // Compact's domain on the tile is cut short by design (the title names it in full for screen readers).
+      const pieces = [...article.querySelectorAll('.pb-handle__name, .pb-handle__host, .pb-link-preview__domain')];
       const outside = pieces.flatMap((piece) => {
         const range = document.createRange();
         range.selectNodeContents(piece);
@@ -254,7 +248,7 @@ test.describe('anyone', () => {
     const { long } = names;
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const density of ['card', 'classic', 'compact']) {
+      for (const density of ['card', 'compact']) {
         await context.addCookies([{ name: 'feddit_core_prefs', value: `density=${density}&scheme=system`, url: baseURL! }]);
         await gotoHydrated(page, '/?sort=new');
         const card = page.locator('.feed-list article', { has: page.locator(`a[href="/post/${long.id}"]`) }).first();
@@ -267,51 +261,39 @@ test.describe('anyone', () => {
         const author = card.locator('.pb-post__by .pb-handle');
         await expect(author, label).toHaveText(`@${long.author}@${long.host}`);
         await expect(author.locator('.pb-handle__host'), label).toBeVisible();
-        // Card says where a link goes in its link line; Classic and Compact after the title.
-        await expect(card.locator(density === 'card' ? '.pb-link-preview__domain' : '.pb-post__domain'), label).toHaveText(
-          density === 'card' ? long.host : `(${long.host})`,
-        );
+        // Card says where a link goes in its link line; Compact on its tile, and after the title for screen readers.
+        if (density === 'card') await expect(card.locator('.pb-link-preview__domain'), label).toHaveText(long.host);
+        else {
+          await expect(card.locator('.pb-post__tile-domain'), label).toHaveText(long.host);
+          await expect(card.locator('.pb-post__domain'), label).toHaveText(`(${long.host})`);
+        }
         expect(await identityLayout(card), label).toEqual({ pageScrolls: false, cardOverflows: false, outside: [] });
       }
     }
   });
 
-  test('a long title on a link post is cut short in Compact, never its domain, and wraps whole in Classic', async ({
-    page,
-    context,
-    baseURL,
-  }) => {
+  test('a long title on a link post wraps whole in Compact at every width, its domain on the tile', async ({ page, context, baseURL }) => {
     const { title } = names;
+    await context.addCookies([{ name: 'feddit_core_prefs', value: 'density=compact&scheme=system', url: baseURL! }]);
     for (const width of [320, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const density of ['compact', 'classic']) {
-        await context.addCookies([{ name: 'feddit_core_prefs', value: `density=${density}&scheme=system`, url: baseURL! }]);
-        await gotoHydrated(page, '/?sort=new');
-        const card = page.locator('.feed-list article', { has: page.locator(`a[href="/post/${title.id}"]`) }).first();
-        await expect(card).toHaveAttribute('data-density', density);
-        await expect(card.locator('.pb-post__domain')).toHaveText(`(${title.domain})`);
-        const layout = await card.evaluate((article) => {
-          const title = article.querySelector('.pb-post__title')!;
-          const link = title.querySelector('a')!;
-          const domain = title.querySelector('.pb-post__domain')!.getBoundingClientRect();
-          const box = title.getBoundingClientRect();
-          return {
-            titleCut: link.scrollWidth > link.clientWidth + 1,
-            oneLine: box.height < 2 * parseFloat(getComputedStyle(link).lineHeight) - 1,
-            domainShown:
-              domain.width > 0 &&
-              domain.left >= box.left - 0.5 &&
-              domain.right <= box.right + 0.5 &&
-              domain.top >= box.top - 0.5 &&
-              domain.bottom <= box.bottom + 0.5,
-          };
-        });
-        expect(layout, `${density} at ${width}px`).toEqual(
-          density === 'compact'
-            ? { titleCut: true, oneLine: true, domainShown: true }
-            : { titleCut: false, oneLine: false, domainShown: true },
-        );
-      }
+      await gotoHydrated(page, '/?sort=new');
+      const card = page.locator('.feed-list article', { has: page.locator(`a[href="/post/${title.id}"]`) }).first();
+      await expect(card).toHaveAttribute('data-density', 'compact');
+      await expect(card.locator('.pb-post__tile-domain')).toHaveText(title.domain);
+      await expect(card.locator('.pb-post__tile-domain')).toBeVisible();
+      const layout = await card.evaluate((article) => {
+        const title = article.querySelector('.pb-post__title')!;
+        const link = title.querySelector('a')!;
+        const tile = article.querySelector('.pb-post__tile')!.getBoundingClientRect();
+        return {
+          titleCut: link.scrollWidth > link.clientWidth + 1,
+          wraps: title.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(link).lineHeight),
+          // The tile stays at the row's top start, beside the meta line.
+          tileTop: Math.round(tile.top - article.querySelector('.pb-post__meta')!.getBoundingClientRect().top),
+        };
+      });
+      expect(layout, `at ${width}px`).toEqual({ titleCut: false, wraps: true, tileTop: 0 });
     }
   });
 
@@ -478,9 +460,9 @@ test.describe('a viewer', () => {
     await expect(page.locator('.feed-list > li').nth(30).locator('.pb-post__title a')).toHaveText(title!);
     expect(await page.evaluate(() => scrollY)).toBe(y);
     // A new visit to the same address (not Back) starts again at the first batch.
-    await sortBy(page, 'Old');
+    await pickSort(page, 'Old');
     await page.waitForURL('**/subscribed?sort=old');
-    await sortBy(page, 'New');
+    await pickSort(page, 'New');
     await page.waitForURL('**/subscribed?sort=new');
     await expect(page.locator('.feed-list > li')).toHaveCount(20);
   });
@@ -612,7 +594,7 @@ test.describe('a viewer', () => {
     // both (feed.css).
     const named = (await page.locator('.pb-frame-vh .pb-bar-brand > .muxui-text').count()) > 0;
     if (named) await expect(page.getByRole('button', { name: /^View: / })).toHaveCount(0);
-    const menu = page.getByRole('button', { name: named ? 'Sort: Hot; View: Classic' : 'View: Classic' });
+    const menu = page.getByRole('button', { name: named ? 'Sort: Hot; View: Card' : 'View: Card' });
     const box = (await menu.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     await menu.click();
@@ -707,7 +689,7 @@ test.describe('a viewer', () => {
     const score = Number(await card.locator('.pb-vote__score').textContent());
     const saved = page.waitForResponse((response) => isVoteOn(id)(response.request()));
     await up.click();
-    for (const density of ['Card', 'Classic', 'Compact'] as const) {
+    for (const density of ['Card', 'Compact'] as const) {
       await view(page, density);
       await expect(card).toHaveAttribute('data-density', density.toLowerCase());
       await expect(up, density).toHaveAttribute('aria-pressed', 'true');
@@ -726,7 +708,7 @@ test.describe('a viewer', () => {
     const card = page.locator('.feed-list article[data-sensitive]', { hasText: `Sensitive ${seed.suffix}` });
     await expect(card).toBeVisible();
     await expect(card).not.toHaveAttribute('data-hidden');
-    await expect(card.getByRole('button', { name: 'Show' })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Show', exact: true })).toHaveCount(0);
     await page.context().clearCookies();
     await signedIn(page, seed.undeclared.name);
     expect(await html(page, '/?sort=top')).not.toContain(`Sensitive ${seed.suffix}`);
@@ -755,8 +737,8 @@ test.describe('without JavaScript', () => {
     await page.goto('/?sort=new');
     const card = page.locator('.feed-list article').first();
     await expect(card.locator('.pb-post__title a')).toHaveAttribute('href', /^\/post\//);
-    // Card and Classic carry Share once scripts run (Compact never does).
-    await expect(card).not.toHaveAttribute('data-density', 'compact');
+    // Share and the expand toggle need scripts; the title is the way to the post.
     await expect(card.getByRole('button', { name: 'Share' })).toHaveCount(0);
+    await expect(card.locator('.pb-post__expand')).toBeHidden();
   });
 });

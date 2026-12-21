@@ -15,7 +15,7 @@ for (const locale of ['en-US', 'de-DE'] as const) {
       for (const scheme of schemes) {
         test(`${path} has no axe violations (${scheme}, ${locale})`, async ({ page, request, context, baseURL }) => {
           if (path === '/kit') await skipWithoutKit(request);
-          await context.addCookies([{ ...prefsCookie('classic', scheme), url: baseURL! }]);
+          await context.addCookies([{ ...prefsCookie('compact', scheme), url: baseURL! }]);
           await gotoHydrated(page, path);
           await expect(page.locator('html')).toHaveAttribute('lang', locale);
           // The page really is in the locale: the sidebar's Local feed link.

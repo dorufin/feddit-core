@@ -21,8 +21,9 @@ test('the shapes are hidden from assistive technology and the label is the one s
 });
 
 test('a feed reserves its rows in the density, in PostRow layout', () => {
-  const rows = (density: 'card' | 'classic' | 'compact') =>
+  const rows = (density: 'card' | 'compact') =>
     renderToStaticMarkup(<FeedSkeleton density={density} />).match(new RegExp(`class="pb-post" data-density="${density}"`, 'g'))?.length;
-  expect([rows('card'), rows('classic'), rows('compact')]).toEqual([4, 6, 8]);
+  expect([rows('card'), rows('compact')]).toEqual([4, 8]);
   expect(renderToStaticMarkup(<FeedSkeleton density="card" />)).toContain('pb-post__media');
+  expect(renderToStaticMarkup(<FeedSkeleton density="compact" />).match(/class="pb-post__tile"/g)).toHaveLength(8);
 });

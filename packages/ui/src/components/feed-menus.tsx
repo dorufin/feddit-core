@@ -15,7 +15,7 @@ export interface FeedMenuLabels {
   group: string;
   /** Read after the current choice, since Mux's Menu has no checked items yet: "current". */
   current: string;
-  /** The trigger's name, with what is chosen: "Sort: Top, Week", "View: Classic". */
+  /** The trigger's name, with what is chosen: "Sort: Top, Week", "View: Compact". */
   trigger: string;
 }
 
@@ -82,14 +82,21 @@ export interface ViewSection<View extends string> {
   onChange: (view: View) => void;
 }
 
+/** The periods of the one sort that takes them (Top): its item opens them as a submenu. */
+export interface SortPeriods<Sort extends string, Period extends string> {
+  sort: Sort;
+  /** The submenu's name: "Top of". */
+  group: string;
+  choices: readonly MenuChoice<Period>[];
+  current: Period;
+}
+
 export interface SortMenuProps<Sort extends string, Period extends string, View extends string = string> {
   sorts: readonly MenuChoice<Sort>[];
   sort: Sort;
-  /** The sort that takes a period (Top): its item opens the periods as a submenu. */
-  periodSort: Sort;
-  periods: readonly MenuChoice<Period>[];
-  period: Period;
-  labels: FeedMenuLabels & { periodGroup: string };
+  /** Left out, every sort is a plain choice. */
+  periods?: SortPeriods<Sort, Period> | undefined;
+  labels: FeedMenuLabels;
   /** A new sort, or the period sort with a period. */
   onChange: (sort: Sort, period?: Period) => void;
   disabled?: boolean;
@@ -101,15 +108,13 @@ export interface SortMenuProps<Sort extends string, Period extends string, View 
 }
 
 /**
- * A feed's sort (Commons' header menu): Hot, New, Old, and Top with its periods in a submenu. The
- * trigger names the sort in force and, for Top, its period ("Top Week").
+ * A list's sort (Commons' header menu): Hot, New, Old, and Top with its periods, where it has them, in a
+ * submenu. The trigger names the sort in force and, for Top, its period ("Top Week").
  */
 export function SortMenu<Sort extends string, Period extends string, View extends string = string>({
   sorts,
   sort,
-  periodSort,
   periods,
-  period,
   labels,
   onChange,
   disabled,
@@ -118,24 +123,24 @@ export function SortMenu<Sort extends string, Period extends string, View extend
   className,
 }: SortMenuProps<Sort, Period, View>) {
   const current = sorts.find((choice) => choice.id === sort);
-  const currentPeriod = periods.find((choice) => choice.id === period);
+  const currentPeriod = periods?.sort === sort ? periods.choices.find((choice) => choice.id === periods.current) : undefined;
   return (
     <Menu.Root className={className}>
       <Trigger icon={current?.icon} labels={labels} disabled={disabled} iconOnly={iconOnly}>
         {current?.label}
-        {sort === periodSort && currentPeriod && ` ${currentPeriod.label}`}
+        {currentPeriod && ` ${currentPeriod.label}`}
       </Trigger>
       <Menu.Popup placement="bottom-end">
         <Menu.List aria-label={labels.group}>
           {sorts.map((choice) =>
-            choice.id === periodSort ? (
+            choice.id === periods?.sort ? (
               <Menu.Submenu key={choice.id}>
                 <Menu.Item id={choice.id} textValue={choice.label} aria-label={choice.label}>
                   <Choice choice={choice} current={choice.id === sort} labels={labels} />
                 </Menu.Item>
                 <Menu.Popup>
-                  <Menu.List aria-label={labels.periodGroup}>
-                    {periods.map((option) => (
+                  <Menu.List aria-label={periods.group}>
+                    {periods.choices.map((option) => (
                       <Menu.Item
                         key={option.id}
                         id={`${choice.id}-${option.id}`}
@@ -143,7 +148,7 @@ export function SortMenu<Sort extends string, Period extends string, View extend
                         aria-label={option.label}
                         onAction={() => onChange(choice.id, option.id)}
                       >
-                        <Choice choice={option} current={sort === periodSort && option.id === period} labels={labels} />
+                        <Choice choice={option} current={option.id === currentPeriod?.id} labels={labels} />
                       </Menu.Item>
                     ))}
                   </Menu.List>
@@ -194,7 +199,7 @@ export interface ViewMenuProps<View extends string> {
   className?: string;
 }
 
-/** A feed's view (Card, Classic, Compact) as Commons' header menu: the trigger is the view's glyph alone. */
+/** A list's view (Card or Compact, List or Cards) as Commons' header menu: the trigger is the view's glyph alone. */
 export function ViewMenu<View extends string>({ views, view, labels, onChange, disabled, className }: ViewMenuProps<View>) {
   const current = views.find((choice) => choice.id === view);
   return (

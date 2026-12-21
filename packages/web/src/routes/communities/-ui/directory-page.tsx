@@ -13,11 +13,11 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { LeadIn } from '@feddit-core/ui/components/lead-in';
-import { CommunityList, CommunityViewControl, type CommunityListItem, type CommunityView } from '@feddit-core/ui/components/community-list';
+import { CommunityList, type CommunityListItem, type CommunityView } from '@feddit-core/ui/components/community-list';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle, handleHost } from '@feddit-core/ui/components/handle';
-import { LogInIcon, PlusIcon } from '@feddit-core/ui/components/icons';
+import { BulletListIcon, LayoutGridIcon, LogInIcon, PlusIcon } from '@feddit-core/ui/components/icons';
 import { JoinButton } from '@feddit-core/ui/components/join-button';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
@@ -36,6 +36,7 @@ import { communityPath, directoryPaths, newCommunityPath } from '../../../shell/
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
+import { ViewPicker } from '../../../shell/view-switch.tsx';
 import type { DirectoryData } from '../-load.ts';
 import { storeView } from '../-view.ts';
 import { asDirectoryError, errorKey, type DirectoryError } from './errors.ts';
@@ -43,7 +44,7 @@ import { FollowForm } from './follow-form.tsx';
 import { PinnedGroup, PinToggle, rowPinId, useShellPins } from './pin-controls.tsx';
 
 // The community directory (Commons, the mock's CommunitiesView): its name in the view header, the
-// scope, sort and NSFW choices as link tabs with the List or Cards choice, one GET search form
+// scope, sort and NSFW choices as link tabs with the View menu (List or Cards), one GET search form
 // around a Mux SearchField, then the communities as rows or cards, and the rail's facts. The
 // choices, the search and Join, Leave and Cancel all work before the page hydrates and without
 // script (Join and its siblings are form posts); hydrated, they post by fetch and the page reloads
@@ -218,14 +219,15 @@ export function DirectoryPage({
             </ButtonLink>
           )}
           {/* Not in the view header, as in the mock: on a phone the bar has no room beside the drawer's button. */}
-          <CommunityViewControl
-            value={view}
+          <ViewPicker
+            className="dir-view"
+            title={t('directory', 'directory.view.group')}
+            views={[
+              { id: 'list', label: t('directory', 'directory.view.list'), icon: BulletListIcon },
+              { id: 'cards', label: t('directory', 'directory.view.cards'), icon: LayoutGridIcon },
+            ]}
+            view={view}
             onChange={choose}
-            labels={{
-              group: t('directory', 'directory.view.group'),
-              list: t('directory', 'directory.view.list'),
-              cards: t('directory', 'directory.view.cards'),
-            }}
           />
         </div>
 

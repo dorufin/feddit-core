@@ -58,13 +58,20 @@ const labels: PostRowLabels = {
   share: 'Share',
   hide: 'Hide',
   cover: { hidden: 'NSFW content hidden', show: 'Show' },
+  expand: {
+    showPicture: 'Show picture',
+    hidePicture: 'Hide picture',
+    showText: 'Show text',
+    hideText: 'Hide text',
+    none: 'Nothing to show here',
+  },
 };
 
 const render = (thumbnailSrc: string | null, extra: Partial<PostView> = {}) =>
   renderToStaticMarkup(
     <PostRow
       post={{ ...post, ...extra }}
-      density="classic"
+      density="compact"
       hrefs={{ post: '/post/1', community: '/c/news', author: '/u/jun' }}
       labels={labels}
       locale="en-US"
@@ -95,19 +102,22 @@ test('the thumbnail is a Mux Link to the post, out of the tab order and hidden f
   expect(thumb).toContain('aria-hidden="true"');
 });
 
-test('without a resolved source the row has no thumbnail and loads nothing, whatever the post carries', () => {
-  const html = render(null);
-  expect(html).not.toContain('<img');
-  expect(html).not.toContain('tracker.example');
-  expect(html).not.toContain('pb-post__thumb');
+test('without a resolved source the tile shows the post kind’s glyph and loads nothing, whatever the post carries', () => {
+  const link = render(null);
+  expect(link).not.toContain('<img');
+  expect(link).not.toContain('tracker.example');
+  expect(link).toMatch(/class="[^"]*pb-post__thumb[^"]*"[^>]*>[^]*lucide-link/);
+  expect(render(null, { url: null })).toMatch(/class="[^"]*pb-post__thumb[^"]*"[^>]*>[^]*lucide-text/);
+  // Card draws no tile: a link without a picture has its link line alone.
+  expect(renderWith(labels)).not.toContain('pb-post__thumb');
 });
 
-test('a sensitive post renders the cover in place of its picture: no image, nothing focusable, a named Show', () => {
+test('a sensitive post renders Classic’s cover in place of its tile’s picture: no image, a named Show', () => {
   const html = render('/media/proxy/signed/thumb', { sensitive: true });
   expect(html).toContain('data-hidden="true"');
   expect(html).not.toContain('<img');
   expect(html).not.toContain('/media/proxy/signed/thumb');
-  expect(html).toMatch(/<div class="pb-cover[^"]*"[^>]*data-size="thumb"/);
+  expect(html).toMatch(/<div class="pb-post__tile"><div class="pb-cover[^"]*"[^>]*data-size="thumb"/);
   expect(html).toContain('NSFW content hidden');
   // Disabled on the server: Show needs scripts.
   expect(html).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Show/);
@@ -134,17 +144,50 @@ test('a revealed sensitive post shows its picture and a Hide action; one the pag
   expect(shown).not.toContain('data-hidden');
 });
 
-test('the comments link shows the number and is named by the count', () => {
-  expect(render(null)).toMatch(/<a [^>]*aria-label="0 comments"[^>]*class="[^"]*pb-post__comments/);
+test('the comments link is a Mux button link, named by the count: neutral in Card, ghost in Compact', () => {
+  for (const [html, variant] of [
+    [renderWith(labels), 'neutral'],
+    [render(null), 'ghost'],
+  ] as const) {
+    const comments = /<a [^>]*pb-post__comments[^>]*>/.exec(html)?.[0] ?? '';
+    expect(comments, variant).toContain('aria-label="0 comments"');
+    expect(comments, variant).toContain('muxui-button');
+    expect(comments, variant).toContain(`data-muxui-variant="${variant}"`);
+    expect(comments, variant).toContain('href="/post/1"');
+  }
 });
 
-test('a Card link post says where it goes in a link line to the address; Classic keeps the domain after the title', () => {
+test('a Card link post says where it goes in a link line; Compact on its tile, and after the title for screen readers', () => {
   const card = renderWith(labels);
   expect(card).toMatch(
     /<a [^>]*class="[^"]*pb-link-preview[^"]*"[^>]*href="https:\/\/example.com\/article"[^>]*rel="noopener noreferrer nofollow ugc"/,
   );
   expect(card).not.toContain('pb-post__domain');
-  expect(render(null)).toContain('pb-post__domain');
+  const compact = render(null);
+  expect(compact).toMatch(/pb-post__tile-domain[^]*example\.com/);
+  expect(compact).toMatch(/<span class="[^"]*pb-post__domain pb-sr[^"]*"><bdi dir="ltr">\(example\.com\)<\/bdi>/);
+});
+
+test('Compact’s expand toggle names what it opens and controls an empty region; a link has nothing to open', () => {
+  const picture = render('/media/proxy/signed/thumb', { url: 'https://feddit.test/media/a.webp', urlContentType: 'image/webp' });
+  const toggle = /<button[^>]*pb-post__expand[^>]*>/.exec(picture)?.[0] ?? '';
+  expect(toggle).toContain('aria-label="Show picture"');
+  expect(toggle).toContain('aria-expanded="false"');
+  // Disabled on the server: it needs scripts.
+  expect(toggle).toContain('disabled=""');
+  const controls = /aria-controls="([^"]+)"/.exec(toggle)?.[1];
+  expect(picture).toContain(`<div id="${controls}" class="pb-post__open" hidden=""></div>`);
+
+  const text = render(null, { url: null, excerpt: 'A few words.' });
+  expect(/<button[^>]*pb-post__expand[^>]*>/.exec(text)?.[0]).toContain('aria-label="Show text"');
+  // The excerpt is not in the page until opened.
+  expect(text).not.toContain('A few words.');
+
+  const link = /<button[^>]*pb-post__expand[^>]*>/.exec(render('/media/proxy/signed/thumb'))?.[0] ?? '';
+  expect(link).toContain('aria-label="Nothing to show here"');
+  expect(link).not.toContain('aria-expanded');
+  expect(link).not.toContain('aria-controls');
+  expect(renderWith(labels)).not.toContain('pb-post__expand');
 });
 
 const renderWith = (labels: PostRowLabels, extra: Partial<PostView> = {}) =>
@@ -194,8 +237,8 @@ test('a title with a right-to-left override is an isolated run drawn without its
   expect(html).not.toMatch(/[‪-‮⁦-⁩‎‏؜]/);
 });
 
-test('Share needs scripts: the server draws it disabled and marked to give way without them, in Card and Classic', () => {
-  for (const density of ['card', 'classic'] as const) {
+test('Share needs scripts: the server draws it disabled and marked to give way without them, in Card and Compact', () => {
+  for (const density of ['card', 'compact'] as const) {
     const html = renderToStaticMarkup(
       <PostRow
         post={post}
@@ -244,7 +287,7 @@ function authorOf(density: Density, avatar: string | null, extra: { hideCommunit
 }
 
 test('in every density the avatar leads the handle inside the author link, hidden from assistive technology', () => {
-  for (const density of ['card', 'classic', 'compact'] as const) {
+  for (const density of ['card', 'compact'] as const) {
     const { link } = authorOf(density, '/media/proxy/signed/avatar');
     expect(link, density).toMatch(/^<span aria-hidden="true" class="muxui-avatar[^"]*pb-post__avatar/);
     expect(link.indexOf('muxui-avatar'), density).toBeLessThan(link.indexOf('pb-handle'));
@@ -255,7 +298,7 @@ test('in every density the avatar leads the handle inside the author link, hidde
 });
 
 test('without a picture the avatar shows the initial and loads nothing', () => {
-  const { link } = authorOf('classic', null);
+  const { link } = authorOf('compact', null);
   expect(link).not.toContain('<img');
   expect(link).toMatch(/<span class="muxui-avatar__fallback">J<\/span>/);
 });
@@ -278,11 +321,11 @@ test('a failed avatar address is kept for half a minute, and rows are told', () 
   recordFailedAvatar(src);
   expect(told).toHaveLength(1);
   // The server never records one, so a page is always drawn with its pictures.
-  expect(authorOf('classic', src).link).toMatch(/<img [^>]*src="\/media\/proxy\/signed\/failed-/);
+  expect(authorOf('compact', src).link).toMatch(/<img [^>]*src="\/media\/proxy\/signed\/failed-/);
 });
 
 test("in every density the community's avatar leads its handle inside the community link, as the author's does", () => {
-  for (const density of ['card', 'classic', 'compact'] as const) {
+  for (const density of ['card', 'compact'] as const) {
     const { community } = authorOf(density, null, { communityAvatarSrc: '/media/proxy/signed/icon' });
     expect(community, density).toMatch(/^<span aria-hidden="true" class="muxui-avatar[^"]*pb-post__avatar/);
     expect(community.indexOf('muxui-avatar'), density).toBeLessThan(community.indexOf('pb-handle'));
@@ -291,7 +334,7 @@ test("in every density the community's avatar leads its handle inside the commun
     expect(community, density).not.toContain('tracker.example');
   }
   // Without an icon it shows the initial and loads nothing.
-  const { community } = authorOf('classic', null);
+  const { community } = authorOf('compact', null);
   expect(community).not.toContain('<img');
   expect(community).toMatch(/<span class="muxui-avatar__fallback">N<\/span>/);
 });

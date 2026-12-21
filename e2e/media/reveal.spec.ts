@@ -74,7 +74,7 @@ test('a declared reader reveals a sensitive card and the proxy fetches its remot
   await expect(card).toHaveAttribute('data-hidden', 'true');
   // Covered, the picture is not in the page at all; Show puts it there.
   await expect(card.locator('.pb-post__thumb img')).toHaveCount(0);
-  await card.getByRole('button', { name: 'Show' }).click();
+  await card.getByRole('button', { name: 'Show', exact: true }).click();
   await expect(card).not.toHaveAttribute('data-hidden');
   const src = await card.locator('.pb-post__thumb img').getAttribute('src');
   expect(src).toMatch(/^\/media\/proxy\//);

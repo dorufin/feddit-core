@@ -1,10 +1,9 @@
 import type { BadgeLabels } from '@feddit-core/ui/components/badge';
 import type { CommentThreadLabels } from '@feddit-core/ui/components/comment-thread';
-import type { PostCardLabels } from '@feddit-core/ui/components/post-card';
+import type { Density, PostCardLabels } from '@feddit-core/ui/components/post-card';
 import type { ProseLabels } from '@feddit-core/ui/components/prose';
 import type { ReplyBarLabels } from '@feddit-core/ui/components/reply-bar';
 import type { VoteControlLabels } from '@feddit-core/ui/components/vote-control';
-import type { DensityControlLabels } from '@feddit-core/ui/density/density-control';
 import type { FieldLabels } from '@feddit-core/ui/components/field-problem';
 import type { MuxLabels } from '@feddit-core/ui/locale';
 import { useMemo } from 'react';
@@ -42,6 +41,13 @@ export function usePostCardLabels(): PostCardLabels {
     share: t('ui', 'post.share'),
     hide: t('ui', 'post.hide'),
     cover: { hidden: t('ui', 'cover.hidden'), show: t('ui', 'cover.show') },
+    expand: {
+      showPicture: t('ui', 'post.expand.showPicture'),
+      hidePicture: t('ui', 'post.expand.hidePicture'),
+      showText: t('ui', 'post.expand.showText'),
+      hideText: t('ui', 'post.expand.hideText'),
+      none: t('ui', 'post.expand.none'),
+    },
   };
 }
 
@@ -80,12 +86,12 @@ export function useReplyBarLabels(): ReplyBarLabels {
   };
 }
 
-export function useDensityLabels(): DensityControlLabels {
+/** The views' names, and their menu's (`group`: "View"). */
+export function useDensityLabels(): Record<Density | 'group', string> {
   const { t } = useTranslate();
   return {
     group: t('ui', 'density.group'),
     card: t('ui', 'density.card'),
-    classic: t('ui', 'density.classic'),
     compact: t('ui', 'density.compact'),
   };
 }

@@ -202,8 +202,7 @@ test.describe('the directory, signed out', () => {
         const controls = [
           row(page, seed.communities.local).getByRole('link', { name: 'Sign in to join' }),
           row(page, seed.communities.local).getByRole('link').first(),
-          page.getByRole('radio', { name: 'List' }),
-          page.getByRole('radio', { name: 'Cards' }),
+          page.getByRole('button', { name: view === 'cards' ? 'View: Cards' : 'View: List', exact: true }),
           page.getByRole('navigation', { name: 'Scope' }).getByRole('link').first(),
           page.getByRole('navigation', { name: 'Sort' }).getByRole('link').first(),
           page.getByRole('search').getByRole('button', { name: 'Search', exact: true }),
@@ -229,18 +228,19 @@ test.describe('the directory, signed out', () => {
 });
 
 test.describe('List and Cards', () => {
-  test('the view is a radio group, kept in this browser, which the server draws, without JavaScript too', async ({ browser }) => {
+  test('the view is the View menu, kept in this browser, which the server draws, without JavaScript too', async ({ browser }) => {
     const { context, page } = await as(browser, viewerState, { viewport: { width: 1440, height: 900 } });
     await gotoHydrated(page, search());
     const list = page.getByRole('main').getByRole('list', { name: 'Communities' });
     await expect(list).toHaveAttribute('data-view', 'list');
-    const view = page.getByRole('radiogroup', { name: 'View' });
-    await expect(view.getByRole('radio', { name: 'List' })).toBeChecked();
-    // Keyboard only: Tab into the group, an arrow to Cards.
-    await view.getByRole('radio', { name: 'List' }).focus();
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('Space');
-    await expect(view.getByRole('radio', { name: 'Cards' })).toBeChecked();
+    // Keyboard only: the menu opens on Enter, and an arrow reaches Cards.
+    await page.getByRole('button', { name: 'View: List', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem')).toHaveText([/^List/, /^Cards/]);
+    await expect(page.getByRole('menuitem', { name: 'List', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'View: Cards', exact: true })).toBeFocused();
     await expect(list).toHaveAttribute('data-view', 'cards');
     await expectAccessible(page);
     expect((await context.cookies()).find(({ name }) => name === 'feddit_core_dir_view')?.value).toBe('cards');
@@ -250,6 +250,8 @@ test.describe('List and Cards', () => {
     const plain = await (await browser.newContext({ storageState: await context.storageState(), javaScriptEnabled: false })).newPage();
     await plain.goto(search());
     await expect(plain.getByRole('main').getByRole('list', { name: 'Communities' })).toHaveAttribute('data-view', 'cards');
+    // The menu needs scripts, so it is not offered.
+    await expect(plain.getByRole('button', { name: /^View: / })).toHaveCount(0);
     // Join still posts as a plain form from a card.
     await row(plain, seed.communities.local).getByRole('button', { name: 'Join', exact: true }).click();
     await plain.waitForURL(search());
@@ -268,7 +270,8 @@ test.describe('List and Cards', () => {
     await expect(page.getByRole('main').getByRole('list', { name: 'Communities' })).toHaveAttribute('data-view', 'cards');
 
     // Back to List, which clears the cookie.
-    await page.getByRole('radio', { name: 'List' }).click();
+    await page.getByRole('button', { name: 'View: Cards', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'List', exact: true }).click();
     await expect(page.getByRole('main').getByRole('list', { name: 'Communities' })).toHaveAttribute('data-view', 'list');
     expect((await context.cookies()).find(({ name }) => name === 'feddit_core_dir_view')).toBeUndefined();
     await context.close();
@@ -309,7 +312,8 @@ test.describe('List and Cards', () => {
     const join = () => row(page, seed.communities.local).getByRole('button', { name: 'Join', exact: true });
     await join().click();
     await expect(join()).toHaveAttribute('aria-busy', 'true');
-    await page.getByRole('radio', { name: 'Cards' }).click();
+    await page.getByRole('button', { name: 'View: List', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Cards', exact: true }).click();
     await expect(page.getByRole('main').getByRole('list', { name: 'Communities' })).toHaveAttribute('data-view', 'cards');
     await expect(join()).toHaveAttribute('aria-busy', 'true');
     await join().click({ force: true });

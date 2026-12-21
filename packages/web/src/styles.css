@@ -9,7 +9,6 @@
 @import '@feddit-core/ui/components/view-header.css';
 @import '@feddit-core/ui/components/bottom-tab-bar.css';
 @import '@feddit-core/ui/components/edge-toggle.css';
-@import '@feddit-core/ui/density/density-control.css';
 @import '@feddit-core/ui/components/vote-control.css';
 /* The follow bell's, Join's, Save's and Pin's confirmation once a change is saved. */
 @import '@feddit-core/ui/components/confirm-motion.css';

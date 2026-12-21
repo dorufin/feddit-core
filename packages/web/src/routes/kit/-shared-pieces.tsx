@@ -115,16 +115,15 @@ function Inbox({ current }: { current?: boolean }) {
 /** The shared pieces' compositions, spread into `compositions`. */
 export const sharedPieces: Readonly<Record<string, Composition>> = {
   'post-row-card': { name: 'PostRow, Card', states: rowStates('card') },
-  'post-row-classic': { name: 'PostRow, Classic', states: rowStates('classic') },
   'post-row-compact': { name: 'PostRow, Compact', states: rowStates('compact') },
-  // A sensitive picture post in Classic: the cover in the thumbnail's place.
+  // A sensitive picture post in Compact: the cover's glyph on the tile, its full cover in what the expand toggle opens.
   'post-row-sensitive': {
-    name: 'PostRow, Classic, sensitive',
+    name: 'PostRow, Compact, sensitive',
     states: {
-      rest: () => <Row post={posts.nsfw} density="classic" />,
-      selected: () => <Row post={posts.nsfw} density="classic" cover={{ revealed: true }} />,
-      disabled: () => <Row post={posts.nsfw} density="classic" cover={{ eligible: false }} />,
-      pending: () => <Row post={posts.nsfw} density="classic" cover={{ pending: true, onRevealedChange: () => undefined }} />,
+      rest: () => <Row post={posts.nsfw} density="compact" />,
+      selected: () => <Row post={posts.nsfw} density="compact" cover={{ revealed: true }} />,
+      disabled: () => <Row post={posts.nsfw} density="compact" cover={{ eligible: false }} />,
+      pending: () => <Row post={posts.nsfw} density="compact" cover={{ pending: true, onRevealedChange: () => undefined }} />,
     },
   },
   'vote-pill': {
@@ -155,7 +154,6 @@ export const sharedPieces: Readonly<Record<string, Composition>> = {
       pending: () => (
         <div className="kit-skeletons">
           <FeedSkeleton density="card" label="Loading posts" />
-          <FeedSkeleton density="classic" />
           <FeedSkeleton density="compact" />
           <RailSkeleton />
           <ThreadSkeleton />
