@@ -128,7 +128,7 @@ test('the head links the pack sheets and its icons, all served, and a theme colo
   }
   // The system's scheme: both colours by media query; a chosen scheme: its own.
   const colours = () => page.locator('meta[name="theme-color"]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('content')));
-  expect(await colours()).toEqual(['#f1f4f6', '#242a2f']);
+  expect(await colours()).toEqual(['#f9fafc', '#242a2f']);
   await context.addCookies([{ ...prefsCookie('card', 'dark'), url: baseURL }]);
   await gotoHydrated(page, '/');
   expect(await colours()).toEqual(['#242a2f']);

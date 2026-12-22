@@ -867,10 +867,10 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
 
 test("the feddit theme sheet is Mux UI's output for its theme.json at the installed release", () => {
   const build = muxBuild();
-  // 0.0.6 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
+  // 0.0.7 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
   expect(build).toEqual({
-    tokenSource: 'da3623fcaf4690f311f821294dafdaac1c101dd0238104a685115647be8caf8e',
-    commit: 'e09132ef7b464d677ea20de54699a11929680ae8',
+    tokenSource: 'befdcd56f0a4b13e12add3c444463526bfc430052db40f396559c6a2fd3b3787',
+    commit: '13626dce07d451e342bc3e8c73cd1320d6312be7',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
@@ -1005,9 +1005,11 @@ test('the Mux token list comes from the installed package', () => {
   // `--muxui-button-narrow-size` for `iconOnly="narrow"`; 0.0.5 adds none (it renames that property `--muxui-button-square-size`, which
   // `iconOnly="square"` shares, and `trailingIcon` adds none). 0.0.6 has 1324: `component-tabs-underline-selected`, the Tabs
   // segment's inset and radius, its overflow clip ends (`--muxui-tabs-clip-before`, `-after`) and the drawer's
-  // `--muxui-navigation-drawer-lift`.
+  // `--muxui-navigation-drawer-lift`. 0.0.7 has 1353: Avatar's eleven colours (a ground and a foreground each), Toast's
+  // four, the Sidebar picture's two, `component-menu-danger-foreground` and `--muxui-item-icon-size`, less
+  // `--muxui-tabs-segment-inset`.
   // Count again whenever the Mux UI release changes.
-  expect(tokens.size).toBe(1324);
+  expect(tokens.size).toBe(1353);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);
   expect(tokens.has('--muxui-semantic-content-danger')).toBe(false);
   expect(muxTokens()).toBe(tokens);

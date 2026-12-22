@@ -10,5 +10,5 @@ export const pack: BrandPack = {
   },
   theme: 'feddit',
   // Mux's sidebar surface under this pack: neutral-10 in light, neutral-96 in dark.
-  themeColour: { light: '#f1f4f6', dark: '#242a2f' },
+  themeColour: { light: '#f9fafc', dark: '#242a2f' },
 };

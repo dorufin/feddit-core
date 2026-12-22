@@ -66,7 +66,7 @@
     "reference.color.neutral-10": {
       "type": "color",
       "unit": "hex",
-      "value": "#f1f4f6"
+      "value": "#f9fafc"
     },
     "reference.color.neutral-100": {
       "type": "color",
@@ -76,57 +76,57 @@
     "reference.color.neutral-12": {
       "type": "color",
       "unit": "hex",
-      "value": "#edf0f3"
+      "value": "#f3f6f9"
     },
     "reference.color.neutral-14": {
       "type": "color",
       "unit": "hex",
-      "value": "#e9edf0"
+      "value": "#eff3f6"
     },
     "reference.color.neutral-16": {
       "type": "color",
       "unit": "hex",
-      "value": "#e5e9ec"
+      "value": "#ebeff2"
     },
     "reference.color.neutral-18": {
       "type": "color",
       "unit": "hex",
-      "value": "#e0e5e9"
+      "value": "#e6ebef"
     },
     "reference.color.neutral-20": {
       "type": "color",
       "unit": "hex",
-      "value": "#dce1e5"
+      "value": "#e2e7eb"
     },
     "reference.color.neutral-22": {
       "type": "color",
       "unit": "hex",
-      "value": "#d7dde1"
+      "value": "#dde3e7"
     },
     "reference.color.neutral-24": {
       "type": "color",
       "unit": "hex",
-      "value": "#d3d9dd"
+      "value": "#d8dee2"
     },
     "reference.color.neutral-26": {
       "type": "color",
       "unit": "hex",
-      "value": "#ced4d9"
+      "value": "#d3d9de"
     },
     "reference.color.neutral-28": {
       "type": "color",
       "unit": "hex",
-      "value": "#c9d0d5"
+      "value": "#ced5da"
     },
     "reference.color.neutral-30": {
       "type": "color",
       "unit": "hex",
-      "value": "#c4cbd1"
+      "value": "#c9d0d6"
     },
     "reference.color.neutral-40": {
       "type": "color",
       "unit": "hex",
-      "value": "#abb4bb"
+      "value": "#adb6bd"
     },
     "reference.color.neutral-5": {
       "type": "color",
@@ -136,7 +136,7 @@
     "reference.color.neutral-50": {
       "type": "color",
       "unit": "hex",
-      "value": "#818b93"
+      "value": "#88939b"
     },
     "reference.color.neutral-60": {
       "type": "color",
