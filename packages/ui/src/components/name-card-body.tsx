@@ -31,15 +31,6 @@ export interface NameCardMenuProps {
   kind: 'community' | 'person';
 }
 
-function Choice({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <span className="pb-feed-menu__choice">
-      {icon}
-      <span className="pb-feed-menu__choice-label">{label}</span>
-    </span>
-  );
-}
-
 export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind }: NameCardMenuProps) {
   return (
     <Menu.Root>
@@ -48,32 +39,23 @@ export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind }: N
       </Menu.Trigger>
       <Menu.Popup placement="bottom-end">
         <Menu.List aria-label={labels.list}>
-          <Menu.Item id="copy" textValue={labels.copy} onAction={onCopy}>
-            <Choice icon={<CopyLinkIcon className="pb-feed-menu__choice-icon" />} label={labels.copy} />
+          <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={labels.copy} onAction={onCopy}>
+            {labels.copy}
           </Menu.Item>
           {onReport && (
-            <Menu.Item id="report" textValue={labels.report} onAction={onReport}>
-              <Choice icon={<FlagIcon className="pb-feed-menu__choice-icon" />} label={labels.report} />
+            <Menu.Item id="report" icon={<FlagIcon />} textValue={labels.report} onAction={onReport}>
+              {labels.report}
             </Menu.Item>
           )}
           {onBlock && (
-            <Menu.Item id="block" textValue={labels.block} onAction={onBlock}>
-              <Choice
-                icon={
-                  kind === 'person' ? (
-                    <UserXIcon className="pb-feed-menu__choice-icon" />
-                  ) : (
-                    <BanIcon className="pb-feed-menu__choice-icon" />
-                  )
-                }
-                label={labels.block}
-              />
+            <Menu.Item id="block" icon={kind === 'person' ? <UserXIcon /> : <BanIcon />} textValue={labels.block} onAction={onBlock}>
+              {labels.block}
             </Menu.Item>
           )}
           {ban && (
             <Menu.Section title={labels.modTools}>
-              <Menu.Item id="ban" textValue={ban.label} onAction={ban.onBan}>
-                <Choice icon={<ShieldBanIcon className="pb-feed-menu__choice-icon" />} label={ban.label} />
+              <Menu.Item id="ban" icon={<ShieldBanIcon />} textValue={ban.label} onAction={ban.onBan}>
+                {ban.label}
               </Menu.Item>
             </Menu.Section>
           )}

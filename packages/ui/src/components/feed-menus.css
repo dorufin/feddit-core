@@ -1,6 +1,5 @@
-/* A choice in a feed menu's list (feed-menus.tsx, and the post row's and name card's menus): glyph, name,
-   and the tick of the one in force at the end. The triggers are Mux's own (Menu.Trigger's variant, size
-   and iconOnly). */
+/* A choice in a feed menu's list (feed-menus.tsx), after Mux's icon: its name, and the tick of the one in force
+   at the end. The triggers are Mux's own (Menu.Trigger's variant, size and iconOnly). */
 @layer app {
   .pb-feed-menu__choice {
     display: flex;
@@ -13,21 +12,10 @@
     flex: 1;
   }
 
-  .pb-feed-menu__choice-icon,
   .pb-feed-menu__check {
     flex: none;
     inline-size: 1.25em;
     block-size: 1.25em;
-  }
-
-  .pb-feed-menu__choice-icon {
-    color: var(--muxui-semantic-content-muted);
-  }
-
-  @media (forced-colors: active) {
-    .pb-feed-menu__choice-icon {
-      color: inherit;
-    }
   }
 
   /* A More menu's trigger after a save (save-confirm.ts): its bookmark drops in from a quarter line above, as Save's did. */

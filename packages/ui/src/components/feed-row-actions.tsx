@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CommentMenuSection } from './comment-thread.tsx';
 import { IconButton } from './icon-button.tsx';
 import { BanIcon, BookmarkIcon, CopyLinkIcon, EllipsisIcon, FlagIcon, SettingsIcon, ShareIcon, UserXIcon } from './icons.tsx';
@@ -39,15 +39,6 @@ export interface FeedRowSave {
 export interface FeedRowChoice {
   label: string;
   run: () => void;
-}
-
-function Choice({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <span className="pb-feed-menu__choice">
-      {icon}
-      <span className="pb-feed-menu__choice-label">{label}</span>
-    </span>
-  );
 }
 
 /** The trigger's ellipsis, or the bookmark for a moment after a save (filled once saved). */
@@ -157,47 +148,42 @@ export function FeedRowActions({
               {save && (
                 <Menu.Item
                   id="save"
+                  icon={<BookmarkIcon fill={save.saved ? 'currentColor' : 'none'} />}
                   textValue={save.label}
                   aria-label={save.saved ? save.name : undefined}
                   onAction={choose(save.onSave)}
                   disabled={save.pending}
                 >
-                  <Choice
-                    icon={<BookmarkIcon className="pb-feed-menu__choice-icon" fill={save.saved ? 'currentColor' : 'none'} />}
-                    label={save.label}
-                  />
+                  {save.label}
                 </Menu.Item>
               )}
-              <Menu.Item id="copy" textValue={labels.copy} onAction={choose(onCopy)}>
-                <Choice icon={<CopyLinkIcon className="pb-feed-menu__choice-icon" />} label={labels.copy} />
+              <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={labels.copy} onAction={choose(onCopy)}>
+                {labels.copy}
               </Menu.Item>
               {share && (
-                <Menu.Item id="share" textValue={share.label} onAction={choose(share.run)}>
-                  <Choice icon={<ShareIcon className="pb-feed-menu__choice-icon" />} label={share.label} />
+                <Menu.Item id="share" icon={<ShareIcon />} textValue={share.label} onAction={choose(share.run)}>
+                  {share.label}
                 </Menu.Item>
               )}
               {settings && (
-                <Menu.Item id="settings" textValue={settings.label} onAction={choose(settings.run)}>
-                  <Choice icon={<SettingsIcon className="pb-feed-menu__choice-icon" />} label={settings.label} />
+                <Menu.Item id="settings" icon={<SettingsIcon />} textValue={settings.label} onAction={choose(settings.run)}>
+                  {settings.label}
                 </Menu.Item>
               )}
               {report && (
-                <Menu.Item id="report" textValue={report.label} onAction={choose(report.run)}>
-                  <Choice icon={<FlagIcon className="pb-feed-menu__choice-icon" />} label={report.label} />
+                <Menu.Item id="report" icon={<FlagIcon />} textValue={report.label} onAction={choose(report.run)}>
+                  {report.label}
                 </Menu.Item>
               )}
               {block && (
-                <Menu.Item id="block" textValue={block.label} disabled={busy} onAction={choose(block.run)}>
-                  <Choice
-                    icon={
-                      blocks === 'person' ? (
-                        <UserXIcon className="pb-feed-menu__choice-icon" />
-                      ) : (
-                        <BanIcon className="pb-feed-menu__choice-icon" />
-                      )
-                    }
-                    label={block.label}
-                  />
+                <Menu.Item
+                  id="block"
+                  icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
+                  textValue={block.label}
+                  disabled={busy}
+                  onAction={choose(block.run)}
+                >
+                  {block.label}
                 </Menu.Item>
               )}
               {sections

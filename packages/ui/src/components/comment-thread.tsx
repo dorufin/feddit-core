@@ -761,14 +761,12 @@ export const CommentThread = memo(function CommentThread({
             !isQuiet(menu.value) && (
               <>
                 {canCopy && (
-                  <Menu.Item id="copy" textValue={labels.copyLink} onAction={() => void run('copy')}>
-                    <LinkIcon className="pb-comment__menu-icon" />
+                  <Menu.Item id="copy" icon={<LinkIcon />} textValue={labels.copyLink} onAction={() => void run('copy')}>
                     {labels.copyLink}
                   </Menu.Item>
                 )}
                 {canShare && canShareNatively() && (
-                  <Menu.Item id="share" textValue={labels.share} onAction={() => void run('share')}>
-                    <ShareIcon className="pb-comment__menu-icon" />
+                  <Menu.Item id="share" icon={<ShareIcon />} textValue={labels.share} onAction={() => void run('share')}>
                     {labels.share}
                   </Menu.Item>
                 )}

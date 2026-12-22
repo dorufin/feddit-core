@@ -11,7 +11,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { openInRouter } from '../../../shell/client-links.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
@@ -33,15 +33,6 @@ import { MIN_PENDING_MS } from './follow-thread.tsx';
 // the forms stand in for it (PostMenuFallback), hidden whenever scripts run, so nothing moves as the page hydrates.
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function Choice({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <span className="pb-feed-menu__choice">
-      {icon}
-      <span className="pb-feed-menu__choice-label">{label}</span>
-    </span>
-  );
-}
 
 /**
  * The ⋯ trigger and its menu. Choosing an item closes the menu, gives focus back to the trigger, and only then
@@ -212,40 +203,51 @@ export function PostMenu({
             {shown.includes('save') && (
               <Menu.Item
                 id="save"
+                icon={<BookmarkIcon fill={saved ? 'currentColor' : 'none'} />}
                 textValue={t('saves', saved ? 'action.saved' : 'action.save')}
                 aria-label={saved ? `${t('saves', 'action.saved')}, ${t('saves', 'action.unsave')}` : undefined}
                 disabled={busy}
                 onAction={() => choose(save)}
               >
-                <Choice
-                  icon={<BookmarkIcon className="pb-feed-menu__choice-icon" fill={saved ? 'currentColor' : 'none'} />}
-                  label={t('saves', saved ? 'action.saved' : 'action.save')}
-                />
+                {t('saves', saved ? 'action.saved' : 'action.save')}
               </Menu.Item>
             )}
             {shown.includes('report') && (
               <Menu.Item
                 id="report"
+                icon={<FlagIcon />}
                 textValue={t('reports', 'form.open')}
                 onAction={() => choose(() => report.show(actions.target, actions.back))}
               >
-                <Choice icon={<FlagIcon className="pb-feed-menu__choice-icon" />} label={t('reports', 'form.open')} />
+                {t('reports', 'form.open')}
               </Menu.Item>
             )}
             {shown.includes('block') && (
-              <Menu.Item id="block" textValue={t('blocks', 'action.person')} disabled={busy} onAction={() => choose(block)}>
-                <Choice icon={<UserXIcon className="pb-feed-menu__choice-icon" />} label={t('blocks', 'action.person')} />
+              <Menu.Item
+                id="block"
+                icon={<UserXIcon />}
+                textValue={t('blocks', 'action.person')}
+                disabled={busy}
+                onAction={() => choose(block)}
+              >
+                {t('blocks', 'action.person')}
               </Menu.Item>
             )}
             {own.length > 0 && others.length > 0 && <Menu.Separator />}
             {own.includes('edit') && (
-              <Menu.Item id="edit" textValue={t('posts', 'action.edit')} onAction={() => openInRouter(router, `/submit?edit=${post.id}`)}>
-                <Choice icon={<PencilIcon className="pb-feed-menu__choice-icon" />} label={t('posts', 'action.edit')} />
+              <Menu.Item
+                id="edit"
+                icon={<PencilIcon />}
+                textValue={t('posts', 'action.edit')}
+                onAction={() => openInRouter(router, `/submit?edit=${post.id}`)}
+              >
+                {t('posts', 'action.edit')}
               </Menu.Item>
             )}
             {own.includes('delete') && (
               <Menu.Item
                 id="delete"
+                icon={<Trash2Icon />}
                 textValue={t('posts', 'action.delete')}
                 onAction={() =>
                   choose(async () => {
@@ -254,7 +256,7 @@ export function PostMenu({
                   })
                 }
               >
-                <Choice icon={<Trash2Icon className="pb-feed-menu__choice-icon" />} label={t('posts', 'action.delete')} />
+                {t('posts', 'action.delete')}
               </Menu.Item>
             )}
           </Menu.List>
