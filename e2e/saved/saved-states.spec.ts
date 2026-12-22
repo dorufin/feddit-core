@@ -5,7 +5,7 @@ import { galleryStates, stateProblems } from '../support/states.ts';
 
 // The saves lane's compositions through the shared state helper, in light and dark, under forced colours
 // and reduced motion and at a phone's width: the post page's Save and Saved (saved, pending, refused), a
-// Saved row's Unsave, the feed row menu with Save and its form before hydration, and the Saved page's empty
+// Saved row's Unsave, the feed row menu with Save and before hydration, and the Saved page's empty
 // state and page links. Every target is held to WCAG's 24px; controls keep Mux's sizes at every width.
 test.beforeEach(async ({ request }) => skipWithoutKit(request));
 test.setTimeout(240_000);
@@ -15,7 +15,7 @@ const compositions: Record<string, { states: string[] }> = {
   'post-save': { states: ['rest', 'selected', 'pending', 'invalid', ...driven] },
   'saved-unsave': { states: ['rest', 'pending', 'invalid', ...driven] },
   'feed-row-save': { states: ['rest', 'selected', 'pending', ...driven] },
-  'feed-row-save-form': { states: ['rest', 'selected', ...driven] },
+  'feed-row-starting': { states: ['disabled'] },
   'saved-empty': { states: ['rest', ...driven] },
   'saved-pages': { states: ['rest', 'selected', ...driven] },
 };

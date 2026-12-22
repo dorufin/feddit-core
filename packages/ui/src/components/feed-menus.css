@@ -35,10 +35,19 @@
     --pb-confirm-translate: 0 -0.25em;
   }
 
-  /* A More menu needs scripts, so its button is gone without them, wherever it is: a row's or a page's. */
+  /* A More menu needs scripts, so its button is gone without them, wherever it is: a row's or a page's. Only then does
+     a row's plain Save form (feed-row-actions.tsx) show in its place. */
+  .pb-save-form {
+    display: none;
+  }
+
   @media (scripting: none) {
     .pb-save-trigger {
       display: none;
+    }
+
+    .pb-save-form {
+      display: block;
     }
   }
 }

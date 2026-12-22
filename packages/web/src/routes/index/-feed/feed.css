@@ -26,6 +26,14 @@
     padding: 0;
     list-style: none;
   }
+
+  /* A list that loads by itself has no next page link once its scripts run, so none is drawn while they start. */
+  @media (scripting: enabled) {
+    .feed-pages--starting > [rel='next'],
+    .feed-pages--starting:not(:has(> :not([rel='next']))) {
+      display: none;
+    }
+  }
 }
 
 /* The feed's view header (Commons): the feed's name, then Sort and View. With scripts off the

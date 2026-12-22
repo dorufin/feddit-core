@@ -49,8 +49,9 @@ export interface CommunityFieldProps {
   error?: ReactNode;
   required?: boolean;
   /**
-   * The choice as plain radios under `name`: the form control until the page hydrates (for good without scripts).
-   * Then the field takes their place, and the radio chosen on the server's page becomes its choice (`onChange`).
+   * The choice as plain radios under `name`: the form control without scripts, and what a form sent before the page
+   * hydrates posts. With scripts it is not drawn; a radio the browser itself checked again (a page brought back)
+   * becomes the field's choice (`onChange`).
    */
   fallback: ReactNode;
 }
@@ -78,7 +79,7 @@ const matches = (text: string, input: string) => fold(text).includes(fold(input)
  * none is highlighted; Escape closes the list and keeps the choice; Tab moves on and chooses nothing. Emptying the
  * text clears the choice. Browse shows when the text is empty or matches nothing, and says so then.
  *
- * Until the page hydrates, and without scripts, `fallback` is the form control in its place.
+ * Until the page hydrates it is disabled, in its final place; without scripts `fallback` shows instead (community-field.css).
  */
 export function CommunityField({
   name,
@@ -95,7 +96,7 @@ export function CommunityField({
   const hydrated = useHydrated();
   const radios = useRef<HTMLDivElement>(null);
   // As the page hydrates, a radio checked on the server's page (React keeps it checked and tells no one) becomes the
-  // field's choice, and so does one checked in the moment before the field takes their place.
+  // field's choice.
   useEffect(() => {
     const list = radios.current;
     if (!list) return;
@@ -180,20 +181,20 @@ export function CommunityField({
     onChange(first.id);
     setTyped(null);
   };
-  if (!hydrated) {
-    return (
-      <div className="pb-cfield" ref={radios}>
-        {fallback}
-      </div>
-    );
-  }
   return (
     <div className="pb-cfield" onKeyDownCapture={onEnter}>
+      {!hydrated && (
+        <div className="pb-cfield__no-script" ref={radios}>
+          {fallback}
+        </div>
+      )}
       <ComboBox
         className="pb-cfield__combo"
+        disabled={!hydrated}
         label={labels.label}
         placeholder={labels.placeholder}
-        name={name}
+        // Until then the radios are the form control: a disabled ComboBox would still post its hidden input.
+        name={hydrated ? name : undefined}
         required={required}
         invalid={error !== undefined}
         // React Aria's error part drops a role, so the alert is the span inside it.

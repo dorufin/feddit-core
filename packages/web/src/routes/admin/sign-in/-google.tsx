@@ -34,7 +34,7 @@ export function GoogleBadge({ state }: { state: GoogleState }) {
   return <Badge tone={tones[state]}>{t('admin', `signin.state.${state}`)}</Badge>;
 }
 
-/** The address to register with Google, Copy once scripts run (plain selectable text before), and the way to Google's page. */
+/** The address to register with Google, Copy (disabled until the page has hydrated, gone without scripts: the address is plain selectable text), and the way to Google's page. */
 export function RedirectUri({ uri }: { uri: string }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
@@ -48,11 +48,15 @@ export function RedirectUri({ uri }: { uri: string }) {
         <Text variant="mono" size="sm" className="adm-uri__value" data-testid="google-return-uri">
           {uri}
         </Text>
-        {hydrated && (
-          <Button size="sm" variant="neutral" onActivate={() => void navigator.clipboard.writeText(uri).then(() => setCopied(true))}>
-            {copied ? t('admin', 'google.copied') : t('admin', 'google.copy')}
-          </Button>
-        )}
+        <Button
+          size="sm"
+          variant="neutral"
+          className="adm-uri__copy"
+          disabled={!hydrated}
+          onActivate={() => void navigator.clipboard.writeText(uri).then(() => setCopied(true))}
+        >
+          {copied ? t('admin', 'google.copied') : t('admin', 'google.copy')}
+        </Button>
       </div>
       <Text as="p" size="sm" color="muted">
         {t('admin', 'google.uri.hint')} <Link href={GOOGLE_CLIENTS}>{t('admin', 'google.console')}</Link>
