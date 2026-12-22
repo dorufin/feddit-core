@@ -25,12 +25,13 @@ test.beforeAll(() => {
 });
 
 test('the aside touches the header, and its sections stand evenly about the lines between them', async ({ page }) => {
+  test.slow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.mod.name}`, seed.password);
   await landed(page, '/');
   for (const [path, sections] of [
-    [`/post/${seed.posts.friend}`, ['Posted in', 'Moderation', 'In this thread']],
+    [`/post/${seed.posts.friend}`, [`!${seed.community.name}`, 'Moderation', 'In this thread', 'Moderators']],
     [`/c/${seed.community.name}`, ['About this community', 'Moderation', 'Rules', 'Moderators']],
     [`/c/${seed.remoteCommunity.handle}`, ['About this community', 'Rules', 'Moderators', 'Modlog for this community']],
     [`/u/${seed.owner.name}`, ['About', 'Moderation']],

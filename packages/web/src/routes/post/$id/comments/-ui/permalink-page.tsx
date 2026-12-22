@@ -1,6 +1,7 @@
 import { Breadcrumbs } from '@feddit-core/ui/components/breadcrumbs';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
+import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { GateNotice } from '../../../../c/-ui/gate.tsx';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
@@ -10,18 +11,19 @@ import type { loadPermalinkFn } from '../-thread-fn.ts';
 import { NameCardsProvider } from '../../../../-cards/name-cards.tsx';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
 import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../../../modlog/-ui/mod-tools.tsx';
-import { RailInfo } from '../../../../../shell/rail-info.tsx';
 import { useRecordRecent } from '../../../../../shell/recent-posts.ts';
+import { useBack } from '../../../-ui/back.ts';
+import { refusalText } from '../../../-ui/errors.ts';
 import { PostHeader } from '../../../-ui/post-header.tsx';
-import { GateRail, PostRail, ThreadFactsPanel } from '../../../-ui/post-rail.tsx';
+import { GateRail, PostAside, PostInfo } from '../../../-ui/post-rail.tsx';
 import { ThreadSection } from './thread-section.tsx';
 
 // /post/<id>/comments/<commentId>: "Continue this thread". One comment and what is under it,
 // with the way back to the post and to the comment above. The comment it starts from has its
 // author's Edit and Delete in its row, as in the thread (own.tsx). Like the post page it has its own view header, "Post in !community", in every
 // state (the route says `viewHeader: 'own'`), and the post's rail (post-rail.tsx) with, for a moderator, the
-// comment's tools first; where the rail gives way they are the comment's Mod tools, and the header's info
-// button has the thread's facts, as on the post page.
+// comment's tools second; where the rail gives way they are the comment's Mod tools, and the header's info
+// button has the rail's other sections, as on the post page.
 
 export type PermalinkData = NonNullable<Awaited<ReturnType<typeof loadPermalinkFn>>>;
 
@@ -35,10 +37,18 @@ export function PermalinkPage({ data, postId, error }: { data: PermalinkData; po
         <GateRail handle={data.handle} />
       </>
     );
-  return <PermalinkThread data={data} postId={postId} />;
+  return <PermalinkThread data={data} postId={postId} error={error} />;
 }
 
-function PermalinkThread({ data, postId }: { data: Extract<PermalinkData, { kind: 'thread' }>; postId: string }) {
+function PermalinkThread({
+  data,
+  postId,
+  error,
+}: {
+  data: Extract<PermalinkData, { kind: 'thread' }>;
+  postId: string;
+  error?: string | undefined;
+}) {
   const { t } = useTranslate();
   const { thread, rail } = data;
   useRecordRecent(data.recent);
@@ -60,19 +70,10 @@ function PermalinkThread({ data, postId }: { data: Extract<PermalinkData, { kind
   // The comment's tools, in the aside and (where it gives way) its action row, opening dialogs (modlog/-ui/mod-tools.tsx).
   const modForms = slot ? contentModForms(t, 'comment', slot) : [];
   const modDialog = useModDialog(modForms);
+  const aside = { ...rail, back: useBack(thread.focus ? commentPath(postId, thread.focus.id) : postPath(postId)) };
   return (
     <>
-      <PostHeader
-        handle={data.communityHandle}
-        trailing={
-          !rail.withheld &&
-          rail.facts && (
-            <RailInfo label={t('posts', 'rail.label')}>
-              <ThreadFactsPanel post={rail.post} facts={rail.facts} />
-            </RailInfo>
-          )
-        }
-      />
+      <PostHeader handle={data.communityHandle} trailing={<PostInfo {...aside} />} />
       <main className="pb-page post-page th-permalink">
         <Breadcrumbs
           aria-label={t('comments', 'permalink.trail')}
@@ -86,6 +87,12 @@ function PermalinkThread({ data, postId }: { data: Extract<PermalinkData, { kind
         <Text as="h1" variant="heading" size="sm" className="th-title">
           {t('comments', 'permalink.title', { title: data.postTitle })}
         </Text>
+        {/* The aside's Join refused, without scripts: the page's other forms answer in the thread. */}
+        {error && (
+          <Notice tone="danger" role="alert" className="post-error">
+            {refusalText(t, error)}
+          </Notice>
+        )}
         <Text as="p" color="muted" className="th-trail">
           {t('comments', 'permalink.single')} <Link href={`${postPath(postId)}#comments`}>{t('comments', 'permalink.all')}</Link>
           {thread.focus?.parentId && (
@@ -100,12 +107,7 @@ function PermalinkThread({ data, postId }: { data: Extract<PermalinkData, { kind
           <ThreadSection data={thread} focusActions={<ModMenu items={modForms} onOpen={modDialog.open} />} />
         </NameCardsProvider>
       </main>
-      <PostRail
-        post={rail.post}
-        withheld={rail.withheld}
-        facts={rail.facts}
-        moderation={<ModRailPanel items={modForms} onOpen={modDialog.open} />}
-      />
+      <PostAside {...aside} moderation={<ModRailPanel items={modForms} onOpen={modDialog.open} />} />
       <ModDialogs forms={modForms} shown={modDialog.shown} onClose={modDialog.close} />
     </>
   );

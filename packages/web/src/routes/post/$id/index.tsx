@@ -7,6 +7,7 @@ import { loadPost } from '../-load.ts';
 import { answer, type Outcome } from '../-form.ts';
 import { PostPage } from '../-ui/post-page.tsx';
 import postCss from '../-ui/post.css?url';
+import detailsCss from '../../c/-ui/details.css?url';
 import gateCss from '../../c/-ui/gate.css?url';
 import { gateTitle } from '../../c/-ui/gate.tsx';
 import { PostPending } from '../../../shell/pending.tsx';
@@ -50,6 +51,7 @@ export const Route = createFileRoute('/post/$id/')({
           ? [...headTitle(context, 'communities', gateTitle(loaderData)), { name: 'robots', content: 'noindex' }]
           : ownTitle(context, loaderData && `${loaderData.post.title} | !${loaderData.post.community.handle}`),
       links: [
+        { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: postCss },
         { rel: 'stylesheet', href: gateCss },
       ],

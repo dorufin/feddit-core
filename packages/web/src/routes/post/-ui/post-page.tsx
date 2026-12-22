@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useRouterState } from '@tanstack/react-router';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Card } from '@feddit-core/ui/components/card';
 import { Group } from '@feddit-core/ui/components/group';
@@ -16,7 +15,6 @@ import { Text } from '@feddit-core/ui/components/text';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
-import { RailInfo } from '../../../shell/rail-info.tsx';
 import { useRecordRecent } from '../../../shell/recent-posts.ts';
 import { GateNotice, HideNsfwForm } from '../../c/-ui/gate.tsx';
 import { acknowledgeVote } from '../../index/-feed/votes.ts';
@@ -28,11 +26,12 @@ import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from
 import { ThreadSection } from '../$id/comments/-ui/thread-section.tsx';
 import { PostModerate } from './actions/moderate.tsx';
 import { ActionForm } from './action-form.tsx';
-import { asPostError, errorKey } from './errors.ts';
+import { useBack } from './back.ts';
+import { refusalText } from './errors.ts';
 import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
 import { PostHeader } from './post-header.tsx';
 import { PostMenu, PostMenuFallback } from './post-menu.tsx';
-import { GateRail, PostRail, ThreadFactsPanel } from './post-rail.tsx';
+import { GateRail, PostAside, PostInfo } from './post-rail.tsx';
 import { PostPills } from './post-pills.tsx';
 import { isWithheld } from '../-withheld.ts';
 
@@ -56,20 +55,6 @@ export function PostPage({ data, error }: { data: PostPageData; error?: string |
   ) : (
     <PostContent data={data} error={error} />
   );
-}
-
-/**
- * Where Save's answer lands without scripts: this page as the reader has it (the thread's sort and page
- * among its query), less an `error` an earlier answer left, so it is not shown again. The hash stays out
- * (the server never sees it, so the form would differ between the server and the browser). Past the
- * endpoint's 2,000 characters (saved/-post.ts), the post itself. The endpoint checks it is a path here (safeRedirect).
- */
-function useSaveBack(post: string): string {
-  const here = useRouterState({ select: ({ location }) => `${location.pathname}${location.searchStr}` });
-  const url = new URL(here, 'http://here.invalid');
-  url.searchParams.delete('error');
-  const back = `${url.pathname}${url.search}`;
-  return back.length <= 2000 ? back : post;
 }
 
 /** Where a link post goes: its picture or a box with the domain and the address, which opens it. */
@@ -118,11 +103,10 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
   useRecordRecent(post.deleted || post.removed ? null : post.id);
   const count = post.counts.comments;
   const countLabel = count === 1 ? t('posts', 'comments.one') : t('posts', 'comments.other', { count });
-  const shownError = asPostError(error);
   // Follow thread for a signed-in reader of a live post; Unfollow stays wherever the thread is followed.
   const followable = viewerId !== null && (post.watching === true || (!post.removed && !post.deleted));
   const follow = useFollowThread(post.id, post.watching === true);
-  const saveBack = useSaveBack(back);
+  const here = useBack(back);
   // What the More menu's Save just did: its trigger and the byline's Saved marker answer it together.
   const saveConfirm = useSaveConfirm();
   const badgeLabels = { admin: t('posts', 'badge.admin'), moderator: t('posts', 'badge.moderator'), op: '' };
@@ -147,6 +131,8 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
   // A moderator's tools, in the aside and (where it gives way) the action row, opening dialogs (modlog/-ui/mod-tools.tsx).
   const modForms = actions ? contentModForms(t, 'post', actions) : [];
   const modDialog = useModDialog(modForms);
+
+  const aside = { post, community: data.community, withheld: withheld !== null, facts: data.facts, back: here };
 
   let body: ReactNode;
   if (withheld) {
@@ -193,11 +179,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
         trailing={
           <>
             {followable && <FollowBell postId={post.id} follow={follow} />}
-            {!withheld && data.facts && (
-              <RailInfo label={t('posts', 'rail.label')}>
-                <ThreadFactsPanel post={post} facts={data.facts} />
-              </RailInfo>
-            )}
+            <PostInfo {...aside} />
             {/* Last, at every width (on a phone the drawer's button follows the page's actions). */}
             {actions && <PostMenu post={post} actions={actions} withheld={withheld !== null} confirm={saveConfirm} />}
           </>
@@ -221,9 +203,9 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               marker={post.saved === true && <SavedMarker label={t('saves', 'action.saved')} confirm={saveConfirm.mark?.saved === true} />}
             />
             {body}
-            {shownError && (
+            {error && (
               <Notice tone="danger" role="alert" className="post-error">
-                {t('posts', errorKey(shownError))}
+                {refusalText(t, error)}
               </Notice>
             )}
             {moderator && post.removed && !post.deleted && (
@@ -243,7 +225,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               voteDisabled={viewerId === null || withheld !== null}
               share={!withheld}
             />
-            {actions && <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} saveBack={saveBack} />}
+            {actions && <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} saveBack={here} />}
             {((isAuthor && post.deleted && !post.removed) || modForms.length > 0) && (
               <div className="post-manage">
                 {isAuthor && post.deleted && !post.removed && (
@@ -268,12 +250,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           )}
         </main>
       </NameCardsProvider>
-      <PostRail
-        post={post}
-        withheld={withheld !== null}
-        facts={data.facts}
-        moderation={<ModRailPanel items={modForms} onOpen={modDialog.open} />}
-      />
+      <PostAside {...aside} moderation={<ModRailPanel items={modForms} onOpen={modDialog.open} />} />
       <ModDialogs forms={modForms} shown={modDialog.shown} onClose={modDialog.close} />
     </>
   );

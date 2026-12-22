@@ -41,7 +41,7 @@ test('the view header names the community, the meta line gives the age as a feed
   const age = page.locator('.post .pb-post__meta time');
   await expect(age.locator('span').first()).toHaveText(/^\d+\s?[a-z]+$/);
   const rail = page.getByRole('complementary', { name: 'About this post' });
-  await expect(rail.getByRole('link', { name: new RegExp(`!${seed.community.handle}`) })).toBeVisible();
+  await expect(rail.getByRole('link', { name: new RegExp(`!${seed.community.handle}`) }).first()).toBeVisible();
   await expect(rail).toContainText('In this thread');
   await expect(rail.getByRole('link', { name: `@${seed.author.name}` })).toBeVisible();
   // The first of the rail's times is the post's own, the meta line's title; the thread's last activity follows it.
@@ -50,7 +50,7 @@ test('the view header names the community, the meta line gives the age as a feed
   await expect(age).toHaveAttribute('title', (await posted.textContent())!);
 });
 
-test('where the rail gives way, the info button beside the bell opens the thread’s facts the page does not show', async ({ page }) => {
+test('where the rail gives way, the info button beside the bell opens the rail’s sections', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
   await gotoHydrated(page, url(seed.posts.plain));
   await expect(page.getByRole('complementary', { name: 'About this post' })).toBeHidden();

@@ -4,6 +4,8 @@ import { Text } from './text.tsx';
 export interface RailPanelProps {
   /** The section's heading, which names it. Without one it is a plain block. */
   title?: ReactNode;
+  /** For a section whose heading is its own (a community's name beside its picture): the heading's id, in place of a title. */
+  labelledBy?: string;
   /** The heading's level: 2 (the default) beside a page's h1. */
   headingLevel?: 2 | 3;
   /** Beside the title: a count, or one link or button ("See all"). */
@@ -17,10 +19,10 @@ export interface RailPanelProps {
  * gap. The ground is the rail's (`.pb-panels`, which anything holding sections in a page's flow takes too),
  * and a line stands between two sections. Titled, it is a `section` named by its heading.
  */
-export function RailPanel({ title, headingLevel = 2, action, children, className }: RailPanelProps) {
+export function RailPanel({ title, labelledBy, headingLevel = 2, action, children, className }: RailPanelProps) {
   const titleId = useId();
   return (
-    <section className={['pb-panel', className].filter(Boolean).join(' ')} aria-labelledby={title ? titleId : undefined}>
+    <section className={['pb-panel', className].filter(Boolean).join(' ')} aria-labelledby={title ? titleId : labelledBy}>
       {(title || action) && (
         <div className="pb-panel__head">
           {title && (

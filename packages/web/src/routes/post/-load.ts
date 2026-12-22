@@ -13,6 +13,7 @@ import { createMarkdownRenderer } from '../../server/markdown.ts';
 import { postPath } from '../../shell/paths.ts';
 import { gateData, requestNsfw } from '../c/-gate.ts';
 import { loadThread } from './$id/comments/-thread.ts';
+import { postCommunity } from './-community.ts';
 import { hasSpoiler, postMedia, postTime, threadVisible } from './-page-data.ts';
 import { isWithheld, postForViewer } from './-withheld.ts';
 import { input } from '../../server/input.ts';
@@ -56,6 +57,14 @@ export const loadPost = createServerFn({ method: 'GET' })
     const shown = postForViewer(page, session?.view.actorId ?? null);
     const { author, community } = shown;
     const post: PostView = { ...shown, thumbnailUrl: null, authorIconUrl: null, communityIconUrl: null, contentHtml };
+    // Only the reads: what each says of the post is decided above, or in core.
+    const [inCommunity, thread, facts] = await Promise.all([
+      postCommunity(page, viewer, { renderer, locale }),
+      // The thread in the sort and page the route asked for (its address), the same on a document request and a reload.
+      loadThread({ page, session, renderer, sort: parseSort(data.sort), after: data.after ?? null }),
+      view.deleted || (view.removed && !page.moderator) ? null : threadFacts(view.id, viewer),
+    ]);
+    if (!inCommunity) return null;
     const initialOf = (actor: typeof author) => avatarInitial(neutraliseBidi(actor.displayName || actor.name, ''), '?');
     return {
       kind: 'post' as const,
@@ -63,8 +72,7 @@ export const loadPost = createServerFn({ method: 'GET' })
       moderator: page.moderator,
       /** False while a moderator removed the post: the thread must not be sent either (the gate sends no post at all). */
       threadVisible: threadVisible(page),
-      // The thread in the sort and page the route asked for (its address), the same on a document request and a reload.
-      thread: await loadThread({ page, session, renderer, sort: parseSort(data.sort), after: data.after ?? null }),
+      thread,
       /** The signed-in person, or null: who may see the author's actions and the action slots. */
       viewerId: session?.view.actorId ?? null,
       /** A site admin with two-factor on, for the action slots. */
@@ -90,7 +98,9 @@ export const loadPost = createServerFn({ method: 'GET' })
       /** The body holds a spoiler: the post's Spoiler badge, derived from the text it already has. */
       spoiler: hasSpoiler(contentHtml),
       /** The rail's thread facts (people, last activity, language); none for a deleted post or one withheld from this reader. */
-      facts: view.deleted || (view.removed && !page.moderator) ? null : await threadFacts(view.id, viewer),
+      facts,
+      /** What the aside says of the post's community (-community.ts). */
+      community: inCommunity,
     };
   });
 

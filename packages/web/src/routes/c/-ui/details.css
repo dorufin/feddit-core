@@ -1,0 +1,79 @@
+/* What a community's page and its posts' pages both draw of it (details.tsx): Join, and in the aside, or the info button's
+   panel (`cm-rail`), its facts, rules and moderators. Layout only; colours, radii and type come from Mux. */
+@layer app {
+  /* As in community.css: the gaps space these parts, so Text rendered as a paragraph keeps no margin of its own. */
+  .cm-rail .muxui-text {
+    margin: 0;
+  }
+  .cm-join {
+    margin: 0;
+  }
+  /* The way to a remote community's home server, between its facts and its text: as far from the text as rail-panel.css
+     sets it from the facts. */
+  .cm-open {
+    overflow-wrap: anywhere;
+  }
+  .cm-rail .cm-open + * {
+    margin-block-start: var(--muxui-semantic-layout-group-gap);
+  }
+  .cm-rules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-group-gap);
+    margin: 0;
+    padding-inline-start: var(--muxui-semantic-layout-inset-large);
+  }
+  .cm-rule-body {
+    color: var(--muxui-semantic-content-muted);
+  }
+  .cm-mods {
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-group-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Each moderator: the link (avatar and handle) spans the row as a subgrid, its avatar centred down both
+     lines as before, and the role and note sit under the handle, outside the link. */
+  .cm-mods li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(24px, auto) auto;
+    column-gap: var(--muxui-semantic-layout-tight-gap);
+    overflow-wrap: anywhere;
+  }
+  /* Out-specifies the rail's inline-flex links below, including a `:not()` on them (three classes): as an
+     inline-flex box the link drops out of the subgrid and its handle overlaps the role and note. */
+  .cm-mods > li > .cm-mod.muxui-link {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    /* The row's gaps, not Mux Link's own. */
+    gap: normal;
+    align-items: center;
+  }
+  .cm-mod .muxui-avatar {
+    grid-row: 1 / -1;
+  }
+  .cm-mod__note {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  /* The hover underline stays off the avatar's initial, as on a name card's moderator pictures: only the handle takes it. */
+  .cm-mods .cm-mod:is(:hover, [data-muxui-state-hovered]) {
+    text-decoration: none;
+  }
+  .cm-mod:is(:hover, [data-muxui-state-hovered]) .pb-handle {
+    text-decoration: underline;
+  }
+  /* The charter's links, in the rail (also the About tab's), are 24px targets (WCAG 2.2, 2.5.8); a
+     ButtonLink keeps Mux's own button size. */
+  .cm-rail .muxui-link:not(.muxui-button) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
+  }
+}
