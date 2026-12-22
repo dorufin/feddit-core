@@ -1,15 +1,15 @@
 /* The API tokens tab (mock C, "Presets first"): the tokens as cards, the create form with its presets and scope
    groups, the token shown once. Layout only; colour, type and shape come from Mux components and tokens. */
 @layer app {
-  /* Wider than the settings forms' 24rem, so a power's meaning fits beside its box. One column the form's width:
-     Mux's radio field is max-content wide, and an auto column would push the page past a phone's edge. */
-  .settings__body form.tok-form {
+  /* Wider than the settings forms' 24rem, so a power's meaning fits beside its box. */
+  .settings__main .pb-section__body > .tok-form {
     max-width: 34rem;
-    gap: var(--muxui-semantic-layout-section-gap);
-    grid-template-columns: minmax(0, 1fr);
   }
+  /* One column the form's width: a power's checkbox is as wide as its text on one line, and an auto column would push
+     the groups past the form's edge. */
   .tok-groups {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--muxui-semantic-layout-group-gap);
   }
   .tok-groups > .muxui-text {
@@ -18,7 +18,7 @@
   /* One group of powers under a rule: its name, then a box per power. */
   .tok-group {
     padding-block-start: var(--muxui-semantic-layout-group-gap);
-    border-block-start: 1px solid var(--muxui-semantic-border-faint);
+    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
   }
   /* Scope names on their own line, under what a preset or a power means. */
   .tok-scope-names {

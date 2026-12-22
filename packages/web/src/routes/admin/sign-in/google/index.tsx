@@ -16,12 +16,13 @@ import { translatePlural } from '../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../../../../server/auth.ts';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
+import { PageSection } from '../../../../shell/page-section.tsx';
 import { adminPaths } from '../../../../shell/paths.ts';
 import { SearchText } from '../../../auth/-route.ts';
 import { areaPage } from '../../../../shell/area-page.ts';
 import { adminPending } from '../../-pending.tsx';
 import { adminHead } from '../../settings/-head.ts';
-import { AccessNotice, SectionTitle } from '../../settings/-ui.tsx';
+import { AccessNotice } from '../../settings/-ui.tsx';
 import { GoogleBadge, googleState, MembersLine, PrivacyReminder, RedirectUri, type GoogleState } from '../-google.tsx';
 import { signInData } from '../-load.ts';
 
@@ -102,13 +103,13 @@ function GooglePage() {
   );
   if (search.remove && state !== 'server' && state !== 'none')
     return (
-      <div className="adm-page">
+      <div className="adm-page pb-sections">
         {trail}
         <RemoveStep google={google} />
       </div>
     );
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       {trail}
       {search.saved && (
         <Notice role="status" tone="success">
@@ -157,8 +158,8 @@ function GoogleForm({ google, state }: { google: GoogleAdminView; state: GoogleS
   // A saved secret shows as Saved with Replace, unless the admin asked to replace it, a save just refused it, or it no longer unseals.
   const secretField = !google.secretSaved || Boolean(search.replace) || refused.has('secret') || state === 'broken';
   return (
-    <>
-      <form className="adm-form" method="post" action={path} noValidate aria-label={t('admin', 'google.formLabel')}>
+    <PageSection>
+      <form className="pb-fields" method="post" action={path} noValidate aria-label={t('admin', 'google.formLabel')}>
         <Input.Input type="hidden" name="intent" value="save" />
         <RedirectUri uri={google.returnUri} />
         <TextField
@@ -223,7 +224,7 @@ function GoogleForm({ google, state }: { google: GoogleAdminView; state: GoogleS
       <form id={REMOVE_STEP} method="get" action={path} hidden>
         <Input.Input type="hidden" name="remove" value="1" />
       </form>
-    </>
+    </PageSection>
   );
 }
 
@@ -231,7 +232,7 @@ function GoogleForm({ google, state }: { google: GoogleAdminView; state: GoogleS
 function ServerManaged({ google }: { google: GoogleAdminView }) {
   const { t } = useTranslate();
   return (
-    <div className="adm-form">
+    <PageSection>
       <RedirectUri uri={google.returnUri} />
       <TextField label={t('admin', 'google.clientId')} value={google.clientId} readOnly />
       <div className="adm-secret">
@@ -243,7 +244,7 @@ function ServerManaged({ google }: { google: GoogleAdminView }) {
         </div>
       </div>
       <Switch label={t('admin', 'google.enabled')} description={t('admin', 'google.enabled.hint')} defaultSelected disabled />
-    </div>
+    </PageSection>
   );
 }
 
@@ -255,8 +256,7 @@ function RemoveStep({ google }: { google: GoogleAdminView }) {
       ? t('admin', 'google.remove.body.none')
       : translatePlural(locale, 'admin', 'google.remove.body', google.withoutPassword);
   return (
-    <section className="adm-section" aria-labelledby="google-remove">
-      <SectionTitle id="google-remove">{t('admin', 'google.remove.title')}</SectionTitle>
+    <PageSection title={t('admin', 'google.remove.title')}>
       <Text as="p">{body}</Text>
       <FactList
         items={[
@@ -285,6 +285,6 @@ function RemoveStep({ google }: { google: GoogleAdminView }) {
           {t('admin', 'google.remove')}
         </Button>
       </form>
-    </section>
+    </PageSection>
   );
 }

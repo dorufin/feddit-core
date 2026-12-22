@@ -147,7 +147,7 @@ function Settings() {
       />
       <PageSection id="switches" title={t('admin', 'settings.switches')} hint={t('admin', 'settings.switches.hint')}>
         {answerOf('switch') && <Answer answer={answerOf('switch')} saved={t('admin', 'settings.saved')} />}
-        <ul className="adm-switches">
+        <ul className="adm-switches pb-section__rows">
           {killSwitches.map((key) => (
             <KillSwitch key={key} name={key} on={values[key]} />
           ))}

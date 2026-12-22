@@ -66,17 +66,4 @@
     gap: var(--muxui-semantic-layout-group-gap);
     margin-inline-start: auto;
   }
-
-  /* The switches start and end on their container's own edges. */
-  .pb-section__body > .adm-switches > .adm-switch {
-    border-block-end-color: var(--muxui-semantic-border-subtle);
-  }
-
-  .pb-section__body > .adm-switches > :first-child {
-    padding-block-start: 0;
-  }
-
-  .pb-section__body > .adm-switches > :last-child {
-    padding-block-end: 0;
-  }
 }
