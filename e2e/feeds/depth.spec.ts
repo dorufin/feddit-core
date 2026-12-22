@@ -1115,7 +1115,7 @@ async function opensFromItsRow(page: Page, at: number, open: (row: Locator) => P
   }
 }
 
-test('every way into a post from its row puts that row back where it stood: Enter on its title, its comments link, its picture', async ({
+test('every way into a post from its row puts that row back where it stood: Enter on its title, its comments link, Open post over its picture', async ({
   page,
 }) => {
   await signedIn(page);
@@ -1127,7 +1127,10 @@ test('every way into a post from its row puts that row back where it stood: Ente
     await loadTo(page, 40);
     await opensFromItsRow(page, 21, (row) => row.locator('.pb-post__title a').press('Enter'));
     await opensFromItsRow(page, 24, (row) => row.locator('.pb-post__comments').click());
-    await opensFromItsRow(page, 27, (row) => row.locator('.pb-post__thumb').click());
+    await opensFromItsRow(page, 27, async (row) => {
+      await row.locator('.pb-post__thumb').click();
+      await page.getByRole('link', { name: 'Open post' }).click();
+    });
   } finally {
     run('picture', 'false', title(27));
   }

@@ -1,6 +1,7 @@
 import type { PostView } from '@feddit-core/schema/views';
 import { Badge as MuxBadge } from '@muxui/react';
-import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { useId, useState, type ComponentType, type MouseEvent, type ReactNode } from 'react';
+import type { PictureViewerLabels, PictureViewerProps } from '../picture-viewer/picture-viewer.tsx';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
@@ -45,6 +46,8 @@ export interface PostRowLabels {
   cover: NsfwCoverLabels;
   /** Compact's expand toggle, named for what it does: open or close the post's picture or text, or nothing to open. */
   expand: { showPicture: string; hidePicture: string; showText: string; hideText: string; none: string };
+  /** An image post's picture as the way to its viewer, "View picture: <title>", and the viewer's own buttons. */
+  picture: PictureViewerLabels & { view: (title: string) => string };
 }
 
 export interface PostRowHrefs {
@@ -77,6 +80,11 @@ export interface PostRowProps {
    * a raw remote URL would hand the viewer's address to that host.
    */
   thumbnailSrc: string | null;
+  /**
+   * Where an image post's own picture loads from, resolved as `thumbnailSrc` is, when that is a smaller copy of it: the
+   * viewer shows it. Left out, the viewer has the thumbnail's picture alone.
+   */
+  pictureSrc?: string | undefined;
   /**
    * Where the community's icon loads from, resolved by the page as `thumbnailSrc` is, with `image()`
    * for the community as content (`{ kind: 'actor', id, apId }`); null shows the initial. The row never
@@ -211,6 +219,12 @@ export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, comm
 
 type Kind = 'text' | 'link' | 'image';
 
+// The viewer's code comes when a reader is about to open a picture, not with the feed.
+const loadViewer = () => import('../picture-viewer/picture-viewer.tsx');
+const readyViewer = () => void loadViewer().catch(() => undefined);
+
+const titleLink = (inRow: Element) => inRow.closest('.pb-post')?.querySelector<HTMLAnchorElement>('.pb-post__title a');
+
 const kindOf = (post: PostView): Kind => (post.url === null ? 'text' : post.urlContentType?.startsWith('image/') ? 'image' : 'link');
 
 /** "example.com" for https://www.example.com/a; null when the link does not parse. */
@@ -233,8 +247,10 @@ function domainOf(url: string): string | null {
  * or excerpt under the row; nothing is fetched until it opens. The vote keeps its
  * place in the tree in both, so switching never remounts it (an optimistic vote stays). A press on the row's own
  * space opens the post through its title link, so text stays selectable and the title is the one way in for the
- * keyboard. A sensitive post's media and excerpt sit under an NsfwCover until shown (Compact's tile under
- * Classic's small cover). The server decides what a viewer receives; this only renders it.
+ * keyboard. An image post's picture opens in the viewer (picture-viewer.tsx) on a plain press, once the page has
+ * hydrated; until then, without scripts and with a modifier key it is a link to the post. A sensitive post's media
+ * and excerpt sit under an NsfwCover until shown (Compact's tile under Classic's small cover). The server decides what
+ * a viewer receives; this only renders it.
  */
 export function PostRow({
   post,
@@ -243,6 +259,7 @@ export function PostRow({
   labels,
   locale,
   thumbnailSrc,
+  pictureSrc,
   communityAvatarSrc,
   communityInitial,
   onVote,
@@ -259,6 +276,7 @@ export function PostRow({
   const [ownRevealed, setOwnRevealed] = useState(cover.revealed ?? false);
   const [expanded, setExpanded] = useState(false);
   const hydrated = useHydrated();
+  const [viewer, setViewer] = useState<{ View: ComponentType<PictureViewerProps>; link: HTMLAnchorElement } | null>(null);
   const revealed = cover.onRevealedChange ? (cover.revealed ?? false) : ownRevealed;
   const setRevealed = cover.onRevealedChange ?? setOwnRevealed;
   const kind = kindOf(post);
@@ -277,11 +295,37 @@ export function PostRow({
   const media = card ? cardMedia() : null;
   const hidden = sensitive && !revealed && (card ? media !== null : picture !== null || opens !== null);
 
+  /** Opens the picture in the viewer. A picture not there yet, or a viewer that does not load, opens the post. */
+  function view(event: MouseEvent<HTMLAnchorElement>) {
+    const link = event.currentTarget;
+    const image = link.querySelector('img');
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !image?.complete || image.naturalWidth === 0) return;
+    event.preventDefault();
+    if (!viewer)
+      loadViewer().then(
+        ({ default: View }) => setViewer({ View, link }),
+        () => titleLink(link)?.click(),
+      );
+  }
+
+  // A second way in for pointer users: out of the tab order and hidden from assistive technology, which reach the post
+  // (or its link) by the title and the link line. An image post's opens the viewer instead, so everyone can reach it.
+  function thumbProps() {
+    return kind === 'image' && picture && hydrated
+      ? {
+          'aria-label': labels.picture.view(neutraliseBidi(title)),
+          'aria-haspopup': 'dialog' as const,
+          onClick: view,
+          onPointerEnter: readyViewer,
+          onPointerDown: readyViewer,
+          onFocus: readyViewer,
+        }
+      : { tabIndex: -1, 'aria-hidden': true };
+  }
+
   function thumbnail(href: string, fit: 'cover' | 'contain' = 'cover') {
-    // A second way in for pointer users: out of the tab order and hidden from assistive
-    // technology, which reach the post (or its link) by the title and the link line.
     return (
-      <Link className="pb-post__thumb" href={href} tabIndex={-1} aria-hidden="true">
+      <Link className="pb-post__thumb" href={href} {...thumbProps()}>
         <Image src={picture!} alt="" loading="lazy" decoding="async" fit={fit} className="pb-post__picture" />
       </Link>
     );
@@ -352,7 +396,7 @@ export function PostRow({
   function tileLink() {
     const Glyph = kind === 'link' ? LinkIcon : kind === 'image' ? ImageIcon : TextIcon;
     return (
-      <Link className="pb-post__thumb" href={hrefs.post} tabIndex={-1} aria-hidden="true">
+      <Link className="pb-post__thumb" href={hrefs.post} {...thumbProps()}>
         {picture ? (
           <Image src={picture} alt="" loading="lazy" decoding="async" fit="cover" className="pb-post__picture" />
         ) : (
@@ -393,8 +437,7 @@ export function PostRow({
 
   const open = (event: MouseEvent<HTMLElement>) => {
     if (!rowPress(event)) return;
-    const link = event.currentTarget.querySelector<HTMLAnchorElement>('.pb-post__title a');
-    link?.dispatchEvent(
+    titleLink(event.currentTarget)?.dispatchEvent(
       new window.MouseEvent('click', {
         bubbles: true,
         cancelable: true,
@@ -547,6 +590,17 @@ export function PostRow({
         )}
         {actions}
       </div>
+      {viewer && (
+        <viewer.View
+          link={viewer.link}
+          title={title}
+          src={pictureSrc}
+          labels={labels.picture}
+          // Through the row's own title link, so Back returns the reader to this row.
+          onPost={() => titleLink(viewer.link)?.click()}
+          onClosed={() => setViewer(null)}
+        />
+      )}
       {compact && (
         // Always in the page, so the toggle's aria-controls names it; empty until opened, so nothing loads before.
         <div id={openId} className="pb-post__open" hidden={!expanded}>

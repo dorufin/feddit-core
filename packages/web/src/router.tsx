@@ -1,3 +1,4 @@
+import { catchBack } from '@feddit-core/ui/picture-viewer/back.ts';
 import { createRouter, type AnyRoute } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
 import { PageError } from './shell/error-page.tsx';
@@ -45,6 +46,8 @@ export function getRouter() {
     document.dispatchEvent(new Event('scroll'));
     return false;
   };
+  // Before the router's own listener: Back closes an open picture first.
+  if (typeof document !== 'undefined') catchBack();
   const router = createRouter({
     routeTree,
     scrollRestoration,

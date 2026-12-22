@@ -1,0 +1,83 @@
+/* The picture viewer. Nothing here moves by itself but the larger picture's fade; flight.ts writes the rest. */
+@layer app {
+  .pb-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: clip;
+    contain: strict;
+    outline: none;
+    touch-action: none;
+  }
+
+  .pb-viewer__dim {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.94);
+  }
+
+  /* Laid out at its open size. Behind a transparent picture is the fill of its box in the feed (post-row.css), over the page's own. */
+  .pb-viewer__picture {
+    position: absolute;
+    inset-block-start: 0;
+    left: 0; /* flight.ts counts from the window's left */
+    overflow: clip;
+    background:
+      linear-gradient(var(--muxui-semantic-surface-subtle), var(--muxui-semantic-surface-subtle)), var(--muxui-semantic-surface-background);
+    cursor: zoom-in;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .pb-viewer__picture > .muxui-image {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
+  .pb-viewer__full {
+    opacity: 0;
+    transition: opacity var(--muxui-semantic-motion-interaction-transition);
+  }
+
+  .pb-viewer__full[data-ready] {
+    opacity: 1;
+  }
+
+  .pb-viewer[data-zoomed] .pb-viewer__picture {
+    cursor: zoom-out;
+  }
+
+  .pb-viewer[data-held],
+  .pb-viewer[data-held] .pb-viewer__picture {
+    cursor: grabbing;
+  }
+
+  .pb-viewer__bar {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    display: flow-root;
+    padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-small);
+    background: var(--muxui-semantic-surface-background);
+    color: var(--muxui-semantic-content-strong);
+  }
+
+  /* The buttons float at the end of the first line, so a long title takes the lines under them whole. */
+  .pb-viewer__actions {
+    float: inline-end;
+    display: flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    margin-inline-start: var(--muxui-semantic-layout-action-gap);
+  }
+
+  /* Its first line is level with the buttons. */
+  .pb-viewer__title {
+    margin: 0;
+    padding-block: calc((var(--muxui-semantic-control-size-sm) - 1lh) / 2); /* layout */
+    overflow-wrap: anywhere;
+  }
+}
