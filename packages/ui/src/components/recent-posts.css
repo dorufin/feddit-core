@@ -71,10 +71,4 @@
     block-size: 3rem;
     border-radius: var(--muxui-semantic-shape-radius-xs); /* as a feed row's thumbnail (post-row.css) */
   }
-
-  /* Its hover box lines up with the rows'. */
-  .pb-recent__more {
-    align-self: flex-start;
-    margin-inline-start: calc(-1 * var(--muxui-semantic-layout-inset-small));
-  }
 }

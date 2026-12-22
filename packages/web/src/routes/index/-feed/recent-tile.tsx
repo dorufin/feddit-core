@@ -101,8 +101,6 @@ export default function RecentPostsPanel({
           nsfl: t('ui', 'post.nsfl'),
           points: (count) => translatePlural(locale, 'feeds', 'recent.points', count),
           comments: (count) => translatePlural(locale, 'ui', 'post.comments', count),
-          more: t('feeds', 'recent.more'),
-          fewer: t('feeds', 'recent.fewer'),
         }}
       />
     </RailPanel>

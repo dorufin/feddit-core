@@ -1,8 +1,7 @@
 import type { ActorRef } from '@feddit-core/schema/views';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { avatarKey } from './avatar.tsx';
 import { Badge } from './badge.tsx';
-import { Button } from './button.tsx';
 import { BidiText, CommunityName, neutraliseBidi } from './handle.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
@@ -38,17 +37,12 @@ export interface RecentPostsLabels {
   points: (count: number) => string;
   /** "3 comments", "1 comment". */
   comments: (count: number) => string;
-  more: string;
-  fewer: string;
 }
 
-/** Rows shown before Show more. */
-const folded = 5;
-
 /**
- * The posts a reader opened lately, for a rail panel: the first five, and Show more (a real button, with
- * aria-expanded) for the rest. Each row opens its post through one link, its title, which stretches over the
- * whole row (recent-posts.css), so the link's name is the title it shows; its meta line and counts describe it.
+ * The posts a reader opened lately, for a rail panel: all of them, ten at most (the browser keeps no more). Each
+ * row opens its post through one link, its title, which stretches over the whole row (recent-posts.css), so the
+ * link's name is the title it shows; its meta line and counts describe it.
  * The row: the community's avatar and handle, the age and the flags, as a feed row's meta line has them; the
  * title on at most two lines; the score and comments; and the post's picture at the end, or for a sensitive
  * post the cover's glyph (a feed row never blurs, and this row has no Show). A handle too wide for the tile is
@@ -66,31 +60,14 @@ export function RecentPosts({
   locale: string;
   now: Date;
 }) {
-  const [open, setOpen] = useState(false);
-  const listId = useId();
-  const shown = open ? posts : posts.slice(0, folded);
   return (
-    <>
-      <ul id={listId} className="pb-recent">
-        {shown.map((post) => (
-          <li key={post.id}>
-            <RecentPostRow post={post} labels={labels} locale={locale} now={now} />
-          </li>
-        ))}
-      </ul>
-      {posts.length > folded && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="pb-recent__more"
-          aria-expanded={open}
-          aria-controls={listId}
-          onActivate={() => setOpen(!open)}
-        >
-          {open ? labels.fewer : labels.more}
-        </Button>
-      )}
-    </>
+    <ul className="pb-recent">
+      {posts.map((post) => (
+        <li key={post.id}>
+          <RecentPostRow post={post} labels={labels} locale={locale} now={now} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
