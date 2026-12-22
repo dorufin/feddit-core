@@ -2,6 +2,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useRouteHydrated } from '../../shell/hydration.ts';
 import { kitEnabled } from './-enabled.ts';
+import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import kitCss from './-kit.css?url';
 import { compositions, kitStates } from './-states.tsx';
 
@@ -13,7 +14,7 @@ import { compositions, kitStates } from './-states.tsx';
 // guard stays in the route tree every page loads, so it reads the names through a dynamic import, after
 // the gallery is known to be on (checked by -graph.test.ts).
 export const Route = createFileRoute('/kit/$composition')({
-  head: () => ({ links: [{ rel: 'stylesheet', href: kitCss }] }),
+  head: () => ({ links: [composerCss, kitCss].map((href) => ({ rel: 'stylesheet', href })) }),
   beforeLoad: async ({ params }) => {
     if (!(await kitEnabled())) throw notFound();
     const registry = await import('./-states.tsx');

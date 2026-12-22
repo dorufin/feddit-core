@@ -10,6 +10,7 @@ import { NoticeGroups } from '../notifications/-ui/groups.tsx';
 import { NoticeRow } from '../notifications/-ui/inbox.tsx';
 import { MarkedStatus } from '../notifications/-ui/marked.tsx';
 import { FollowBellButton } from '../post/-ui/follow-thread.tsx';
+import { useMarkdownHelp } from '../../shell/markdown-help.ts';
 import postCss from '../post/-ui/post.css?url';
 import { communities, now, people } from './-samples.ts';
 import type { Composition } from './-states.tsx';
@@ -169,6 +170,7 @@ function Notices({ items }: { items: readonly InboxNotice[] }) {
  */
 function Replying({ state }: { state: 'rest' | 'selected' | 'pending' | 'invalid' }) {
   const { t } = useTranslate();
+  const markdownHelp = useMarkdownHelp();
   const [text, setText] = useState(state === 'rest' || state === 'selected' ? '' : 'From life, at the kitchen table.');
   const open = state !== 'rest';
   const actor = '@jun@lemmy.world';
@@ -215,6 +217,7 @@ function Replying({ state }: { state: 'rest' | 'selected' | 'pending' | 'invalid
                 send: t('notifications', 'reply'),
                 cancel: t('notifications', 'reply.cancel'),
               }}
+              markdown={markdownHelp}
               value={text}
               onChange={setText}
               onSubmit={() => undefined}

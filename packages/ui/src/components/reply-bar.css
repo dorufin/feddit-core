@@ -1,7 +1,6 @@
 /* The docked reply (Commons): the last thing in the comments, sticky to the bottom of the window on the
-   page's own opaque surface under a hairline. The frame keeps it above the phone's bottom bar and stops
-   what the page scrolls into view above it (web/src/shell/shell.css); its height stays inside that scroll
-   padding, four large control heights. */
+   page's own opaque surface under a hairline. The frame keeps it above the phone's bottom bar, and a phone's
+   keyboard (--pb-keyboard), and stops what the page scrolls into view above it (web/src/shell/shell.css). */
 @layer app {
   .pb-reply {
     position: sticky;
@@ -35,20 +34,21 @@
     min-inline-size: 0;
   }
 
-  .pb-reply__input {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--muxui-semantic-layout-control-gap);
-  }
+  /* Closed: one line of the text, or of the draft in it. Until the page hydrates that is while the text is empty and
+     without focus, and without scripts never. */
+  @media (scripting: enabled) {
+    .pb-reply:is([data-state='closed'], [data-state='idle']:not(:focus-within):has(textarea:placeholder-shown)) {
+      :is(.pb-reply__to, .pb-md__foot) {
+        display: none;
+      }
 
-  .pb-reply__field {
-    flex: 1;
-    min-inline-size: 0;
-  }
-
-  /* Two lines and no grip: the bar keeps the height the frame's scroll padding allows for it. */
-  .pb-reply__field .muxui-text-area__textarea {
-    resize: none;
+      .muxui-text-area__textarea {
+        block-size: var(--muxui-semantic-control-size-md);
+        min-block-size: 0;
+        overflow: hidden;
+        resize: none;
+      }
+    }
   }
 
   /* Where the docked reply would be: why there is none. */

@@ -18,6 +18,75 @@
     flex-wrap: wrap;
   }
 
+  /* The text and its preview stand on the ground of Mux UI's own TextEditor in dark, asked for by design: a lighter
+     one than a TextArea's. In light both are white. Hover, focus and an error stay as Mux UI draws them. */
+  [data-muxui-color-scheme='dark'] .pb-md {
+    :is(.muxui-text-area__textarea:not(:disabled), .pb-md__preview) {
+      background-color: var(--muxui-semantic-color-neutral-14);
+    }
+
+    .muxui-text-area__textarea:not(:hover, :focus, :disabled, [data-muxui-state-invalid]) {
+      outline-color: var(--muxui-semantic-color-neutral-22);
+    }
+  }
+
+  /* The comment box: the text over one row of the tools, Write and Preview and the box's own buttons, which wraps where
+     it is narrow. */
+  .pb-md--compact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-group-gap);
+    container-type: inline-size;
+    /* The text's own height, which its preview takes (markdown-field.tsx). */
+    --pb-md-height: auto;
+
+    /* As tall as its text, from three lines to ten; a phone's keyboard leaves room for six. */
+    .muxui-text-area__textarea {
+      --pb-md-lines: 10;
+      field-sizing: content;
+      min-block-size: calc(3lh + 2 * var(--muxui-semantic-layout-inset-tiny));
+      max-block-size: calc(var(--pb-md-lines) * 1lh + 2 * var(--muxui-semantic-layout-inset-tiny));
+      resize: none;
+    }
+
+    .pb-md__preview {
+      min-height: 0;
+      block-size: var(--pb-md-height);
+      overflow-y: auto;
+    }
+  }
+
+  @media (max-width: 859.98px) {
+    .pb-md--compact .muxui-text-area__textarea {
+      --pb-md-lines: 6;
+    }
+  }
+
+  .pb-md__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-control-gap) var(--muxui-semantic-layout-group-gap);
+  }
+
+  /* The nine tools side by side, in the narrowest box too: 320px, less the page's sides. */
+  @container (width < 20rem) {
+    .pb-md__foot .pb-md__bar {
+      gap: 0;
+    }
+  }
+
+  /* Where the tools will be, while their script loads. */
+  .pb-md__waiting {
+    block-size: var(--muxui-semantic-control-size-sm);
+    inline-size: min(20rem, 100%);
+  }
+
+  .pb-md__actions {
+    display: flex;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    margin-inline-start: auto;
+  }
+
   .pb-md__write[hidden] {
     display: none;
   }

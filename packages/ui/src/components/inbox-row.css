@@ -151,15 +151,6 @@
     margin-inline-start: calc(-1 * var(--muxui-semantic-layout-dense-gap));
   }
 
-  .pb-notice__reply {
-    display: grid;
-    gap: var(--muxui-semantic-layout-tight-gap);
-  }
-
-  .pb-notice__reply .pb-notice__actions {
-    margin-inline-start: 0;
-  }
-
   /* What the caller puts in the row: a withheld word, the reason's links, the line a sent reply leaves. */
   .pb-notice__note,
   .pb-notice__links {

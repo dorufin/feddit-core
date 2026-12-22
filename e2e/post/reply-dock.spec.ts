@@ -50,7 +50,9 @@ test('a refused reply can be sent again, by Send and by Ctrl+Enter; an empty one
   const send = dock.getByRole('button', { name: 'Reply' });
   const refusal = 'You are commenting too fast. Wait a few minutes and try again.';
 
-  // Empty, nothing goes: the browser's own check says why, and a blank one is held back too.
+  // Closed to a line until it is pressed. Empty, nothing goes: the browser's own check says why, and a blank one is held back too.
+  await expect(send).toBeHidden();
+  await field.click();
   await send.click();
   await expect(dock.getByRole('alert')).toHaveText('Fill in this field.');
   await field.fill('   ');
@@ -106,9 +108,13 @@ test('moving into the dock by keyboard keeps the reader’s place in the thread;
   await expect(field).toBeFocused();
   await expect(dock).toContainText('Replying to');
   expect(await page.evaluate(() => scrollY)).toBe(y);
-  // Out of the field to the dock's cancel and back, by keyboard: the page stays.
+  // What is typed leaves the page there too: the caret is in view, where the dock is stuck.
+  await page.keyboard.type('Two\n\n- one\n- two\n- three');
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => scrollY)).toBe(y);
+  // Out of the field to "post instead" and back, by keyboard: the page stays.
   await page.keyboard.press('Shift+Tab');
-  await expect(dock.getByRole('button', { name: 'cancel' })).toBeFocused();
+  await expect(dock.getByRole('button', { name: 'post instead' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(field).toBeFocused();
   await page.waitForTimeout(100);
@@ -116,40 +122,27 @@ test('moving into the dock by keyboard keeps the reader’s place in the thread;
   await context.close();
 });
 
-test('with an on-screen keyboard over the dock, a Tab into it keeps the scroll that brings it into view', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 560 }, baseURL });
+test('an on-screen keyboard does not cover the open dock: it stands on the keyboard, and the page stays', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, baseURL });
   const page = await context.newPage();
-  // A keyboard over the lower part of the window: the visual viewport is its top 300px, where the dock, stuck to
-  // the window's bottom, is not. The scroll the browser makes for the focus is noted before the dock sees it.
+  // A keyboard over the lower part of the window: the visual viewport is its top 508px.
   await page.addInitScript(() => {
-    const keyboard = { offsetTop: 0, offsetLeft: 0, height: 300, width: 1280, scale: 1, pageTop: 0, pageLeft: 0 };
+    const keyboard = { offsetTop: 0, offsetLeft: 0, height: 508, width: 390, scale: 1, pageTop: 0, pageLeft: 0 };
     Object.assign(keyboard, { addEventListener: () => undefined, removeEventListener: () => undefined });
     Object.defineProperty(window, 'visualViewport', { get: () => keyboard, configurable: true });
-    window.addEventListener('focusin', () => Object.assign(window, { browserScrolled: window.scrollY }), { capture: true });
   });
   await signedIn(page);
   await gotoHydrated(page, postUrl(seed.posts.thread));
   const dock = page.getByRole('form', { name: 'Reply' });
-  const field = dock.getByRole('textbox', { name: 'Reply' });
   const reply = page.locator(`#comment-${seed.comments.second} > .pb-comment__main > .pb-comment__actions`).getByRole('button', {
     name: 'Reply',
   });
-  await reply.scrollIntoViewIfNeeded();
-  await page.evaluate(() => scrollBy(0, 120));
-  const y = await page.evaluate(() => scrollY);
   await reply.click();
-  await expect(field).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect(field).toBeFocused();
-  await page.waitForTimeout(100);
-  const { browserScrolled, now } = await page.evaluate(() => ({
-    browserScrolled: (window as unknown as { browserScrolled: number }).browserScrolled,
-    now: scrollY,
-  }));
-  expect(browserScrolled, 'the browser scrolled for the focus').not.toBe(y);
-  // Put back where it was, the field would be under the keyboard: the browser's scroll stands.
-  expect(now).toBe(browserScrolled);
+  await expect(dock.getByRole('button', { name: 'Bold' })).toBeVisible();
+  await expect.poll(async () => Math.round((await dock.boundingBox())!.y + (await dock.boundingBox())!.height)).toBe(508);
+  // The comment being answered stays in view, above it.
+  expect((await reply.boundingBox())!.y + (await reply.boundingBox())!.height).toBeLessThanOrEqual((await dock.boundingBox())!.y + 1);
+  expect((await reply.boundingBox())!.y).toBeGreaterThan(0);
   await context.close();
 });
 

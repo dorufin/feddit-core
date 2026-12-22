@@ -7,6 +7,7 @@ import { privateResponses } from '../../server/auth.ts';
 import { handleInboxPost } from './-form.ts';
 import { loadInbox } from './-load.ts';
 import { parseInboxSearch } from './-search.ts';
+import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import inboxCss from './-ui/inbox.css?url';
 import { alwaysFresh } from '../../shell/kept-pages.ts';
 
@@ -28,7 +29,7 @@ export const Route = createFileRoute('/notifications/')({
     const count = unread >= unreadCap ? `${unreadCap - 1}+` : String(unread);
     return {
       meta: ownTitle(context, `${unread > 0 ? `(${count}) ` : ''}${pageTitle(locale, site, 'you.inbox')}`),
-      links: [{ rel: 'stylesheet', href: inboxCss }],
+      links: [composerCss, inboxCss].map((href) => ({ rel: 'stylesheet', href })),
     };
   },
   // The inbox draws its own view header: its title with the unread count, and Mark all read.
