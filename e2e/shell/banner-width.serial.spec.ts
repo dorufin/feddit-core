@@ -218,7 +218,7 @@ async function frame(browser: Browser, baseURL: string, path: string, width: num
   await gotoHydrated(view, path);
   const measured = await view.evaluate(() => {
     const width = (selector: string) => Math.round(document.querySelector(selector)?.getBoundingClientRect().width ?? 0);
-    return { frame: width('#pb-main'), centre: width('#pb-main > :not(.pb-rail)'), rail: width('.pb-rail'), prose: width('.pb-prose') };
+    return { frame: width('#pb-main'), centre: width('#pb-main > :not(.pb-rail)'), rail: width('.pb-rail'), prose: width('.post-text') };
   });
   await context.close();
   return measured;
@@ -229,11 +229,11 @@ test('the centre and the rail together are at most 1280px; narrower, the centre 
   baseURL,
   request,
 }) => {
-  // A post on the lane database whose page has body text.
+  // A post on the lane database that has body text of its own (its community's rules in the aside are not that).
   const html = await (await request.get('/')).text();
   let withProse = '';
   for (const [, path] of html.matchAll(/href="(\/post\/[^"/]+)"/g))
-    if ((await (await request.get(path!)).text()).includes('pb-prose')) {
+    if ((await (await request.get(path!)).text()).includes('pb-prose post-text')) {
       withProse = path!;
       break;
     }
