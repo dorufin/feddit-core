@@ -6,6 +6,7 @@ import { JoinButton } from '@feddit-core/ui/components/join-button';
 import { compactAge } from '@feddit-core/ui/components/time';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts';
+import { useToast } from '@feddit-core/ui/components/toast';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react';
@@ -125,11 +126,16 @@ function useCardActions(
   const router = useRouter();
   const back = useRouterState({ select: (state) => state.location.href });
   const [status, say] = useStatus();
+  const toast = useToast();
   // A signed-in card has the menu with Report in it: its dialog's code loads now, so the dialog opens as Report is chosen.
   useEffect(() => {
     if (viewer) preloadReportDialog();
   }, [viewer]);
-  const copy = async (href: string) => say(t('feeds', (await copyLink(absoluteUrl(href))) === 'copied' ? 'row.copied' : 'row.copyFailed'));
+  // What Copy link did comes in a toast, as on a feed row; the card's status is for Join and Block.
+  const copy = async (href: string) => {
+    const copied = (await copyLink(absoluteUrl(href))) === 'copied';
+    toast.add(t('feeds', copied ? 'row.copied' : 'row.copyFailed'), { variant: copied ? 'success' : 'danger' });
+  };
   const block = async (id: string, handle: string) => {
     const tab = kind === 'person' ? 'people' : 'communities';
     try {

@@ -184,7 +184,7 @@
     gap: var(--muxui-semantic-layout-dense-gap);
   }
 
-  /* What Copy link did, after the comment's actions; a link the clipboard refused stays to copy by hand. */
+  /* A note after the comment's actions, such as a failed Copy link's, with the link to copy by hand. */
   .pb-comment__notice {
     flex-basis: 100%;
   }

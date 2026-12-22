@@ -127,12 +127,12 @@ test.describe('Share and Copy link', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
   const status = '.post-share__status';
 
-  test('Copy link puts the post’s address on the clipboard and says so for a moment', async ({ page, baseURL }) => {
+  test('Copy link puts the post’s address on the clipboard and says so in a toast', async ({ page, baseURL }) => {
     await gotoHydrated(page, url(seed.posts.plain));
     await page.getByRole('button', { name: 'Copy link' }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(url(seed.posts.plain), baseURL).href);
-    await expect(page.locator(status)).toHaveText('Link copied.');
-    await expect(page.locator(status)).toHaveText('', { timeout: 6000 });
+    await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
+    await expect(page.locator(status)).toHaveText('');
   });
 
   test('Share gives the share sheet the address and the title, and says nothing after', async ({ page, baseURL }) => {
@@ -148,13 +148,14 @@ test.describe('Share and Copy link', () => {
       .poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared))
       .toEqual([{ url: new URL(url(seed.posts.plain), baseURL).href, title }]);
     await expect(page.locator(status)).toHaveText('');
+    await expect(page.locator('.muxui-toast')).toHaveCount(0);
   });
 
   test('without a share sheet, Share copies the address instead', async ({ page, baseURL }) => {
     await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined }));
     await gotoHydrated(page, url(seed.posts.plain));
     await page.getByRole('button', { name: 'Share' }).click();
-    await expect(page.locator(status)).toHaveText('Link copied.');
+    await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(url(seed.posts.plain), baseURL).href);
   });
 });

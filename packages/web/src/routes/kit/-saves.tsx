@@ -47,7 +47,6 @@ function RowMenu({ saved = false, pending }: { saved?: boolean; pending?: boolea
       <FeedRowActions
         labels={{ more: t('feeds', 'row.more', { title: sample.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
         onCopy={() => undefined}
-        status=""
         save={{
           label: t('saves', saved ? 'action.saved' : 'action.save'),
           saved,
@@ -68,7 +67,6 @@ function RowForm({ saved = false }: { saved?: boolean }) {
       <FeedRowActions
         labels={{ more: t('feeds', 'row.more', { title: sample.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
         onCopy={() => undefined}
-        status=""
         disabled
         save={{
           label: t('saves', saved ? 'action.saved' : 'action.save'),

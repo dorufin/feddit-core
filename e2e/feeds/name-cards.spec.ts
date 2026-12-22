@@ -211,7 +211,8 @@ test('a moderator’s menu: Copy link, Report, Block and Ban from the row’s co
   const dialog = page.getByRole('dialog', { name: `About @${seed.people.wren}` });
   await expect(dialog).toContainText('Wren Halloway');
   await choose(page, 'Copy link');
-  await expect(dialog.getByRole('status')).toHaveText('Link copied');
+  await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
+  await expect(dialog.getByRole('status')).toHaveText('');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(`/u/${seed.people.wren}`, page.url()).href);
 
   await dialog.getByRole('button', { name: 'More actions' }).click();

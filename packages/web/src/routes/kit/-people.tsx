@@ -67,7 +67,6 @@ function Hero() {
               size="md"
               labels={{ more: 'More actions for Mira', list: 'Profile actions', copy: 'Copy link' }}
               onCopy={() => undefined}
-              status=""
               settings={{ label: 'Settings', run: () => undefined }}
             />
           </>

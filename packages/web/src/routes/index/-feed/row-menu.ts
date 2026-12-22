@@ -1,9 +1,9 @@
 import type { FeedRowChoice } from '@feddit-core/ui/components/feed-row-actions';
 import type { Density } from '@feddit-core/ui/components/post-row';
-import { absoluteUrl, copyLink, shareLink } from '@feddit-core/ui/components/share-link.ts';
+import { absoluteUrl, copyLink, shareLink, type ShareOutcome } from '@feddit-core/ui/components/share-link.ts';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
 import { blockable } from '../../post/-ui/actions/menu-actions.ts';
@@ -103,25 +103,18 @@ export const usePhone = () =>
 
 /**
  * A row's Copy link and Share (the system's share sheet where there is one, else the link is copied) for the page at
- * `path`. `status` says what they did for five seconds, politely beside the menu. `shareInMenu`: Compact on a phone
- * draws no Share in the row (post-row.css), so it is in the menu, after Copy link.
+ * `path`. What they did is said in a toast: the link copied, or that it could not be. `shareInMenu`: Compact on a
+ * phone draws no Share in the row (post-row.css), so it is in the menu, after Copy link.
  */
 export function useRowShare(path: string, title: string, density: Density) {
   const { t } = useTranslate();
-  const [status, setStatus] = useState('');
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const toast = useToast();
   const phone = usePhone();
-  const say = (message: string) => {
-    clearTimeout(timer.current);
-    setStatus(message);
-    timer.current = setTimeout(() => setStatus(''), 5000);
+  const tell = (result: ShareOutcome) => {
+    if (result === 'copied') toast.add(t('feeds', 'row.copied'), { variant: 'success' });
+    else if (result === 'failed') toast.add(t('feeds', 'row.copyFailed'), { variant: 'danger' });
   };
-  const copy = async () => say(t('feeds', (await copyLink(absoluteUrl(path))) === 'copied' ? 'row.copied' : 'row.copyFailed'));
-  const share = async () => {
-    const result = await shareLink(absoluteUrl(path), title);
-    if (result === 'copied') say(t('feeds', 'row.copied'));
-    else if (result === 'failed') say(t('feeds', 'row.copyFailed'));
-  };
-  return { status, copy: () => void copy(), share: () => void share(), shareInMenu: phone && density === 'compact' };
+  const copy = async () => tell(await copyLink(absoluteUrl(path)));
+  const share = async () => tell(await shareLink(absoluteUrl(path), title));
+  return { copy: () => void copy(), share: () => void share(), shareInMenu: phone && density === 'compact' };
 }

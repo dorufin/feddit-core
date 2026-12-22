@@ -145,7 +145,7 @@ function KitPage() {
               communityInitial={communityInitial(post)}
               headingLevel={3}
               now={now}
-              onShare={() => toast.add('Link copied')}
+              onShare={() => toast.add(t('feeds', 'row.copied'), { variant: 'success' })}
             />
           ))}
         </div>
@@ -255,7 +255,7 @@ function KitPage() {
             onReply={(comment) =>
               setReplyTarget({ handle: `@${comment.author.handle}`, excerpt: comment.contentHtml?.replace(/<[^>]+>/g, '') ?? '' })
             }
-            onShare={() => toast.add('Link copied')}
+            onShare={() => toast.add(t('feeds', 'row.copied'), { variant: 'success' })}
             linkOf={(comment) => commentPath(posts.link.id, comment.id)}
             now={now}
           />

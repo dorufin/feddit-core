@@ -235,9 +235,8 @@
     }
   }
 
-  /* The row's corner, at the meta line's end in both views: the status that says what Copy link or Share did, Join
-     (for a community the viewer has not joined) and the row's menu. The corner's own box gives way, so each takes
-     its own cell in the row's grid; on a phone the status takes a line of its own under the action row. */
+  /* The row's corner, at the meta line's end in both views: Join (for a community the viewer has not joined) and the
+     row's menu. The corner's own box gives way, so each takes its own cell in the row's grid. */
   .pb-post__corner {
     display: contents;
   }
@@ -254,21 +253,15 @@
     margin-inline-start: var(--muxui-semantic-layout-tight-gap);
   }
 
-  .pb-post__corner > .pb-feed-row-status {
-    grid-area: status;
-    align-self: center;
-    margin-inline-start: var(--muxui-semantic-layout-tight-gap);
-  }
-
   /* Card: the meta line with the corner at its end; the body and the action row across. A grid in place of the
      column, with the same gap. */
   .pb-post[data-density='card'] {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      'meta status join more'
-      'body body body body'
-      'actions actions actions actions';
+      'meta join more'
+      'body body body'
+      'actions actions actions';
     column-gap: 0;
     row-gap: var(--muxui-semantic-layout-tight-gap);
   }
@@ -292,12 +285,12 @@
      1rem wider than the tile, since a column gap would also part Join from the menu; half the row's inline padding. */
   .pb-post[data-density='compact'] {
     display: grid;
-    grid-template-columns: calc(var(--muxui-semantic-control-size-lg) * 2.6 + 1rem) minmax(0, 1fr) auto auto auto; /* layout */
+    grid-template-columns: calc(var(--muxui-semantic-control-size-lg) * 2.6 + 1rem) minmax(0, 1fr) auto auto; /* layout */
     grid-template-areas:
-      'tile meta status join more'
-      'tile title title title title'
-      'tile actions actions actions actions'
-      'open open open open open';
+      'tile meta join more'
+      'tile title title title'
+      'tile actions actions actions'
+      'open open open open';
     column-gap: 0;
     row-gap: var(--muxui-semantic-layout-dense-gap);
     align-items: center;
@@ -394,30 +387,11 @@
       inline-size: calc(var(--muxui-semantic-control-size-lg) * 2.2);
     }
 
-    /* Card on a phone: the status on a line of its own under the action row. */
-    .pb-post[data-density='card'] {
-      grid-template-areas:
-        'meta meta join more'
-        'body body body body'
-        'actions actions actions actions'
-        'status status status status';
-    }
-
-    /* Compact on a phone: the tile at 72 by 54, half the phone's row padding, and the status on a line of its own.
-       Share is in the menu (the page puts it there), so the action row keeps one line. */
+    /* Compact on a phone: the tile at 72 by 54 and half the phone's row padding. Share is in the menu (the page puts
+       it there), so the action row keeps one line. */
     .pb-post[data-density='compact'] {
-      grid-template-columns: calc(var(--muxui-semantic-control-size-lg) * 1.8 + 1rem) minmax(0, 1fr) auto auto auto; /* layout */
-      grid-template-areas:
-        'tile meta meta join more'
-        'tile title title title title'
-        'tile actions actions actions actions'
-        'tile status status status status'
-        'open open open open open';
+      grid-template-columns: calc(var(--muxui-semantic-control-size-lg) * 1.8 + 1rem) minmax(0, 1fr) auto auto; /* layout */
       padding-inline: calc(var(--muxui-semantic-layout-inset-medium) / 2);
-    }
-
-    .pb-post__corner > .pb-feed-row-status {
-      justify-self: end;
     }
 
     .pb-post[data-density='compact'] .pb-post__share {

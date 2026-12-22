@@ -61,9 +61,9 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
  * has none), Settings (one's own profile), Report and Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
  * the page's `sections`, each apart under its title (a moderator's tools). Choosing an item closes the menu, gives
  * focus back to the trigger, and only then runs the item, so a dialog it opens gives focus back to the trigger too. `busy` (a report dialog on its way, a block in flight) makes
- * the trigger busy as a save does. Beside it a polite status says what Share or Copy link did ("Link copied"), and
- * Save's own, for screen readers only, as the trigger shows what it did (the post page's More menu answers alike).
- * The statuses are always in the page, so a change to them is read out. The trigger needs scripts: disabled until
+ * the trigger busy as a save does. What Share or Copy link did is the page's to say (a toast). Beside the menu is
+ * Save's polite status, for screen readers only, as the trigger shows what it did (the post page's More menu answers
+ * alike); it is always in the page, so a change to it is read out. The trigger needs scripts: disabled until
  * the page has hydrated. Until then, and with scripts off, a `save` with a `form` takes the trigger's place as a
  * one-button form (a bookmark named by the post), so the row can still be saved. Both are Mux's small icon-only
  * buttons, Share's size.
@@ -71,7 +71,6 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
 export function FeedRowActions({
   labels,
   onCopy,
-  status,
   disabled,
   save,
   share,
@@ -87,7 +86,6 @@ export function FeedRowActions({
 }: {
   labels: FeedRowActionsLabels;
   onCopy: () => void;
-  status: string;
   disabled?: boolean;
   save?: FeedRowSave;
   share?: FeedRowChoice;
@@ -220,9 +218,6 @@ export function FeedRowActions({
           </Menu.Popup>
         </Menu.Root>
       )}
-      <Text role="status" size="sm" color="muted" className="pb-feed-row-status">
-        {status}
-      </Text>
       {save && (
         <Text as="span" role="status" className="pb-sr">
           {save.said}

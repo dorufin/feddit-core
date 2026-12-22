@@ -546,7 +546,7 @@ test.describe('a viewer', () => {
     await expect(page.locator('.pb-feed-end')).toBeFocused();
   });
 
-  test('Share copies the link where the system has no share sheet, and says so politely', async ({ page, context, baseURL }) => {
+  test('Share copies the link where the system has no share sheet, and says so in a toast', async ({ page, context, baseURL }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL });
     await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }));
     await signedIn(page, seed.viewer.name);
@@ -554,7 +554,7 @@ test.describe('a viewer', () => {
     const card = page.locator('.feed-list article', { hasText: `Followed ${seed.suffix} 01` });
     const href = await card.locator('.pb-post__title a').getAttribute('href');
     await card.getByRole('button', { name: 'Share' }).click();
-    await expect(card.locator('.pb-feed-row-status')).toHaveText('Link copied');
+    await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href!, baseURL).href);
     // Copy link, in the row's menu, does the same.
     await page.evaluate(() => navigator.clipboard.writeText(''));
@@ -582,7 +582,7 @@ test.describe('a viewer', () => {
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared))
       .toEqual([{ title: `Followed ${seed.suffix} 02`, url: new URL(href!, baseURL).href }]);
-    await expect(card.locator('.pb-feed-row-status')).toHaveText('');
+    await expect(page.locator('.muxui-toast')).toHaveCount(0);
   });
 
   test('on a narrow phone the views are a menu away, one with the sorts beside the site name, and nothing scrolls sideways', async ({

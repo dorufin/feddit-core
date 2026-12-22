@@ -9,7 +9,7 @@ import { useDensityLabels } from '../../shell/labels.ts';
 import type { Composition } from './-states.tsx';
 
 // The feed lane's state pages (/kit/<key>), registered in -states.tsx: the header's Sort and View menus, a
-// row's Share and Copy link confirmation with its menu (Copy link, Report, Block), and the ends of a list that loads by itself (Retry,
+// row's menu (Copy link, Report, Block), and the ends of a list that loads by itself (Retry,
 // pending, the end line) with Skip past the posts. The words come from the feeds catalogue.
 
 function Sort({ top = false, disabled }: { top?: boolean; disabled?: boolean }) {
@@ -55,7 +55,7 @@ function View({ disabled }: { disabled?: boolean }) {
   );
 }
 
-function RowActions({ copied = false, disabled }: { copied?: boolean; disabled?: boolean }) {
+function RowActions({ disabled }: { disabled?: boolean }) {
   const { t } = useTranslate();
   return (
     <span className="pb-post__actions">
@@ -66,7 +66,6 @@ function RowActions({ copied = false, disabled }: { copied?: boolean; disabled?:
           copy: t('feeds', 'row.copy'),
         }}
         onCopy={() => undefined}
-        status={copied ? t('feeds', 'row.copied') : ''}
         disabled={disabled}
         report={{ label: t('reports', 'form.open'), run: () => undefined }}
         block={{ label: t('blocks', 'action.person'), run: () => undefined }}
@@ -108,8 +107,8 @@ export const feedPieces: Readonly<Record<string, Composition>> = {
   },
   'feed-view-menu': { name: 'Feed header, View', states: { rest: () => <View />, disabled: () => <View disabled /> } },
   'feed-row-actions': {
-    name: 'Feed row, Copy link and its confirmation',
-    states: { rest: () => <RowActions />, selected: () => <RowActions copied />, disabled: () => <RowActions disabled /> },
+    name: 'Feed row, its menu',
+    states: { rest: () => <RowActions />, disabled: () => <RowActions disabled /> },
   },
   'feed-retry': { name: 'Feed end, Retry', states: { rest: () => <End state="failed" />, pending: () => <End state="pending" /> } },
   'feed-end': { name: 'Feed end, everything loaded', states: { rest: () => <End state="end" /> } },
