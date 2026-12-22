@@ -68,6 +68,7 @@ function List({ view }: { view: CommunityView }) {
     href: `/c/${sample.name}`,
     linkId: `kit-${view}-${index}`,
     title: sample.title,
+    handle: sample.name,
     initial: sample.initial,
     meta: (
       <>

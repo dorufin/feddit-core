@@ -304,7 +304,7 @@ test('in every density the avatar leads the handle inside the author link, hidde
 test('without a picture the avatar shows the initial and loads nothing', () => {
   const { link } = authorOf('compact', null);
   expect(link).not.toContain('<img');
-  expect(link).toMatch(/<span class="muxui-avatar__fallback">J<\/span>/);
+  expect(link).toMatch(/<span class="muxui-avatar__fallback"[^>]*>J<\/span>/);
 });
 
 test('on a community own page the row leads with the avatar', () => {
@@ -349,5 +349,5 @@ test("in every density the community's avatar leads its handle inside the commun
   // Without an icon it shows the initial and loads nothing.
   const { community } = authorOf('compact', null);
   expect(community).not.toContain('<img');
-  expect(community).toMatch(/<span class="muxui-avatar__fallback">N<\/span>/);
+  expect(community).toMatch(/<span class="muxui-avatar__fallback"[^>]*>N<\/span>/);
 });

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { avatarKey } from './avatar.tsx';
 import { Badge } from './badge.tsx';
 import { Button } from './button.tsx';
 import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
@@ -99,7 +100,7 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
     <div className="pb-recent__row">
       <Text id={meta} size="xs" color="muted" className="pb-recent__meta">
         <span className="pb-recent__community">
-          <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} />
+          <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} colourKey={avatarKey('!', post.community)} />
           <Handle prefix="!" handle={post.community} />
         </span>
         {/* The dot travels with the age, so a wrapped line never ends on it. */}

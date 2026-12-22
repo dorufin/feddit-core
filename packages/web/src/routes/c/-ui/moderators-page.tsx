@@ -1,4 +1,4 @@
-import { Avatar } from '@feddit-core/ui/components/avatar';
+import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { Dialog } from '@feddit-core/ui/components/dialog';
@@ -248,7 +248,7 @@ function ModeratorItem({
   return (
     <li className="cm-modrow" id={`mod-${row.id}`} data-testid="moderator-row">
       <Link href={userPath({ handle: row.handle })} className="cm-modrow__who pb-link-quiet">
-        <Avatar.Root size="sm" aria-hidden="true">
+        <Avatar.Root size="sm" aria-hidden="true" colorKey={avatarKey('@', row.handle)}>
           <Avatar.Fallback>{row.initial}</Avatar.Fallback>
         </Avatar.Root>
         <Text size="sm">

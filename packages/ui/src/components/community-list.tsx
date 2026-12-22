@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { avatarKey } from './avatar.tsx';
 import { Card } from './card.tsx';
 import { Link } from './link.tsx';
 import { RowAvatar } from './row-avatar.tsx';
@@ -17,6 +18,8 @@ export interface CommunityListItem {
   title: ReactNode;
   /** The full handle, and what else fits on the line under the title (members). */
   meta: ReactNode;
+  /** `name`, or `name@host` for one on another server: its icon's colour follows it. */
+  handle: string;
   /** The letter an icon without a picture shows. */
   initial: string;
   /** Where its picture loads from (this instance or the signed media proxy), null or absent for none. */
@@ -37,7 +40,13 @@ export interface CommunityListItem {
 function Identity({ item }: { item: CommunityListItem }) {
   return (
     <Link href={item.href} id={item.linkId} className="pb-clist__link pb-link-quiet">
-      <RowAvatar size="md" className="pb-clist__icon" src={item.iconSrc ?? null} initial={item.initial} />
+      <RowAvatar
+        size="md"
+        className="pb-clist__icon"
+        src={item.iconSrc ?? null}
+        initial={item.initial}
+        colourKey={avatarKey('!', item.handle)}
+      />
       <span className="pb-clist__text">
         <Text variant="label" className="pb-clist__title">
           {item.title}

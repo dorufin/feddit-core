@@ -1,5 +1,5 @@
 import { type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
-import { Avatar } from './avatar.tsx';
+import { Avatar, avatarKey } from './avatar.tsx';
 import { Button } from './button.tsx';
 import { AtSignIcon, ReplyIcon, ShieldIcon, UserCheckIcon, UserXIcon } from './icons.tsx';
 import { Text } from './text.tsx';
@@ -16,6 +16,8 @@ export interface InboxRowProps {
   mark: InboxMark;
   /** The person's initial, for a reply's or a mention's avatar. */
   initial?: string;
+  /** The person's handle, which the avatar's colour follows; without one it stays grey. */
+  handle?: string | undefined;
   /**
    * The first line: who did what. On an unread row it starts with words for assistive technology
    * ("Unread"), since the dot beside it is drawn only.
@@ -56,7 +58,7 @@ const glyphs = {
  * row's actions, and its inline reply. A press on the row's own space follows the context link, so the
  * text stays selectable and the link is the one way in for the keyboard.
  */
-export function InboxRow({ unread, mark, initial, headline, age, context, children, actions, reply, kind }: InboxRowProps) {
+export function InboxRow({ unread, mark, initial, handle, headline, age, context, children, actions, reply, kind }: InboxRowProps) {
   const Glyph = glyphs[mark];
   const person = mark === 'reply' || mark === 'mention';
   const open = (event: MouseEvent<HTMLElement>) => {
@@ -79,7 +81,7 @@ export function InboxRow({ unread, mark, initial, headline, age, context, childr
       <span className="pb-notice__dot" aria-hidden="true" />
       {person ? (
         <span className="pb-notice__mark" aria-hidden="true">
-          <Avatar.Root size="md">
+          <Avatar.Root size="md" colorKey={handle ? avatarKey('@', handle) : undefined}>
             <Avatar.Fallback>{initial || '?'}</Avatar.Fallback>
           </Avatar.Root>
           <span className="pb-notice__kind">

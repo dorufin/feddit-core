@@ -1,4 +1,4 @@
-import { Avatar } from '@feddit-core/ui/components/avatar';
+import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { Badge, type BadgeLabels } from '@feddit-core/ui/components/badge';
 import { BidiText, Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { Text } from '@feddit-core/ui/components/text';
@@ -11,7 +11,7 @@ function Picture({ data, name }: { data: ProfileData; name: string }) {
   const { t } = useTranslate();
   return (
     // Without a picture the initial is decorative: the heading names the person.
-    <Avatar.Root size="var(--prof-avatar)" aria-hidden={data.avatarSrc ? undefined : 'true'}>
+    <Avatar.Root size="var(--prof-avatar)" aria-hidden={data.avatarSrc ? undefined : 'true'} colorKey={avatarKey('@', data.person.handle)}>
       {data.avatarSrc && <Avatar.Image src={data.avatarSrc} alt={t('profiles', 'card.avatar', { name })} />}
       <Avatar.Fallback>{data.initial}</Avatar.Fallback>
     </Avatar.Root>

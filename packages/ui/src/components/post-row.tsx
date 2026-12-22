@@ -1,6 +1,7 @@
 import type { PostView } from '@feddit-core/schema/views';
 import { Badge as MuxBadge } from '@muxui/react';
 import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { avatarKey } from './avatar.tsx';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
@@ -156,7 +157,7 @@ export function PostMeta({
         <>
           <NameCard target={{ kind: 'community', handle: post.community.handle }}>
             <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
-              <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
+              <RowAvatar src={communityAvatarSrc} initial={communityInitial} colourKey={avatarKey('!', post.community.handle)} />
               <Handle prefix="!" handle={post.community.handle} />
             </Link>
           </NameCard>
@@ -176,7 +177,7 @@ export function PostMeta({
               }}
             >
               <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
-                <RowAvatar src={author.src} initial={author.initial} />
+                <RowAvatar src={author.src} initial={author.initial} colourKey={avatarKey('@', post.author.handle)} />
                 <Handle prefix="@" handle={post.author.handle} />
               </Link>
             </NameCard>

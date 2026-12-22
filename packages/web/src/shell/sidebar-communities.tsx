@@ -1,4 +1,5 @@
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { avatarKey } from '@feddit-core/ui/components/avatar';
 import { EllipsisIcon } from '@feddit-core/ui/components/icons';
 import { Menu } from '@feddit-core/ui/components/menu';
 import { RowAvatar } from '@feddit-core/ui/components/row-avatar';
@@ -18,12 +19,13 @@ export const communityRows = 50;
 // line: the feed rows' small Mux Avatar (RowAvatar) over its initial (the label's first character, whole, as the shell's
 // data has it from the server: data.ts), which shows while it has none or it fails. Folded into the rail the row keeps
 // it and its tooltip. A pending follow rings it in dashes (pins.css), since Mux hides a row's badge in the rail.
-export function communityPicture(initial: string, src: string | null, pending = false) {
+export function communityPicture(initial: string, src: string | null, handle: string, pending = false) {
   return (
     <RowAvatar
       size="sm"
       src={src}
       initial={initial}
+      colourKey={avatarKey('!', handle)}
       className={pending ? 'pb-nav__avatar pb-nav__avatar--pending' : 'pb-nav__avatar'}
     />
   );
@@ -154,7 +156,7 @@ export function SidebarCommunities({
       <Sidebar.NavItem
         key={community.id}
         href={href}
-        picture={communityPicture(community.initial, community.iconSrc, pending)}
+        picture={communityPicture(community.initial, community.iconSrc, community.handle, pending)}
         current={pathname === href}
         badge={pending ? t('pins', 'pins.pending') : undefined}
         action={menu}

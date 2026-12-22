@@ -1,4 +1,5 @@
 import { CommandPalette } from '@muxui/react';
+import { avatarKey } from './avatar.tsx';
 import { Button } from './button.tsx';
 import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
 import { SearchIcon } from './icons.tsx';
@@ -73,7 +74,7 @@ function Row({ row }: { row: FinderRow }) {
     <CommandPalette.Item id={row.id} textValue={neutraliseBidi(`${row.title} !${row.handle}`, '')} href={row.href}>
       {/* The feed rows' small avatar, as wide as the slot Mux gives an item's icon (the lookup row's), and beside it rather
           than in it: the slot draws in the muted icon colour, too faint for the initial's text. */}
-      <RowAvatar src={row.iconSrc ?? null} initial={row.initial} />
+      <RowAvatar src={row.iconSrc ?? null} initial={row.initial} colourKey={avatarKey('!', row.handle)} />
       <CommandPalette.ItemContent>
         <CommandPalette.ItemTitle>
           <BidiText text={row.title} />

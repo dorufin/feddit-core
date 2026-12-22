@@ -1,6 +1,7 @@
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
 import { useId, type ReactNode } from 'react';
 import { useHydrated } from '../composer/use-hydrated.ts';
+import { avatarKey } from './avatar.tsx';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { ButtonLink } from './button-link.tsx';
@@ -96,7 +97,7 @@ export function CommentRow({
       <Text as="div" size="sm" color="muted" className="pb-post__meta">
         <NameCard target={{ kind: 'community', handle: community.handle }}>
           <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
-            <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
+            <RowAvatar src={communityAvatarSrc} initial={communityInitial} colourKey={avatarKey('!', community.handle)} />
             <Handle prefix="!" handle={community.handle} />
           </Link>
         </NameCard>

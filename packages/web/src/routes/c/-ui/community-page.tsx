@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Avatar } from '@feddit-core/ui/components/avatar';
+import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
@@ -99,7 +99,7 @@ export function CommunityPage({
       >
         {data.banner && <Image className="cm-banner" src={data.banner} alt="" radius="md" />}
         <header className="cm-hero">
-          <Avatar.Root size="lg" className="cm-icon" aria-hidden="true">
+          <Avatar.Root size="lg" className="cm-icon" aria-hidden="true" colorKey={avatarKey('!', data.actor.handle)}>
             {data.icon && <Avatar.Image src={data.icon} alt="" />}
             <Avatar.Fallback>{data.initial}</Avatar.Fallback>
           </Avatar.Root>
@@ -267,7 +267,7 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
               <li key={moderator.handle}>
                 {/* As a feed row's author: the decorative avatar inside the handle's link, which the handle names. */}
                 <Link href={userPath({ handle: moderator.handle })} className="cm-mod pb-link-quiet">
-                  <Avatar.Root size="sm" aria-hidden="true">
+                  <Avatar.Root size="sm" aria-hidden="true" colorKey={avatarKey('@', moderator.handle)}>
                     <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
                   </Avatar.Root>
                   <Text size="sm">

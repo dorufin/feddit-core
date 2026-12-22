@@ -131,6 +131,7 @@ export function DirectoryPage({
       href: communityPath(actor),
       linkId,
       title: <BidiText text={actor.displayName ?? actor.name} />,
+      handle: actor.handle,
       initial: row.initial,
       iconSrc: row.iconSrc,
       meta: (

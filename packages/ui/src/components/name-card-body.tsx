@@ -1,7 +1,7 @@
 import type { CommunityCard, PersonCard } from '@feddit-core/schema/cards';
 import type { ReactNode } from 'react';
 import { useFadeOut } from '../motion/arrive.ts';
-import { Avatar } from './avatar.tsx';
+import { Avatar, avatarKey } from './avatar.tsx';
 import { Badge } from './badge.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { FactList, type Fact } from './fact-list.tsx';
@@ -93,6 +93,7 @@ function Head({
   label,
   src,
   initial,
+  colourKey,
   actions,
   name,
   handle,
@@ -101,6 +102,7 @@ function Head({
   label: string;
   src: string | null;
   initial: string;
+  colourKey: string;
   actions: ReactNode;
   name: ReactNode;
   handle: ReactNode;
@@ -108,7 +110,7 @@ function Head({
   return (
     <div className="pb-name-card__head">
       <Link href={href} aria-label={label} className="pb-name-card__self pb-link-quiet">
-        <Avatar.Root size="lg" className="pb-name-card__avatar" aria-hidden="true">
+        <Avatar.Root size="lg" className="pb-name-card__avatar" aria-hidden="true" colorKey={colourKey}>
           {src && <Avatar.Image src={src} alt="" decoding="async" />}
           <Avatar.Fallback>{initial}</Avatar.Fallback>
         </Avatar.Root>
@@ -209,6 +211,8 @@ export function CommunityCardBody({
         label={`${neutraliseBidi(card.title, '')} !${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
+        // The card's handle has the host even for a local community; its rows and its page key on the plain name.
+        colourKey={avatarKey('!', card.local ? card.handle.replace(/@.*/, '') : card.handle)}
         actions={menu}
         name={
           <Text variant="label" size="md" className="pb-name-card__name">
@@ -234,7 +238,7 @@ export function CommunityCardBody({
                   content={handle}
                   trigger={
                     <Link href={moderator.href} aria-label={handle} className="pb-name-card__mod pb-link-quiet">
-                      <Avatar.Root size="sm" aria-hidden="true">
+                      <Avatar.Root size="sm" aria-hidden="true" colorKey={avatarKey('@', moderator.handle)}>
                         <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
                       </Avatar.Root>
                     </Link>
@@ -296,6 +300,7 @@ export function PersonCardBody({
         label={`${neutraliseBidi(card.displayName, '')} @${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
+        colourKey={avatarKey('@', card.handle)}
         actions={menu}
         name={
           <span className="pb-name-card__title">
