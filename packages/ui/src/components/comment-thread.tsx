@@ -93,6 +93,8 @@ export interface CommentMenuItem {
   id: string;
   label: string;
   onAction: () => void;
+  /** `danger` for an item that destroys or removes something (the author's Delete): Mux's red menu item. */
+  variant?: 'danger';
 }
 
 /** A titled group of a page's items in a comment's menu: "Your comment", "Mod tools". */
@@ -335,7 +337,7 @@ function CommentMenu({
               <Menu.Section title={section.title}>
                 {section.items.map((item) => (
                   // Once the menu has closed and focus is back on its button, so a dialog the item opens gives it back there.
-                  <Menu.Item key={item.id} id={item.id} onAction={() => onClose(item.onAction)}>
+                  <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={() => onClose(item.onAction)}>
                     {item.label}
                   </Menu.Item>
                 ))}

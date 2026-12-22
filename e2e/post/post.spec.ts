@@ -373,7 +373,7 @@ test.describe('the author', () => {
     await gotoHydrated(other, url(seed.posts.deletable));
     await more(other).click();
     await expect(other.getByRole('menuitem')).toHaveText(['Save', 'Report', 'Block']);
-    await expect(other.getByRole('menu').getByRole('separator')).toHaveCount(0);
+    await expect(other.getByRole('menu').getByRole('separator')).toHaveCount(1);
     await other.close();
   });
 

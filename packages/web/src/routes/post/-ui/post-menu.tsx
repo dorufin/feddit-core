@@ -27,7 +27,7 @@ import { ActionForm, sendPostAction } from './action-form.tsx';
 import { errorKey, type PostError } from './errors.ts';
 import { MIN_PENDING_MS } from './follow-thread.tsx';
 
-// A post's More menu at the end of its view header: Save (Saved once saved), Report and Block, then the author's
+// A post's More menu at the end of its view header: Save (Saved once saved), Report and, apart, Block, or the author's
 // Edit and Delete, apart, for a signed-in viewer, each as its form below the post does without scripts. The
 // menu needs scripts, so the trigger is hidden without them (post.css) and disabled until the page has hydrated;
 // the forms stand in for it (PostMenuFallback), hidden whenever scripts run, so nothing moves as the page hydrates.
@@ -222,10 +222,12 @@ export function PostMenu({
                 {t('reports', 'form.open')}
               </Menu.Item>
             )}
+            {shown.includes('block') && others.length > 1 && <Menu.Separator />}
             {shown.includes('block') && (
               <Menu.Item
                 id="block"
                 icon={<UserXIcon />}
+                variant="danger"
                 textValue={t('blocks', 'action.person')}
                 disabled={busy}
                 onAction={() => choose(block)}
@@ -248,6 +250,7 @@ export function PostMenu({
               <Menu.Item
                 id="delete"
                 icon={<Trash2Icon />}
+                variant="danger"
                 textValue={t('posts', 'action.delete')}
                 onAction={() =>
                   choose(async () => {

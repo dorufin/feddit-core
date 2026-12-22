@@ -49,7 +49,7 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
 /**
  * A row's menu of more actions (PostRow's and CommentRow's `corner`), and a profile's or a community's (`size` md), in the post page's
  * More menu's order and look: Save (when `save` is given), Copy link, Share (when given: Compact on a phone, whose row
- * has none), Settings (one's own profile), Report and Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
+ * has none), Settings (one's own profile), Report and, apart, Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
  * the page's `sections`, each apart under its title (a moderator's tools). Choosing an item closes the menu, gives
  * focus back to the trigger, and only then runs the item, so a dialog it opens gives focus back to the trigger too. `busy` (a report dialog on its way, a block in flight) makes
  * the trigger busy as a save does. What Share or Copy link did is the page's to say (a toast). Beside the menu is
@@ -176,15 +176,19 @@ export function FeedRowActions({
                 </Menu.Item>
               )}
               {block && (
-                <Menu.Item
-                  id="block"
-                  icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
-                  textValue={block.label}
-                  disabled={busy}
-                  onAction={choose(block.run)}
-                >
-                  {block.label}
-                </Menu.Item>
+                <>
+                  <Menu.Separator />
+                  <Menu.Item
+                    id="block"
+                    icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
+                    textValue={block.label}
+                    variant="danger"
+                    disabled={busy}
+                    onAction={choose(block.run)}
+                  >
+                    {block.label}
+                  </Menu.Item>
+                </>
               )}
               {sections
                 .filter((section) => section.items.length > 0)
@@ -193,7 +197,7 @@ export function FeedRowActions({
                     <Menu.Separator />
                     <Menu.Section title={section.title}>
                       {section.items.map((item) => (
-                        <Menu.Item key={item.id} id={item.id} onAction={choose(item.onAction)}>
+                        <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={choose(item.onAction)}>
                           {item.label}
                         </Menu.Item>
                       ))}

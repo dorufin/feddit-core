@@ -19,7 +19,7 @@ import { Tooltip } from './tooltip.tsx';
 // picture links to their profile. Presentational: the page passes
 // the summary, the words and the controls, and loads this module when a card first opens.
 
-/** The quiet "…" and its menu: Copy link, Report and Block, and under Mod tools Ban (a person, for a moderator of the row's community). */
+/** The quiet "…" and its menu: Copy link, Report and, apart, Block, and under Mod tools Ban (a person, for a moderator of the row's community). */
 export interface NameCardMenuProps {
   labels: { more: string; list: string; copy: string; report: string; block: string; modTools: string };
   onCopy: () => void;
@@ -48,16 +48,28 @@ export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind }: N
             </Menu.Item>
           )}
           {onBlock && (
-            <Menu.Item id="block" icon={kind === 'person' ? <UserXIcon /> : <BanIcon />} textValue={labels.block} onAction={onBlock}>
-              {labels.block}
-            </Menu.Item>
+            <>
+              <Menu.Separator />
+              <Menu.Item
+                id="block"
+                icon={kind === 'person' ? <UserXIcon /> : <BanIcon />}
+                textValue={labels.block}
+                variant="danger"
+                onAction={onBlock}
+              >
+                {labels.block}
+              </Menu.Item>
+            </>
           )}
           {ban && (
-            <Menu.Section title={labels.modTools}>
-              <Menu.Item id="ban" icon={<ShieldBanIcon />} textValue={ban.label} onAction={ban.onBan}>
-                {ban.label}
-              </Menu.Item>
-            </Menu.Section>
+            <>
+              <Menu.Separator />
+              <Menu.Section title={labels.modTools}>
+                <Menu.Item id="ban" icon={<ShieldBanIcon />} textValue={ban.label} onAction={ban.onBan}>
+                  {ban.label}
+                </Menu.Item>
+              </Menu.Section>
+            </>
           )}
         </Menu.List>
       </Menu.Popup>
