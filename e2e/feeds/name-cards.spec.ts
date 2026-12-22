@@ -39,12 +39,17 @@ const byline = (page: Page) => page.locator('.post .pb-post__meta');
 /** The post page's ban form for the couchette post's author, which a card's Ban opens. */
 const banDialog = (page: Page) => page.getByRole('dialog', { name: `Ban @${seed.people.wren} from !${seed.communities.nighttrains}` });
 
-/** The server function calls whose arguments name `handle`: the summaries the page asks for about that name. */
+/**
+ * The card summaries the page asks for about `handle`: server function calls whose arguments are a card loader's
+ * (card-host's load.ts: `handle`, and a person's `post` or `comment`). A link the pointer rests on also fetches its
+ * page ahead (shell/client-links.ts), a profile's with `tab` and `sort`; that is no summary, so it is not counted.
+ */
 function requestsAbout(page: Page, handle: string) {
   const asked: string[] = [];
   page.on('request', (request) => {
     const url = decodeURIComponent(request.url());
-    if (url.includes('/_serverFn/') && url.includes(`"${handle}"`)) asked.push(url);
+    const cardLoader = /"k":\["handle"(,"(post|comment)")*\]/.test(url);
+    if (url.includes('/_serverFn/') && url.includes(`"${handle}"`) && cardLoader) asked.push(url);
   });
   return asked;
 }
