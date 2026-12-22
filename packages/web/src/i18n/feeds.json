@@ -58,8 +58,6 @@
     "rail.browse": "Browse communities",
     "recent.title": "Recent posts",
     "recent.clear": "Clear",
-    "recent.more": "Show more",
-    "recent.fewer": "Show fewer",
     "recent.points.one": "{count} point",
     "recent.points.other": "{count} points",
     "welcome.title": "Communities on the fediverse",

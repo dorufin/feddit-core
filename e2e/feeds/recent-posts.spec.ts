@@ -146,21 +146,14 @@ test('posts opened show newest first on every feed, with fresh counts; a feed li
   }
 });
 
-test('five rows, then Show more for the rest and Show fewer to fold them', async ({ page }) => {
+test('every post opened lately has a row, newest first, with no control to show or fold them', async ({ page }) => {
   for (let n = 0; n < 7; n += 1) await open(page, n);
   await gotoHydrated(page, '/');
   const tile = tileIn(rail(page));
-  await expect(rows(rail(page))).toHaveCount(5);
-  await expect(rows(rail(page)).first().getByRole('link')).toHaveAccessibleName(title(6));
-  const more = tile.getByRole('button', { name: 'Show more' });
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await more.click();
   await expect(rows(rail(page))).toHaveCount(7);
-  const fewer = tile.getByRole('button', { name: 'Show fewer' });
-  await expect(fewer).toHaveAttribute('aria-expanded', 'true');
+  await expect(rows(rail(page)).first().getByRole('link')).toHaveAccessibleName(title(6));
+  await expect(tile.getByRole('button')).toHaveText(['Clear']);
   await expectAccessible(page);
-  await fewer.click();
-  await expect(rows(rail(page))).toHaveCount(5);
 
   // Opened from the tile and back, all in the page: the post comes first, its score as it is now.
   await rows(rail(page))
