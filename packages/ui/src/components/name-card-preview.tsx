@@ -5,13 +5,16 @@ import { PreviewTrigger } from './preview-trigger.tsx';
 // Mux's PreviewTrigger around a name's link (name-card.tsx loads this once the page has hydrated on a
 // device that can hover). Mux's delays: 600ms to open on hover or keyboard focus, 200ms to close, and
 // the safe area between the name and the card. Mux also keeps the card open while its menu or a
-// moderator's Tooltip is open. Two things are the app's:
+// moderator's Tooltip is open. These are the app's:
 //  - React Aria opens a preview on a long press on a touch screen. Here a touch only follows the link,
 //    as on a phone, so an opening that follows a touch is refused.
 //  - Escape inside the card closes it and puts focus back on the name, which stays closed until focus
 //    leaves it (React Aria handles Escape on the name itself, and the menu's own Escape closes the menu).
 //    A moderator's Tooltip takes the first Escape, so the card closes on the next.
 //  - A card closed by its content (Report, Block) does not reopen while it fades out (openChange).
+//  - Keyboard focus in the card keeps it open. React Aria closes a card when the page scrolls, and Tab into a card
+//    that reaches under the sticky bands or past the window's foot scrolls the page (scroll-padding in shell.css),
+//    which would close the card under the focus 200ms later.
 
 let lastPointer: string = 'mouse';
 /** Whether `element` shows a Tooltip now: React Aria describes a trigger by its Tooltip only while it is open. */
@@ -89,6 +92,7 @@ export default function NameCardPreview({
     // A card its content closed (Report, Block) stays closed while it fades out: its menu gives focus back to its
     // trigger in the card as the menu goes, and the pointer may rest on the card, either of which asks it to open again.
     if (next && dismissed.current && card.current?.isConnected) return;
+    if (!next && lastPointer === 'keyboard' && card.current?.contains(document.activeElement)) return;
     if (next) dismissed.current = false;
     if (next && (lastPointer === 'touch' || (quiet.current && lastPointer === 'keyboard'))) return;
     setOpen(next);
