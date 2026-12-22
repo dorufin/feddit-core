@@ -130,8 +130,7 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       })),
       languages: page.languages.map((code) => (code === 'und' ? text('page.language.und') : languageName(locale, code))),
       feed: {
-        // The community's own rows leave the community out, so its picture's address is not sent.
-        items: feed.items.map((post) => ({ ...feedItem(post, renderer.image), communityAvatarSrc: null })),
+        items: feed.items.map((post) => feedItem(post, renderer.image)),
         next: feed.next,
         now: now.toISOString(),
         signedIn: viewer !== null,

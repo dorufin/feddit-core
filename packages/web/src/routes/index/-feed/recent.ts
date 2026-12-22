@@ -35,7 +35,7 @@ export const loadRecentPosts = createServerFn({ method: 'POST' })
       return {
         id: post.id,
         title: post.title,
-        community: post.community.handle,
+        community: { handle: post.community.handle, name: post.community.name, displayName: post.community.displayName },
         publishedAt: post.publishedAt,
         nsfw: post.sensitive,
         nsfl: post.nsfl,

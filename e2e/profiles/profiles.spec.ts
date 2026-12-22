@@ -675,7 +675,7 @@ test.describe('review cases', () => {
       await expect(reply.getByRole('button', { name: 'Upvote' })).toBeDisabled();
       await expectAccessible(page);
     }
-    // Every row is this person's: a post's leaves the author out.
+    // A post's row names nobody who posted.
     await gotoHydrated(page, `${profile(talker.name)}?tab=posts`);
     await expect(page.locator('.pb-post')).toHaveCount(1);
     await expect(page.locator('.pb-post__author')).toHaveCount(0);

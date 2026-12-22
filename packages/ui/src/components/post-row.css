@@ -102,25 +102,25 @@
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
-  /* The community's and the author's avatars lead their handles inside one link each, so a wrapping meta line keeps them together. */
+  /* The community's and the author's avatars lead their names inside one link each, so a wrapping meta line keeps them together. */
   .pb-post__community,
   .pb-post__author {
     gap: var(--muxui-semantic-layout-dense-gap);
   }
 
-  .pb-post__community .pb-handle,
-  .pb-post__author .pb-handle {
+  .pb-name,
+  :is(.pb-post__community, .pb-post__author) .pb-handle {
     min-inline-size: 0;
   }
 
-  /* On hover only the handle is underlined, never the avatar's initial, as a name card's and a community page's
+  /* On hover only the name is underlined, never the avatar's initial, as a name card's and a community page's
      moderator links do. */
   .pb-post__community.pb-link-quiet:is(:hover, [data-muxui-state-hovered]),
   .pb-post__author:is(:hover, [data-muxui-state-hovered]) {
     text-decoration: none;
   }
 
-  .pb-post__community:is(:hover, [data-muxui-state-hovered]) .pb-handle,
+  .pb-post__community:is(:hover, [data-muxui-state-hovered]) :is(.pb-name, .pb-handle),
   .pb-post__author:is(:hover, [data-muxui-state-hovered]) .pb-handle {
     text-decoration: underline;
   }

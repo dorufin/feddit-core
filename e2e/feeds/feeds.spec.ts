@@ -24,9 +24,10 @@ type Seed = {
 
 /** Remote names as other servers send them (e2e/feeds/seed-names.ts). */
 type Names = {
-  long: { id: string; title: string; host: string; community: string; author: string };
-  title: { id: string; domain: string };
-  hostile: { id: string; title: string; host: string; author: string };
+  /** `named`: what a row calls the post's community. */
+  long: { id: string; title: string; host: string; named: string };
+  title: { id: string; named: string; domain: string };
+  hostile: { id: string; title: string; host: string; named: string };
 };
 
 let seed: Seed;
@@ -147,13 +148,8 @@ test.describe('anyone', () => {
   test('the View menu changes the rows and the choice is kept', async ({ page }) => {
     await gotoHydrated(page, '/?sort=top');
     const first = page.locator('.feed-list article').first();
-    // The community's and the poster's avatars lead their handles, inside their own links, in every view.
-    const avatars = () =>
-      page.locator('.feed-list article').first().locator('.pb-post__community, .pb-post__author').locator('.pb-post__avatar');
-    const avatar = async () => {
-      await expect(avatars()).toHaveCount(2);
-      for (const each of await avatars().all()) await expect(each).toBeVisible();
-    };
+    // The community's avatar leads its name, inside its link, in every view.
+    const avatar = () => expect(first.locator('.pb-post__community .pb-post__avatar')).toBeVisible();
     // A reader with no saved choice gets Card.
     await expect(first).toHaveAttribute('data-density', 'card');
     await expect(page.getByRole('button', { name: 'View: Card' })).toBeVisible();
@@ -207,7 +203,7 @@ test.describe('anyone', () => {
   });
 
   /**
-   * Every line box of the post's handles and domain, with the box of the element that would clip
+   * Every line box of the community's name, the age and the domain, with the box of the element that would clip
    * it: the nearest ancestor that hides overflow, or the post when none does.
    */
   const identityLayout = (card: ReturnType<Page['locator']>) =>
@@ -220,7 +216,7 @@ test.describe('anyone', () => {
         return article;
       };
       // Compact's domain on the tile is cut short by design (the title names it in full for screen readers).
-      const pieces = [...article.querySelectorAll('.pb-handle__name, .pb-handle__host, .pb-link-preview__domain')];
+      const pieces = [...article.querySelectorAll('.pb-name, time > span:first-child, .pb-link-preview__domain')];
       const outside = pieces.flatMap((piece) => {
         const range = document.createRange();
         range.selectNodeContents(piece);
@@ -237,37 +233,44 @@ test.describe('anyone', () => {
         pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
         cardOverflows: article.scrollWidth > article.clientWidth,
         outside,
+        // The meta line gives way before the row's menu.
+        underMenu: pieces.slice(0, 2).some((piece) => {
+          const menu = article.querySelector('.pb-post__corner > *')!.getBoundingClientRect();
+          const text = piece.getBoundingClientRect();
+          return text.right > menu.left && text.bottom > menu.top && text.top < menu.bottom;
+        }),
       };
     });
 
-  test('a long remote community, author and host show in full inside the card, in every density, at 320px and 1280px', async ({
+  test('a row names the community by its own name, however long, and gives the age: no address, and nobody who posted', async ({
     page,
     context,
     baseURL,
   }) => {
-    const { long } = names;
-    for (const width of [320, 1280]) {
+    const { long, title, hostile } = names;
+    for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       for (const density of ['card', 'compact']) {
         await context.addCookies([{ name: 'feddit_core_prefs', value: `density=${density}&scheme=system`, url: baseURL! }]);
         await gotoHydrated(page, '/?sort=new');
-        const card = page.locator('.feed-list article', { has: page.locator(`a[href="/post/${long.id}"]`) }).first();
+        const rowOf = (id: string) => page.locator('.feed-list article', { has: page.locator(`a[href="/post/${id}"]`) }).first();
+        const card = rowOf(long.id);
         await expect(card).toHaveAttribute('data-density', density);
         const label = `${density} at ${width}px`;
-        // The whole identity is there and drawn: prefix, name and host, with the host separate.
-        const community = card.locator('.pb-post__community .pb-handle');
-        await expect(community, label).toHaveText(`!${long.community}@${long.host}`);
-        await expect(community.locator('.pb-handle__host'), label).toBeVisible();
-        const author = card.locator('.pb-post__by .pb-handle');
-        await expect(author, label).toHaveText(`@${long.author}@${long.host}`);
-        await expect(author.locator('.pb-handle__host'), label).toBeVisible();
+        // One long word, a long name in words, and no name at all: the short one in its address.
+        for (const post of [long, title, hostile]) {
+          const row = rowOf(post.id);
+          await expect(row.locator('.pb-post__community'), label).toHaveAccessibleName(post.named);
+          await expect(row.locator('.pb-post__meta time > span').first(), label).toHaveText(/^\d+\sminutes?\sago$/);
+          await expect(row.locator('.pb-post__meta .pb-handle, .pb-post__author'), label).toHaveCount(0);
+          expect(await identityLayout(row), label).toEqual({ pageScrolls: false, cardOverflows: false, outside: [], underMenu: false });
+        }
         // Card says where a link goes in its link line; Compact on its tile, and after the title for screen readers.
         if (density === 'card') await expect(card.locator('.pb-link-preview__domain'), label).toHaveText(long.host);
         else {
           await expect(card.locator('.pb-post__tile-domain'), label).toHaveText(long.host);
           await expect(card.locator('.pb-post__domain'), label).toHaveText(`(${long.host})`);
         }
-        expect(await identityLayout(card), label).toEqual({ pageScrolls: false, cardOverflows: false, outside: [] });
       }
     }
   });
@@ -313,11 +316,8 @@ test.describe('anyone', () => {
 
   test('a directional override in a remote username cannot move or reverse the host', async ({ page }) => {
     const { hostile } = names;
-    await gotoHydrated(page, '/?sort=new');
-    const handle = page
-      .locator('.feed-list article', { has: page.locator(`a[href="/post/${hostile.id}"]`) })
-      .first()
-      .locator('.pb-post__by .pb-handle');
+    await gotoHydrated(page, `/post/${hostile.id}`);
+    const handle = page.locator('.post .pb-post__by .pb-handle');
     const host = handle.locator('.pb-handle__host');
     await expect(host).toHaveText(`@${hostile.host}`);
     const drawn = await handle.evaluate((element) => {

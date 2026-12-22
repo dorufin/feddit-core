@@ -19,7 +19,7 @@ export function useVoteLabels(): VoteControlLabels {
   return { group: t('ui', 'vote.group'), up: t('ui', 'vote.up'), down: t('ui', 'vote.down') };
 }
 
-function useBadgeLabels(): BadgeLabels {
+export function useBadgeLabels(): BadgeLabels {
   const { t } = useTranslate();
   return { admin: t('ui', 'badge.admin'), moderator: t('ui', 'badge.moderator'), op: t('ui', 'badge.op') };
 }
@@ -30,7 +30,6 @@ export function usePostCardLabels(): PostCardLabels {
     vote: useVoteLabels(),
     // The catalogue's name for a card's vote group: "Vote on {title}".
     voteOn: (title) => t('posts', 'vote.on', { title }),
-    badges: useBadgeLabels(),
     pinned: t('ui', 'post.pinned'),
     locked: t('ui', 'post.locked'),
     nsfw: t('ui', 'post.nsfw'),

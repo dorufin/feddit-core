@@ -31,7 +31,10 @@ test.beforeAll(() => {
 const feed = '/?sort=new';
 const row = (page: Page, post = seed.posts.vienna) => page.locator(`.feed-list > li[data-post="${post}"]`);
 const communityName = (page: Page) => row(page).locator('.pb-post__community');
-const authorName = (page: Page, post?: string) => row(page, post).locator('.pb-post__author');
+// A row names the community alone; the post's own page names its author beside it.
+const postPage = () => `/post/${seed.posts.vienna}`;
+const byline = (page: Page) => page.locator('.post .pb-post__meta');
+const authorName = (page: Page) => byline(page).locator('.pb-post__author');
 const card = (page: Page) => page.locator('.pb-name-card');
 const header = (dialog: Locator) => dialog.locator('.pb-name-card__self');
 const moderators = (dialog: Locator) => dialog.locator('.pb-name-card__mod');
@@ -56,25 +59,6 @@ async function rest(page: Page, name: Locator) {
 async function onto(page: Page, target: Locator) {
   const box = (await target.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
-}
-
-/**
- * An author name the pointer can reach while a community's card is open: the first one on screen whose centre is
- * the name itself, not the card above it (on Home, with the welcome above the rows, that is often the first row's
- * own author; the rows below sit under the card). With its handle, from its /u/<handle> link, which names its card.
- */
-async function uncoveredAuthor(page: Page) {
-  const names = page.locator('.feed-list .pb-post__author');
-  const index = await names.evaluateAll((all) =>
-    all.findIndex((name) => {
-      const box = name.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return box.width > 0 && box.top >= 0 && box.bottom <= window.innerHeight && hit !== null && name.contains(hit);
-    }),
-  );
-  expect(index, 'an author name outside the open card').toBeGreaterThanOrEqual(0);
-  const name = names.nth(index);
-  return { name, handle: decodeURIComponent((await name.getAttribute('href'))!.replace(/^\/u\//, '')) };
 }
 
 /** Focuses `name` from the element before it, by keyboard: React Aria opens a preview for keyboard focus only. */
@@ -132,7 +116,7 @@ test('a community card’s header: one link to the community, quiet at rest, und
 });
 
 test('a person card’s header: one link to the profile, by pointer and by keyboard', async ({ page }) => {
-  await gotoHydrated(page, feed);
+  await gotoHydrated(page, postPage());
   await rest(page, authorName(page));
   const dialog = page.getByRole('dialog', { name: `About @${seed.people.juniper}` });
   const self = header(dialog);
@@ -159,7 +143,7 @@ test('a person card signed in by keyboard: the header link, then the menu, and n
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.people.viewer}`, seed.password);
   await landed(page, '/');
-  await gotoHydrated(page, feed);
+  await gotoHydrated(page, postPage());
   await tabTo(page, authorName(page));
   const dialog = page.getByRole('dialog', { name: `About @${seed.people.juniper}` });
   // The summary is in (the header link is there) before Tab moves into the card.
@@ -223,8 +207,8 @@ test('a moderator by keyboard: after the header link, the handle shows on focus 
 });
 
 test('the pointer leaving a moderator’s picture closes the card, and another name’s card replaces it', async ({ page }) => {
-  await gotoHydrated(page, feed);
-  await rest(page, communityName(page));
+  await gotoHydrated(page, postPage());
+  await rest(page, byline(page).locator('.pb-post__community'));
   const dialog = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
   const first = moderators(dialog).first();
   await onto(page, first);
@@ -236,21 +220,20 @@ test('the pointer leaving a moderator’s picture closes the card, and another n
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(card(page)).toHaveCount(0);
 
-  // Back onto a moderator, then onto another row's name: that name's card takes its place.
-  await rest(page, communityName(page));
+  // Back onto a moderator, then onto the author's name: that name's card takes its place.
+  await rest(page, byline(page).locator('.pb-post__community'));
   await onto(page, moderators(dialog).first());
   await expect(page.getByRole('tooltip')).toBeVisible();
-  const other = await uncoveredAuthor(page);
-  await other.name.hover();
-  await expect(page.getByRole('dialog', { name: `About @${other.handle}` })).toBeVisible();
+  await authorName(page).hover();
+  await expect(page.getByRole('dialog', { name: `About @${seed.people.juniper}` })).toBeVisible();
   await expect(card(page)).toHaveCount(1);
 });
 
 test('Escape on a focused moderator closes the tooltip, then the card, and puts focus back on the name; Tab past the last control closes the card', async ({
   page,
 }) => {
-  await gotoHydrated(page, feed);
-  const name = communityName(page);
+  await gotoHydrated(page, postPage());
+  const name = byline(page).locator('.pb-post__community');
   await tabTo(page, name);
   const dialog = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
   // The summary is in (the header link is there) before Tab moves into the card.
@@ -267,7 +250,7 @@ test('Escape on a focused moderator closes the tooltip, then the card, and puts 
   await expect(card(page)).toHaveCount(0);
   await expect(name).toBeFocused();
 
-  // Again: the header link, the four moderators, the last control (Sign in to join), and on to the row's
+  // Again: the header link, the four moderators, the last control (Sign in to join), and on to the
   // author: the card closes, and the author's opens in its place.
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
@@ -282,17 +265,16 @@ test('Escape on a focused moderator closes the tooltip, then the card, and puts 
 });
 
 test('with keyboard focus on a moderator, another name’s card replaces this one: one card at a time', async ({ page }) => {
-  await gotoHydrated(page, feed);
-  await tabTo(page, communityName(page));
+  await gotoHydrated(page, postPage());
+  await tabTo(page, byline(page).locator('.pb-post__community'));
   const dialog = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
   await expect(header(dialog)).toBeVisible();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(moderators(dialog).first()).toBeFocused();
   await expect(page.getByRole('tooltip')).toBeVisible();
-  const other = await uncoveredAuthor(page);
-  await rest(page, other.name);
-  await expect(page.getByRole('dialog', { name: `About @${other.handle}` })).toBeVisible();
+  await rest(page, authorName(page));
+  await expect(page.getByRole('dialog', { name: `About @${seed.people.juniper}` })).toBeVisible();
   await expect(card(page)).toHaveCount(1);
 });
 
@@ -312,8 +294,8 @@ test('signed in, Tab from the last moderator (its tooltip open) reaches Join, an
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.people.viewer}`, seed.password);
   await landed(page, '/');
-  await gotoHydrated(page, feed);
-  await tabTo(page, communityName(page));
+  await gotoHydrated(page, postPage());
+  await tabTo(page, byline(page).locator('.pb-post__community'));
   const dialog = page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` });
   await expect(header(dialog)).toBeVisible();
   // The header link, the menu and the four moderators.

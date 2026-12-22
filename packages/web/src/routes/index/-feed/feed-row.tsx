@@ -5,7 +5,7 @@ import { useToast } from '@feddit-core/ui/components/toast';
 import { useRef } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { usePostCardLabels } from '../../../shell/labels.ts';
-import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
+import { communityPath, postPath } from '../../../shell/paths.ts';
 import { castVoteFn } from '../../post/-vote.ts';
 import { useRowSave } from '../../saved/-ui/use-row-save.ts';
 import type { FeedItem } from './items.ts';
@@ -22,18 +22,16 @@ export type Row = FeedItem & { now: string };
 /**
  * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
  * arrows and the score back) and, with `actions`, Share and the menu with Save, Copy link, Report and Block
- * (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast. `hideAuthor` on the
- * author's own page.
+ * (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast.
  */
 export function FeedRow({
-  row: { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now, standing },
+  row: { post, thumbnailSrc, communityAvatarSrc, communityInitial, now, standing },
   density,
   signedIn,
   actions,
   hydrated,
   voteFailed,
   voted,
-  hideAuthor,
 }: {
   row: Row;
   density: Density;
@@ -42,7 +40,6 @@ export function FeedRow({
   hydrated: boolean;
   voteFailed: () => void;
   voted: typeof acknowledgeVote;
-  hideAuthor?: boolean;
 }) {
   const { t, locale } = useTranslate();
   const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
@@ -53,7 +50,7 @@ export function FeedRow({
     <PostRow
       post={post}
       density={density}
-      hrefs={{ post: postPath(post.id), community: communityPath(post.community), author: userPath(post.author) }}
+      hrefs={{ post: postPath(post.id), community: communityPath(post.community) }}
       labels={postLabels}
       locale={locale}
       onVote={async (value) => {
@@ -69,12 +66,9 @@ export function FeedRow({
       voteDisabled={!signedIn || post.deleted}
       now={new Date(now)}
       thumbnailSrc={thumbnailSrc}
-      authorAvatarSrc={authorAvatarSrc}
-      authorInitial={authorInitial}
       communityAvatarSrc={communityAvatarSrc}
       communityInitial={communityInitial}
       savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}
-      hideAuthor={hideAuthor}
       onShare={actions ? share : undefined}
       // Only where the page sent a standing: signed in, and not Subscribed, Moderating or the community's own page.
       join={standing && <RowJoin community={post.community} standing={standing} />}
