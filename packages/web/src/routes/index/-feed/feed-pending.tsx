@@ -17,6 +17,6 @@ export function feedPending(route: FeedRoute) {
         {t('shell', feedTitleKeys[route])}
       </Text>
     );
-    return <FeedPending header={<ViewHeader root title={title} />} />;
+    return <FeedPending header={<ViewHeader root title={title} />} rail={route !== 'home'} />;
   };
 }

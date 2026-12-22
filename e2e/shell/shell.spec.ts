@@ -111,11 +111,11 @@ test("the centre column and the header's finder share the window's centre line, 
       const find = document.querySelector('.pb-top .pb-find')!.getBoundingClientRect();
       return { line: document.documentElement.clientWidth / 2, finder: find.x + find.width / 2, column: box.x + column / 2 };
     });
-  // The feed has a rail; the sign-in page none.
-  for (const path of ['/', '/auth/sign-in']) {
+  // Local has a rail; the sign-in page none.
+  for (const path of ['/local', '/auth/sign-in']) {
     await gotoHydrated(page, path);
     const rail = page.locator('#pb-main > .pb-rail');
-    await expect(rail).toHaveCount(path === '/' ? 1 : 0);
+    await expect(rail).toHaveCount(path === '/local' ? 1 : 0);
     for (const folded of [false, true]) {
       if (folded) await fold(page).click();
       await expect.poll(() => sidebar(page).evaluate((side) => side.getBoundingClientRect().width < 80)).toBe(folded);
@@ -123,7 +123,7 @@ test("the centre column and the header's finder share the window's centre line, 
       expect(Math.abs(finder - line), `${path}, folded ${folded}: the finder`).toBeLessThanOrEqual(1);
       expect(Math.abs(column - line), `${path}, folded ${folded}: the column`).toBeLessThanOrEqual(1);
       // The rail hangs to the column's right.
-      if (path === '/') expect((await rail.boundingBox())!.x).toBeGreaterThanOrEqual(line + 320);
+      if (path === '/local') expect((await rail.boundingBox())!.x).toBeGreaterThanOrEqual(line + 320);
     }
     await fold(page).click();
   }

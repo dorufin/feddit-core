@@ -6,7 +6,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // Recent posts in the feeds' rail (routes/index/-feed/recent-tile.tsx, shell/recent-posts.ts): the posts this
 // browser opened, kept in the browser alone and read fresh from the server, newest first; in the info panel
-// too; cleared on sign-out and never shown to another account; absent without scripts. The steps share the
+// too; all that Home's rail holds, so Home has none without them; cleared on sign-out and never shown to another account; absent without scripts. The steps share the
 // seeded posts (packages/core/src/testing/seed-recent.ts), so they run in order.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -66,10 +66,47 @@ async function signedIn(page: Page, name: string) {
   await landed(page, '/');
 }
 
+/** Where the posts' column stands, and the frame's grid under it. */
+const column = (page: Page) =>
+  page.evaluate(() => {
+    const { left, width } = document.querySelector('#pb-main > main')!.getBoundingClientRect();
+    return { left, width, sideways: document.documentElement.scrollWidth - innerWidth };
+  });
+
+test('without recent posts Home has no aside and no info button, from the server on; the posts stay where they are when it comes and goes', async ({
+  page,
+  request,
+}) => {
+  expect(await (await request.get('/')).text()).not.toMatch(/pb-rail\b(?!-)|About this feed/);
+  const info = page.getByRole('button', { name: 'About this feed', exact: true });
+  const widths = [1440, 1289, 1000, 390];
+  const alone = [];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoHydrated(page, '/');
+    await expect(rail(page), `${width}`).toHaveCount(0);
+    await expect(info, `${width}`).toHaveCount(0);
+    alone.push(await column(page));
+  }
+  await open(page, 0);
+  for (const [index, width] of widths.entries()) {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoHydrated(page, '/');
+    await expect(page.locator('#pb-main > .pb-rail')).toHaveCount(1);
+    await expect(page.locator('#pb-main > .pb-rail').getByRole('heading', { includeHidden: true })).toHaveText(['Recent posts']);
+    await expect(rail(page), `${width}`).toBeVisible({ visible: width >= 1289 });
+    expect(await column(page), `${width}`).toEqual(alone[index]);
+    // The other feeds keep their aside, and stand in the same place.
+    await gotoHydrated(page, '/local');
+    expect(await column(page), `/local at ${width}`).toEqual(alone[index]);
+  }
+  await page.evaluate(() => localStorage.clear());
+});
+
 test('posts opened show newest first on every feed, with fresh counts; a feed link only hovered records nothing', async ({ page }) => {
   const seen = reads(page);
-  await gotoHydrated(page, '/');
-  await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
+  await gotoHydrated(page, '/local');
+  await expect(rail(page).getByRole('heading', { name: 'Local' })).toBeVisible();
   await expect(tileIn(rail(page))).toHaveCount(0);
   // The community's own page lists the seeded posts whatever other specs add to Home meanwhile.
   await gotoHydrated(page, `/c/${seed.community}`);
@@ -180,7 +217,7 @@ test('the info panel shows the same tile without asking again, and its Clear emp
   await open(page, 2);
   await page.setViewportSize({ width: 1000, height: 800 });
   const seen = reads(page);
-  await gotoHydrated(page, '/');
+  await gotoHydrated(page, '/local');
   await expect.poll(() => seen.length).toBe(1);
   await page.getByRole('button', { name: 'About this feed', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'About this feed', exact: true });
@@ -195,16 +232,42 @@ test('the info panel shows the same tile without asking again, and its Clear emp
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'About this feed', exact: true })).toBeFocused();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
+  await expect(rail(page).getByRole('heading', { name: 'Local' })).toBeVisible();
   await expect(tileIn(rail(page))).toHaveCount(0);
 
   // In the rail, Clear hands focus to the feed tile's Browse communities.
   await open(page, 3);
-  await gotoHydrated(page, '/');
+  await gotoHydrated(page, '/local');
   await tileIn(rail(page)).getByRole('button', { name: 'Clear' }).focus();
   await page.keyboard.press('Enter');
   await expect(tileIn(rail(page))).toHaveCount(0);
   await expect(rail(page).getByRole('link', { name: 'Browse communities' })).toBeFocused();
+});
+
+test('on Home, Clear takes the aside with it, or the info button and what it opened, and focus goes to the page’s title', async ({
+  page,
+}) => {
+  const title = page.getByRole('main').getByRole('heading', { level: 1, name: 'Home' });
+  const info = page.getByRole('button', { name: 'About this feed', exact: true });
+  for (const width of [1440, 1000, 600]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, 0);
+    await gotoHydrated(page, '/');
+    if (width < 1289) await info.click();
+    const holder = width < 1289 ? page.getByRole('dialog', { name: 'About this feed', exact: true }) : rail(page);
+    await expect(holder.getByRole('region')).toHaveCount(1);
+    await tileIn(holder).getByRole('button', { name: 'Clear' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(holder, `${width}`).toHaveCount(0);
+    await expect(page.locator('.pb-rail, .pb-rail-info'), `${width}`).toHaveCount(0);
+    await expect(title, `${width}`).toBeFocused();
+    await expect(title, `${width}`).toBeInViewport();
+    // It stays there: what closed gives focus back to nothing.
+    await page.waitForTimeout(300);
+    await expect(title, `${width}`).toBeFocused();
+    expect(await stored(page)).toBeNull();
+    await expectAccessible(page);
+  }
 });
 
 test('signing out clears the list, and another account in the same browser never sees one', async ({ page }) => {
@@ -223,8 +286,8 @@ test('signing out clears the list, and another account in the same browser never
   // A list left behind by the first account (a sign-out in a tab that did not load again) is not the second's.
   await signedIn(page, second);
   await page.evaluate((list) => localStorage.setItem('pb-recent-posts', list!), firsts);
-  await gotoHydrated(page, '/');
-  await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
+  await gotoHydrated(page, '/local');
+  await expect(rail(page).getByRole('heading', { name: 'Local' })).toBeVisible();
   await expect(tileIn(rail(page))).toHaveCount(0);
   await expect.poll(() => stored(page)).toBeNull();
 });
@@ -335,8 +398,11 @@ test.describe('without scripts', () => {
   test.use({ javaScriptEnabled: false });
 
   test('there is no tile', async ({ page }) => {
-    await page.goto('/');
-    await expect(rail(page).getByRole('heading', { name: 'Home' })).toBeVisible();
+    await page.goto('/local');
+    await expect(rail(page).getByRole('heading', { name: 'Local' })).toBeVisible();
     await expect(page.getByText('Recent posts')).toHaveCount(0);
+    await page.goto('/');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+    await expect(rail(page)).toHaveCount(0);
   });
 });

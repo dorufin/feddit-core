@@ -1,7 +1,8 @@
 import { Button } from '@feddit-core/ui/components/button';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { RecentPosts } from '@feddit-core/ui/components/recent-posts';
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { postPath } from '../../../shell/paths.ts';
@@ -34,11 +35,31 @@ function clearFrom(button: HTMLElement) {
 }
 
 /**
+ * Where the tile is all there is, what holds it goes with it (Home's aside, or its info button with the panel it
+ * opened), so focus goes to the page's title once they have gone: a popover or sheet still open would take it back.
+ */
+function clearToTitle() {
+  flushSync(clearRecent);
+  const title = document.querySelector<HTMLElement>('#pb-main h1');
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus();
+}
+
+/**
  * The tile, for `viewer`. `reads`: this copy reads the rows when it mounts (the rail's, mounted with the page
  * whether or not it shows); the info panel's draws what that read. Nothing shows until rows have arrived, and
- * nothing once none is left.
+ * nothing once none is left; `around` draws what holds the tile and nothing else, so only with it (Home's).
  */
-export default function RecentPostsPanel({ viewer, reads }: { viewer: string; reads: boolean }) {
+export default function RecentPostsPanel({
+  viewer,
+  reads,
+  around,
+}: {
+  viewer: string;
+  reads: boolean;
+  around?: ((tile: ReactNode) => ReactNode) | undefined;
+}) {
   const { t, locale } = useTranslate();
   const key = useSyncExternalStore(
     subscribeRecent,
@@ -62,11 +83,11 @@ export default function RecentPostsPanel({ viewer, reads }: { viewer: string; re
     return post ? [{ ...post, href: postPath(post.id) }] : [];
   });
   if (!known || posts.length === 0) return null;
-  return (
+  const tile = (
     <RailPanel
       title={t('feeds', 'recent.title')}
       action={
-        <Button variant="danger-ghost" size="sm" onActivate={({ target }) => clearFrom(target)}>
+        <Button variant="danger-ghost" size="sm" onActivate={({ target }) => (around ? clearToTitle() : clearFrom(target))}>
           {t('feeds', 'recent.clear')}
         </Button>
       }
@@ -86,4 +107,5 @@ export default function RecentPostsPanel({ viewer, reads }: { viewer: string; re
       />
     </RailPanel>
   );
+  return around ? around(tile) : tile;
 }

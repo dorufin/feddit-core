@@ -478,7 +478,9 @@
     margin-inline: clamp(0px, 100% + var(--pb-gutter) - var(--pb-app-w) / 2 - var(--pb-centre-w) / 2, 100% - var(--pb-frame-w)) auto; /* layout */
   }
 
-  .pb-frame:has(> .pb-rail) {
+  /* A page whose rail comes and goes (Home's) says data-rail="room": its frame keeps the rail's room, so the centre
+     never moves. */
+  .pb-frame:has(> .pb-rail, > [data-rail='room']) {
     --pb-frame-w: var(--pb-page-max);
     grid-template-columns: minmax(0, 1fr) var(--pb-rail-w);
     max-inline-size: var(--pb-page-max);
@@ -587,7 +589,7 @@
       margin-inline: auto;
     }
 
-    .pb-frame:has(> .pb-rail) {
+    .pb-frame:has(> .pb-rail, > [data-rail='room']) {
       grid-template-columns: minmax(0, 1fr);
       max-inline-size: var(--pb-centre-w);
     }
@@ -625,7 +627,7 @@
       margin-inline: auto;
     }
 
-    .pb-frame:has(> .pb-rail) {
+    .pb-frame:has(> .pb-rail, > [data-rail='room']) {
       grid-template-columns: minmax(0, 1fr);
       max-inline-size: var(--pb-centre-w);
     }
@@ -824,7 +826,7 @@
 
     /* Edge to edge, a rail's page too (the rail has given way). */
     .pb-frame,
-    .pb-frame:has(> .pb-rail) {
+    .pb-frame:has(> .pb-rail, > [data-rail='room']) {
       max-inline-size: none;
       margin-inline: 0;
     }
