@@ -4,7 +4,6 @@ import { defaultPageSize, Period, Sort } from '@feddit-core/core/feeds/input';
 import { readFeed } from '@feddit-core/core/feeds/read';
 import type { Viewer } from '@feddit-core/core/posts/read';
 import type { ActorRef } from '@feddit-core/schema/views';
-import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -15,7 +14,8 @@ import { createMarkdownRenderer, siteMarkdown } from '../../server/markdown.ts';
 import { communityPath } from '../../shell/paths.ts';
 import type { SlotViewer } from '../-actions/props.ts';
 import { feedItem } from '../index/-feed/items.ts';
-import { agoText, dateText, languageName } from './-format.ts';
+import { communityDetails } from './-details.ts';
+import { languageName } from './-format.ts';
 import { gateData, requestNsfw } from './-gate.ts';
 import { input } from '../../server/input.ts';
 
@@ -48,11 +48,9 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
     const community = { kind: 'actor', id, apId: page.actor.apId } as const;
     const locale = negotiateLocale(getRequestHeader('accept-language'));
     const now = new Date();
-    const count = new Intl.NumberFormat(locale);
     const text = (key: MessageKey<'communities'>, params?: Record<string, string | number>) =>
       translate(locale, 'communities', key, params);
     const { actor } = page;
-    const remote = !actor.local;
     const feed = await readFeed(
       // A first page leads with the community's pins; the rows after leave them out.
       {
@@ -80,9 +78,7 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       /** As the address names it: the forms post here. */
       handle: data.handle,
       actor: actor satisfies ActorRef,
-      title: actor.displayName ?? actor.name,
-      /** The avatar's initial without an icon, and each moderator's below: made here, never in the browser (avatar-initial.ts). */
-      initial: avatarInitial(actor.displayName ?? actor.name, '?'),
+      ...communityDetails(page, { renderer, locale, now }),
       /** The full handle, name@home, without the `!`. */
       address: `${actor.name}@${page.home}`,
       nsfw: page.sensitive,
@@ -91,21 +87,6 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       indexable: page.indexable,
       banner: renderer.image(page.bannerUrl, community),
       icon: renderer.image(page.iconUrl, community),
-      stats: {
-        subscribers: { label: text(remote ? 'page.stat.subscribersHere' : 'page.stat.subscribers'), value: count.format(page.subscribers) },
-        posts: { label: text(remote ? 'page.stat.postsHeld' : 'page.stat.posts'), value: count.format(page.postCount) },
-        created: { label: text('page.stat.created'), value: dateText(locale, page.createdAt) },
-      },
-      /** Of a community from another server, what the About card says of its home and of the copy held here. */
-      remote: remote
-        ? {
-            home: page.home,
-            refreshed: page.fetchedAt
-              ? text('strip.refreshed', { ago: agoText(locale, page.fetchedAt, now) })
-              : text('strip.neverRefreshed'),
-            open: /^https?:\/\//.test(actor.apId) ? actor.apId : null,
-          }
-        : null,
       follow: page.followState,
       blocked: page.blocked,
       banned: page.banned,
@@ -119,16 +100,6 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
         (viewer.siteRole === 'admin' || page.moderators.some((row) => row.actor.id === viewer.actorId && row.role === 'owner')),
       viewer: slotViewer,
       about: sidebar,
-      rules: page.rules.map((rule) => ({
-        title: rule.title,
-        html: rule.bodyMd ? renderer.render(rule.bodyMd, { idPrefix: `rule-${rule.position}`, content: community }).html : null,
-      })),
-      moderators: page.moderators.map(({ actor: person, role, state, verifiedAt, since }) => ({
-        handle: person.handle,
-        initial: avatarInitial(person.handle, '?'),
-        role: text(role === 'owner' ? 'strip.role.owner' : 'strip.role.moderator'),
-        note: text(`strip.state.${state}`, { ago: agoText(locale, verifiedAt ?? since, now) }),
-      })),
       languages: page.languages.map((code) => (code === 'und' ? text('page.language.und') : languageName(locale, code))),
       feed: {
         items: feed.items.map((post) => feedItem(post, renderer.image)),

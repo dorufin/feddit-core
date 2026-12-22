@@ -154,7 +154,7 @@ export function CommunityHeadSkeleton() {
   );
 }
 
-/** The rail's blocks: what the place is (a heading, two lines, a fact), then a list of communities. */
+/** The rail's sections: what the place is (a heading, two lines, a fact), then a list of communities. */
 export function RailSkeleton({ label }: { label?: string }) {
   return (
     <Group label={label} className="pb-skeleton--rail">

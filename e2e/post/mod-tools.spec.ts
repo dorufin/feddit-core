@@ -21,13 +21,13 @@ const modTools = (page: Page) => page.getByRole('button', { name: 'Mod tools' })
 const banDialog = (page: Page) => page.getByRole('dialog', { name: `Ban @${world.spammer.name} from !${world.community.handle}` });
 const banLink = () => `${post()}?${new URLSearchParams({ modFor: `ban:${world.spammer.actorId}` })}#mod-ban-${world.posts.spam}`;
 
-test('at 1440 the aside opens with Moderation: its buttons side by side, wrapping, remove and restore the post in a dialog', async ({
+test('at 1440 the aside has Moderation second, after what the post is in: its buttons side by side, wrapping, remove and restore the post in a dialog', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedIn(page, world, world.moderator.name);
   await gotoHydrated(page, post());
-  await expect(rail(page).getByRole('heading').first()).toHaveText('Moderation');
+  await expect(rail(page).getByRole('heading').nth(1)).toHaveText('Moderation');
   const remove = moderation(page).getByRole('button', { name: 'Remove post' });
   const lock = moderation(page).getByRole('button', { name: 'Lock post' });
   await expect(moderation(page).getByRole('button', { name: 'Ban author' })).toBeVisible();

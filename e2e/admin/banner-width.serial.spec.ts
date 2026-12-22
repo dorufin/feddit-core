@@ -319,7 +319,7 @@ async function frame(browser: Browser, path: string, width: number, { selector =
 test("a staff table's page takes the frame every page does, and the full-page composer fills its column", async ({ browser }) => {
   // The widths themselves are measured in e2e/shell/banner-width.serial.spec.ts. The queue and the feed both have a
   // rail at 1440 with the sidebar folded.
-  expect(await frame(browser, '/admin/reports', 1440, { rail: true })).toBe(await frame(browser, '/', 1440, { rail: true }));
+  expect(await frame(browser, '/admin/reports', 1440, { rail: true })).toBe(await frame(browser, '/local', 1440, { rail: true }));
   // The composer fills the 968px centre column, its two 19.8px gutters aside, as post text does.
   expect(await frame(browser, '/submit', 1440, { selector: '#pb-main > :not(.pb-rail)' })).toBe(968);
   expect(await frame(browser, '/submit', 1440, { selector: '.cmp--page' })).toBe(928);

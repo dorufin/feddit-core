@@ -119,7 +119,7 @@ function ModlogPage() {
             {!data.signedIn && <Note>{t('modlog', 'signedOut')}</Note>}
           </div>
           {/* Where the frame's rail gives way (under 62rem, and on a phone) the filters show here instead. */}
-          <section className="modlog-facets" aria-label={t('modlog', 'rail.label')}>
+          <section className="modlog-facets pb-panels" aria-label={t('modlog', 'rail.label')}>
             <Facets data={data} keep={keep} />
           </section>
           <div className="modlog-body">

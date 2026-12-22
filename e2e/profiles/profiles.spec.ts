@@ -729,8 +729,8 @@ test.describe('review cases', () => {
     const moderator = await (await browser.newContext({ viewport: wide })).newPage();
     await signedIn(moderator, review.moderator.name);
     await gotoHydrated(moderator, profile(review.prolific.name));
-    // First in the aside, as on a post, so not in the menu; and the forms in place are gone.
-    await expect(railOf(moderator).getByRole('heading').first()).toHaveText('Moderation');
+    // Second in the aside, as on a post, so not in the menu; and the forms in place are gone.
+    await expect(railOf(moderator).getByRole('heading').nth(1)).toHaveText('Moderation');
     await expect(moderationOf(moderator).getByRole('button', { name: `Ban from !${review.community.name}`, exact: true })).toBeVisible();
     await expect(moderationOf(moderator).getByText(`Ban from ${siteHost()}`, { exact: true })).toHaveCount(0);
     await openMenu(moderator);

@@ -1,8 +1,10 @@
 import type { CommunityPage } from '@feddit-core/core/communities/page';
+import type { PostBody } from '@feddit-core/core/posts/read';
 import type { Profile } from '@feddit-core/core/profiles/read';
 import type { CommunityCard, PersonCard } from '@feddit-core/schema/cards';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
+import type { ImageContent } from '@feddit-core/core/media/image-src';
 import type { MarkdownRenderer } from '../../server/markdown.ts';
 import { communityPath, userPath } from '../../shell/paths.ts';
 
@@ -23,14 +25,25 @@ type Renderer = Pick<MarkdownRenderer, 'render' | 'sanitize' | 'image'>;
 /** The initial an avatar shows without a picture, as the feed rows make it. */
 const initialOf = (name: string) => avatarInitial(neutraliseBidi(name, ''), '?');
 
+/** A sidebar or a bio as a card's plain text, or null without one. */
+export function plainAbout(about: PostBody | null, content: ImageContent, renderer: Pick<Renderer, 'render' | 'sanitize'>): string | null {
+  const options = { content, excerptLength: cardExcerptLength };
+  if (!about) return null;
+  const { excerpt } =
+    about.kind === 'markdown'
+      ? renderer.render(about.source, options)
+      : renderer.sanitize(about.html, { baseUrl: about.baseUrl, ...options });
+  return excerpt || null;
+}
+
 export function communityCard(page: CommunityPage, renderer: Renderer, signedIn: boolean): CommunityCard {
   const { actor } = page;
   const content = { kind: 'actor', id: actor.id, apId: actor.apId } as const;
-  const about = page.summaryMd
-    ? renderer.render(page.summaryMd, { content, excerptLength: cardExcerptLength }).excerpt
+  const about: PostBody | null = page.summaryMd
+    ? { kind: 'markdown', source: page.summaryMd }
     : page.summaryHtml
-      ? renderer.sanitize(page.summaryHtml, { baseUrl: actor.apId, content, excerptLength: cardExcerptLength }).excerpt
-      : '';
+      ? { kind: 'html', html: page.summaryHtml, baseUrl: actor.apId }
+      : null;
   const title = actor.displayName || actor.name;
   return {
     id: actor.id,
@@ -39,7 +52,7 @@ export function communityCard(page: CommunityPage, renderer: Renderer, signedIn:
     local: actor.local,
     iconSrc: renderer.image(page.iconUrl, content, { avatar: true }),
     initial: initialOf(title),
-    about: about || null,
+    about: plainAbout(about, content, renderer),
     subscribers: page.subscribers,
     posts: page.postCount,
     createdAt: page.createdAt,
@@ -61,12 +74,6 @@ export function personCard(
 ): PersonCard {
   const { actor } = profile;
   const content = { kind: 'actor', id: actor.id, apId: actor.apId } as const;
-  const bio =
-    profile.bio?.kind === 'markdown'
-      ? renderer.render(profile.bio.source, { content, excerptLength: cardExcerptLength }).excerpt
-      : profile.bio
-        ? renderer.sanitize(profile.bio.html, { baseUrl: profile.bio.baseUrl, content, excerptLength: cardExcerptLength }).excerpt
-        : '';
   const displayName = actor.displayName || actor.name;
   const self = profile.badges.you;
   const ban = moderated && !self && actor.kind === 'Person' ? { community: moderated.handle } : null;
@@ -77,7 +84,7 @@ export function personCard(
     local: actor.local,
     iconSrc: renderer.image(profile.iconUrl, content, { avatar: true }),
     initial: initialOf(displayName),
-    bio: bio || null,
+    bio: plainAbout(profile.bio, content, renderer),
     joinedAt: profile.joinedAt,
     posts: profile.counts.posts,
     comments: profile.counts.comments,

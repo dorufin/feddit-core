@@ -25,7 +25,7 @@ function Places({ current }: { current?: string }) {
     { key: 'birds', label: <Handle prefix="!" handle="birds@example.test" />, count: '1' },
   ];
   return (
-    <div className="kit-rail">
+    <div className="kit-rail pb-panels">
       <RailPanel title="Community">
         <RailLinks items={rows.map((row) => ({ ...row, href: `/kit/rail-links#${row.key}`, current: row.key === current }))} />
       </RailPanel>

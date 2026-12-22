@@ -145,8 +145,8 @@ export function ProfilePage({
       </main>
       {live && (
         <Rail label={t('profiles', 'rail.label')}>
-          <ModRailPanel items={modForms} onOpen={modDialog.open} />
           <AboutPanel data={data} />
+          <ModRailPanel items={modForms} onOpen={modDialog.open} />
           <ModeratesPanel moderates={data.moderates} more={data.moderatesMore} />
         </Rail>
       )}

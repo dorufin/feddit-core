@@ -8,19 +8,15 @@ import { FactList, type Fact } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle, handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { SquarePenIcon } from '@feddit-core/ui/components/icons';
 import { Image } from '@feddit-core/ui/components/image';
-import { JoinButton, type JoinState } from '@feddit-core/ui/components/join-button';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Prose } from '@feddit-core/ui/components/prose';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
-import { useRouter } from '@tanstack/react-router';
-import { useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
-import { useViewState } from '../../../shell/kept-page.ts';
-import { communityPath, createPostPath, moderatorsPath, modlogPath, userPath } from '../../../shell/paths.ts';
+import { communityPath, createPostPath, moderatorsPath, modlogPath } from '../../../shell/paths.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import type { CommunityActionProps } from '../../-actions/props.ts';
 import { FeedCards, FeedToolbar } from '../../index/-feed/feed-page.tsx';
@@ -32,6 +28,7 @@ import { errorKey } from '../-errors.ts';
 import type { CommunityPageData } from '../-load.ts';
 import { communityModLinks } from './actions/moderate.tsx';
 import { CommunityMenu, CommunityMenuFallback } from './community-menu.tsx';
+import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, remoteFacts, RulesPanel } from './details.tsx';
 import { HideNsfwForm } from './gate.tsx';
 
 // The community page (Commons, the mock's Community.tsx): who the community is and whether you are
@@ -130,7 +127,15 @@ export function CommunityPage({
                 {t('communities', 'page.startPost')}
               </ButtonLink>
             )}
-            {joinable && <JoinControl data={data} path={path} at={here} />}
+            {joinable &&
+              (data.banned ? (
+                <Text size="sm" color="muted">
+                  {t('communities', 'error.community.banned')}
+                </Text>
+              ) : (
+                // A refusal belongs to the list it was pressed on.
+                <JoinControl path={path} follow={data.follow} signedIn={data.viewer !== null} at={here} />
+              ))}
             <CommunityMenu data={data} path={path} modLinks={modLinks} />
           </div>
           {actions && <CommunityMenuFallback data={data} actions={actions} modLinks={modLinks} />}
@@ -159,8 +164,7 @@ export function CommunityPage({
       {/* The charter, once: the rail beside a wide page, and where the rail gives way, on the About tab, the
           rail in the page's flow in place of the posts (shell.css, community.css), so an id inside it names one element. */}
       <Rail label={t('communities', 'page.rail', { title: data.title })} className="cm-rail">
-        <ModRailPanel items={modLinks} onOpen={noDialog} />
-        <Charter data={data} modlog={modLinks.length === 0} />
+        <Charter data={data} moderation={<ModRailPanel items={modLinks} onOpen={noDialog} />} modlog={modLinks.length === 0} />
       </Rail>
     </>
   );
@@ -169,19 +173,15 @@ export function CommunityPage({
 /**
  * The community's charter (the mock's Charter): About this community, with its numbers as this server holds them,
  * where it lives (for one from another server, how old the copy here is too), its languages and who posts, a link to it
- * on its own server, then its own text, however long; its rules (always shown in full: they
+ * on its own server, then its own text, however long; a moderator's tools; its rules (always shown in full: they
  * are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
  * Moderation panel has it already. In the rail, which on a narrower page is the About tab's content.
  */
-function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean }) {
+function Charter({ data, moderation, modlog }: { data: CommunityPageData; moderation: ReactNode; modlog: boolean }) {
   const { t } = useTranslate();
   const facts: Fact[] = [
-    {
-      key: 'home',
-      label: t('communities', 'page.fact.home'),
-      value: data.remote ? data.remote.home : t('communities', 'page.fact.homeHere'),
-    },
-    ...(data.remote ? [{ key: 'copy', label: t('communities', 'page.fact.copy'), value: data.remote.refreshed }] : []),
+    ...remoteFacts(t, data.remote),
+    ...(data.remote ? [] : [{ key: 'home', label: t('communities', 'page.fact.home'), value: t('communities', 'page.fact.homeHere') }]),
     ...(data.languages.length > 0
       ? [{ key: 'languages', label: t('communities', 'page.languages'), value: data.languages.join(', ') }]
       : []),
@@ -194,22 +194,9 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
   return (
     <>
       <RailPanel title={t('communities', 'page.aboutTitle')}>
-        <FactList
-          layout="stats"
-          items={[
-            { key: 'subscribers', ...data.stats.subscribers },
-            { key: 'posts', ...data.stats.posts },
-            { key: 'created', ...data.stats.created },
-          ]}
-        />
+        <CommunityStats stats={data.stats} />
         <FactList size="xs" items={facts} />
-        {data.remote?.open && (
-          <Text as="p" size="sm" className="cm-open">
-            <Link href={data.remote.open} rel="noopener noreferrer nofollow">
-              {t('communities', 'strip.open', { host: data.remote.home })}
-            </Link>
-          </Text>
-        )}
+        <OpenOnHome remote={data.remote} />
         {data.about ? (
           <Prose className="cm-about" size="sm" html={data.about} />
         ) : (
@@ -223,34 +210,10 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
           </Text>
         )}
       </RailPanel>
-      <RailPanel title={t('communities', 'page.rules')}>
-        {data.rules.length === 0 ? (
-          <Text as="p" size="sm" color="muted">
-            {t('communities', 'page.noRules')}
-          </Text>
-        ) : (
-          <ol className="cm-rules">
-            {data.rules.map((rule, index) => (
-              <li key={index}>
-                {rule.html ? (
-                  <>
-                    <Text as="p" variant="label" size="sm">
-                      {rule.title}
-                    </Text>
-                    <Prose className="cm-rule-body" size="sm" html={rule.html} />
-                  </>
-                ) : (
-                  <Text as="p" size="sm">
-                    {rule.title}
-                  </Text>
-                )}
-              </li>
-            ))}
-          </ol>
-        )}
-      </RailPanel>
-      <RailPanel
-        title={t('communities', 'page.moderators')}
+      {moderation}
+      <RulesPanel rules={data.rules} />
+      <ModeratorsPanel
+        moderators={data.moderators}
         action={
           data.canManageModerators ? (
             <ButtonLink href={moderatorsPath(data.handle)} variant="ghost" size="sm">
@@ -258,43 +221,17 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
             </ButtonLink>
           ) : undefined
         }
-      >
-        {data.moderators.length === 0 ? (
-          <Text as="p" size="sm" color="muted">
-            {t('communities', 'page.noModerators')}
-          </Text>
-        ) : (
-          <ul className="cm-mods">
-            {data.moderators.map((moderator) => (
-              <li key={moderator.handle}>
-                {/* As a feed row's author: the decorative avatar inside the handle's link, which the handle names. */}
-                <Link href={userPath({ handle: moderator.handle })} className="cm-mod pb-link-quiet">
-                  <Avatar.Root size="sm" aria-hidden="true" colorKey={avatarKey('@', moderator.handle)}>
-                    <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
-                  </Avatar.Root>
-                  <Text size="sm">
-                    <Handle prefix="@" handle={moderator.handle} />
-                  </Text>
-                </Link>
-                <Text size="xs" color="muted" className="cm-mod__note">
-                  {moderator.role}, {moderator.note}
-                </Text>
-              </li>
-            ))}
-          </ul>
-        )}
-      </RailPanel>
+      />
       {modlog && (
-        <Text as="p" size="sm" className="cm-modlog">
-          <Link href={modlogPath(data.handle)}>{t('communities', 'page.modlog')}</Link>
-        </Text>
+        <RailPanel>
+          <Text as="p" size="sm" className="cm-modlog">
+            <Link href={modlogPath(data.handle)}>{t('communities', 'page.modlog')}</Link>
+          </Text>
+        </RailPanel>
       )}
     </>
   );
 }
-
-const joinState = (follow: CommunityPageData['follow']): JoinState =>
-  follow === 'accepted' ? 'joined' : follow === 'pending' ? 'pending' : 'none';
 
 /** For a community whose posts the viewer hid: what hides them, with Unblock, or for its instance the way to that block. */
 function BlockedNotice({ data, back }: { data: CommunityPageData; back: string }) {
@@ -323,62 +260,6 @@ function BlockedNotice({ data, back }: { data: CommunityPageData; back: string }
     >
       {t('communities', 'page.blocked.actor')}
     </Notice>
-  );
-}
-
-/** Join, Joined (leave) or Pending (cancel), or what a banned viewer is told. A refusal belongs to the list `at`. */
-function JoinControl({ data, path, at }: { data: CommunityPageData; path: string; at: string }) {
-  const { t } = useTranslate();
-  const router = useRouter();
-  const [failure, setFailure] = useViewState<string | null>(at, null);
-  const [busy, setBusy] = useState(false);
-  if (data.banned)
-    return (
-      <Text size="sm" color="muted">
-        {t('communities', 'error.community.banned')}
-      </Text>
-    );
-  const state = joinState(data.follow);
-  const intent = state === 'none' ? 'follow' : 'unfollow';
-
-  // Hydrated and signed in, the form posts by fetch and reloads the page's data instead of navigating.
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    if (!data.viewer) return;
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const response = await fetch(path, {
-        method: 'POST',
-        body: new URLSearchParams({ intent }),
-        headers: { accept: 'application/json' },
-      });
-      const answer = (await response.json()) as { ok?: boolean; error?: string };
-      setFailure(answer.ok ? null : (answer.error ?? 'generic'));
-      await router.invalidate();
-    } catch {
-      setFailure('generic');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  // No redirect field: a post to /c/<handle> comes back to this same page by default (c/-intents.ts).
-  return (
-    <form method="post" action={path} onSubmit={(event) => void submit(event)} className="cm-join">
-      <input type="hidden" name="intent" value={intent} />
-      <JoinButton
-        state={state}
-        busy={busy}
-        labels={{
-          join: t('communities', 'page.join'),
-          joined: t('communities', 'page.joined'),
-          leave: t('communities', 'page.leave'),
-          pending: t('communities', 'page.pending'),
-          cancel: t('communities', 'page.cancelPending'),
-        }}
-        error={failure ? t('communities', errorKey(failure)) : undefined}
-      />
-    </form>
   );
 }
 

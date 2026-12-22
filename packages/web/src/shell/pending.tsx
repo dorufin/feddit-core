@@ -16,9 +16,9 @@ import { ViewHeader } from './view-header.tsx';
  * the <main> and the bar around its host instead (shell/area-page.ts). A page that arrives with a rail has its
  * blocks in the host, so the centre keeps its place.
  */
-function Pending({ className, children }: { className: string; children: ReactNode }) {
+function Pending({ className, room, children }: { className: string; room?: boolean; children: ReactNode }) {
   return (
-    <main className={className} aria-busy="true">
+    <main className={className} data-rail={room ? 'room' : undefined} aria-busy="true">
       {children}
     </main>
   );
@@ -26,19 +26,21 @@ function Pending({ className, children }: { className: string; children: ReactNo
 
 /**
  * A feed's rows, in the viewer's density, under `header` (a feed's own bar, index/-feed/feed-pending.tsx),
- * and the rail's blocks (a feed and a profile both have a rail).
+ * and the rail's blocks, or with `rail` false (Home, whose rail comes only with something to show) its room alone.
  */
-export function FeedPending({ header }: { header?: ReactNode }) {
+export function FeedPending({ header, rail = true }: { header?: ReactNode; rail?: boolean }) {
   const { t } = useTranslate();
   return (
     <>
-      <Pending className="pb-page">
+      <Pending className="pb-page" room={!rail}>
         {header}
         <FeedRowsPending />
       </Pending>
-      <Rail label={t('shell', 'loading.posts')}>
-        <RailSkeleton />
-      </Rail>
+      {rail && (
+        <Rail label={t('shell', 'loading.posts')}>
+          <RailSkeleton />
+        </Rail>
+      )}
     </>
   );
 }

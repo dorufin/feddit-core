@@ -41,7 +41,11 @@ export async function communityPost(request: Request, handle: string): Promise<R
   }
   const principal = principalOf(session.view);
   if (intent === 'follow') return reply(request, cookies, await followAs(principal, communityId), back);
-  if (intent === 'unfollow') return reply(request, cookies, await unfollowAs(principal, communityId), back);
+  if (intent === 'unfollow') {
+    const left = await unfollowAs(principal, communityId);
+    // The community is there, so what was not found is the subscription: already left, in another tab say, which is what was asked.
+    return reply(request, cookies, !left.ok && left.reason === 'target.not_found' ? { ok: true } : left, back);
+  }
 
   // A browser that answered under 16 in the last 24 hours may not declare again until the
   // sign-up gate's cookie runs out: the same answer as the under-16 one, and nothing is checked.

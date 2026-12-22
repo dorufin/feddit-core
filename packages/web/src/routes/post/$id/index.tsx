@@ -3,10 +3,12 @@ import { Uuid } from '@feddit-core/schema/ids';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../../../server/auth.ts';
+import { communityRobots } from '../-robots.ts';
 import { loadPost } from '../-load.ts';
 import { answer, type Outcome } from '../-form.ts';
 import { PostPage } from '../-ui/post-page.tsx';
 import postCss from '../-ui/post.css?url';
+import detailsCss from '../../c/-ui/details.css?url';
 import gateCss from '../../c/-ui/gate.css?url';
 import { gateTitle } from '../../c/-ui/gate.tsx';
 import { PostPending } from '../../../shell/pending.tsx';
@@ -48,8 +50,12 @@ export const Route = createFileRoute('/post/$id/')({
       meta:
         loaderData?.kind === 'gate'
           ? [...headTitle(context, 'communities', gateTitle(loaderData)), { name: 'robots', content: 'noindex' }]
-          : ownTitle(context, loaderData && `${loaderData.post.title} | !${loaderData.post.community.handle}`),
+          : [
+              ...ownTitle(context, loaderData && `${loaderData.post.title} | !${loaderData.post.community.handle}`),
+              ...communityRobots(loaderData?.community),
+            ],
       links: [
+        { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: postCss },
         { rel: 'stylesheet', href: gateCss },
       ],
