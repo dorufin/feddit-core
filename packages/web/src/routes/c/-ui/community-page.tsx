@@ -89,7 +89,7 @@ export function CommunityPage({
         ) : undefined
       }
     >
-      {t('communities', data.strip ? 'page.empty.remote' : 'page.empty.body')}
+      {t('communities', data.remote ? 'page.empty.remote' : 'page.empty.body')}
     </EmptyState>
   );
 
@@ -97,7 +97,7 @@ export function CommunityPage({
     <>
       <main
         className="pb-page cm-page"
-        data-state={data.strip ? 'remote' : 'local'}
+        data-state={data.remote ? 'remote' : 'local'}
         data-rail={tab === 'about' ? 'tab' : undefined}
         aria-busy={loading ? true : undefined}
       >
@@ -140,19 +140,6 @@ export function CommunityPage({
             {t('communities', errorKey(error))}
           </Notice>
         )}
-        {data.strip && (
-          <Notice className="cm-strip cm-notice" title={t('communities', 'strip.title')}>
-            {t('communities', 'strip.home', { host: data.strip.home })} · {data.strip.refreshed}
-            {data.strip.open && (
-              <>
-                {' · '}
-                <Link href={data.strip.open} rel="noopener noreferrer nofollow">
-                  {t('communities', 'strip.open', { host: data.strip.home })}
-                </Link>
-              </>
-            )}
-          </Notice>
-        )}
         {/* Keyed by the list: a refused Unblock's notice belongs to the sort it was pressed on, as Join's. */}
         {data.blocked ? <BlockedNotice key={here} data={data} back={path} /> : <PostingRestricted data={data} />}
         <LinkTabs
@@ -185,7 +172,8 @@ export function CommunityPage({
 
 /**
  * The community's charter (the mock's Charter): About this community, with its numbers as this server holds them,
- * where it lives, its languages and who posts, then its own text, however long; its rules (always shown in full: they
+ * where it lives (for one from another server, how old the copy here is too), its languages and who posts, a link to it
+ * on its own server, then its own text, however long; its rules (always shown in full: they
  * are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
  * Moderation panel has it already. In the rail, which on a narrower page is the About tab's content.
  */
@@ -195,8 +183,9 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
     {
       key: 'home',
       label: t('communities', 'page.fact.home'),
-      value: data.strip ? data.strip.home : t('communities', 'page.fact.homeHere'),
+      value: data.remote ? data.remote.home : t('communities', 'page.fact.homeHere'),
     },
+    ...(data.remote ? [{ key: 'copy', label: t('communities', 'page.fact.copy'), value: data.remote.refreshed }] : []),
     ...(data.languages.length > 0
       ? [{ key: 'languages', label: t('communities', 'page.languages'), value: data.languages.join(', ') }]
       : []),
@@ -218,6 +207,13 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
           ]}
         />
         <FactList size="xs" items={facts} />
+        {data.remote?.open && (
+          <Text as="p" size="sm" className="cm-open">
+            <Link href={data.remote.open} rel="noopener noreferrer nofollow">
+              {t('communities', 'strip.open', { host: data.remote.home })}
+            </Link>
+          </Text>
+        )}
         {data.about ? (
           <Prose className="cm-about" size="sm" html={data.about} />
         ) : (
@@ -225,9 +221,9 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
             {t('communities', 'page.noAbout')}
           </Text>
         )}
-        {data.follow === 'pending' && data.strip && (
+        {data.follow === 'pending' && data.remote && (
           <Text as="p" size="sm" color="muted">
-            {t('communities', 'page.pendingNote', { host: data.strip.home })}
+            {t('communities', 'page.pendingNote', { host: data.remote.home })}
           </Text>
         )}
       </RailPanel>

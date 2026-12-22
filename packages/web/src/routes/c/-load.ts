@@ -96,7 +96,8 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
         posts: { label: text(remote ? 'page.stat.postsHeld' : 'page.stat.posts'), value: count.format(page.postCount) },
         created: { label: text('page.stat.created'), value: dateText(locale, page.createdAt) },
       },
-      strip: remote
+      /** Of a community from another server, what the About card says of its home and of the copy held here. */
+      remote: remote
         ? {
             home: page.home,
             refreshed: page.fetchedAt

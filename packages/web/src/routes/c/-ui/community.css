@@ -111,6 +111,14 @@
   .cm-tabs {
     display: none;
   }
+  /* The way to a remote community's home server, between its facts and its text: as far from the text as rail-panel.css
+     sets it from the facts. */
+  .cm-open {
+    overflow-wrap: anywhere;
+  }
+  .cm-rail .cm-open + * {
+    margin-block-start: var(--muxui-semantic-layout-group-gap);
+  }
   .cm-rules {
     display: flex;
     flex-direction: column;

@@ -322,7 +322,9 @@ test.describe('the community page', () => {
     await expect(page.getByRole('button', { name: 'Join', exact: true })).toHaveCount(0);
   });
 
-  test('a remote community: the strip, every moderator state and Pending, which a click cancels', async ({ page }) => {
+  test('a remote community: its home and local copy in the About card, every moderator state and Pending, which a click cancels', async ({
+    page,
+  }) => {
     // Axe reads colours mid-transition otherwise, as the Join button changes state.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // The moderators are in the rail, which shows from 1289px (side-state.ts WIDE_AT); Playwright's default window is 1280.
@@ -330,9 +332,19 @@ test.describe('the community page', () => {
     await signedIn(page, seed.people.member);
     const { remote } = seed.communities;
     await gotoHydrated(page, community(remote.handle));
-    await expect(page.locator('.cm-strip')).toContainText(`Home server: ${remote.host}`);
-    await expect(page.locator('.cm-strip')).toContainText('Local copy last refreshed');
-    await expect(page.locator('.cm-strip').getByRole('link', { name: `Open on ${remote.host}` })).toBeVisible();
+    const about = page.locator('.cm-rail').getByRole('region', { name: 'About this community' });
+    const open = about.getByRole('link', { name: `Open on ${remote.host}` });
+    const aboutTellsHome = async () => {
+      await expect(about.locator('.pb-facts--rows dt').first()).toHaveText('Home');
+      await expect(about.locator('.pb-facts--rows dd').first()).toHaveText(remote.host);
+      await expect(about.locator('.pb-facts--rows dt').nth(1)).toHaveText('Local copy');
+      await expect(about.locator('.pb-facts--rows dd').nth(1)).toHaveText('Refreshed yesterday');
+      await expect(open).toBeVisible();
+      await expect(open).toHaveAttribute('href', new RegExp(`^https://${remote.host}/`));
+      await expect(open).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+    };
+    await aboutTellsHome();
     const mods = page.locator('.cm-mods li');
     await expect(mods).toHaveCount(3);
     await expect(mods.nth(0)).toContainText('fresh, synced');
@@ -350,6 +362,7 @@ test.describe('the community page', () => {
       if (width < 1440) {
         await page.setViewportSize({ width, height: 900 });
         await gotoHydrated(page, `${community(remote.handle)}?tab=about`);
+        await aboutTellsHome();
       }
       for (const index of [0, 1, 2]) {
         const handle = (await mods.nth(index).locator('.pb-handle').boundingBox())!;
