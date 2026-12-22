@@ -229,7 +229,7 @@ test('ages are counted from the clock the page passes, so the server and the bro
       now={new Date('2026-11-09T12:00:00Z')}
     />,
   );
-  expect(html).toMatch(/<time dateTime="2026-11-09T09:00:00Z" title="Nov 9, 2026, 09:00 (AM )?UTC"><span>3h<\/span>/);
+  expect(html).toMatch(/<time dateTime="2026-11-09T09:00:00Z" title="Nov 9, 2026, 09:00 (AM )?UTC"><span>3\u00a0hours\u00a0ago<\/span>/);
 });
 
 describe('a comment by someone the viewer blocks', () => {

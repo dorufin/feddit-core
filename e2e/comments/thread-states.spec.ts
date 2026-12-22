@@ -50,7 +50,7 @@ test('an eight-level branch stays readable on a phone: no sideways scroll, a mea
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(234);
   // From there on each reply names whom it answers, which the line no longer shows.
   for (let level = 0; level < 8; level++) {
-    const to = comments.nth(level).locator('> .pb-comment__head > .pb-comment__to');
+    const to = comments.nth(level).locator('> .pb-comment__head .pb-comment__to');
     if (level < 3) await expect(to).toHaveCount(0);
     else await expect(to).toHaveText(/^in reply to @(jun|kofi)@/);
   }

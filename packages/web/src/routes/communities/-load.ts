@@ -60,7 +60,7 @@ export const loadDirectory = createServerFn({ method: 'GET' })
       nsfwControls: viewer?.declared === true,
       /** The search is a handle or a link: the page offers to find it instead of filtering. */
       lookup: data.q !== '' && parseLookup(data.q) !== null,
-      /** The clock "refreshed 2h ago" is read against, so the browser prints what the server did. */
+      /** The clock "refreshed 2 hours ago" is read against, so the browser prints what the server did. */
       now: new Date().toISOString(),
       /** Which of the rows the viewer pinned (pins.ts), for each row's Pin. */
       pinned: [...pins.keys()],

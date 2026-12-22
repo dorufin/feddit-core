@@ -489,52 +489,55 @@ const CommentRow = memo(function CommentRowBody({
           {/* One chevron, turned by the stylesheet while folded. */}
           <ChevronDown />
         </IconButton>
-        {gone ? (
-          // A tombstone keeps its place and its replies, and says what it was: nothing of its author (to the author, that it is theirs).
-          <Text size="sm" color="muted" className="pb-comment__tombstone">
-            {tombstone}
+        <div className="pb-meta-line pb-comment__meta">
+          {gone ? (
+            // A tombstone keeps its place and its replies, and says what it was: nothing of its author (to the author, that it is theirs).
+            <Text size="sm" color="muted" className="pb-meta-part pb-comment__tombstone">
+              {tombstone}
+            </Text>
+          ) : (
+            <span className="pb-meta-part pb-comment__by">
+              <NameCard
+                target={{
+                  kind: 'person',
+                  handle: comment.author.handle,
+                  post: comment.postId,
+                  comment: comment.id,
+                  moderator: comment.authorBadge === 'moderator',
+                }}
+              >
+                <Link className="pb-comment__author pb-link-muted" href={ctx.authorHref(comment)}>
+                  <Handle prefix="@" handle={comment.author.handle} />
+                </Link>
+              </NameCard>
+              {comment.author.id === ctx.postAuthorId && <Badge kind="op" labels={labels.badges} />}
+              {comment.authorBadge && <Badge kind={comment.authorBadge} labels={labels.badges} />}
+            </span>
+          )}
+          {answers && (
+            <Text size="sm" color="muted" className="pb-meta-part pb-comment__to">
+              <CornerDownRightIcon />
+              <Text className="pb-sr">{labels.inReplyTo} </Text>
+              <Handle prefix="@" handle={answers.handle} />
+            </Text>
+          )}
+          <Text size="sm" color="muted" className="pb-meta-part pb-comment__when">
+            <Text size="sm" color="muted">
+              <Time iso={comment.publishedAt} locale={ctx.locale} now={ctx.now} />
+              {comment.editedAt && `\u00a0· ${labels.edited}`}
+            </Text>
+            {comment.isNew && !gone && labels.isNew && (
+              <Badge tone="success" className="pb-comment__new">
+                {labels.isNew}
+              </Badge>
+            )}
+            {summary && (
+              <Text size="sm" color="muted" className="pb-comment__summary">
+                {summary}
+              </Text>
+            )}
           </Text>
-        ) : (
-          <span className="pb-comment__by">
-            <NameCard
-              target={{
-                kind: 'person',
-                handle: comment.author.handle,
-                post: comment.postId,
-                comment: comment.id,
-                moderator: comment.authorBadge === 'moderator',
-              }}
-            >
-              <Link className="pb-comment__author pb-link-muted" href={ctx.authorHref(comment)}>
-                <Handle prefix="@" handle={comment.author.handle} />
-              </Link>
-            </NameCard>
-            {comment.author.id === ctx.postAuthorId && <Badge kind="op" labels={labels.badges} />}
-            {comment.authorBadge && <Badge kind={comment.authorBadge} labels={labels.badges} />}
-          </span>
-        )}
-        {answers && (
-          <Text size="sm" color="muted" className="pb-comment__to">
-            <CornerDownRightIcon />
-            <Text className="pb-sr">{labels.inReplyTo} </Text>
-            <Handle prefix="@" handle={answers.handle} />
-          </Text>
-        )}
-        <Text size="sm" color="muted" className="pb-comment__when">
-          <Text aria-hidden="true">· </Text>
-          <Time iso={comment.publishedAt} locale={ctx.locale} now={ctx.now} />
-          {comment.editedAt && ` · ${labels.edited}`}
-        </Text>
-        {comment.isNew && !gone && labels.isNew && (
-          <Badge tone="success" className="pb-comment__new">
-            {labels.isNew}
-          </Badge>
-        )}
-        {summary && (
-          <Text size="sm" color="muted" className="pb-comment__summary">
-            {summary}
-          </Text>
-        )}
+        </div>
       </div>
       {drawn && (
         <div ref={main} className="pb-comment__main" inert={closing || undefined}>

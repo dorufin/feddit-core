@@ -4,6 +4,7 @@ import { Button } from './button.tsx';
 import { AtSignIcon, ReplyIcon, ShieldIcon, UserCheckIcon, UserXIcon } from './icons.tsx';
 import { Text } from './text.tsx';
 import { TextAreaField } from './text-area.tsx';
+import { rowPress } from './row-press.ts';
 
 /**
  * What the row's mark shows: the person's initial with a reply or mention glyph, or a moderator's or
@@ -34,12 +35,6 @@ export interface InboxRowProps {
   /** `data-kind` on the row, for styles and tests. */
   kind?: string;
 }
-
-/** A press on a row's own space, not on a control or a link, and not the end of a text selection. */
-const rowPress = (event: MouseEvent<HTMLElement>) =>
-  !event.defaultPrevented &&
-  !(event.target as Element).closest('a, button, input, textarea, select, form, [role="button"]') &&
-  !window.getSelection()?.toString();
 
 const glyphs = {
   mention: AtSignIcon,

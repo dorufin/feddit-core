@@ -14,6 +14,7 @@ import { LinkPreview } from './link-preview.tsx';
 import { NameCard } from './name-card.tsx';
 import { NsfwCover, type NsfwCoverLabels } from './nsfw-cover.tsx';
 import { RowAvatar } from './row-avatar.tsx';
+import { rowPress } from './row-press.ts';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
@@ -152,20 +153,19 @@ export function PostMeta({
 }: PostMetaProps) {
   return (
     <Text as="div" size="sm" color="muted" className="pb-post__meta">
-      {!hideCommunity && (
-        <>
-          <NameCard target={{ kind: 'community', handle: post.community.handle }}>
-            <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
-              <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
-              <Handle prefix="!" handle={post.community.handle} />
-            </Link>
-          </NameCard>
-          <Text aria-hidden="true">·</Text>
-        </>
-      )}
-      {author && (
-        <>
-          <span className="pb-post__by">
+      <div className="pb-meta-line">
+        {!hideCommunity && (
+          <span className="pb-meta-part">
+            <NameCard target={{ kind: 'community', handle: post.community.handle }}>
+              <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
+                <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
+                <Handle prefix="!" handle={post.community.handle} />
+              </Link>
+            </NameCard>
+          </span>
+        )}
+        {author && (
+          <span className="pb-meta-part pb-post__by">
             <NameCard
               target={{
                 kind: 'person',
@@ -182,12 +182,18 @@ export function PostMeta({
             </NameCard>
             {post.authorBadge && <Badge kind={post.authorBadge} labels={badges} />}
           </span>
-          <Text aria-hidden="true">·</Text>
-        </>
-      )}
-      <Time iso={post.publishedAt} locale={locale} now={now} />
-      {marker}
-      {children}
+        )}
+        <span className="pb-meta-part">
+          <Time iso={post.publishedAt} locale={locale} now={now} />
+          {!marker && children}
+        </span>
+        {marker && (
+          <span className="pb-meta-part">
+            {marker}
+            {children}
+          </span>
+        )}
+      </div>
     </Text>
   );
 }
@@ -204,12 +210,6 @@ function domainOf(url: string): string | null {
     return null;
   }
 }
-
-/** A press on a row's own space, not on a control or a link, and not the end of a text selection. */
-const rowPress = (event: MouseEvent<HTMLElement>) =>
-  !event.defaultPrevented &&
-  !(event.target as Element).closest('a, button, input, textarea, select, [role="button"], [role="menu"], [role="dialog"]') &&
-  !window.getSelection()?.toString();
 
 /**
  * One post in a feed, in Card or Compact. Both have a corner at the meta line's end (Join, then `corner`, the row's

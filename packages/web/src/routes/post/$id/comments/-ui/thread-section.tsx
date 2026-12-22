@@ -1,14 +1,13 @@
 import { commentMaxLength } from '@feddit-core/core/comments/input';
 import { threadDisplayDepth } from '@feddit-core/core/comments/limits';
 import { parseSort, threadSorts } from '@feddit-core/core/comments/sort';
-import { Button } from '@feddit-core/ui/components/button';
-import { ButtonGroup } from '@feddit-core/ui/components/button-group';
 import { CommentThread, type CommentTreeLabels } from '@feddit-core/ui/components/comment-thread';
 import type { Vote } from '@feddit-core/ui/components/vote-control';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { LockIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
+import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { LinkedDisclosure } from '@feddit-core/ui/components/linked-disclosure';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Pager } from '@feddit-core/ui/components/pager';
@@ -18,7 +17,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { type } from 'arktype';
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { translatePlural } from '../../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import { useCommentThreadLabels, useReplyBarLabels } from '../../../../../shell/labels.ts';
@@ -199,14 +198,6 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
     }
   }
 
-  function chooseSort(event: FormEvent<HTMLFormElement>) {
-    const submitter = event.nativeEvent instanceof SubmitEvent ? event.nativeEvent.submitter : null;
-    const sort = submitter instanceof HTMLButtonElement ? parseSort(submitter.value) : null;
-    if (!sort) return;
-    event.preventDefault();
-    void router.navigate({ href: `${window.location.pathname}?sort=${sort}#comments` });
-  }
-
   // What the thread calls while it renders keeps its identity until the data changes, so the rows' memo holds.
   const { actions, postId } = data;
   const focusId = data.focus?.id ?? null;
@@ -283,38 +274,40 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
     document.querySelector<HTMLTextAreaElement>('.pb-reply textarea')?.focus({ preventScroll: true });
   };
 
+  // Nothing to count or sort: the empty state stands alone, as the section's heading.
+  const none = data.comments.length === 0 && !data.after;
+
   return (
-    <section id="comments" className="th-thread" data-slot="thread" aria-labelledby="comments-heading">
+    <section
+      id="comments"
+      className="th-thread"
+      data-slot="thread"
+      {...(none ? { 'aria-label': t('comments', 'heading') } : { 'aria-labelledby': 'comments-heading' })}
+    >
       {/* Without precedence, React leaves the link where it is. A precedence link would hold this part of the page back until a script reveals it. */}
       <link rel="stylesheet" href={commentsCss} />
-      <div className="th-head">
-        <Text as="h2" variant="title" size="sm" id="comments-heading" className="th-heading">
-          {heading ?? t('comments', 'heading')}
-        </Text>
-        {!data.focus && (
-          <NewSince postId={data.postId} viewerId={data.viewerId} newCount={data.newCount} comments={data.comments} drawnAt={data.now} />
-        )}
-        <form method="get" action="#comments" onSubmit={chooseSort}>
-          <ButtonGroup role="group" aria-label={t('comments', 'sort.group')} attached>
-            {threadSorts.map((sort) => (
-              <Button
-                key={sort}
-                type="submit"
-                name="sort"
-                value={sort}
-                size="sm"
-                variant={sort === wanted ? 'primary' : 'neutral'}
-                className="th-sort"
-                aria-pressed={sort === wanted}
-              >
-                {t('comments', `sort.${sort}`)}
-              </Button>
-            ))}
-          </ButtonGroup>
-        </form>
-      </div>
+      {!none && (
+        <div className="th-head">
+          <Text as="h2" variant="title" size="sm" id="comments-heading" className="th-heading">
+            {heading ?? t('comments', 'heading')}
+          </Text>
+          {!data.focus && (
+            <NewSince postId={data.postId} viewerId={data.viewerId} newCount={data.newCount} comments={data.comments} drawnAt={data.now} />
+          )}
+          <LinkTabs
+            aria-label={t('comments', 'sort.group')}
+            variant="segment"
+            size="sm"
+            items={threadSorts.map((sort) => ({
+              to: `${here}?sort=${sort}#comments`,
+              label: t('comments', `sort.${sort}`),
+              active: sort === wanted,
+            }))}
+          />
+        </div>
+      )}
       {data.comments.length === 0 ? (
-        <EmptyState level={3} title={t('comments', 'empty')} />
+        <EmptyState level={none ? 2 : 3} title={t('comments', 'empty')} />
       ) : (
         <CommentThread
           comments={data.comments}

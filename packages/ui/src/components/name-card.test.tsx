@@ -70,7 +70,7 @@ test('a community card signed out: name, handle, About, the counts, the moderato
       card={community}
       labels={communityLabels}
       facts={facts}
-      note="shore.example · local copy refreshed 2h ago"
+      note="shore.example · local copy refreshed 2 hours ago"
       signInHref="/auth/sign-in?redirect=%2Fall"
     />,
   );
@@ -179,11 +179,11 @@ test('a person card: name with the Mod badge, handle, bio and counts; signed in,
       card={{ ...person, home: { host: 'quay.example', refreshedAt: null } }}
       labels={personLabels}
       facts={personFacts}
-      home="quay.example, copy refreshed 5h"
+      home="quay.example, copy refreshed 5 hours ago"
       note="Counts are what this server holds."
     />,
   );
-  expect(remote).toContain('quay.example, copy refreshed 5h');
+  expect(remote).toContain('quay.example, copy refreshed 5 hours ago');
   expect(remote).toContain('Counts are what this server holds.');
   expect(remote).not.toContain('pb-badge');
 });

@@ -309,7 +309,9 @@ test('without a picture the avatar shows the initial and loads nothing', () => {
 
 test('on a community own page the row leads with the avatar', () => {
   const { meta } = authorOf('compact', null, { hideCommunity: true });
-  expect(meta).toMatch(/^<span class="pb-post__by"><a [^>]*pb-post__author[^>]*><span aria-hidden="true" class="muxui-avatar/);
+  expect(meta).toMatch(
+    /^<div class="pb-meta-line"><span class="pb-meta-part pb-post__by"><a [^>]*pb-post__author[^>]*><span aria-hidden="true" class="muxui-avatar/,
+  );
 });
 
 test('on the author own page the row leaves them out, and one dot parts the community from the age', () => {
@@ -317,7 +319,8 @@ test('on the author own page the row leaves them out, and one dot parts the comm
     const { link, community, meta } = authorOf(density, null, { hideAuthor: true });
     expect(link, density).toBe('');
     expect(community, density).toContain('pb-handle');
-    expect(meta.match(/>·</g), density).toHaveLength(1);
+    // The stylesheet draws a dot before every part but the first.
+    expect(meta.match(/pb-meta-part/g), density).toHaveLength(2);
   }
 });
 
