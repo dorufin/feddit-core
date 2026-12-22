@@ -176,6 +176,13 @@
       "when": 1797650113578,
       "tag": "0024_signup_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797947120723,
+      "tag": "0025_invite_reserved_name",
+      "breakpoints": true
     }
   ]
 }

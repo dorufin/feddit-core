@@ -1,4 +1,5 @@
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
+import type { ReservedName } from '@feddit-core/schema/identity';
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { InviteLookup, InviteRow } from '@feddit-core/schema/invite';
 import { aliasedTable, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
@@ -13,6 +14,9 @@ import { refusedAsResult, type Result } from '../identity/result.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { hashInviteCode, inviteStatus, newInviteCode } from './codes.ts';
 
+/** `reservedName`: the one reserved name its holder may sign up with; none when absent. */
+type NewInvite = { label: string | null; maxUses: number; expiresAt: Date | null; reservedName?: ReservedName | null };
+
 /**
  * A new invite from the referrer in grant.subject (the chain's parent, stored as created_by).
  * The code is returned once and only its hash is kept.
@@ -22,7 +26,7 @@ export const createInvite = defineMutation({
   emits: ['invite.created'],
   // A demotion, or the referrer's deletion, can land after authorize().
   recheck: true,
-  async run(t, grant, input: { label: string | null; maxUses: number; expiresAt: Date | null }) {
+  async run(t, grant, input: NewInvite) {
     const code = newInviteCode();
     const [row] = await t.db
       .insert(invites)
@@ -31,6 +35,7 @@ export const createInvite = defineMutation({
         createdBy: grant.subject.referrerId,
         maxUses: input.maxUses,
         note: input.label,
+        reservedName: input.reservedName ?? null,
         expiresAt: input.expiresAt,
       })
       .returning({ id: invites.id });
@@ -86,6 +91,7 @@ async function inviteRows(where: SQL | undefined, limit?: number): Promise<(Invi
     .select({
       id: invites.id,
       label: invites.note,
+      reservedName: invites.reservedName,
       referrer: referrer.name,
       useCount: invites.useCount,
       maxUses: invites.maxUses,
@@ -119,6 +125,7 @@ async function inviteRows(where: SQL | undefined, limit?: number): Promise<(Invi
   return rows.map((row) => ({
     id: row.id,
     label: row.label,
+    reservedName: row.reservedName,
     referrer: row.referrer === null ? null : handle(row.referrer),
     uses: row.useCount,
     maxUses: row.maxUses,
@@ -174,7 +181,7 @@ export async function readInvite(viewer: ActingPrincipal | null, id: Uuid): Prom
 /** invite.create for web: authorize as `principal`, then create; the code comes back once. */
 export async function createInviteAs(
   principal: ActingPrincipal,
-  input: { referrerId: Uuid; label: string | null; maxUses: number; expiresAt: Date | null },
+  input: NewInvite & { referrerId: Uuid },
 ): Promise<Result<{ id: Uuid; code: string }>> {
   const decision = await authorize('invite.create', principal, { referrerId: input.referrerId });
   if (!decision.ok) return decision;

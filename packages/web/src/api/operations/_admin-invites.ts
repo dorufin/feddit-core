@@ -8,6 +8,7 @@ export function invite(row: InviteRow): typeof Invite.infer {
   return {
     id: row.id,
     label: row.label,
+    reservedName: row.reservedName,
     referrer: row.referrer?.handle ?? null,
     uses: row.uses,
     maxUses: row.maxUses,

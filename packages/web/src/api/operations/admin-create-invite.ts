@@ -25,6 +25,7 @@ export const operation = defineOperation({
         referrerId: referrer.id,
         label: storableAt('body.label', body.label?.trim() || null),
         maxUses: body.maxUses,
+        reservedName: body.reservedName,
         expiresAt: body.expiresInDays === undefined ? null : new Date(Date.now() + body.expiresInDays * DAY),
       }),
     );

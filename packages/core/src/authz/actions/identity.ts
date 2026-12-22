@@ -41,10 +41,15 @@ async function denyUnlessAdmin(principal: Frozen<ActingPrincipal>, db: Queryable
   return null;
 }
 
-/** Whether a new account may take `name` and `email`: valid, not reserved, not taken. */
-async function newAccountProblem(db: Queryable, name: string, email: string): Promise<RefusalReason | null> {
+/** Whether a new account may take `name` and `email`: valid, not reserved (but for `allowedReserved`, an invite's), not taken. */
+async function newAccountProblem(
+  db: Queryable,
+  name: string,
+  email: string,
+  allowedReserved: string | null = null,
+): Promise<RefusalReason | null> {
   if (!ACTOR_NAME.test(name)) return 'name.invalid';
-  if (RESERVED_NAMES.has(name.toLowerCase())) return 'name.reserved';
+  if (RESERVED_NAMES.has(name.toLowerCase()) && name.toLowerCase() !== allowedReserved) return 'name.reserved';
   if (!Email.allows(email)) return 'email.invalid';
   const [named] = await db
     .select({ id: actors.id })
@@ -62,7 +67,8 @@ export const policies = {
   /**
    * The instance registers a person (system principal, job registration): sign-up open, a
    * 16+ declaration, a usable invite (its row locked: the body counts the use), the cap
-   * not reached, and a free, valid name and email. The authority's ref is the invite id.
+   * not reached, and a free, valid name and email; of the reserved names, only the invite's own.
+   * The authority's ref is the invite id.
    */
   'account.register': async ({ principal, subject, db, lock }: PolicyRequest<Registration>) => {
     if (principal.kind !== 'system' || principal.job !== 'registration') return deny('auth.required');
@@ -78,6 +84,7 @@ export const policies = {
           useCount: invites.useCount,
           expiresAt: invites.expiresAt,
           revokedAt: invites.revokedAt,
+          reservedName: invites.reservedName,
         })
         .from(invites)
         .where(eq(invites.codeHash, await hashInviteCode(subject.inviteCode))),
@@ -87,7 +94,7 @@ export const policies = {
     if (!invite || status !== 'valid') return deny(inviteRefusal[status === 'valid' ? 'unknown' : status]);
     if (lock) await db.execute(accountsLock);
     if ((await accountCount(db)) >= settings.cap) return deny('registration.capped');
-    const problem = await newAccountProblem(db, subject.name, subject.email);
+    const problem = await newAccountProblem(db, subject.name, subject.email, invite.reservedName);
     if (problem) return deny(problem);
     return allow({ kind: 'system', actorId: principal.actorId, job: 'registration', ref: invite.id });
   },

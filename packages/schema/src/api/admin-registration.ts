@@ -1,4 +1,5 @@
 import { type } from 'arktype';
+import { reservedNames } from '../identity.ts';
 import { Handle, Id, Page, Timestamp } from './wire.ts';
 
 // /api/v1/admin/registration and /api/v1/admin/invites. Only a code's hash is stored, so an
@@ -16,6 +17,8 @@ export const RegistrationOverview = type({
 export const Invite = type({
   id: Id,
   label: 'string | null',
+  /** The one reserved name a sign-up with it may take. */
+  reservedName: 'string | null',
   /** Where the invite chain starts: the local person it names as the inviter. */
   referrer: Handle.or('null'),
   uses: 'number.integer >= 0',
@@ -37,6 +40,8 @@ export const InviteCreateBody = type({
   maxUses: '1 <= number.integer <= 10000',
   /** Absent for an invite that never expires. */
   'expiresInDays?': '7 | 30 | 90',
+  /** Lets a sign-up with this invite take one name that is otherwise refused as reserved. */
+  'reservedName?': type.enumerated(...reservedNames),
 });
 
 export const CreatedInvite = type({ invite: Invite, code: 'string' });

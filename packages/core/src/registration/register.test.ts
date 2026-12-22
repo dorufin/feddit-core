@@ -81,6 +81,18 @@ test('sign-up refuses with the exact reason and writes nothing', async () => {
   expect(await db().select().from(outbox)).toEqual([]);
 });
 
+test('an invite with a reserved name lets that name through and no other', async () => {
+  const avery = await seedAccount('avery', { role: 'admin' });
+  const special = await seedInvite(avery.actorId, { maxUses: 3, reservedName: 'admin' });
+  const ordinary = await seedInvite(avery.actorId);
+  expect(await signUp(ordinary.code, { name: 'admin' })).toEqual({ ok: false, reason: 'name.reserved' });
+  expect(await signUp(special.code, { name: 'support' })).toEqual({ ok: false, reason: 'name.reserved' });
+  expect((await signUp(special.code)).ok).toBe(true);
+  expect((await signUp(special.code, { name: 'Admin', email: 'admin@example.test' })).ok).toBe(true);
+  // Still one account per name, whatever the invite allows.
+  expect(await signUp(special.code, { name: 'admin', email: 'second@example.test' })).toEqual({ ok: false, reason: 'name.taken' });
+});
+
 test('two sign-ups racing for the last use of an invite: one account, the other refused', async () => {
   const avery = await seedAccount('avery', { role: 'admin' });
   const invite = await seedInvite(avery.actorId, { maxUses: 2, useCount: 1 });

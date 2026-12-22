@@ -21,6 +21,7 @@ const inviteId = '019a0000-0000-7000-8000-0000000000c6';
 const row: InviteRow = {
   id: inviteId,
   label: 'Founding group',
+  reservedName: null,
   referrer: { name: 'mira', handle: 'mira@feddit.test' },
   uses: 1,
   maxUses: 5,
@@ -95,6 +96,19 @@ test('a new invite answers 201 with its code once, from the caller unless anothe
   expect(await callOperation(createInvite, { caller: adminCaller(), body: { maxUses: 1, referrer: 'ghost' } })).toMatchObject(
     refusal('target.not_found', 404),
   );
+});
+
+test('an invite may carry one reserved name, from the list only', async () => {
+  core.read.mockImplementation(refusedUnlessAdmin({ invite: { ...row, reservedName: 'admin' } }));
+  const made = await callOperation(createInvite, { caller: adminCaller(), body: { maxUses: 1, reservedName: 'admin' } });
+  expect(made).toMatchObject({ status: 201, body: { invite: { reservedName: 'admin' } } });
+  expect(core.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ reservedName: 'admin' }));
+  for (const reservedName of ['mira', 'Admin']) {
+    expect(await callOperation(createInvite, { caller: adminCaller(), body: { maxUses: 1, reservedName } })).toMatchObject(
+      refusal('form.invalid', 422),
+    );
+  }
+  expect(core.create).toHaveBeenCalledTimes(1);
 });
 
 test('a revoke answers 204', async () => {

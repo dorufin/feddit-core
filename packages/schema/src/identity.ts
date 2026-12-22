@@ -11,8 +11,11 @@ export const PASSWORD_MAX = 128;
 /** The youngest age that may hold an account (decision, 2026-11-08). */
 export const MINIMUM_AGE = 16;
 
-/** Names a new account or community may not take: they read as the instance or its staff, or (new) are a page's path, as /c/new is. */
-export const RESERVED_NAMES: ReadonlySet<string> = new Set([
+/**
+ * Names a new account or community may not take: they read as the instance or its staff, or (new)
+ * are a page's path, as /c/new is. An account may take the one its invite carries (invites.reserved_name).
+ */
+export const reservedNames = [
   'abuse',
   'admin',
   'administrator',
@@ -34,7 +37,9 @@ export const RESERVED_NAMES: ReadonlySet<string> = new Set([
   'support',
   'system',
   'webmaster',
-]);
+] as const;
+export type ReservedName = (typeof reservedNames)[number];
+export const RESERVED_NAMES: ReadonlySet<string> = new Set(reservedNames);
 
 export const SignUpBody = type({
   invite: 'string',

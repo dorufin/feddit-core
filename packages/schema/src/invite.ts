@@ -26,6 +26,8 @@ export type InviteLookup = typeof InviteLookup.infer;
 export const InviteRow = type({
   id: Uuid,
   label: 'string | null',
+  /** The one reserved name a sign-up with it may take. */
+  reservedName: 'string | null',
   referrer: Handle.or('null'),
   uses: 'number.integer >= 0',
   maxUses: 'number.integer > 0',

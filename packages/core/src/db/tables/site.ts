@@ -23,6 +23,8 @@ export const invites = pgTable(
     maxUses: integer('max_uses').notNull().default(1),
     useCount: integer('use_count').notNull().default(0),
     note: text('note'),
+    /** The one reserved name (RESERVED_NAMES, lower case) a sign-up with this invite may take. */
+    reservedName: text('reserved_name'),
     expiresAt: at('expires_at'),
     revokedAt: at('revoked_at'),
     createdAt: createdAt(),

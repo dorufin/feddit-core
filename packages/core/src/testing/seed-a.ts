@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { symmetricEncrypt } from 'better-auth/crypto';
+import type { ReservedName } from '@feddit-core/schema/identity';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { and, eq, sql } from 'drizzle-orm';
 import { newRsaKeyPair } from '../actor-keys.ts';
@@ -101,7 +102,14 @@ export async function seedTwoFactor(userId: Uuid, secret = 'feddit-core-seed-tot
 
 export async function seedInvite(
   referrerId: Uuid,
-  options: { maxUses?: number; useCount?: number; expiresAt?: Date | null; revokedAt?: Date | null; label?: string } = {},
+  options: {
+    maxUses?: number;
+    useCount?: number;
+    expiresAt?: Date | null;
+    revokedAt?: Date | null;
+    label?: string;
+    reservedName?: ReservedName;
+  } = {},
 ) {
   const code = newInviteCode();
   const [row] = await writer()
@@ -112,6 +120,7 @@ export async function seedInvite(
       maxUses: options.maxUses ?? 1,
       useCount: options.useCount ?? 0,
       note: options.label ?? null,
+      reservedName: options.reservedName ?? null,
       expiresAt: options.expiresAt ?? null,
       revokedAt: options.revokedAt ?? null,
     })

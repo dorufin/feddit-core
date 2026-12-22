@@ -82,6 +82,7 @@ test('a revoked invite stops working, and the table shows who used each invite',
   const { id, code } = await createInvite(created.grant, {
     label: 'Founding group',
     maxUses: 5,
+    reservedName: 'support',
     expiresAt: new Date(Date.now() + 86_400_000),
   });
   const lena = await register({ inviteCode: code, name: 'lena', email: 'lena@example.test', password: 'twelve chars ok', age: 20 });
@@ -102,6 +103,7 @@ test('a revoked invite stops working, and the table shows who used each invite',
   const [row] = listed.invites;
   expect(row).toMatchObject({
     label: 'Founding group',
+    reservedName: 'support',
     referrer: { name: 'avery', handle: 'avery@a.feddit-core.test' },
     uses: 1,
     maxUses: 5,
