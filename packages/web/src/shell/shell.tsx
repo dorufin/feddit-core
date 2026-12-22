@@ -248,7 +248,8 @@ export function Shell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Sidebar.Provider collapsed={fold.collapsed} onCollapsedChange={fold.setCollapsed}>
+    // Pictures: every row's name on the line of the community rows' names, beside their pictures.
+    <Sidebar.Provider collapsed={fold.collapsed} onCollapsedChange={fold.setCollapsed} pictures>
       <FrameContext value={parts}>
         <div className="pb-app">
           <Link className="pb-skip pb-link-quiet" href="#pb-main">

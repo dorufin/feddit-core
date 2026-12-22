@@ -41,7 +41,8 @@ export function SidebarPreview({ layout, contents }: { layout: SidebarLayout; co
         <ToggleButton id="staff">{t('sidebar', 'preview.staff')}</ToggleButton>
       </ToggleButtonGroup>
       <div className="se-preview" inert data-testid="sidebar-preview" data-viewer={viewer}>
-        <Sidebar.Provider>
+        {/* As the shell's sidebar: every name on the community pictures' line. */}
+        <Sidebar.Provider pictures>
           <Sidebar.Root className="pb-side se-preview__side" aria-label={label}>
             <SidebarNav
               sidebar={sidebarFor(layout, viewers[viewer])}
