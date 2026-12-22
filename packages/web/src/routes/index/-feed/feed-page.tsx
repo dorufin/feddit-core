@@ -48,8 +48,7 @@ import { acknowledgedVotes, acknowledgeVote, askedNow, noVotes, subscribeVotes, 
 // A feed (Commons): its own view header with the feed's name and the Sort and View menus (with scripts
 // off, the sort and Top period as LinkTabs instead), the posts, which load their next batch by
 // themselves as the reader nears the end, and the rail. FeedToolbar and FeedCards are the parts for
-// a community's page; FeedCards takes the auto-load (`more`) and the rows' Share and Copy link
-// (`rowActions`) only when asked, and is otherwise as it was.
+// a community's page; FeedCards takes the auto-load (`more`) only when asked.
 
 const root = getRouteApi('__root__');
 
@@ -87,7 +86,6 @@ export function FeedPage({
             search={search}
             empty={<Empty feed={data.feed} noLocalPosts={data.noLocalPosts} />}
             more={more}
-            rowActions
           />
         </NameCardsProvider>
       </main>
@@ -231,8 +229,7 @@ const focusable =
  * history entry's address (`n`, search.ts), so Back, Forward or a reload reads them fresh, in one answer;
  * the row the reader opened a post from goes back where it stood (places.ts), else the scroll position does.
  * Nothing of the rows is kept anywhere else.
- * With `rowActions`, each row gets Share (the system's share sheet where there is one, else the link is
- * copied) and a menu with Copy link.
+ * Each row has Share (the system's share sheet where there is one, else the link is copied) and its menu.
  */
 export function FeedCards({
   path,
@@ -240,14 +237,12 @@ export function FeedCards({
   search: address,
   empty,
   more,
-  rowActions = false,
 }: {
   path: string;
   data: FeedCardsData;
   search: FeedSearch;
   empty: ReactNode;
   more?: FeedMore;
-  rowActions?: boolean;
 }) {
   const search = resolveFeedSearch(address);
   const { t, locale } = useTranslate();
@@ -533,7 +528,6 @@ export function FeedCards({
                   row={row}
                   density={prefs.density}
                   signedIn={data.signedIn}
-                  actions={rowActions}
                   hydrated={hydrated}
                   voteFailed={voteFailed}
                   voted={acknowledgeVote}

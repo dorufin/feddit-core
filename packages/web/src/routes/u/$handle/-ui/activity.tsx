@@ -204,7 +204,6 @@ export function Activity({
                         row={{ ...entry.item, now: data.now }}
                         density={prefs.density}
                         signedIn={data.viewer !== null}
-                        actions
                         hydrated={hydrated}
                         voteFailed={voteFailed}
                         voted={acknowledgeVote}

@@ -184,7 +184,7 @@ export function ModeratorsPanel({ moderators, action }: Pick<CommunityDetails, '
                 </Text>
               </Link>
               <Text size="xs" color="muted" className="cm-mod__note">
-                {moderator.role}, {moderator.note}
+                {moderator.note ? `${moderator.role}, ${moderator.note}` : moderator.role}
               </Text>
             </li>
           ))}
