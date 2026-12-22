@@ -12,6 +12,11 @@
     cursor: pointer;
   }
 
+  /* The vote's number does not open the post (row-press.ts): it is text to read or select. */
+  .pb-post .pb-vote {
+    cursor: auto;
+  }
+
   .pb-post:hover {
     background: var(--muxui-semantic-surface-hover);
   }

@@ -14,6 +14,7 @@ import { LinkPreview } from './link-preview.tsx';
 import { NameCard } from './name-card.tsx';
 import { NsfwCover, type NsfwCoverLabels } from './nsfw-cover.tsx';
 import { RowAvatar } from './row-avatar.tsx';
+import { rowPress } from './row-press.ts';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
@@ -209,12 +210,6 @@ function domainOf(url: string): string | null {
     return null;
   }
 }
-
-/** A press on a row's own space, not on a control or a link, and not the end of a text selection. */
-const rowPress = (event: MouseEvent<HTMLElement>) =>
-  !event.defaultPrevented &&
-  !(event.target as Element).closest('a, button, input, textarea, select, [role="button"], [role="menu"], [role="dialog"]') &&
-  !window.getSelection()?.toString();
 
 /**
  * One post in a feed, in Card or Compact. Both have a corner at the meta line's end (Join, then `corner`, the row's

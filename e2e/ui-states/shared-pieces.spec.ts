@@ -115,6 +115,20 @@ test('on a phone Show is at least a 24px target, in a covered slot and in place 
   }
 });
 
+test('a press on the vote’s number or on a disabled button stays on the feed', async ({ page }) => {
+  await gotoHydrated(page, '/kit/post-row-compact');
+  // A link post has nothing to expand, and this reader cannot vote.
+  const row = page.locator('[data-kit-state="disabled"] article');
+  await expect(row.locator('.pb-post__expand')).toBeDisabled();
+  for (const part of ['.pb-vote__score', '.pb-post__expand', '.pb-vote__up']) {
+    // By place: Mux lets a press through its disabled buttons, to the row under them.
+    const box = (await row.locator(part).boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(200);
+    await expect(page, part).toHaveURL(/\/kit\/post-row-compact$/);
+  }
+});
+
 test('a press on a row outside its links opens the post through the title link', async ({ page }) => {
   await gotoHydrated(page, '/kit/post-row-card');
   const row = page.locator('[data-kit-state="rest"] article');
