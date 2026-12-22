@@ -53,7 +53,8 @@ async function violations(files: string[], { fixtures = false } = {}) {
 }
 
 describe('package boundaries', () => {
-  test('the real packages are clean', async () => {
+  // It reads every source file: 3 to 4.4 s on CI's machines, and more as the code grows.
+  test('the real packages are clean', { timeout: 30_000 }, async () => {
     expect(await violations(['packages'])).toEqual([]);
   });
 
