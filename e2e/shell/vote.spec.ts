@@ -14,8 +14,15 @@ async function throttled(page: Page, rate: number) {
 }
 
 const attempts = 8;
+/**
+ * The time eight cold loads of the gallery take at 6x, each tap with its own 10 s cap. A cold load of /kit at 6x has
+ * grown with the gallery to about 11 s on CI (about 5 s in November 2026), and the View menu takes two taps, so an
+ * attempt there took about 15 s and eight of them ran past the file's two minutes.
+ */
+const coldLoads = attempts * 25_000;
 
 test(`the first tap on a vote arrow works at 6x CPU throttling (${attempts} cold loads)`, async ({ browser }) => {
+  test.setTimeout(coldLoads);
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -158,6 +165,7 @@ for (const reduced of [false, true]) {
 }
 
 test(`the first tap on the View menu works at 6x CPU throttling (${attempts} cold loads)`, async ({ browser }) => {
+  test.setTimeout(coldLoads);
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const context = await browser.newContext();
     const page = await context.newPage();
