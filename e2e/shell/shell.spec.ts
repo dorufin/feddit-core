@@ -399,8 +399,11 @@ test("the view header shows Back once the tab can go back, and the page's name o
   await gotoHydrated(page, '/communities');
   const bar = page.getByRole('navigation', { name: 'Page', exact: true });
   await expect(bar.getByRole('button', { name: 'Back' })).toHaveCount(0);
+  const directory = await page.title();
   await page.locator(`a[href="${path}"]`).filter({ visible: true }).first().click();
   await landed(page, `**${path}`);
+  // The page's own title comes after its address: until then the tab has the directory's, or the site's name alone.
+  await expect.poll(async () => (await page.title()) !== directory && (await page.title()).includes(' · ')).toBe(true);
   // The name stays out of the bar while the page's own heading is in view.
   await expect(bar.locator('.pb-vh__title')).toHaveAttribute('data-quiet', 'true');
   await page.locator('#pb-main main').evaluate((main) => {

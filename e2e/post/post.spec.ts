@@ -166,8 +166,11 @@ test.describe('anyone', () => {
     expect(status).toBe(200);
     expect(text).toContain('Long thumbnail post');
     expect(text).toMatch(/<a class="[^"]*\bpost-link\b[^"]*"[^>]* href="https:\/\/example\.test\/long"/);
-    // No picture: the thumbnail could not be signed, so the page loads nothing from img.example.
-    expect(text.includes('<img')).toBe(false);
+    // No picture: the thumbnail could not be signed, so the post loads nothing from img.example. Its own part of the page
+    // only: the sidebar has the pictures of whichever communities other specs have seeded.
+    const main = /<main[^]*<\/main>/.exec(text)?.[0];
+    expect(main).toContain('Long thumbnail post');
+    expect(main).not.toContain('<img');
   });
 
   test('a post in a removed or deleted community is a 404 with none of its text', async ({ page }) => {

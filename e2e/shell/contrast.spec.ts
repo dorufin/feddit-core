@@ -27,6 +27,10 @@ async function choose(page: Page, scheme: 'Light' | 'Dark') {
     const choice = page.getByRole('main').getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio', { name: scheme });
     await choice.click();
     await expect(choice).toBeChecked();
+    // The page shows the choice at once and saves it after: left sooner, the save is lost with the page.
+    await expect
+      .poll(async () => (await page.context().cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value)
+      .toContain(`scheme=${scheme.toLowerCase()}`);
     await gotoHydrated(page, back);
   }
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', scheme.toLowerCase());
