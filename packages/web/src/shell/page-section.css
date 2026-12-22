@@ -1,0 +1,44 @@
+/* The sections of a page of settings (PageSection, page-section.tsx): each heading on the page, what it holds in a
+   container under it. Layout only; the container's ground and corners are the aside's (rail-panel.css, .pb-panels).
+   Each grid takes one column the width of the column it sits in: an auto column would grow to its widest item. */
+@layer app {
+  .pb-sections,
+  .pb-section,
+  .pb-section__head,
+  .pb-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  /* A section stands further from the next than its heading from its fields. */
+  .pb-sections {
+    gap: var(--muxui-semantic-layout-inset-xlarge);
+  }
+
+  .pb-section,
+  .pb-fields {
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .pb-section {
+    scroll-margin-block-start: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .pb-section__head {
+    gap: var(--muxui-semantic-layout-description-gap);
+  }
+
+  .pb-section__title {
+    color: var(--muxui-semantic-content-strong);
+  }
+
+  .pb-section__body {
+    padding: var(--muxui-semantic-layout-inset-large);
+  }
+
+  /* Mux Text sets no margin, so a paragraph would keep the browser's; the gaps space a section. */
+  .pb-section .muxui-text {
+    margin: 0;
+  }
+}

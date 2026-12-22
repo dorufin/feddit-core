@@ -1,7 +1,6 @@
 import type { Principal } from '@feddit-core/schema/authz';
-import { patternProblem, storedPattern } from '@feddit-core/schema/disallowed-names';
 import type { Uuid } from '@feddit-core/schema/ids';
-import { siteSettings as contract, type SiteSettingKey, type SiteSettingValue } from '@feddit-core/schema/site-settings';
+import { siteSettings as contract, type SiteSettingKey } from '@feddit-core/schema/site-settings';
 import { type } from 'arktype';
 import { eq, sql } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
@@ -11,29 +10,11 @@ import { refusedAsResult, type Result } from '../identity/result.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { Refused } from '../tx/refused.ts';
-import { storable } from '../storable.ts';
+import { checkSettings, type SettingsPatch } from './check.ts';
 
-/** Some keys of the site settings contract, each with a value of that key's type. */
-export type SettingsPatch = { [K in SiteSettingKey]?: SiteSettingValue<K> };
+export type { SettingsPatch };
 
 const isKey = (key: string): key is SiteSettingKey => Object.hasOwn(contract, key);
-
-// A host as instances.domain stores it: lowercase labels, an optional port for lab hosts.
-const DOMAIN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
-
-/**
- * The value as stored: text trimmed, the trusted instances as lowercase, unique domains and the
- * disallowed names as lowercase, unique patterns.
- * What cannot be normalised passes through for the contract schema to refuse.
- */
-function normalised(key: SiteSettingKey, value: unknown): unknown {
-  if (typeof value === 'string') return value.trim();
-  if (key === 'modlog.trusted_instances' && Array.isArray(value))
-    return [...new Set(value.map((entry) => (typeof entry === 'string' ? entry.trim().toLowerCase() : entry)))];
-  if (key === 'registration.disallowed_names' && Array.isArray(value))
-    return [...new Set(value.map((entry) => (typeof entry === 'string' ? storedPattern(entry) : entry)))].filter((entry) => entry !== '');
-  return value;
-}
 
 /** The revision of the banner stored now: its own where it still has a readable one, else 0. */
 const lastRevision = (stored: unknown) => {
@@ -41,38 +22,13 @@ const lastRevision = (stored: unknown) => {
   return Number.isSafeInteger(revision) && Number(revision) >= 0 ? Number(revision) : 0;
 };
 
-/** Whether every string in `value` is one the database can store (storable.ts): a jsonb value holds no NUL either. */
-const storableDeep = (value: unknown): boolean =>
-  typeof value === 'string'
-    ? storable.allows(value)
-    : typeof value === 'object' && value !== null
-      ? Object.values(value).every(storableDeep)
-      : true;
-
-/** The first patched key (in sorted order) that is unknown or whose value fails its contract, else each key with its stored value. */
-function check(patch: SettingsPatch): { invalid: string } | { entries: [SiteSettingKey, unknown][] } {
-  const entries: [SiteSettingKey, unknown][] = [];
-  for (const key of Object.keys(patch).sort()) {
-    if (!isKey(key)) return { invalid: key };
-    const value = normalised(key, patch[key]);
-    if (contract[key].schema(value) instanceof type.errors || !storableDeep(value)) return { invalid: key };
-    if (key === 'modlog.trusted_instances' && !(value as string[]).every((domain) => DOMAIN.test(domain))) return { invalid: key };
-    if (key === 'registration.disallowed_names' && (value as string[]).some(patternProblem)) return { invalid: key };
-    entries.push([key, value]);
-  }
-  return { entries };
-}
-
 const checked = (patch: SettingsPatch) => {
-  const result = check(patch);
-  return 'entries' in result ? result.entries : null;
+  const { entries, invalid } = checkSettings(patch);
+  return invalid.length === 0 ? entries : null;
 };
 
 /** The first key of a patch that settings.update would refuse with settings.invalid, for a form to mark; null when all pass. */
-export const invalidSetting = (patch: SettingsPatch): string | null => {
-  const result = check(patch);
-  return 'invalid' in result ? result.invalid : null;
-};
+export const invalidSetting = (patch: SettingsPatch): string | null => checkSettings(patch).invalid[0] ?? null;
 
 /**
  * Changes site settings: the only writer of `site_settings` but for Google sign-in's own row (identity/google-config.ts). The keys come from the grant's

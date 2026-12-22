@@ -94,8 +94,8 @@ test('an admin publishes a banner: the shell shows it on every page, server-rend
   await expect(page.getByRole('region', { name: 'Preview, light theme' })).toContainText('Posting pauses for an hour');
   await expect(page.getByRole('region', { name: 'Preview, dark theme' }).getByRole('link', { name: 'Details' })).toBeVisible();
   await form(page).getByRole('button', { name: 'Publish banner' }).click();
-  await page.waitForURL(/saved=banner#banner$/);
-  await expect(page.getByRole('status').filter({ hasText: 'Banner published.' })).toBeVisible();
+  await page.waitForURL(/saved=banner#banner-answer$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Banner published.' })).toBeInViewport();
   const published = await readSetting('site.banner');
   expect(published).toMatchObject({
     enabled: true,
@@ -161,7 +161,8 @@ test('the form refuses what the banner may not hold, marks the field and focuses
   await plain.goto('/admin/settings');
   await fillBanner(plain, { 'Link address': 'https://example.test/rules' });
   await form(plain).getByRole('button', { name: 'Publish banner' }).click();
-  await plain.waitForURL(/\?error=settings\.invalid&field=banner\.link\.href#banner$/);
+  await plain.waitForURL(/\?error=settings\.invalid&field=banner\.link\.href&form=banner$/);
+  await expect(form(plain).getByLabel('Link address', { exact: true })).toBeFocused();
   await expect(form(plain).getByLabel('Link address', { exact: true })).toHaveAttribute('aria-invalid', 'true');
   await expect(plain.locator('#banner').getByRole('alert').filter({ hasText: 'Nothing was saved.' })).toBeVisible();
   await context.close();

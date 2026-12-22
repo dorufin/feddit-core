@@ -1,12 +1,11 @@
 import { ACTOR_NAME } from '@feddit-core/schema/actor-urls';
 import { disallowedBy, DISALLOWED_NAMES_MAX, patternProblem, patternShape } from '@feddit-core/schema/disallowed-names';
 import { RESERVED_NAMES } from '@feddit-core/schema/identity';
-import { CircleAlertIcon, CircleCheckIcon } from '@feddit-core/ui/components/icons';
 import { Input } from '@feddit-core/ui/components/input';
-import { Text } from '@feddit-core/ui/components/text';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
+import { Verdict } from './-answer.tsx';
 import { namesProblems } from './-form.ts';
 import { AreaField } from './-ui.tsx';
 
@@ -14,40 +13,26 @@ const quiet = { autoComplete: 'off', autoCapitalize: 'none', spellCheck: false }
 
 /**
  * The names nobody may sign up with or give a community they make: a box with one pattern per line, and
- * Try a name, which checks a name against the box as typed. Hydrated, a Save with wrong lines is stopped
- * here, so nothing typed anywhere in the form is lost; with scripts off the server refuses it and `typed`
- * brings the box back. Either way each wrong line is named.
+ * Try a name, which checks a name against the box as typed. While `marked`, each wrong line is named, and the
+ * message follows the typing; the form decides when the mark comes and goes (-save-form.tsx).
  */
 export function DisallowedNames({
   name,
   saved,
-  refused,
+  marked,
   typed,
+  autoFocus,
 }: {
   name: string;
   saved: readonly string[];
-  /** The server refused this field. */
-  refused: boolean;
-  /** What it refused, when the address could carry it. */
+  /** The form refused this field. */
+  marked: boolean;
+  /** What the server refused, when the address could carry it. */
   typed: string | undefined;
+  autoFocus: boolean;
 }) {
   const { t } = useTranslate();
   const [text, setText] = useState(typed ?? saved.join('\n'));
-  // Set by a refused Save, cleared once every line is right: typing never starts a message, it only updates or ends one.
-  const [marked, setMarked] = useState(refused);
-  const box = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const form = box.current?.form;
-    if (!form) return;
-    const check = (event: SubmitEvent) => {
-      if (!box.current || namesProblems(box.current.value).length === 0) return;
-      event.preventDefault();
-      setMarked(true);
-      box.current.focus();
-    };
-    form.addEventListener('submit', check);
-    return () => form.removeEventListener('submit', check);
-  }, []);
 
   const messages = namesProblems(text).map((problem) => {
     if (problem.kind === 'tooMany') return t('admin', 'settings.names.tooMany', { count: problem.count, max: DISALLOWED_NAMES_MAX });
@@ -59,17 +44,14 @@ export function DisallowedNames({
   return (
     <>
       <AreaField
-        ref={box}
         label={t('admin', 'settings.names')}
         hint={t('admin', 'settings.names.hint')}
         error={marked ? messages.join(' ') : undefined}
         name={name}
         defaultValue={text}
-        onText={(next) => {
-          setText(next);
-          if (namesProblems(next).length === 0) setMarked(false);
-        }}
+        onText={setText}
         rows={4}
+        autoFocus={autoFocus}
         {...quiet}
       />
       <TryName text={text} />
@@ -109,12 +91,7 @@ function TryName({ text }: { text: string }) {
       />
       <Input.Description role="status">
         {name ? (
-          <Text as="span" size="sm" color="muted" className="adm-try__answer">
-            <span className="adm-try__icon" data-free={why === null ? '' : undefined}>
-              {why === null ? <CircleCheckIcon /> : <CircleAlertIcon />}
-            </span>
-            {why ?? t('admin', 'settings.names.try.free')}
-          </Text>
+          <Verdict good={why === null}>{why ?? t('admin', 'settings.names.try.free')}</Verdict>
         ) : (
           t('admin', 'settings.names.try.hint')
         )}
