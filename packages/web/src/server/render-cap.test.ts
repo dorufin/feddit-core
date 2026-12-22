@@ -141,7 +141,7 @@ describe('the limit and the queue', () => {
     expect(ui).toHaveBeenCalledTimes(2);
   });
 
-  test('a render that waits past the limit is refused with Retry-After and no-store, in the reader’s language', async () => {
+  test('a render that waits past the limit is refused with Retry-After and no-store, in English for a German reader too', async () => {
     const { ui } = renders();
     const fetch = withRenderCap(ui, cap({ waitMs: 20 }), quiet);
     await fetch(page('/u/a@x.test'));
@@ -150,7 +150,7 @@ describe('the limit and the queue', () => {
     expect(refused.headers.get('retry-after')).toBe('5');
     expect(refused.headers.get('cache-control')).toBe('no-store');
     expect(refused.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    expect(await refused.text()).toContain('<html lang="de-DE">');
+    expect(await refused.text()).toContain('<html lang="en-US">');
     const head = await fetch(page('/c/b@x.test', { method: 'HEAD' }));
     expect(head.status).toBe(503);
     expect(head.body).toBeNull();

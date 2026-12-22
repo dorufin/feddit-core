@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { toFinish } from './sign-up-support.ts';
 import { unique } from './support.ts';
@@ -19,11 +20,6 @@ const messages = {
     required: 'Fill in this field.',
     email: 'Enter an email address, like name@example.com.',
     short: 'Use at least 12 characters.',
-  },
-  'de-DE': {
-    required: 'Fülle dieses Feld aus.',
-    email: 'Gib eine E-Mail-Adresse ein, etwa name@example.com.',
-    short: 'Verwende mindestens 12 Zeichen.',
   },
 };
 
@@ -65,7 +61,7 @@ async function fillFinish(page: Page): Promise<void> {
   await expect(terms).toBeChecked();
 }
 
-for (const locale of ['en-US', 'de-DE'] as const) {
+for (const locale of SUPPORTED_LOCALES) {
   test.describe(locale, () => {
     test.use({ locale, extraHTTPHeaders: { ...client, 'Accept-Language': locale } });
     const text = messages[locale];

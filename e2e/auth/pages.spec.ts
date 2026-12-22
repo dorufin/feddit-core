@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { settle } from '../support/states.ts';
 
@@ -19,7 +20,7 @@ const pages = [
   '/invite/PB-2222-2222',
 ];
 
-for (const locale of ['en-US', 'de-DE'] as const) {
+for (const locale of SUPPORTED_LOCALES) {
   test.describe(locale, () => {
     test.use({ locale, extraHTTPHeaders: { 'Accept-Language': locale } });
 

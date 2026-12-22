@@ -91,7 +91,7 @@ test('without scripts the links and Sign out work', async ({ page, browser }) =>
   await context.close();
 });
 
-test('on a phone every link and button of the page is at least a 24px target; German has no axe violations', async ({ page, browser }) => {
+test('on a phone every link and button of the page is at least a 24px target, with no axe violations', async ({ page }) => {
   await signedIn(page, seed.viewers[2]!);
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
@@ -107,11 +107,6 @@ test('on a phone every link and button of the page is at least a 24px target; Ge
     expect(sides.filter((side) => side < 24)).toEqual([]);
     await expectAccessible(page);
   }
-  const german = await (await browser.newContext({ storageState: await page.context().storageState(), locale: 'de-DE' })).newPage();
-  await gotoHydrated(german, '/you');
-  await expect(german.getByRole('main').getByRole('navigation', { name: 'Konto' })).toBeVisible();
-  await expectAccessible(german);
-  await german.context().close();
 });
 
 test('nothing in the page links to it but the phone bar', async ({ page }) => {

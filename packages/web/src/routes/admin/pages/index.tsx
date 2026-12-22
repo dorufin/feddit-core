@@ -1,6 +1,6 @@
 import { listPages, type PageRow } from '@feddit-core/core/pages/read';
 import { seedShippedPages } from '@feddit-core/core/pages/save';
-import { pageSlugs, type PageLanguage, type PageSlug } from '@feddit-core/core/pages/slugs';
+import { pageLanguages, pageSlugs, type PageLanguage, type PageSlug } from '@feddit-core/core/pages/slugs';
 import { Button } from '@feddit-core/ui/components/button';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { Input } from '@feddit-core/ui/components/input';
@@ -26,7 +26,7 @@ import { AccessNotice } from '../settings/-ui.tsx';
 import { shippedPages } from './-bundled.ts';
 import { TableCard } from '../-table-card.tsx';
 
-// /admin/pages (R2 pick admin-tabs, its Pages tab): the ten pages in English and German with
+// /admin/pages (R2 pick admin-tabs, its Pages tab): the ten pages in each page language with
 // their status, an Edit link for each language and View for the live ones. A fresh instance
 // starts empty; "Add the shipped drafts" adds the legal texts that ship with the app, never
 // over a page that exists. No "New page": the slugs are fixed.
@@ -134,8 +134,7 @@ function PagesTable({ rows }: { rows: PageRow[] }) {
         columns={[
           { id: 'page', label: t('admin', 'pages.colPage'), isRowHeader: true },
           { id: 'url', label: t('admin', 'pages.colUrl') },
-          { id: 'en', label: t('admin', 'pages.colEn') },
-          { id: 'de', label: t('admin', 'pages.colDe') },
+          ...pageLanguages.map((language) => ({ id: language, label: t('admin', `pages.language.${language}`) })),
           { id: 'view', label: <span className="pb-sr">{view}</span>, textValue: view },
         ]}
         rows={pageSlugs.map((slug) =>
@@ -182,8 +181,7 @@ function pageRow(slug: PageSlug, rows: PageRow[], t: Translate) {
           /{slug}
         </Text>
       ),
-      en: language('en'),
-      de: language('de'),
+      ...Object.fromEntries(pageLanguages.map((each) => [each, language(each)])),
       view: live ? <Link href={`/${slug}`}>{t('admin', 'pages.view')}</Link> : null,
     },
   };

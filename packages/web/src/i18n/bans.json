@@ -26,33 +26,5 @@
     "liftFor": "Lift the ban on {handle}",
     "liftTitle": "Lift the ban on {handle}?",
     "liftMissing": "That ban is not in the list. It may have been lifted already."
-  },
-  "de": {
-    "title": "Von {siteHost} gesperrt",
-    "notAdmin": "Nur Admins der Seite können Sperren verwalten.",
-    "needsTwoFactor": "Aktiviere die Zwei-Faktor-Authentifizierung, um Sperren zu verwalten.",
-    "securityLink": "Sicherheitseinstellungen",
-    "find": "Jemanden sperren",
-    "findPlaceholder": "@name oder @name@host",
-    "findHint": "Eine Person dieser Instanz oder eine Person eines Peers, die dieser Server kennt.",
-    "check": "Prüfen",
-    "missing": "Unter {handle} ist niemand bekannt. Eine Person eines Peers muss hier schon gesehen worden sein.",
-    "confirm": "Sperre bestätigen",
-    "confirmTitle": "{handle} von {siteHost} sperren?",
-    "already": "Diese Person ist schon gesperrt.",
-    "counts": "Ihre Inhalte hier (Beiträge: {posts}, Kommentare: {comments}). \"Auch die Inhalte entfernen\" entfernt sie; jedes Stück lässt sich einzeln wiederherstellen.",
-    "banSummary": "Von {siteHost} sperren",
-    "ban": "Sperren",
-    "empty": "Niemand ist von {siteHost} gesperrt.",
-    "noReason": "keine angegeben",
-    "byPeer": "ihre Instanz, {host}",
-    "permanent": "dauerhaft",
-    "until": "bis {date}",
-    "byWho": "von {who}",
-    "lift": "Aufheben",
-    "liftSubmit": "Sperre aufheben",
-    "liftFor": "Sperre von {handle} aufheben",
-    "liftTitle": "Sperre von {handle} aufheben?",
-    "liftMissing": "Diese Sperre ist nicht in der Liste. Vielleicht wurde sie schon aufgehoben."
   }
 }

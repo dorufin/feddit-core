@@ -73,18 +73,3 @@ test('a body over the limit is told beside the editor', async () => {
   await told(body, page, message);
   await page.close();
 });
-
-test('the messages are in the page language: German', async ({ browser, baseURL }) => {
-  const german = await browser.newContext({ baseURL, locale: 'de-DE', storageState: await poster.storageState() });
-  const page = await german.newPage();
-  await gotoHydrated(page, '/submit');
-  const title = page.getByLabel('Titel');
-  await title.fill('Ohne Community');
-  await page.getByRole('button', { name: 'Posten', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Wähle eine Community zum Posten.');
-  await choose(page, world.communities.open.handle);
-  await title.fill('');
-  await page.getByRole('button', { name: 'Posten', exact: true }).click();
-  await told(title, page, 'Gib einen Titel ein.');
-  await german.close();
-});

@@ -1,10 +1,5 @@
 import { expect, test } from 'vitest';
-import { catalogues } from '../../../registry/i18n.gen.ts';
 import { feedHref, parseFeedSearch, resolveFeedSearch } from './search.ts';
-
-test('the feeds catalogue has the same keys in en and de', () => {
-  expect(Object.keys(catalogues.feeds.de).sort()).toEqual(Object.keys(catalogues.feeds.en).sort());
-});
 
 // The router's Link types the input through this phantom key (SearchSchemaInput); it is never read.
 const raw = (search: { sort?: string; period?: string; cursor?: string; n?: unknown }) => ({

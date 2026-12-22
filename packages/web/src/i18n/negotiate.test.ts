@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { negotiateLocale } from './negotiate.ts';
+import { negotiateLocale, pickLocale } from './negotiate.ts';
+
+// The rules need a second locale to choose from, whatever the UI ships.
+const locales = ['en-US', 'de-DE'] as const;
 
 test.each([
   [undefined, 'en-US'],
@@ -29,5 +32,9 @@ test.each([
   ['de;q=nope, en', 'en-US'],
   ['de, en', 'de-DE'],
 ])('Accept-Language %j negotiates %s', (header, locale) => {
-  expect(negotiateLocale(header)).toBe(locale);
+  expect(pickLocale(header, locales, 'en-US')).toBe(locale);
+});
+
+test('a language the UI does not ship gets English', () => {
+  expect(negotiateLocale('de-DE,de;q=0.9')).toBe('en-US');
 });

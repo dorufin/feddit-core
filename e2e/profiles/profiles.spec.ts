@@ -4,6 +4,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { signInAdmin } from '../admin/support.ts';
 import { expectAccessible, landed, signIn, type Admin } from '../auth/support.ts';
 import { pickSort, pickView, prefsCookie, viewSwitch } from '../support/kit.ts';
+import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { siteHost } from '../support/site-host.ts';
 
@@ -202,8 +203,8 @@ test.describe('anyone', () => {
     }
   });
 
-  test('at 320px each toolbar is one line, in English and German', async ({ browser }) => {
-    for (const locale of ['en', 'de']) {
+  test('at 320px each toolbar is one line', async ({ browser }) => {
+    for (const locale of SUPPORTED_LOCALES) {
       const context = await browser.newContext({ locale, viewport: { width: 320, height: 900 } });
       const page = await context.newPage();
       for (const [path, toolbar] of [
@@ -272,8 +273,8 @@ test.describe('anyone', () => {
     await expect(list).toBeVisible();
   });
 
-  test('from 860 to 1288 the four tabs and both menus share a row, in English and German', async ({ browser }) => {
-    for (const locale of ['en', 'de']) {
+  test('from 860 to 1288 the four tabs and both menus share a row', async ({ browser }) => {
+    for (const locale of SUPPORTED_LOCALES) {
       const context = await browser.newContext({ locale });
       const page = await context.newPage();
       for (const width of [860, 1288]) {
@@ -489,18 +490,6 @@ test.describe('signed in', () => {
     await expect(anonymous).toHaveURL(/\/auth\/sign-in/);
     await anonymous.close();
   });
-
-  test('in German, the profile and the edit page have no axe violations', async ({ page, browser }) => {
-    await signedIn(page, seed.owner.name);
-    const german = await sameSession(browser, page, { locale: 'de-DE' });
-    await gotoHydrated(german, profile(seed.owner.name));
-    await expect(german.getByRole('navigation', { name: 'Aktivität' })).toBeVisible();
-    await expectAccessible(german);
-    await gotoHydrated(german, `${profile(seed.owner.name)}/edit`);
-    await expect(german.getByRole('heading', { level: 2, name: 'Profil bearbeiten' })).toBeVisible();
-    await expectAccessible(german);
-    await german.context().close();
-  });
 });
 
 // The review cases (lane e2, after the Mux restyle), on their own cast (e2e/profiles/seed.ts).
@@ -609,7 +598,7 @@ test.describe('review cases', () => {
     await expect(items()).toHaveCount(20);
   });
 
-  test('the edit form marks a display name and a bio past their limits, says why, and Save waits for both', async ({ page, browser }) => {
+  test('the edit form marks a display name and a bio past their limits, says why, and Save waits for both', async ({ page }) => {
     await signedIn(page, review.prolific.name);
     await gotoHydrated(page, `${profile(review.prolific.name)}/edit`);
     const name = page.getByLabel('Display name');
@@ -657,15 +646,6 @@ test.describe('review cases', () => {
       return [getComputedStyle(over).color, wanted];
     });
     expect(colours[0]).toBe(colours[1]);
-
-    // The messages follow the page's language.
-    const german = await sameSession(browser, page, { locale: 'de-DE' });
-    await gotoHydrated(german, `${profile(review.prolific.name)}/edit`);
-    await german.getByLabel('Anzeigename').fill('x'.repeat(101));
-    await expect(german.getByText('Der Anzeigename darf höchstens 100 Zeichen lang sein.')).toBeVisible();
-    await german.getByRole('textbox', { name: 'Über mich' }).fill('y'.repeat(2_001));
-    await expect(german.getByText('Die Beschreibung darf höchstens 2.000 Zeichen lang sein.')).toBeVisible();
-    await german.context().close();
   });
 
   test('a comment row names who it answers or says Commented, marks OP, links the post, and Reply opens the comment', async ({

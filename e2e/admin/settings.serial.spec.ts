@@ -151,18 +151,6 @@ test('a visitor signed out is sent to sign in, and a member without the admin ro
   await visitor.context().close();
 });
 
-test('the settings page is German for a German browser, and passes the same checks', async ({ browser }) => {
-  const german = await browser.newContext({ locale: 'de-DE', storageState: await page.context().storageState() });
-  const de = await german.newPage();
-  const console = recordConsole(de);
-  await gotoHydrated(de, '/admin/settings');
-  await expect(de.getByRole('heading', { level: 1, name: 'Einstellungen' })).toBeVisible();
-  await expect(de.getByRole('button', { name: 'Änderungen speichern' })).toBeVisible();
-  await expectAccessible(de);
-  expect(console.hydrationProblems()).toEqual([]);
-  await german.close();
-});
-
 /** A context signed in as this spec's admin: scripts off, another language or a phone screen. */
 const asAdmin = async (browser: Browser, options: BrowserContextOptions = {}) =>
   browser.newContext({ ...options, storageState: await page.context().storageState() });
@@ -218,21 +206,16 @@ test('with scripts off the settings form posts plainly and saves', async ({ brow
   await context.close();
 });
 
-test('the registration meter reads the same on the server and in the browser, in English and German', async ({ browser }) => {
-  for (const [locale, name] of [
-    ['en-US', /^Registered users \d+ \/ [\d,]+$/],
-    ['de-DE', /^Registrierte Konten \d+ \/ [\d.]+$/],
-  ] as const) {
-    const context = await asAdmin(browser, { locale });
-    const reader = await context.newPage();
-    const console = recordConsole(reader);
-    await gotoHydrated(reader, '/admin/registration');
-    // The default cap is positive, so the meter shows.
-    await expect(reader.getByRole('meter')).toHaveAccessibleName(name);
-    await expectAccessible(reader);
-    expect(console.hydrationProblems()).toEqual([]);
-    await context.close();
-  }
+test('the registration meter reads the same on the server and in the browser', async ({ browser }) => {
+  const context = await asAdmin(browser);
+  const reader = await context.newPage();
+  const console = recordConsole(reader);
+  await gotoHydrated(reader, '/admin/registration');
+  // The default cap is positive, so the meter shows.
+  await expect(reader.getByRole('meter')).toHaveAccessibleName(/^Registered users \d+ \/ [\d,]+$/);
+  await expectAccessible(reader);
+  expect(console.hydrationProblems()).toEqual([]);
+  await context.close();
 });
 
 test('with scripts off an invite is created and revoked by plain posts', async ({ browser }) => {
