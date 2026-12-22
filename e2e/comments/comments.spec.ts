@@ -109,12 +109,15 @@ test.describe('anyone', () => {
     );
   });
 
-  test('a post with no comments says so', async ({ page }) => {
+  test('a post with no comments says so, with no count and no sort', async ({ page }) => {
     await gotoHydrated(page, postUrl(seed.posts.empty));
-    await expect(page.getByText('No comments yet.')).toBeVisible();
+    const comments = page.getByRole('region', { name: 'Comments', exact: true });
+    await expect(comments.getByRole('heading', { level: 2, name: 'No comments yet.' })).toBeVisible();
+    await expect(comments.getByRole('heading')).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: 'Sort comments by' })).toHaveCount(0);
   });
 
-  test('the sort is a form that works without JavaScript and, hydrated, reorders the thread', async ({ page, browser }) => {
+  test('the sort is links that work without JavaScript and, hydrated, reorders the thread', async ({ page, browser }) => {
     // Without JavaScript the server renders the sort the document asks for.
     const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
     await plain.goto(postUrl(seed.posts.thread));
@@ -558,6 +561,9 @@ test.describe('a signed-in person', () => {
     const id = created.answer.id!;
     const log = recordConsole(page);
     await gotoHydrated(page, postUrl(seed.posts.empty));
+    // The first reply brings the heading and the sort.
+    await expect(page.getByRole('heading', { level: 2, name: /^\d+ comments?$/ })).toBeVisible();
+    await expect(sortBy(page, 'Hot')).toBeVisible();
     const row = page.locator(`#comment-${id}`);
     const more = row.getByRole('button', { name: 'More actions' });
     const bar = page.getByRole('form', { name: 'Reply' });

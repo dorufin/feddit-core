@@ -274,30 +274,40 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
     document.querySelector<HTMLTextAreaElement>('.pb-reply textarea')?.focus({ preventScroll: true });
   };
 
+  // Nothing to count or sort: the empty state stands alone, as the section's heading.
+  const none = data.comments.length === 0 && !data.after;
+
   return (
-    <section id="comments" className="th-thread" data-slot="thread" aria-labelledby="comments-heading">
+    <section
+      id="comments"
+      className="th-thread"
+      data-slot="thread"
+      {...(none ? { 'aria-label': t('comments', 'heading') } : { 'aria-labelledby': 'comments-heading' })}
+    >
       {/* Without precedence, React leaves the link where it is. A precedence link would hold this part of the page back until a script reveals it. */}
       <link rel="stylesheet" href={commentsCss} />
-      <div className="th-head">
-        <Text as="h2" variant="title" size="sm" id="comments-heading" className="th-heading">
-          {heading ?? t('comments', 'heading')}
-        </Text>
-        {!data.focus && (
-          <NewSince postId={data.postId} viewerId={data.viewerId} newCount={data.newCount} comments={data.comments} drawnAt={data.now} />
-        )}
-        <LinkTabs
-          aria-label={t('comments', 'sort.group')}
-          variant="segment"
-          size="sm"
-          items={threadSorts.map((sort) => ({
-            to: `${here}?sort=${sort}#comments`,
-            label: t('comments', `sort.${sort}`),
-            active: sort === wanted,
-          }))}
-        />
-      </div>
+      {!none && (
+        <div className="th-head">
+          <Text as="h2" variant="title" size="sm" id="comments-heading" className="th-heading">
+            {heading ?? t('comments', 'heading')}
+          </Text>
+          {!data.focus && (
+            <NewSince postId={data.postId} viewerId={data.viewerId} newCount={data.newCount} comments={data.comments} drawnAt={data.now} />
+          )}
+          <LinkTabs
+            aria-label={t('comments', 'sort.group')}
+            variant="segment"
+            size="sm"
+            items={threadSorts.map((sort) => ({
+              to: `${here}?sort=${sort}#comments`,
+              label: t('comments', `sort.${sort}`),
+              active: sort === wanted,
+            }))}
+          />
+        </div>
+      )}
       {data.comments.length === 0 ? (
-        <EmptyState level={3} title={t('comments', 'empty')} />
+        <EmptyState level={none ? 2 : 3} title={t('comments', 'empty')} />
       ) : (
         <CommentThread
           comments={data.comments}
