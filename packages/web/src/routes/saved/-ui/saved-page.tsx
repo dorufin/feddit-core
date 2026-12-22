@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { usePostCardLabels } from '../../../shell/labels.ts';
-import { communityPath, feedPaths, postPath, savedPath, userPath } from '../../../shell/paths.ts';
+import { communityPath, feedPaths, postPath, savedPath } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
@@ -165,17 +165,15 @@ function SavedRow({
   const { t, locale } = useTranslate();
   const { prefs } = usePrefs();
   const toast = useToast();
-  const { post, thumbnailSrc, authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, standing } = item;
+  const { post, thumbnailSrc, communityAvatarSrc, communityInitial, standing } = item;
   return (
     <PostRow
       post={post}
       density={prefs.density}
-      hrefs={{ post: postPath(post.id), community: communityPath(post.community), author: userPath(post.author) }}
+      hrefs={{ post: postPath(post.id), community: communityPath(post.community) }}
       labels={usePostCardLabels()}
       locale={locale}
       thumbnailSrc={thumbnailSrc}
-      authorAvatarSrc={authorAvatarSrc}
-      authorInitial={authorInitial}
       communityAvatarSrc={communityAvatarSrc}
       communityInitial={communityInitial}
       now={new Date(now)}

@@ -1,5 +1,5 @@
 import { periods, type Period, type Sort } from '@feddit-core/core/feeds/input';
-import { SortMenu, type SortMenuProps } from '@feddit-core/ui/components/feed-menus';
+import { SortMenu, type FeedMenuPlacement, type SortMenuProps } from '@feddit-core/ui/components/feed-menus';
 import { FlameIcon, SortNewIcon, SortOldIcon, SortTopIcon, type IconProps } from '@feddit-core/ui/components/icons';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
@@ -55,8 +55,16 @@ export function useSortMenu<S extends Sort>({ sorts, sort, period, href }: ListS
 }
 
 /** The Sort menu in a bar: the button names the sort where there is room, and is its glyph alone on a phone (shell.css). */
-export function SortSwitch<S extends Sort>({ list, className }: { list: ListSort<S>; className?: string }) {
-  const menu = useSortMenu(list);
+export function SortSwitch<S extends Sort>({
+  list,
+  placement,
+  className,
+}: {
+  list: ListSort<S>;
+  placement?: FeedMenuPlacement | undefined;
+  className?: string;
+}) {
+  const menu = { ...useSortMenu(list), placement };
   const classes = ['pb-sort', className].filter(Boolean).join(' ');
   return (
     <>
@@ -110,16 +118,16 @@ export function SortLinks<S extends Sort>({
 }
 
 /**
- * Sort, then View, at the end of the toolbar over a community's or a person's posts: the feed bar's own menus, two
- * buttons at every width. Without scripts the sort is links, and the page lists in the view last chosen.
+ * Sort, then View, over a community's posts (at the toolbar's start) or a person's (at the end of their tabs): the feed
+ * bar's own menus, two buttons at every width. Without scripts the sort is links, and the page lists in the view last chosen.
  */
-export function ListMenus<S extends Sort>({ list }: { list: ListSort<S> }) {
+export function ListMenus<S extends Sort>({ list, placement }: { list: ListSort<S>; placement?: FeedMenuPlacement }) {
   return (
     <>
       <SortLinks list={list} />
       <span className="pb-list-menus">
-        <SortSwitch list={list} />
-        <ViewSwitch />
+        <SortSwitch list={list} placement={placement} />
+        <ViewSwitch placement={placement} />
       </span>
     </>
   );

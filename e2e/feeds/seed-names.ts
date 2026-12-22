@@ -5,17 +5,21 @@ import { seedActor, seedInstance } from '../../packages/core/src/testing/seed.ts
 // Remote names as other servers send them, for the feed's layout and bidi checks, on the lane
 // database (DATABASE_URL from scripts/lane.sh): `node e2e/feeds/seed-names.ts` prints them as
 // JSON, on fresh names every run. Specs find the posts by title, on /?sort=new.
-// - `long`: a link post with a long title, whose community and author have long names on a long
-//   host, and whose link is on that long host;
-// - `title`: a link post with the same long title, on an ordinary domain;
+// - `long`: a link post with a long title, whose community's own name is one word of 100 characters (as
+//   long as a name can be), and whose link is on a long host;
+// - `title`: a link post with the same long title, on an ordinary domain, whose community's name is 100
+//   characters of words;
 // - `hostile`: a post whose author's name carries a right-to-left override and an isolate, on an
-//   ordinary host, to show that the name cannot move or reverse the host; its title carries them
+//   ordinary host, to show that the name cannot move or reverse the host, and whose community has no name of its own; its title carries them
 //   too, to show that a title is isolated and drawn without them.
 // Escapes only: this file holds no control character.
 try {
   const suffix = Math.random().toString(36).slice(2, 8);
   const far = await seedInstance(`a-very-long-subdomain-${suffix}.some-instance.example`, false);
-  const community = await seedActor(far, 'Group', `a_very_long_community_name_from_elsewhere_${suffix}`);
+  const word = `Unbroken${suffix}`.padEnd(100, 'community');
+  const words = `Words ${suffix} `.padEnd(100, 'a community of people ').trimEnd();
+  const community = await seedActor(far, 'Group', `a_very_long_community_name_from_elsewhere_${suffix}`, { displayName: word });
+  const wordy = await seedActor(far, 'Group', `words_${suffix}`, { displayName: words });
   const author = await seedActor(far, 'Person', `a_very_long_account_name_${suffix}`);
   const longTitle = `Long names ${suffix} and a title long enough to need more than one line on every screen, so that it must be cut short somewhere`;
   const long = await seedPost(far, community, author, {
@@ -23,7 +27,7 @@ try {
     url: `https://${far.domain}/a/long/article`,
     publishedAt: new Date(Date.now() - 2_000),
   });
-  const titled = await seedPost(far, community, author, {
+  const titled = await seedPost(far, wordy, author, {
     title: longTitle.replace('Long names', 'Long title'),
     url: `https://news-${suffix}.example/a/long/article`,
     publishedAt: new Date(Date.now() - 1_500),
@@ -40,9 +44,9 @@ try {
   console.log(
     JSON.stringify({
       suffix,
-      long: { id: long.id, title: longTitle, host: far.domain, community: community.name, author: author.name },
-      title: { id: titled.id, domain: `news-${suffix}.example` },
-      hostile: { id: hostile.id, title: hostileTitle, host: honest.domain, author: hostileName },
+      long: { id: long.id, title: longTitle, host: far.domain, named: word },
+      title: { id: titled.id, named: words, domain: `news-${suffix}.example` },
+      hostile: { id: hostile.id, title: hostileTitle, host: honest.domain, named: hostileCommunity.name },
     }),
   );
 } finally {

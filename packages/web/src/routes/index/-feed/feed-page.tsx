@@ -151,12 +151,11 @@ const feedSort = (path: string, { sort, period }: FeedPosition): ListSort<Sort> 
   href: (next, nextPeriod = period) => feedHref(path, { sort: next, period: nextPeriod }),
 });
 
-/** The bar over a community's posts: `children` (their heading), then the feed's Sort and View menus at the end. */
-export function FeedToolbar({ path, search, children }: { path: string; search: FeedSearch; children?: ReactNode }) {
+/** The bar over a community's posts: the feed's Sort and View menus, at its start. */
+export function FeedToolbar({ path, search }: { path: string; search: FeedSearch }) {
   return (
     <div className="feed-toolbar">
-      {children}
-      <ListMenus list={feedSort(path, resolveFeedSearch(search))} />
+      <ListMenus list={feedSort(path, resolveFeedSearch(search))} placement="bottom-start" />
     </div>
   );
 }

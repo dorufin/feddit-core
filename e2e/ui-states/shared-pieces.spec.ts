@@ -151,12 +151,12 @@ test('the skeleton hosts are inert: no control, nothing named but the one status
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
-test('a row keeps its links separate in every density: title, community, author and comments, none inside another', async ({ page }) => {
+test('a row keeps its links separate in every density: title, community and comments, none inside another', async ({ page }) => {
   for (const density of ['card', 'compact']) {
     await gotoHydrated(page, `/kit/post-row-${density}`);
     const row = page.locator('[data-kit-state="rest"] article');
     await expect(row.locator('a a'), density).toHaveCount(0);
-    for (const link of ['.pb-post__title a', '.pb-post__community', '.pb-post__by a', '.pb-post__comments'])
+    for (const link of ['.pb-post__title a', '.pb-post__community', '.pb-post__comments'])
       await expect(row.locator(link), `${density} ${link}`).toHaveCount(1);
     if (density === 'card') await expect(row.locator('.pb-link-preview')).toHaveAttribute('href', /^https:/);
   }

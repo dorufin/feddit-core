@@ -146,7 +146,7 @@ test.describe('anyone', () => {
     await plain.context().close();
   });
 
-  test('a community page and a profile have the same Sort and View menus as home, at the end of their row, and a view chosen there stays', async ({
+  test('a community page and a profile have the same Sort and View menus as home, at the start of a community’s row and the end of a profile’s tabs, and a view chosen there stays', async ({
     page,
     context,
   }) => {
@@ -188,7 +188,16 @@ test.describe('anyone', () => {
         const end = (box: { x: number; width: number }) => box.x + box.width;
         const bar = (await page.locator(toolbar).boundingBox())!;
         const [sortBox, viewBox] = [(await sort.boundingBox())!, (await viewSwitch(page, 'Card').boundingBox())!];
-        expect(Math.abs(end(viewBox) - end(bar)), `${path} at ${width}`).toBeLessThan(1);
+        if (toolbar === '.feed-toolbar') {
+          // The Sort button's glyph is on the posts' edge, and its menu opens from the button's own start.
+          expect(Math.abs((await sort.locator('svg').first().boundingBox())!.x - bar.x), `${path} at ${width}`).toBeLessThan(1);
+          await sort.click();
+          const menu = page.getByRole('menu');
+          await expect(menu).toBeVisible();
+          expect((await menu.boundingBox())!.x, `${path} at ${width}`).toBeGreaterThanOrEqual(Math.floor(sortBox.x));
+          await page.keyboard.press('Escape');
+          await expect(menu).toHaveCount(0);
+        } else expect(Math.abs(end(viewBox) - end(bar)), `${path} at ${width}`).toBeLessThan(1);
         expect(end(sortBox), `${path} at ${width}`).toBeLessThanOrEqual(viewBox.x);
         expect(sortBox.y).toBe(viewBox.y);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -212,7 +221,7 @@ test.describe('anyone', () => {
         [`${profile(seed.owner.name)}?tab=posts&sort=top`, '.prof-tabs > .pb-list-menus'],
       ] as const) {
         await gotoHydrated(page, path);
-        const parts = page.locator(toolbar).locator('h2, a, button').filter({ visible: true });
+        const parts = page.locator(toolbar).locator('a, button').filter({ visible: true });
         const boxes = await parts.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect));
         expect(boxes.length, `${path} ${locale}`).toBeGreaterThanOrEqual(2);
         // One line: every part is beside the others, none under another.
@@ -675,7 +684,7 @@ test.describe('review cases', () => {
       await expect(reply.getByRole('button', { name: 'Upvote' })).toBeDisabled();
       await expectAccessible(page);
     }
-    // Every row is this person's: a post's leaves the author out.
+    // A post's row names nobody who posted.
     await gotoHydrated(page, `${profile(talker.name)}?tab=posts`);
     await expect(page.locator('.pb-post')).toHaveCount(1);
     await expect(page.locator('.pb-post__author')).toHaveCount(0);

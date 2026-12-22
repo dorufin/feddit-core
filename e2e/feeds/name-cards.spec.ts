@@ -33,9 +33,13 @@ test.beforeAll(() => {
 const feed = '/?sort=new';
 const row = (page: Page, post: string) => page.locator(`.feed-list > li[data-post="${post}"]`);
 const communityName = (page: Page, post: string) => row(page, post).locator('.pb-post__community');
-const authorName = (page: Page, post: string) => row(page, post).locator('.pb-post__author');
 const card = (page: Page) => page.locator('.pb-name-card');
 const byline = (page: Page) => page.locator('.post .pb-post__meta');
+/** Opens `post`'s own page and rests on its author's name: a row in a feed names the community alone. */
+async function restOnAuthor(page: Page, post: string) {
+  await gotoHydrated(page, `/post/${post}`);
+  await rest(page, byline(page).locator('.pb-post__author'));
+}
 /** The post page's ban form for the couchette post's author, which a card's Ban opens. */
 const banDialog = (page: Page) => page.getByRole('dialog', { name: `Ban @${seed.people.wren} from !${seed.communities.nighttrains}` });
 
@@ -115,6 +119,8 @@ test('signed out: the card opens after the delay, the pointer can move onto it, 
 }) => {
   await gotoHydrated(page, feed);
   const name = communityName(page, seed.posts.vienna);
+  // The row says the community's name; its address is in the card.
+  await expect(name).toHaveAccessibleName('Night Trains');
   await expect(name).toHaveAttribute('aria-haspopup', 'dialog');
   await rest(page, name);
   await page.waitForTimeout(300);
@@ -206,13 +212,13 @@ test('Join from the card: Joined for a local community, Pending for a remote one
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Pending, Cancel the request' })).toBeVisible();
 });
 
-test('a moderator’s menu: Copy link, Report, Block and Ban from the row’s community, which leads to the ban form', async ({
+test('a moderator’s menu: Copy link, Report, Block and Ban from the post’s community, which leads to the ban form', async ({
   page,
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signedIn(page, seed.people.moderator);
-  await rest(page, authorName(page, seed.posts.couchette));
+  await restOnAuthor(page, seed.posts.couchette);
   const dialog = page.getByRole('dialog', { name: `About @${seed.people.wren}` });
   await expect(dialog).toContainText('Wren Halloway');
   await choose(page, 'Copy link');
@@ -263,7 +269,7 @@ test('Ban from a comment’s author leads to the ban form on the comment’s own
 
 test('Report from a card opens the report dialog for that person, outside the card, which has closed', async ({ page }) => {
   await signedIn(page, seed.people.viewer);
-  await rest(page, authorName(page, seed.posts.couchette));
+  await restOnAuthor(page, seed.posts.couchette);
   await expect(page.getByRole('dialog', { name: `About @${seed.people.wren}` })).toContainText('Wren Halloway');
   await choose(page, 'Report');
   const report = page.getByRole('dialog', { name: /^Report/ });
@@ -278,11 +284,12 @@ test('Report from a card opens the report dialog for that person, outside the ca
 
 test('Block from the card: the card closes and the person’s posts leave the feed, as after a Block on a page', async ({ page }) => {
   await signedIn(page, seed.people.viewer);
-  await rest(page, authorName(page, seed.posts.couchette));
+  await restOnAuthor(page, seed.posts.couchette);
   await expect(page.getByRole('dialog', { name: `About @${seed.people.wren}` })).toContainText('Wren Halloway');
   await choose(page, 'Block');
   // The pointer stays where the menu was, which may now be over another row's name: that card is not this one.
   await expect(page.getByRole('dialog', { name: `About @${seed.people.wren}` })).toHaveCount(0);
+  await gotoHydrated(page, feed);
   await expect(row(page, seed.posts.couchette)).toHaveCount(0);
   await expect(row(page, seed.posts.vienna)).toHaveCount(1);
 });
@@ -341,6 +348,7 @@ test('without scripts the names are plain links, as before', async ({ browser })
   const name = communityName(page, seed.posts.vienna);
   await expect(name).toHaveAttribute('href', `/c/${seed.communities.nighttrains}`);
   await expect(name).not.toHaveAttribute('aria-haspopup', /.*/);
-  await expect(authorName(page, seed.posts.vienna)).not.toHaveAttribute('aria-haspopup', /.*/);
+  await page.goto(`/post/${seed.posts.vienna}`);
+  await expect(byline(page).locator('.pb-post__author')).not.toHaveAttribute('aria-haspopup', /.*/);
   await plain.close();
 });

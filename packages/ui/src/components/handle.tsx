@@ -26,6 +26,26 @@ export function BidiText({ text }: { text: string }): ReactNode {
   return <bdi>{neutraliseBidi(text, '')}</bdi>;
 }
 
+/** What draws nothing: spaces, controls, zero-width characters, the Hangul fillers, and Braille's blank cell. */
+const unseen = /[\p{White_Space}\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}\u2800]/gu;
+
+type NamedCommunity = { displayName: string | null; name: string };
+
+/** A community's own name without its directional controls, or the short one in its address when it has none to see. */
+export function communityName({ displayName, name }: NamedCommunity): string {
+  const own = neutraliseBidi(displayName ?? '', '').trim();
+  return own.replace(unseen, '') ? own : neutraliseBidi(name, '');
+}
+
+/** A community as a row names it: `communityName` in its own isolated run. */
+export function CommunityName({ community }: { community: NamedCommunity }): ReactNode {
+  return (
+    <span className="pb-name">
+      <BidiText text={communityName(community)} />
+    </span>
+  );
+}
+
 /**
  * The handle with its host dimmed: !news@lemmy.world. The whole handle is left to right and
  * isolated from the text around it; the prefixed name and the host are separate left-to-right

@@ -37,7 +37,7 @@ import { SavedFields } from './-saved-fields.tsx';
 import { ChosenFields } from './-chosen-fields.tsx';
 import { TrimmedFields } from './-trimmed-fields.tsx';
 import { loadKitContent } from './-render.ts';
-import { authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, feed, now, posts, thumbnailSrc } from './-samples.ts';
+import { communityAvatarSrc, communityInitial, feed, now, posts, thumbnailSrc } from './-samples.ts';
 import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import kitCss from './-kit.css?url';
 
@@ -90,7 +90,6 @@ function KitPage() {
   const hrefs = (post: (typeof feed)[number]) => ({
     post: postPath(post.id),
     community: communityPath(post.community),
-    author: userPath(post.author),
   });
 
   return (
@@ -142,8 +141,6 @@ function KitPage() {
               labels={postLabels}
               locale={locale}
               thumbnailSrc={thumbnailSrc(post)}
-              authorAvatarSrc={authorAvatarSrc(post)}
-              authorInitial={authorInitial(post)}
               communityAvatarSrc={communityAvatarSrc(post)}
               communityInitial={communityInitial(post)}
               headingLevel={3}
@@ -170,8 +167,6 @@ function KitPage() {
               labels={postLabels}
               locale={locale}
               thumbnailSrc={thumbnailSrc(posts.link)}
-              authorAvatarSrc={authorAvatarSrc(posts.link)}
-              authorInitial={authorInitial(posts.link)}
               communityAvatarSrc={communityAvatarSrc(posts.link)}
               communityInitial={communityInitial(posts.link)}
               headingLevel={4}
@@ -184,8 +179,6 @@ function KitPage() {
               labels={postLabels}
               locale={locale}
               thumbnailSrc={thumbnailSrc(posts.text)}
-              authorAvatarSrc={authorAvatarSrc(posts.text)}
-              authorInitial={authorInitial(posts.text)}
               communityAvatarSrc={communityAvatarSrc(posts.text)}
               communityInitial={communityInitial(posts.text)}
               headingLevel={4}
@@ -207,8 +200,6 @@ function KitPage() {
             labels={postLabels}
             locale={locale}
             thumbnailSrc={null}
-            authorAvatarSrc={null}
-            authorInitial={authorInitial(posts.withheld)}
             communityAvatarSrc={null}
             communityInitial={communityInitial(posts.withheld)}
             headingLevel={3}
