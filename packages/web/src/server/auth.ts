@@ -124,7 +124,8 @@ export async function readForm(request: Request): Promise<Record<string, string>
   return fields;
 }
 
-const wantsJson = (request: Request) => request.headers.get('accept')?.includes('application/json') ?? false;
+/** Whether a form was posted by fetch and wants JSON, rather than by the browser, which follows a 303. */
+export const wantsJson = (request: Request) => request.headers.get('accept')?.includes('application/json') ?? false;
 
 type Outcome = {
   /** Set-Cookie values to send (from better-auth, or our own). */

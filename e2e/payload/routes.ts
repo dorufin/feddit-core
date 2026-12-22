@@ -191,6 +191,12 @@ export const routes: readonly PayloadRoute[] = [
   { route: '/notifications/', path: '/notifications', js: { budget: 244.6, measured: 232.9, on: '2026-12-20' }, admin: true },
   { route: '/saved/', path: '/saved', js: { budget: 239.3, measured: 227.9, on: '2026-12-14' }, admin: true },
   { route: '/admin/registration/', path: '/admin/registration', js: { budget: 244.6, measured: 232.9, on: '2026-12-20' }, admin: true },
+  {
+    route: '/admin/registration/create-account/',
+    path: '/admin/registration/create-account',
+    js: { budget: 246.8, measured: 235.0, on: '2026-12-23' },
+    admin: true,
+  },
   // Under Registration and invites: the answers people gave when they signed up, and a sign-up question's page (`new` adds one).
   {
     route: '/admin/registration/answers/',

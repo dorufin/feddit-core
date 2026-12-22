@@ -61,6 +61,17 @@
     "landing.someone": "the person who sent it",
     "landing.otherCode": "Use another invite",
     "landing.signIn": "Sign in",
-    "admin.settingsLink": "Registration settings"
+    "admin.settingsLink": "Registration settings",
+    "account.create": "Create account",
+    "account.usernameHint": "Can be a reserved name. Cannot be changed later.",
+    "account.age": "They are 16 or older",
+    "account.paused": "Registration is paused. You can still create accounts.",
+    "account.emailTaken": "An account already uses this email.",
+    "account.ageNeeded": "Confirm that they are 16 or older.",
+    "account.created": "Created {handle}",
+    "account.next": "They sign in at {host} with the email you entered. The site hasn't written to them.",
+    "account.copy": "Copy message",
+    "account.message": "You have an account at {host}. Your username is {name}. Sign in at {link} with {email} and we'll email you a code.",
+    "account.done": "Done"
   }
 }

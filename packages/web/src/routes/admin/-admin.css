@@ -224,7 +224,7 @@
     padding-inline-start: var(--muxui-semantic-layout-inset-large);
   }
 
-  /* The registration line: state, accounts against the cap, and the link to change them. */
+  /* The registration line: state, and accounts against the cap. */
   .adm-summary {
     display: flex;
     flex-wrap: wrap;
@@ -235,6 +235,17 @@
   .adm-meter {
     flex: 1 1 220px;
     max-width: 360px;
+  }
+
+  /* Create account's form, in its dialog and on its page (registration/create-account). */
+  .adm-account {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .adm-dialog .muxui-text {
+    margin: 0;
   }
 
   /* The label already says "15 / 25 accounts": the Meter's own reading (a percentage) only repeats it. */
@@ -349,7 +360,8 @@
   }
 
   @media (scripting: none) {
-    .adm-uri__copy {
+    .adm-uri__copy,
+    .adm-needs-script {
       display: none;
     }
   }

@@ -8,6 +8,7 @@ import { adminSignupQuestions, changeSignupQuestionsAs } from '@feddit-core/core
 import { InviteCreateBody, type InviteRow, type InviteStatus } from '@feddit-core/schema/invite';
 import { Badge, type BadgeTone } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
 import { Input } from '@feddit-core/ui/components/input';
@@ -18,7 +19,7 @@ import { Notice } from '@feddit-core/ui/components/notice';
 import { Select } from '@feddit-core/ui/components/select';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -37,6 +38,7 @@ import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
 import { QuestionsSection } from './-questions.tsx';
+import { CreateAccount } from './create-account/-control.tsx';
 
 // `usedBy`: the invite whose "used by" list the server renders open, for its link without scripts.
 const Search = type({ 'error?': SearchText, 'usedBy?': SearchText });
@@ -95,7 +97,7 @@ export const Route = createFileRoute('/admin/registration/')({
   // Never fetched ahead or kept: its loader takes the one-time notice an action left (shell/kept-pages.ts).
   ...takesOnce,
   loader: { handler: () => loadRegistration(), staleReloadMode: 'blocking' },
-  staticData: areaPage({ title: (t) => t('invites', 'admin.title') }),
+  staticData: areaPage({ title: (t) => t('shell', 'admin.tab.registration') }),
   pendingComponent: adminPending('list'),
   component: Registration,
   server: {
@@ -155,6 +157,7 @@ function Registration() {
   const { t } = useTranslate();
   const data = Route.useLoaderData();
   const search = Route.useSearch();
+  const router = useRouter();
   useRouteHydrated();
   if (data.access !== 'ok')
     return (
@@ -186,8 +189,20 @@ function Registration() {
         ) : (
           <Text>{cap}</Text>
         )}
+      </div>
+      <div className="adm-line">
+        <CreateAccount
+          paused={!registration.enabled}
+          origin={data.origin}
+          // The count of accounts, read again; but not while a new invite's code is on the page, which shows it once.
+          onMade={() => {
+            if (!data.created) void router.invalidate();
+          }}
+        />
         {/* The switch and the cap are changed in the admin settings. */}
-        <Link href={adminPaths.settings}>{t('invites', 'admin.settingsLink')}</Link>
+        <ButtonLink href={adminPaths.settings} variant="neutral">
+          {t('invites', 'admin.settingsLink')}
+        </ButtonLink>
       </div>
       {error && (
         <Notice role="alert" tone="danger">
