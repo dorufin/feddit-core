@@ -13,7 +13,7 @@ export type NewAccount = {
   name: string;
   /** Lowercased, as better-auth stores and looks up emails. */
   email: string;
-  /** From better-auth's own hasher (register.ts), so its sign-in verifies it; null for an account without a password (signed up with an emailed code or Google). */
+  /** From better-auth's own hasher (register.ts), so its sign-in verifies it; null for an account without a password (signed up with an emailed code or Google, or made by an admin). */
   passwordHash: string | null;
   /** The Google account that proved the address, linked to the new account (google-links.ts). */
   google?: { sub: string; idToken: string } | null;

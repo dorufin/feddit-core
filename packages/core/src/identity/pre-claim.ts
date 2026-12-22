@@ -12,7 +12,8 @@ import { apiTokens, totpSteps } from './tables.ts';
  * Google link), every session (with its two-factor mark), every API token (revoked, elevated ones
  * included), two-factor and its replay steps, and the admin role. The address then counts as verified. Our own code: better-auth's
  * revokeUnprovenAccountAccess locks with an id that is not a uuid. Returns whether it wiped
- * anything (the page tells the member); false for a verified account, which it leaves alone.
+ * anything (the page tells the member); false for a verified account, which it leaves alone, and
+ * for one that had nothing to take (made by an admin, identity/create.ts), which it only verifies.
  */
 export async function claimUnverified(tx: WriteTx, userId: Uuid): Promise<boolean> {
   // A verified account, the usual sign-in, is left alone at once: no lock of any kind.
@@ -26,20 +27,25 @@ export async function claimUnverified(tx: WriteTx, userId: Uuid): Promise<boolea
     if (await isLastUsableAdmin(tx, userId)) return false;
   }
   // Read again under the row lock: a claim that went first leaves the address verified.
-  const [user] = await tx.select({ verified: authUser.emailVerified }).from(authUser).where(eq(authUser.id, userId)).for('update');
+  const [user] = await tx
+    .select({ verified: authUser.emailVerified, role: authUser.role })
+    .from(authUser)
+    .where(eq(authUser.id, userId))
+    .for('update');
   if (!user || user.verified) return false;
-  await tx.delete(authAccount).where(eq(authAccount.userId, userId));
-  await tx.delete(authSession).where(eq(authSession.userId, userId));
-  await tx
+  const logins = await tx.delete(authAccount).where(eq(authAccount.userId, userId)).returning({ id: authAccount.id });
+  const sessions = await tx.delete(authSession).where(eq(authSession.userId, userId)).returning({ id: authSession.id });
+  const tokens = await tx
     .update(apiTokens)
     .set({ revokedAt: sql`now()` })
-    .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)));
-  await tx.delete(authTwoFactor).where(eq(authTwoFactor.userId, userId));
+    .where(and(eq(apiTokens.userId, userId), isNull(apiTokens.revokedAt)))
+    .returning({ id: apiTokens.id });
+  const twoFactor = await tx.delete(authTwoFactor).where(eq(authTwoFactor.userId, userId)).returning({ id: authTwoFactor.id });
   await tx.delete(totpSteps).where(eq(totpSteps.userId, userId));
   // The role goes too: whoever registered the address may have been made an admin.
   await tx
     .update(authUser)
     .set({ emailVerified: true, twoFactorEnabled: false, role: 'user', updatedAt: new Date() })
     .where(eq(authUser.id, userId));
-  return true;
+  return user.role === 'admin' || [logins, sessions, tokens, twoFactor].some((removed) => removed.length > 0);
 }
