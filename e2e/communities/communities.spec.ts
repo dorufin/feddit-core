@@ -331,7 +331,13 @@ test.describe('the community page', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signedIn(page, seed.people.member);
     const { remote } = seed.communities;
+    // Its host does not exist: the spec answers for the proxy.
+    const picture = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#888"/></svg>';
+    await page.route('**/media/proxy/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: picture }));
     await gotoHydrated(page, community(remote.handle));
+    // Its picture is in the header and beside its name in its own rows.
+    for (const avatar of ['.cm-icon img', '.feed-list .pb-post__avatar img'])
+      await expect(page.locator(avatar).first()).toHaveAttribute('src', /^\/media\/proxy\//);
     const about = page.locator('.cm-rail').getByRole('region', { name: 'About this community' });
     const open = about.getByRole('link', { name: `Open on ${remote.host}` });
     const aboutTellsHome = async () => {
