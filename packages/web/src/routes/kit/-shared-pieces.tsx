@@ -20,9 +20,9 @@ import {
 import type { PostView } from '@feddit-core/schema/views';
 import { useState } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
-import { usePostCardLabels, useVoteLabels } from '../../shell/labels.ts';
+import { useBadgeLabels, usePostCardLabels, useVoteLabels } from '../../shell/labels.ts';
 import { communityPath, postPath, userPath } from '../../shell/paths.ts';
-import { authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now, people, posts, thumbnailSrc } from './-samples.ts';
+import { communityAvatarSrc, communityInitial, now, people, posts, thumbnailSrc } from './-samples.ts';
 import type { Composition } from './-states.tsx';
 
 // The Commons shared pieces' state pages (/kit/<key>), registered in -states.tsx. Sample content is
@@ -34,12 +34,10 @@ function Row({ post, density, voteDisabled, cover }: { post: PostView; density: 
     <PostRow
       post={post}
       density={density}
-      hrefs={{ post: postPath(post.id), community: communityPath(post.community), author: userPath(post.author) }}
+      hrefs={{ post: postPath(post.id), community: communityPath(post.community) }}
       labels={usePostCardLabels()}
       locale={locale}
       thumbnailSrc={thumbnailSrc(post)}
-      authorAvatarSrc={authorAvatarSrc(post)}
-      authorInitial={authorInitial(post)}
       communityAvatarSrc={communityAvatarSrc(post)}
       communityInitial={communityInitial(post)}
       voteDisabled={voteDisabled}
@@ -70,7 +68,8 @@ function Said({
   voteDisabled?: boolean;
 }) {
   const { t, locale } = useTranslate();
-  const { vote, badges, share } = usePostCardLabels();
+  const { vote, share } = usePostCardLabels();
+  const badges = useBadgeLabels();
   const post = posts.link;
   return (
     <CommentRow

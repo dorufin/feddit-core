@@ -6,8 +6,6 @@ import { acknowledgedVotes, acknowledgeVote, askedNow, withVotes } from './votes
 const item = (id: string, myVote: PostView['myVote'], upvotes: number, comments = 0): FeedItem => ({
   post: { id, title: id, myVote, counts: { upvotes, downvotes: 0, comments } } as PostView,
   thumbnailSrc: null,
-  authorAvatarSrc: null,
-  authorInitial: 'A',
   communityAvatarSrc: null,
   communityInitial: 'C',
 });

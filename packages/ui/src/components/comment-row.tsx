@@ -4,13 +4,13 @@ import { useHydrated } from '../composer/use-hydrated.ts';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { ButtonLink } from './button-link.tsx';
+import { CommunityLink } from './community-link.tsx';
 import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
 import { CommentsIcon, ShareIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { NameCard } from './name-card.tsx';
 import type { Density } from './post-row.tsx';
 import { Prose } from './prose.tsx';
-import { RowAvatar } from './row-avatar.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
@@ -94,12 +94,7 @@ export function CommentRow({
         </div>
       )}
       <Text as="div" size="sm" color="muted" className="pb-post__meta">
-        <NameCard target={{ kind: 'community', handle: community.handle }}>
-          <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
-            <RowAvatar src={communityAvatarSrc} initial={communityInitial} />
-            <Handle prefix="!" handle={community.handle} />
-          </Link>
-        </NameCard>
+        <CommunityLink community={community} href={hrefs.community} avatarSrc={communityAvatarSrc} initial={communityInitial} />
         <Text aria-hidden="true" className="pb-said__dot">
           ·
         </Text>
