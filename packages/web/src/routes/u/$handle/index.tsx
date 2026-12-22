@@ -4,8 +4,8 @@ import { atomLink } from '../../-atom/link.ts';
 import { profileTitle, titleContext } from './-head.ts';
 import { loadProfile } from './-load.ts';
 import { parseProfileSearch, resolveProfileSearch } from './-search.ts';
+import { ProfileRowsPending } from './-ui/profile-pending.tsx';
 import profileCss from './-ui/profile.css?url';
-import { FeedRowsPending } from '../../../shell/pending.tsx';
 import { ownTitle } from '../../../shell/title.ts';
 
 // /u/<handle> (Commons): a person over their posts and comments, their home in the rail. The same address
@@ -40,5 +40,5 @@ export const Route = createFileRoute('/u/$handle/')({
   // The layout (route.tsx) draws the page from this route's data; here only the list's loading host, which it puts
   // where the list goes while another tab, sort or page loads.
   component: () => null,
-  pendingComponent: FeedRowsPending,
+  pendingComponent: ProfileRowsPending,
 });

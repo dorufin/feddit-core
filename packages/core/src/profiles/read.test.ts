@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { hideNsfw, showNsfw, type NsfwChoice } from '../communities/gate.ts';
@@ -10,6 +11,7 @@ import { declareAge } from '../testing/seed-b1.ts';
 import { seedFeedPost } from '../testing/seed-c1.ts';
 import { seedPerson } from '../testing/seed-f.ts';
 import { seedActor, seedInstance } from '../testing/seed.ts';
+import type { Viewer } from '../posts/read.ts';
 import { liftableBans, readActivity, readProfile, type ProfileItem } from './read.ts';
 
 beforeEach(truncateAll);
@@ -383,6 +385,117 @@ describe('readActivity', () => {
     await seedBlock(w.viewer, w.alice);
     expect(await count(w.viewer)).toBe(0);
     expect(await count(w.mod)).toBe(2);
+  });
+
+  describe('a comment names whom it answers', () => {
+    const publicKeys = ['apId', 'displayName', 'handle', 'id', 'kind', 'local', 'name'];
+    const label = (id: string) => id.replaceAll('-', '_');
+
+    /** `answer` seeds the person's reply to a comment by `author` on someone else's post; `item` reads a comment as their profile lists it. */
+    async function replyWorld() {
+      const w = await world();
+      const post = await seedFeedPost(w.local, w.news, w.mod, { title: 'a thread' });
+      const answer = async (author: { id: string }, parent: Parameters<typeof seedComment>[3] = {}) => {
+        const above = await seedComment(w.local, post, author, parent);
+        const id = randomUUID();
+        return seedComment(w.local, post, w.alice, { id, parentId: above.id, path: `${label(above.id)}.${label(id)}` });
+      };
+      const item = async (comment: { id: string }, viewer: Viewer) => {
+        const { items } = await readActivity({ personId: w.alice.id, tab: 'comments', sort: 'new' }, viewer);
+        const found = items
+          .flatMap((entry) => (entry.kind === 'comment' ? [entry.comment] : []))
+          .find(({ view }) => view.id === comment.id);
+        if (!found) throw new Error('the reply is not listed');
+        return found;
+      };
+      return { ...w, post, answer, item };
+    }
+
+    test('a live comment’s author, local or remote, by the public reference fields alone, signed in or out', async () => {
+      const w = await replyWorld();
+      const toLocal = await w.answer(w.viewer);
+      const toRemote = await w.answer(w.remote);
+      for (const viewer of [null, w.as(w.mod)]) {
+        const [local, remote] = [await w.item(toLocal, viewer), await w.item(toRemote, viewer)];
+        expect(local.replyTo).toMatchObject({ id: w.viewer.id, handle: 'viewer', local: true });
+        expect(remote.replyTo).toMatchObject({ id: w.remote.id, handle: 'rem@lemmy.test', local: false });
+        for (const { replyTo } of [local, remote]) expect(Object.keys(replyTo!).sort()).toEqual(publicKeys);
+      }
+    });
+
+    test('nobody when it answers the post itself', async () => {
+      const w = await replyWorld();
+      const comment = await seedComment(w.local, w.post, w.alice);
+      expect((await w.item(comment, null)).replyTo).toBeNull();
+    });
+
+    test('nobody when the parent or its author’s account is gone, for staff too, and nothing says who it was', async () => {
+      const w = await replyWorld();
+      await seedModerator(w.news, w.mod);
+      const leaver = await seedPerson(w.local, 'leaver');
+      const replies = {
+        deleted: await w.answer(w.viewer, { deletedAt: new Date() }),
+        removed: await w.answer(w.viewer, { removedAt: new Date() }),
+        'account deleted': await w.answer(leaver),
+      };
+      await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, leaver.id));
+      const onPost = await w.item(await seedComment(w.local, w.post, w.alice), null);
+      for (const [why, reply] of Object.entries(replies))
+        for (const viewer of [null, w.as(w.mod), { actorId: w.admin.id, siteRole: 'admin' as const }]) {
+          const item = await w.item(reply, viewer);
+          expect(item.replyTo, why).toBeNull();
+          // The same keys as a comment on the post itself, and no trace of the author.
+          expect(Object.keys(item).sort(), why).toEqual(Object.keys(onPost).sort());
+          const sent = JSON.stringify(item);
+          for (const hidden of [w.viewer.id, leaver.id, 'leaver']) expect(sent, why).not.toContain(hidden);
+        }
+    });
+
+    test('nobody when the viewer blocks the author, directly or through their instance; everyone else is told', async () => {
+      const w = await replyWorld();
+      const elsewhere = await seedActor(await seedInstance('other.test', false), 'Person', 'elsewhere');
+      const toBlocked = await w.answer(w.admin);
+      const toInstance = await w.answer(w.remote);
+      const toOther = await w.answer(elsewhere);
+      await seedBlock(w.viewer, w.admin);
+      await seedBlock(w.viewer, { instance: w.lemmy });
+      const names = async (viewer: Viewer) => {
+        const items = [await w.item(toBlocked, viewer), await w.item(toInstance, viewer), await w.item(toOther, viewer)];
+        return items.map(({ replyTo }) => replyTo?.handle ?? null);
+      };
+      expect(await names(w.as(w.viewer))).toEqual([null, null, 'elsewhere@other.test']);
+      for (const viewer of [null, w.as(w.mod)]) expect(await names(viewer)).toEqual(['boss', 'rem@lemmy.test', 'elsewhere@other.test']);
+    });
+
+    test('byPerson: whether the person wrote the post, and never who else did', async () => {
+      const w = await replyWorld();
+      const own = await seedFeedPost(w.local, w.news, w.alice, { title: 'her own' });
+      const onOwn = await w.item(await seedComment(w.local, own, w.alice), null);
+      const onOther = await w.item(await seedComment(w.local, w.post, w.alice), null);
+      expect(onOwn.post).toEqual({ id: own.id, title: 'her own', byPerson: true });
+      expect(onOther.post).toEqual({ id: w.post.id, title: 'a thread', byPerson: false });
+      expect(JSON.stringify(onOther)).not.toContain(w.mod.id);
+    });
+  });
+
+  test("a comment carries its community's picture, the one a post there carries, or none", async () => {
+    const w = await world();
+    const iconUrl = 'https://feddit.test/media/art.png';
+    const art = await seedActor(w.local, 'Group', 'art', { iconUrl });
+    for (const community of [art, w.news]) await seedComment(w.local, await seedFeedPost(w.local, community, w.alice), w.alice);
+    const { items } = await readActivity({ personId: w.alice.id, tab: 'overview', sort: 'new' }, null);
+    const pictures = (kind: ProfileItem['kind']) =>
+      Object.fromEntries(
+        items
+          .filter((item) => item.kind === kind)
+          .map((item) =>
+            item.kind === 'post'
+              ? [item.post.community.name, item.post.communityIconUrl]
+              : [item.comment.community.name, item.comment.communityIconUrl],
+          ),
+      );
+    expect(pictures('comment')).toEqual({ art: iconUrl, news: null });
+    expect(pictures('comment')).toEqual(pictures('post'));
   });
 
   test("comment votes are the viewer's own", async () => {

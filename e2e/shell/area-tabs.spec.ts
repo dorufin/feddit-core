@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { freshTotp } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { siteHost } from '../support/site-host.ts';
 
 // The admin pages' and the account settings' tabs (TabColumn, admin-nav option D): a column beside the page on a
 // computer; on a phone the area opens on its own page, the tabs as a list, and a tab's page leaves the tabs out
@@ -72,7 +73,7 @@ test('on a phone, Admin and Settings open on their lists, and a tab links back u
 
   await adminTabs(page).getByRole('link', { name: 'Bans' }).click();
   await page.waitForURL('**/admin/bans');
-  await expect(bar(page).getByRole('heading', { level: 1, name: 'Banned from this instance' })).toBeVisible();
+  await expect(bar(page).getByRole('heading', { level: 1, name: `Banned from ${siteHost()}` })).toBeVisible();
   await expect(adminTabs(page)).toBeHidden();
   // In the bar's start, in place of Back: the link up to the list.
   await expect(bar(page).getByRole('button', { name: 'Back' })).toBeHidden();

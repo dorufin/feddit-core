@@ -13,6 +13,7 @@
 /* The follow bell's, Join's, Save's and Pin's confirmation once a change is saved. */
 @import '@feddit-core/ui/components/confirm-motion.css';
 @import '@feddit-core/ui/components/post-row.css';
+@import '@feddit-core/ui/components/comment-row.css';
 @import '@feddit-core/ui/components/link-preview.css';
 @import '@feddit-core/ui/components/nsfw-cover.css';
 @import '@feddit-core/ui/components/rail-panel.css';

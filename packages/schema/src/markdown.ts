@@ -37,6 +37,8 @@ export const RenderOptions = type({
   /** Source characters rendered (default markdownMaxLength); the rest is cut and `truncated` is set. */
   'maxLength?': length,
   'excerptLength?': '0 <= number.integer <= 10000',
+  /** The excerpt leaves quotes out, for a reply that starts by quoting; a body that is only a quote keeps it. */
+  'excerptOwnWords?': 'boolean',
   /** Namespaces footnote anchors, so several bodies on one page do not collide (a post or comment id). */
   'idPrefix?': /^[\w-]{1,64}$/,
 });
@@ -52,6 +54,8 @@ export const SanitizeOptions = type({
   /** Default htmlMaxDepth. */
   'maxDepth?': '0 < number.integer <= 100',
   'excerptLength?': '0 <= number.integer <= 10000',
+  /** The excerpt leaves quotes out, for a reply that starts by quoting; a body that is only a quote keeps it. */
+  'excerptOwnWords?': 'boolean',
 });
 export type SanitizeOptions = typeof SanitizeOptions.infer;
 

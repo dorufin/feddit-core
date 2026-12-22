@@ -1,3 +1,4 @@
+import { Prose } from '@feddit-core/ui/components/prose';
 import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { translate } from '../../../i18n/translate.ts';
@@ -43,7 +44,7 @@ function Edit() {
   useRouteHydrated();
   return (
     <main className="pb-page prof">
-      <ProfileHero data={data.profile} />
+      <ProfileHero data={data.profile}>{data.profile.bioHtml && <Prose html={data.profile.bioHtml} className="prof-bio" />}</ProfileHero>
       <section className="prof-main" aria-label={t('profiles', 'edit.editing')}>
         <EditForm data={data} saved={search.saved === true} error={search.error} />
       </section>

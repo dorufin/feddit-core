@@ -72,8 +72,8 @@ export function titleForRoute(locale: string, site: string, routeId: string | un
 type HeadContext = { match: { status: string }; matches: readonly HeadMatch[] };
 
 /**
- * A route head's title from a message in any area's catalogue, in the locale and with the site
- * name from the root's loader data, to spread into `meta`:
+ * A route head's title from a message in any area's catalogue, in the locale and with the site's
+ * name and address (`{siteHost}`) from the root's loader data, to spread into `meta`:
  * `head: (context) => ({ meta: headTitle(context, 'bans', 'title') })`.
  *
  * A failed match still runs its head, so the title is given only while the route's own match is
@@ -87,8 +87,11 @@ export function headTitle<A extends Area>(
   { params, on = 'success' }: { params?: Record<string, string | number>; on?: 'success' | 'notFound' } = {},
 ): { title: string }[] {
   if (match.status !== on) return [];
-  const { locale, site } = rootTitleData(matches.find((candidate) => candidate.routeId === '__root__')?.loaderData, DEFAULT_LOCALE);
-  return [{ title: titled(translate(locale, area, key, params), site) }];
+  const { locale, site, siteHost } = rootTitleData(
+    matches.find((candidate) => candidate.routeId === '__root__')?.loaderData,
+    DEFAULT_LOCALE,
+  );
+  return [{ title: titled(translate(locale, area, key, { siteHost, ...params }), site) }];
 }
 
 /**
@@ -101,12 +104,13 @@ export function ownTitle({ match }: Pick<HeadContext, 'match'>, title: string | 
   return match.status === 'success' && title ? [{ title }] : [];
 }
 
-/** The locale and the site name from the root route's loader data, as a route's `head` sees it in `matches`. */
-export function rootTitleData(root: unknown, fallbackLocale: string): { locale: string; site: string } {
+/** The locale and the site's name and address from the root route's loader data, as a route's `head` sees it in `matches`. */
+export function rootTitleData(root: unknown, fallbackLocale: string): { locale: string; site: string; siteHost: string } {
   const record = typeof root === 'object' && root !== null ? (root as Record<string, unknown>) : {};
   const shell = typeof record.shell === 'object' && record.shell !== null ? (record.shell as Record<string, unknown>) : {};
   return {
     locale: typeof record.locale === 'string' ? record.locale : fallbackLocale,
     site: typeof shell.siteName === 'string' ? shell.siteName : '',
+    siteHost: typeof shell.siteHost === 'string' ? shell.siteHost : '',
   };
 }

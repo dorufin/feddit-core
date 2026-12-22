@@ -23,7 +23,6 @@ import { translatePlural } from '../../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import { useCommentThreadLabels, useReplyBarLabels } from '../../../../../shell/labels.ts';
 import { commentPath, postPath, userPath } from '../../../../../shell/paths.ts';
-import { castVoteFn } from '../../../-vote.ts';
 import { loadThreadFn } from '../-thread-fn.ts';
 import { CommentBlock } from './actions/block.tsx';
 import { CommentModerate } from './actions/moderate.tsx';
@@ -36,6 +35,7 @@ import { asCommentError, errorKey, type CommentError } from './errors.ts';
 import { NewSince } from './new-since.tsx';
 import { useOwnComments } from './own.tsx';
 import { useRowMod } from './row-mod.tsx';
+import { voteOnComment } from './vote.ts';
 
 // The thread under a post, and the whole of a permalink page (Commons' Comments.tsx): the heading
 // with the sort choice, the comment tree (CommentThread, with Copy link and Share in its menu, and a
@@ -94,11 +94,7 @@ export function useTreeLabels(): CommentTreeLabels {
   return useMemo(() => fresh, [locale]);
 }
 
-async function vote(comment: CommentView, value: Vote) {
-  const result = await castVoteFn({ data: { target: { kind: 'comment', id: comment.id }, value } });
-  // A refusal throws, which puts the arrows and the score back.
-  if (!result.ok) throw new Error(result.reason);
-}
+const vote = (comment: CommentView, value: Vote) => voteOnComment(comment.id, value);
 
 /**
  * `heading` names the thread ("11 comments" on the post page); the permalink page keeps the catalogue's

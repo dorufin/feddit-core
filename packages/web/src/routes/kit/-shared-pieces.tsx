@@ -1,3 +1,4 @@
+import { CommentRow } from '@feddit-core/ui/components/comment-row';
 import { CountBadge } from '@feddit-core/ui/components/count-badge';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { Link } from '@feddit-core/ui/components/link';
@@ -7,13 +8,20 @@ import { PostRow, type Density, type PostRowCover } from '@feddit-core/ui/compon
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
 import { VoteControl, type Vote } from '@feddit-core/ui/components/vote-control';
-import { FeedSkeleton, InboxSkeleton, RailSkeleton, ThreadSkeleton } from '@feddit-core/ui/skeleton/skeletons';
+import {
+  CommentRowsSkeleton,
+  FeedSkeleton,
+  InboxSkeleton,
+  PersonSkeleton,
+  RailSkeleton,
+  ThreadSkeleton,
+} from '@feddit-core/ui/skeleton/skeletons';
 import type { PostView } from '@feddit-core/schema/views';
 import { useState } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { usePostCardLabels, useVoteLabels } from '../../shell/labels.ts';
 import { communityPath, postPath, userPath } from '../../shell/paths.ts';
-import { authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now, posts, thumbnailSrc } from './-samples.ts';
+import { authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, now, people, posts, thumbnailSrc } from './-samples.ts';
 import type { Composition } from './-states.tsx';
 
 // The Commons shared pieces' state pages (/kit/<key>), registered in -states.tsx. Sample content is
@@ -46,6 +54,65 @@ const rowStates = (density: Density): Composition['states'] => ({
   rest: () => <Row post={posts.link} density={density} />,
   selected: () => <Row post={{ ...posts.link, myVote: 1 }} density={density} />,
   disabled: () => <Row post={posts.link} density={density} voteDisabled />,
+});
+
+/** A comment in a list of a person's: a reply, or (`own`) one on a post of theirs, which names nobody and is marked OP. */
+function Said({
+  density,
+  own = false,
+  myVote = 0,
+  voteDisabled,
+}: {
+  density: Density;
+  own?: boolean;
+  myVote?: Vote;
+  voteDisabled?: boolean;
+}) {
+  const { t, locale } = useTranslate();
+  const { vote, badges, share } = usePostCardLabels();
+  const post = posts.link;
+  return (
+    <CommentRow
+      comment={{
+        id: 'kit-comment',
+        contentHtml: '<p>Half a percent of cobalt, and let the iron do the work.</p>',
+        publishedAt: '2026-11-09T09:00:00Z',
+        counts: { upvotes: 14, downvotes: 2, comments: 0 },
+        myVote,
+      }}
+      excerpt="Half a percent of cobalt, and let the iron do the work."
+      community={post.community}
+      post={{ title: post.title, byPerson: own }}
+      replyTo={own ? null : people.mira}
+      hrefs={{
+        comment: `${postPath(post.id)}/comments/kit-comment`,
+        post: postPath(post.id),
+        community: communityPath(post.community),
+        replyTo: own ? null : userPath(people.mira),
+      }}
+      density={density}
+      labels={{
+        vote,
+        badges,
+        repliedTo: t('profiles', 'comment.repliedTo'),
+        commented: t('profiles', 'comment.commented'),
+        reply: t('profiles', 'comment.reply'),
+        share,
+      }}
+      locale={locale}
+      communityAvatarSrc={communityAvatarSrc(post)}
+      communityInitial={communityInitial(post)}
+      voteDisabled={voteDisabled}
+      onShare={() => undefined}
+      now={now}
+    />
+  );
+}
+
+const saidStates = (density: Density): Composition['states'] => ({
+  rest: () => <Said density={density} />,
+  selected: () => <Said density={density} own myVote={1} />,
+  disabled: () => <Said density={density} voteDisabled />,
 });
 
 function Pill({ myVote = 0, disabled }: { myVote?: Vote; disabled?: boolean }) {
@@ -116,6 +183,8 @@ function Inbox({ current }: { current?: boolean }) {
 export const sharedPieces: Readonly<Record<string, Composition>> = {
   'post-row-card': { name: 'PostRow, Card', states: rowStates('card') },
   'post-row-compact': { name: 'PostRow, Compact', states: rowStates('compact') },
+  'comment-row-card': { name: 'CommentRow, Card', states: saidStates('card') },
+  'comment-row-compact': { name: 'CommentRow, Compact', states: saidStates('compact') },
   // A sensitive picture post in Compact: the cover's glyph on the tile, its full cover in what the expand toggle opens.
   'post-row-sensitive': {
     name: 'PostRow, Compact, sensitive',
@@ -155,6 +224,9 @@ export const sharedPieces: Readonly<Record<string, Composition>> = {
         <div className="kit-skeletons">
           <FeedSkeleton density="card" label="Loading posts" />
           <FeedSkeleton density="compact" />
+          <CommentRowsSkeleton density="card" />
+          <CommentRowsSkeleton density="compact" />
+          <PersonSkeleton />
           <RailSkeleton />
           <ThreadSkeleton />
           <InboxSkeleton />

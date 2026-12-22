@@ -1,4 +1,4 @@
-/* FactList: two columns of label and value, or pairs in a wrapping row. */
+/* FactList: two columns of label and value, pairs in a wrapping row, or a grid of values over their labels. */
 @layer app {
   .pb-facts,
   .pb-facts dd {
@@ -46,5 +46,28 @@
     gap: var(--muxui-semantic-layout-dense-gap);
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+
+  /* As many equal columns as fit: two in an aside's card and on a phone, more where the list runs wider. */
+  .pb-facts--stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+    gap: var(--muxui-semantic-layout-group-gap) var(--muxui-semantic-layout-action-gap);
+    align-items: start;
+  }
+
+  .pb-facts--stats .pb-facts__item {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  /* The label comes first in the markup, so it is read before its value, and is drawn under it. */
+  .pb-facts--stats dt {
+    order: 1;
+  }
+
+  /* Its own line box, as in rows. */
+  .pb-facts--stats dt > * {
+    display: block;
   }
 }

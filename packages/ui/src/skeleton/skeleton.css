@@ -116,6 +116,30 @@
     gap: var(--muxui-semantic-layout-group-gap);
   }
 
+  /* A person's head (PersonSkeleton): their row, then the tabs' over its track, spaced as the page's. */
+  .pb-skeleton--person .pb-skeleton__shapes {
+    gap: var(--muxui-semantic-layout-section-gap);
+    padding-block: var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-group-gap);
+  }
+
+  .pb-skeleton--person .pb-skel__row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-action-gap);
+  }
+
+  .pb-skel__tabs {
+    block-size: var(--muxui-semantic-control-size-lg);
+    border-block-end: 2px solid var(--muxui-semantic-border-subtle);
+  }
+
+  /* On a phone the list's menus have a row under the tabs. */
+  @media (max-width: 859.98px) {
+    .pb-skel__tabs {
+      block-size: calc(2 * var(--muxui-semantic-control-size-lg) + var(--muxui-semantic-layout-group-gap));
+      border: 0;
+    }
+  }
+
   /* A page of text, a list and a form (PageSkeleton, ListSkeleton, FormSkeleton): spaced as the page, the rows
      and the fields they stand for. */
   .pb-skeleton--page .pb-skeleton__shapes,

@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
 import { expect, test, type Browser } from '@playwright/test';
 import { closePools } from '../../packages/core/src/db/pools.ts';
 import { readSetting } from '../../packages/core/src/settings/read.ts';
@@ -75,6 +77,32 @@ test('the banner sits where the server put it: the same box before and after hyd
     expect(gone.banner).toBeNull();
     expect(gone).toEqual(await layout(browser, baseURL!, width, false, 7));
   }
+});
+
+test('an About tab with the banner up: the page’s head, its tabs, then the aside right under them, on a profile and a community', async ({
+  page,
+}) => {
+  const seed = JSON.parse(
+    execFileSync('node', ['packages/core/src/testing/seed-e1.ts', 'e2e'], { cwd: join(import.meta.dirname, '../..'), encoding: 'utf8' }),
+  ) as { owner: { name: string }; community: { name: string } };
+  for (const [path, tabs] of [
+    [`/u/${seed.owner.name}?tab=about`, 'Activity'],
+    [`/c/${seed.community.name}?tab=about`, 'Posts and about'],
+  ] as const)
+    for (const width of [390, 1000]) {
+      await page.setViewportSize({ width, height: 900 });
+      await gotoHydrated(page, path);
+      const top = async (locator: ReturnType<typeof page.locator>) => (await locator.boundingBox())!;
+      const boxes = [
+        await top(page.locator('.pb-app__banner').filter({ visible: true })),
+        await top(page.getByRole('heading', { level: 1 })),
+        await top(page.getByRole('navigation', { name: tabs })),
+        await top(page.locator('.pb-rail .pb-panel').first()),
+      ];
+      for (const [index, box] of boxes.slice(1).entries())
+        expect(box.y, `${path} at ${width}, part ${index + 1}`).toBeGreaterThanOrEqual(boxes[index]!.y + boxes[index]!.height);
+      expect(boxes[3]!.y - (boxes[2]!.y + boxes[2]!.height), `${path} at ${width}`).toBeLessThan(80);
+    }
 });
 
 test('a banner that is off sends nothing of itself to any page, signed out included', async ({ request }) => {

@@ -35,8 +35,9 @@ const longLabel = 'Beiträge und Kommentare der abonnierten Gemeinschaften Gemei
 
 /** Each page and the pieces it shows (signed out, so no sign-in budget is spent). */
 const pages = () => [
-  { name: 'profile', path: `/u/${seed.owner.name}`, pieces: ['.pb-link-tabs', '.pb-facts'] },
-  { name: 'bot', path: `/u/${seed.bot.handle}`, pieces: ['.pb-badge', '.pb-facts'] },
+  // The facts are the About tab's where the aside gives way.
+  { name: 'profile', path: `/u/${seed.owner.name}?tab=about`, pieces: ['.pb-link-tabs', '.pb-facts'] },
+  { name: 'bot', path: `/u/${seed.bot.handle}?tab=about`, pieces: ['.pb-badge', '.pb-facts'] },
   // A search that matches nothing on page 2: segment tabs, the empty state and a pager with Previous.
   { name: 'directory', path: '/communities?q=zzqq-no-such-community&page=2', pieces: ['.pb-link-tabs', '.pb-empty-state', '.pb-pager'] },
   { name: 'sign-in-refused', path: '/auth/sign-in?error=credentials.invalid', pieces: ['.muxui-banner[data-muxui-placement="inline"]'] },
@@ -212,11 +213,13 @@ test('the current tab stays marked in forced colours, in both variants', async (
     const nav = `nav.pb-link-tabs:has([data-muxui-tabs-variant="${variant}"])`;
     await page
       .locator(nav)
+      .filter({ visible: true })
       .first()
       .screenshot({ path: join(shots, `forced-colours-${variant}.png`) });
     // Forced colours replace every colour and background; Mux fills the current tab with Highlight, which survives.
     const marks = await page
       .locator(nav)
+      .filter({ visible: true })
       .first()
       .evaluate((root) =>
         [...root.querySelectorAll('.muxui-tabs__tab')].map((tab) => ({
@@ -235,15 +238,16 @@ test('the current tab stays marked in forced colours, in both variants', async (
 
 test('a long translated fact label leaves room for its value, in both layouts', async ({ browser }) => {
   for (const width of widths) {
-    const { context, page } = await open(browser, `/u/${seed.owner.name}`, width, 'light');
-    // The profile's list uses the rows layout; a copy of it in the inline layout covers the other one. The rail's
-    // facts, later on the page, may already be inline.
+    const { context, page } = await open(browser, '/kit/thread-facts', width, 'light');
+    // A thread's facts use the rows layout; a copy of it in the inline layout covers the other one.
     await expect(page.locator('dl.pb-facts--rows')).toHaveCount(1);
     const inline = await page.locator('dl.pb-facts--inline').count();
     await page
       .locator('dl.pb-facts')
       .first()
       .evaluate((list, label) => {
+        // On its own: an aside's card gives the label column its longest label's width (rail-panel.css).
+        list.closest('.pb-panel')!.replaceWith(list);
         list.querySelector('dt')!.textContent = label;
         const inline = list.cloneNode(true) as HTMLElement;
         inline.classList.replace('pb-facts--rows', 'pb-facts--inline');
@@ -257,7 +261,7 @@ test('a long translated fact label leaves room for its value, in both layouts', 
         list: list.getBoundingClientRect(),
         dt: list.querySelector('dt')!.getBoundingClientRect(),
         dd: list.querySelector('dd')!.getBoundingClientRect(),
-        /** The heights of the short labels after the long one ("Posts", "Comments"). */
+        /** The heights of the short labels after the long one ("Last activity", "Language"). */
         short: [...list.querySelectorAll('dt')].slice(1).map((dt) => dt.getBoundingClientRect().height),
       })),
     );
@@ -276,7 +280,7 @@ test('a long translated fact label leaves room for its value, in both layouts', 
 
 test('each fact’s label sits on its value’s baseline in the rows layout', async ({ browser }) => {
   for (const width of widths) {
-    const { context, page } = await open(browser, `/u/${seed.owner.name}`, width, 'light');
+    const { context, page } = await open(browser, '/kit/thread-facts', width, 'light');
     const offsets = await page.locator('dl.pb-facts--rows .pb-facts__item').evaluateAll((items) =>
       items.map((item) => {
         // A zero-size inline-block set before a cell's first text sits on that line's baseline.

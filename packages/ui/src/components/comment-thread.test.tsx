@@ -1,7 +1,7 @@
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
-import { CommentMoreMenu, CommentThread, unloadedReplies, type CommentThreadLabels, type CommentThreadProps } from './comment-thread.tsx';
+import { CommentThread, unloadedReplies, type CommentThreadLabels, type CommentThreadProps } from './comment-thread.tsx';
 import { buildCommentTree } from './comment-tree.ts';
 
 const person: ActorRef = {
@@ -209,22 +209,6 @@ describe('the comment menu', () => {
     expect(both.match(/aria-label="More actions"/g)).toHaveLength(3);
     // The items are the menu's, which mounts only when it opens.
     expect(both).not.toContain('Remove comment');
-  });
-
-  test('a list that is not a thread has the same button, and none without items', () => {
-    const labels = { more: 'More actions', menu: 'Comment actions' };
-    expect(renderToStaticMarkup(<CommentMoreMenu labels={labels} sections={[]} />)).toBe('');
-    expect(renderToStaticMarkup(<CommentMoreMenu labels={labels} sections={[{ id: 'mod', title: 'Mod tools', items: [] }]} />)).toBe('');
-    const html = renderToStaticMarkup(
-      <CommentMoreMenu
-        labels={labels}
-        sections={[{ id: 'mod', title: 'Mod tools', items: [{ id: 'ban', label: 'Ban author', onAction: () => {} }] }]}
-      />,
-    );
-    const thread = draw([comment('a', null, 0)], () => null, { labels: menuLabels, linkOf: (c) => `https://feddit.test/c/${c.id}` });
-    // One piece: the thread row's button, as it is drawn there (but for React Aria's generated id).
-    const plain = (markup: string) => markup.replace(/ id="react-aria-[^"]*"/, '');
-    expect(plain(html)).toBe(plain(thread.match(/<button[^>]*aria-label="More actions"[^>]*>.*?<\/button>/)![0]));
   });
 });
 

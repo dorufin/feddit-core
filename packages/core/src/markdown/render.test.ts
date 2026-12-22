@@ -2,6 +2,7 @@ import { mentionMaxCount } from '@feddit-core/schema/markdown';
 import { expect, test } from 'vitest';
 import { highlightBlockMaxLength, highlightRenderBudget } from './highlight.ts';
 import { renderMarkdown } from './render.ts';
+import { sanitizeRemoteHtml } from './sanitize.ts';
 
 // renderMarkdown's options and results. Equivalence with the peers, the XSS corpus,
 // spoilers and timing have their own files.
@@ -42,6 +43,17 @@ test('links are absolute, in order, without duplicates, mentions or footnote anc
   );
   expect(result.links).toEqual([`${origin}/c/local`, 'https://b.example/x', 'mailto:m@b.example', 'https://c.example/']);
   expect(result.html).toContain(`<a href="${origin}/c/local" rel="noopener noreferrer nofollow ugc">a</a>`);
+});
+
+test('an excerpt of the own words leaves quotes out, unless a quote is all there is', () => {
+  const own = (source: string) => render(source, { excerptOwnWords: true }).excerpt;
+  const reply = '> They said\n> this\n\nI [say](https://news.example/a) no.\n\nAnd why:\n\n- one\n- two\n\n> > nested\n\nThe end.';
+  expect(own(reply)).toBe('I say no. And why: one two The end.');
+  expect(own('> Only a quote')).toBe('Only a quote');
+  expect(own(`> ${'quoted '.repeat(500)}\n\nAfter a long quote.`)).toBe('After a long quote.');
+  expect(render('> They said\n\nNo.').excerpt).toBe('They said No.');
+  const remote = '<blockquote><p>They said</p></blockquote><p>First.</p><p>Second.</p>';
+  expect(sanitizeRemoteHtml(remote, { excerptOwnWords: true }).excerpt).toBe('First. Second.');
 });
 
 test('the excerpt is plain text without spoiler bodies or footnotes, cut on a word', () => {

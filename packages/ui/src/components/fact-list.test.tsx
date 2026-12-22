@@ -19,6 +19,13 @@ test('a dl of label and value pairs in Mux text styles', () => {
   expect(renderToStaticMarkup(<FactList layout="inline" items={[]} />)).toContain('pb-facts--inline');
 });
 
+test('stats: a large value and a small label, the label still first in the markup', () => {
+  const html = renderToStaticMarkup(<FactList layout="stats" items={[{ label: 'Posts', value: '62' }]} />);
+  expect(html).toContain(
+    '<dt><span class="muxui-text muxui-text--body-xs muxui-text--muted">Posts</span></dt><dd><div class="muxui-text muxui-text--label-md">62</div></dd>',
+  );
+});
+
 test('native attributes reach the dl', () => {
   const html = renderToStaticMarkup(<FactList id="f" aria-describedby="note" items={[{ label: 'Joined', value: '3 May' }]} />);
   expect(html).toMatch(/^<dl id="f" aria-describedby="note" class="pb-facts pb-facts--rows">/);

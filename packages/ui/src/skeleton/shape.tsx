@@ -19,7 +19,7 @@ export function SkelLine({
 }
 
 /** An avatar or community icon, at a control size. */
-export function SkelCircle({ size = 'md' }: { size?: 'sm' | 'md' }) {
+export function SkelCircle({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
   return <Skeleton.Circle size={size} />;
 }
 

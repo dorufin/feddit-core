@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Locator, type Page, type Route } from 
 import { landed } from '../auth/support.ts';
 import { seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { siteHost } from '../support/site-host.ts';
 
 // What a person types into a server-rendered field before the page has hydrated is kept. React
 // Aria holds a text field's value in its own state, which starts from the server's value and never
@@ -65,7 +66,10 @@ test('the ban reason (text area) typed before the page hydrates, and while the c
   await confirm.getByRole('button', { name: 'Ban', exact: true }).click();
   expect(new URLSearchParams((await posted).postData() ?? '').get('reason')).toBe('Spam links');
   await expect(
-    page.getByRole('list', { name: 'Banned from this instance' }).getByRole('listitem').filter({ hasText: world.bot.name }),
+    page
+      .getByRole('list', { name: `Banned from ${siteHost()}` })
+      .getByRole('listitem')
+      .filter({ hasText: world.bot.name }),
   ).toContainText('Spam links');
   await page.context().close();
 });

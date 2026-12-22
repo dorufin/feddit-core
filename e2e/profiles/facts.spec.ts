@@ -6,10 +6,10 @@ import { prefsCookie, skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { galleryStates, stateProblems } from '../support/states.ts';
 
-// Rail facts (branch 5, lane f-facts): a profile's Moderates and its home instance's software, and a
-// thread's people, last activity and language, as this server can know them.
+// Rail facts (branch 5, lane f-facts): a profile's Moderates, and a thread's people, last activity
+// and language, as this server can know them.
 
-type Seed = { subject: string; open: string; hidden: string[]; remote: string; quiet: string; post: string };
+type Seed = { subject: string; open: string; hidden: string[]; post: string };
 
 test.describe('seeded', () => {
   test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -43,15 +43,6 @@ test.describe('seeded', () => {
     await expect(
       plain.getByRole('complementary', { name: 'About this person' }).getByRole('link', { name: `!${seed.open}` }),
     ).toBeVisible();
-  });
-
-  test('a remote person’s home names its software, or says it is unknown', async ({ page }) => {
-    await gotoHydrated(page, `/u/${seed.remote}`);
-    const rail = page.getByRole('complementary', { name: 'About this person' });
-    await expect(rail.getByText('Software', { exact: true })).toBeVisible();
-    await expect(rail.getByText('Mbin', { exact: true })).toBeVisible();
-    await gotoHydrated(page, `/u/${seed.quiet}`);
-    await expect(page.getByRole('complementary', { name: 'About this person' }).getByText('Unknown', { exact: true })).toBeVisible();
   });
 
   test('the thread rail counts its people and names its language and last activity', async ({ page }) => {

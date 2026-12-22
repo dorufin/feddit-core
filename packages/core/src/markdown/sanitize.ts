@@ -38,6 +38,7 @@ export interface SanitizeContext {
   rewriteImageUrl: ImageRewrite | undefined;
   maxDepth: number;
   excerptLength: number;
+  excerptOwnWords: boolean;
 }
 
 /** Elements kept, by source name, with the name written out. Anything else is unwrapped. */
@@ -209,6 +210,8 @@ interface Frame {
 class Sanitizer implements TokenizerCallbacks {
   private html = '';
   private plain = '';
+  /** `plain` without what is quoted. */
+  private own = '';
   private readonly links = new Set<string>();
   private readonly stack: Frame[] = [];
   /** Open frames per source name, so an end tag with no open element costs O(1). */
@@ -231,7 +234,8 @@ class Sanitizer implements TokenizerCallbacks {
 
   result(truncated: boolean): SanitizedHtml {
     while (this.stack.length > 0) this.pop();
-    return { html: this.html, excerpt: excerpt(this.plain, this.context.excerptLength), links: [...this.links], truncated };
+    const plain = this.context.excerptOwnWords && this.own.trim() ? this.own : this.plain;
+    return { html: this.html, excerpt: excerpt(plain, this.context.excerptLength), links: [...this.links], truncated };
   }
 
   // Tokenizer callbacks. Positions index this.input, which is written in one piece.
@@ -360,7 +364,9 @@ class Sanitizer implements TokenizerCallbacks {
 
   /** Collects excerpt text until there is enough to cut from. */
   private excerptText(text: string): void {
-    if (this.plain.length <= this.context.excerptLength * 2) this.plain += text;
+    const enough = this.context.excerptLength * 2;
+    if (this.plain.length <= enough) this.plain += text;
+    if (this.own.length <= enough && !this.open.get('blockquote')) this.own += text;
   }
 
   private image(attributes: Map<string, string>): void {
@@ -467,6 +473,7 @@ export function sanitizeRemoteHtml(html: string, options: SanitizeOptions & Sani
     rewriteImageUrl,
     maxDepth: checked.maxDepth ?? htmlMaxDepth,
     excerptLength: checked.excerptLength ?? defaultExcerptLength,
+    excerptOwnWords: checked.excerptOwnWords ?? false,
   };
   return sanitize(html, context, checked.maxLength ?? remoteHtmlMaxLength);
 }

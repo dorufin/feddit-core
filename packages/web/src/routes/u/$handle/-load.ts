@@ -1,7 +1,6 @@
 import { parseNsfwChoice } from '@feddit-core/core/communities/gate';
 import { defaultPageSize } from '@feddit-core/core/feeds/input';
 import type { Viewer } from '@feddit-core/core/posts/read';
-import { peerSoftware } from '@feddit-core/core/peers/public';
 import { readModerates } from '@feddit-core/core/profiles/moderates';
 import { profileSorts, profileTabs } from '@feddit-core/core/profiles/input';
 import { liftableBans, publicActorRef, readActivity, readProfile, type Profile } from '@feddit-core/core/profiles/read';
@@ -9,22 +8,34 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
-import { compactAge } from '@feddit-core/ui/components/time';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
-import { negotiateLocale } from '../../../i18n/negotiate.ts';
 import { pageSession } from '../../../server/auth.ts';
 import { createMarkdownRenderer } from '../../../server/markdown.ts';
 import { userPath } from '../../../shell/paths.ts';
-import { feedItem, type FeedItem } from '../../index/-feed/items.ts';
+import { communityPicture, feedItem, type FeedItem } from '../../index/-feed/items.ts';
 import { withStandings } from '../../index/-feed/standings.ts';
 import { input } from '../../../server/input.ts';
 
-/** One line of the activity list. A comment carries its rendered text and where it was said. */
+/**
+ * One line of the activity list. A comment carries its rendered text, where it was said (with the
+ * community's picture and initial, as a post's row has them) and whom it answers, as core tells this viewer (ProfileComment).
+ */
 export type ProfileEntry =
-  { kind: 'post'; item: FeedItem } | { kind: 'comment'; view: CommentView; post: { id: Uuid; title: string }; community: ActorRef };
+  | { kind: 'post'; item: FeedItem }
+  | {
+      kind: 'comment';
+      view: CommentView;
+      /** The start of its text as plain words, quotes left out: what Compact shows. */
+      excerpt: string | null;
+      post: { id: Uuid; title: string; byPerson: boolean };
+      community: ActorRef;
+      communityAvatarSrc: string | null;
+      communityInitial: string;
+      replyTo: ActorRef | null;
+    };
 
 export type ProfileData = {
   person: ActorRef;
@@ -34,11 +45,11 @@ export type ProfileData = {
   avatarSrc: string | null;
   /** The bio, rendered and sanitised; null when there is none. */
   bioHtml: string | null;
+  /** The bio again for the About card, where its ids (a footnote's) are its own: the page holds both, one shown per width. Absent when the two are the same. */
+  aboutHtml?: string;
   joinedAt: string;
   counts: Profile['counts'];
   badges: Profile['badges'];
-  /** A remote person's home host and how long ago this copy was refreshed, as text in the request's locale. */
-  home: { host: string; age: string | null } | null;
   state: Profile['state'];
   blocked: Profile['blocked'];
   moderatedCommunities: ActorRef[];
@@ -48,8 +59,6 @@ export type ProfileData = {
   moderates: ActorRef[];
   /** More communities than `moderates` lists. */
   moderatesMore: boolean;
-  /** A remote person's home software from its NodeInfo, null when unknown; always null for a local person. */
-  homeSoftware: string | null;
   indexable: boolean;
   /** The person has an Atom feed (core's readSyndication), so the page's head links to it: any live account, as the feed answers whenever this page lists posts. */
   hasFeed: boolean;
@@ -80,7 +89,6 @@ async function buildProfile(
   const profile = await readProfile(data.handle, viewer, undefined, nsfw);
   if (!profile) return null;
   const renderer = await createMarkdownRenderer();
-  const locale = negotiateLocale(getRequestHeader('accept-language'));
   const now = new Date();
 
   const shown = withActivity && profile.state === 'live' && profile.blocked === null;
@@ -99,14 +107,21 @@ async function buildProfile(
     : { items: [], next: null };
   const listed = page.items.map((item): ProfileEntry => {
     if (item.kind === 'post') return { kind: 'post', item: feedItem(item.post, renderer.image) };
-    const { view, body, post, community } = item.comment;
-    const contentHtml =
+    const { view, body, post, community, communityIconUrl, replyTo } = item.comment;
+    const options = { content: { kind: 'comment', id: view.id, apId: view.apId }, excerptOwnWords: true } as const;
+    const text =
       body?.kind === 'markdown'
-        ? renderer.render(body.source, { idPrefix: view.id, content: { kind: 'comment', id: view.id, apId: view.apId } }).html
-        : body
-          ? renderer.sanitize(body.html, { baseUrl: body.baseUrl, content: { kind: 'comment', id: view.id, apId: view.apId } }).html
-          : null;
-    return { kind: 'comment', view: { ...view, contentHtml }, post, community: publicActorRef(community) };
+        ? renderer.render(body.source, { idPrefix: view.id, ...options })
+        : body && renderer.sanitize(body.html, { baseUrl: body.baseUrl, ...options });
+    return {
+      kind: 'comment',
+      view: { ...view, contentHtml: text?.html ?? null },
+      excerpt: text?.excerpt || null,
+      post: { id: post.id, title: post.title, byPerson: post.byPerson },
+      community: publicActorRef(community),
+      ...communityPicture(community, communityIconUrl, renderer.image),
+      replyTo: replyTo && publicActorRef(replyTo),
+    };
   });
   // The post rows' Join reads the viewer's standing with each community: one query for the page's posts.
   const standing = await withStandings(
@@ -115,23 +130,24 @@ async function buildProfile(
   );
   const entries = listed.map((entry) => (entry.kind === 'post' ? { kind: 'post' as const, item: standing.shift()! } : entry));
 
-  // The rail's facts: not for a deleted account, and no list of a person the viewer blocks.
-  const [moderates, homeSoftware, bannedFrom] = await Promise.all([
+  // The rail's Moderates: not for a deleted account, nor a person the viewer blocks.
+  const [moderates, bannedFrom] = await Promise.all([
     withActivity && profile.state === 'live' && profile.blocked === null
       ? readModerates(profile.actor.id, viewer)
       : { communities: [], more: false },
-    withActivity && profile.home ? peerSoftware(profile.home.host) : null,
     // The moderator's tools: not on the edit page, nor for a deleted account (no actions there).
     withActivity && viewer && profile.state === 'live' ? liftableBans(viewer, profile.actor.id) : [],
   ]);
 
   const person = { kind: 'actor', id: profile.actor.id, apId: profile.actor.apId } as const;
-  const bioHtml =
+  const bioWith = (idPrefix: string) =>
     profile.bio?.kind === 'markdown'
-      ? renderer.render(profile.bio.source, { idPrefix: 'bio', content: person }).html
+      ? renderer.render(profile.bio.source, { idPrefix, content: person }).html
       : profile.bio
         ? renderer.sanitize(profile.bio.html, { baseUrl: profile.bio.baseUrl, content: person }).html
         : null;
+  const bioHtml = bioWith('bio');
+  const aboutHtml = bioWith('about');
   const ref = publicActorRef(profile.actor);
   return {
     profile,
@@ -139,22 +155,19 @@ async function buildProfile(
       // Only the allowlisted fields are dehydrated into the page.
       person: ref,
       initial: avatarInitial(neutraliseBidi(ref.displayName || ref.name, ''), ''),
+      // The picture whole, without the avatar mark a row's asks a small copy with: the page draws it large (profile-hero.tsx).
       avatarSrc: renderer.image(profile.iconUrl, person),
       bioHtml: bioHtml || null,
+      ...(aboutHtml && aboutHtml !== bioHtml && { aboutHtml }),
       joinedAt: profile.joinedAt,
       counts: profile.counts,
       badges: profile.badges,
-      home: profile.home && {
-        host: profile.home.host,
-        age: profile.home.refreshedAt ? compactAge(profile.home.refreshedAt, now, locale) : null,
-      },
       state: profile.state,
       blocked: profile.blocked,
       moderatedCommunities: profile.moderatedCommunities.map(publicActorRef),
       bannedFrom: bannedFrom.map(publicActorRef),
       moderates: moderates.communities.map(publicActorRef),
       moderatesMore: moderates.more,
-      homeSoftware,
       indexable: profile.indexable,
       hasFeed: profile.state === 'live',
       viewer: viewer && { actorId: viewer.actorId, admin: viewer.siteRole === 'admin' },

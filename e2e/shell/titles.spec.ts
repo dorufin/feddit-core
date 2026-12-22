@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { siteHost } from '../support/site-host.ts';
 import { siteName } from '../support/site-name.ts';
 
 // Page titles ("<page> · <site>", shell/title.ts) for the pages that once had only the site's
@@ -58,7 +59,7 @@ test.describe('signed in as the admin', () => {
   test('the admin tabs and the report form name themselves, and leave a failure to the root', async ({ page }) => {
     await signedInAdmin(page, world);
     for (const [path, title] of [
-      ['/admin/bans', 'Banned from this instance'],
+      ['/admin/bans', `Banned from ${siteHost()}`],
       ['/admin/peers', 'Peers'],
       ['/admin/media', 'Media'],
       ['/admin/reports', 'Reports'],

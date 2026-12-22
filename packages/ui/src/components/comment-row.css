@@ -1,0 +1,63 @@
+@layer app {
+  /* CommentRow: PostRow's grid (post-row.css), its body one column of who the comment answers and its text. A press on
+     the row does nothing (comment-row.tsx), so it takes neither the pointer nor the hover fill. */
+  .pb-said {
+    cursor: auto;
+  }
+
+  .pb-said:hover {
+    background: none;
+  }
+
+  .pb-said__post {
+    font-weight: var(--muxui-semantic-typography-strong-font-weight);
+    overflow-wrap: anywhere;
+  }
+
+  /* The community and the post's title share the line, and a long title wraps beside the community. */
+  @media (min-width: 860px) {
+    .pb-said > .pb-post__meta {
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+
+    .pb-said > .pb-post__meta > .pb-post__community {
+      flex-shrink: 0;
+      max-inline-size: 60%;
+    }
+
+    /* As tall as the links beside it (post-row.css), so it sits on their first line. */
+    .pb-said > .pb-post__meta > .pb-said__dot {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 24px;
+    }
+
+    /* The first of two lines sits where a single one does, centred in that height. */
+    .pb-said > .pb-post__meta > .pb-said__post {
+      box-sizing: border-box;
+      padding-block: calc((24px - 1lh) / 2); /* layout */
+    }
+  }
+
+  .pb-said[data-density] > .pb-post__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .pb-said[data-density='compact'] > .pb-post__body {
+    gap: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  .pb-said .pb-post__excerpt {
+    -webkit-line-clamp: 2;
+  }
+
+  /* On a phone the post's title mostly takes a line of its own, so no dot before it. */
+  @media (max-width: 859.98px) {
+    .pb-said__dot {
+      display: none;
+    }
+  }
+}

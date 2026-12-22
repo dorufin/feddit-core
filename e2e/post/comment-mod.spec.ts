@@ -71,7 +71,7 @@ test('a member who moderates nothing has Copy link alone in a row’s menu', asy
   await expect(page.getByRole('menu').getByText('Mod tools')).toHaveCount(0);
 });
 
-test('a profile’s comment row keeps Reply, Report and Block, and has the same More actions menu with the tools', async ({ page }) => {
+test('a profile’s comment row has Reply, and in its menu Report, Block and the same Mod tools', async ({ page }) => {
   await signedIn(page, world, world.moderator.name);
   for (const size of [
     { width: 1440, height: 900 },
@@ -80,21 +80,16 @@ test('a profile’s comment row keeps Reply, Report and Block, and has the same 
     await page.setViewportSize(size);
     await gotoHydrated(page, `/u/${world.spammer.name}?tab=comments`);
     const row = commentRow(page, world.comments.spam);
-    const actions = row.locator('.prof-comment-actions');
-    await expect(actions.getByRole('link', { name: 'Reply' })).toBeVisible();
-    await expect(actions.getByRole('link', { name: 'Report' })).toBeVisible();
-    await expect(actions.getByRole('button', { name: 'Block' })).toBeVisible();
+    await expect(row.getByRole('link', { name: 'Reply', exact: true })).toBeVisible();
     await expect(row.getByTestId('comment-moderate')).toHaveCount(0);
-    const button = actions.getByRole('button', { name: 'More actions' });
-    // The thread's button, its look and class.
-    await expect(button).toHaveClass(/pb-comment__menu/);
+    const button = row.getByRole('button', { name: /^More actions for the comment on / });
     if (size.width === 390) {
       const box = (await button.boundingBox())!;
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     }
     await button.click();
     await expect(page.getByRole('menu').getByText('Mod tools', { exact: true })).toBeVisible();
-    await expect(page.getByRole('menuitem')).toHaveText(['Remove comment', 'Ban author']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Copy link', 'Report', 'Block', 'Remove comment', 'Ban author']);
     await page.getByRole('menuitem', { name: 'Ban author' }).click();
     const dialog = page.getByRole('dialog', { name: banTitle() });
     await expect(dialog.getByRole('button', { name: 'Ban', exact: true })).toBeInViewport();

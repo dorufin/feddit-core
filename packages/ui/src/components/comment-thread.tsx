@@ -258,7 +258,7 @@ function RowNote({ id, notes }: { id: string; notes: RowNotes }) {
   );
 }
 
-/** The More actions button that opens a comment's menu beside itself: one look in a thread's rows and in a list's. */
+/** The More actions button that opens a comment's menu beside itself. */
 function MoreButton({ label, onOpen }: { label: string; onOpen: (opener: HTMLElement) => void }) {
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -344,21 +344,6 @@ function CommentMenu({
         </Menu.List>
       </Menu.Popup>
     </Menu.Root>
-  );
-}
-
-/**
- * A comment's More actions button and menu on their own, for a list that is not a thread (a profile's comments):
- * the thread's button, and its menu with the page's `sections` alone. Nothing without an item or the `more` label.
- */
-export function CommentMoreMenu({ labels, sections }: { labels: CommentMenuLabels; sections: readonly CommentMenuSection[] }) {
-  const menu = useCommentMenu<null>();
-  if (!labels.more || itemCount(sections) === 0) return null;
-  return (
-    <>
-      <MoreButton label={labels.more} onOpen={(button) => menu.show(null, button)} />
-      {menu.open && <CommentMenu anchor={menu.anchor} labels={labels} sections={sections} onClose={menu.close} />}
-    </>
   );
 }
 

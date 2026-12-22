@@ -170,23 +170,8 @@
       display: flex;
       margin-block-end: var(--muxui-semantic-layout-inset-small);
     }
-    .cm-page[data-tab='about'] .cm-posts {
+    .cm-page[data-rail='tab'] .cm-posts {
       display: none;
-    }
-    /* About: the rail comes back in the page's flow, under the page in place of the posts and at the
-       page's gutter, rather than sticking beside it. */
-    .pb-frame:has(> .cm-page[data-tab='about']) {
-      grid-template-rows: auto auto minmax(0, 1fr);
-    }
-    .pb-frame:has(> .cm-page[data-tab='about']) > .cm-rail {
-      display: flex;
-      grid-column: 1;
-      grid-row: 3;
-      position: static;
-      max-block-size: none;
-      overflow: visible;
-      padding: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
-      border-inline: 0;
     }
     /* The About tab's rail is the charter alone: Mod tools in the header (or, without scripts, the links in
        place) stand in for its Moderation panel here. */
@@ -220,21 +205,8 @@
       display: flex;
       margin-block-end: var(--muxui-semantic-layout-inset-small);
     }
-    .cm-page[data-tab='about'] .cm-posts {
+    .cm-page[data-rail='tab'] .cm-posts {
       display: none;
-    }
-    .pb-frame:has(> .cm-page[data-tab='about']) {
-      grid-template-rows: auto auto minmax(0, 1fr);
-    }
-    .pb-frame:has(> .cm-page[data-tab='about']) > .cm-rail {
-      display: flex;
-      grid-column: 1;
-      grid-row: 3;
-      position: static;
-      max-block-size: none;
-      overflow: visible;
-      padding: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
-      border-inline: 0;
     }
     .cm-rail .mod-rail {
       display: none;
@@ -261,9 +233,6 @@
   @media (max-width: 859.98px) {
     .cm-hero {
       grid-template-columns: auto minmax(0, 1fr);
-    }
-    .pb-frame:has(> .cm-page[data-tab='about']) > .cm-rail {
-      padding-inline: var(--muxui-semantic-layout-inset-medium);
     }
     .cm-actions {
       grid-column: 1 / -1;

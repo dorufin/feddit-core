@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { signInAdmin } from '../admin/support.ts';
 import { expectAccessible, landed, signIn, type Admin } from '../auth/support.ts';
-import { pickSort, pickView, viewSwitch } from '../support/kit.ts';
+import { pickSort, pickView, prefsCookie, viewSwitch } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { siteHost } from '../support/site-host.ts';
 
 // Lane E1 end to end, on the built server and the lane database: a profile in each state (local,
 // remote, bot, deleted, signed out, member, own, blocked, unknown, opted out of search), its
@@ -53,6 +54,12 @@ const phone = { width: 390, height: 844 };
 const railOf = (on: Page) => on.getByRole('complementary', { name: 'About this person' });
 /** The person at the top of a profile and of its edit page: a region named Profile (the rail beside it is a complementary landmark of its own). */
 const personOf = (on: Page) => on.getByRole('region', { name: 'Profile' });
+/** The header's More menu, open. */
+async function openMenu(on: Page, more = /^More actions for /) {
+  await personOf(on).getByRole('button', { name: more }).click();
+  await expect(on.getByRole('menu')).toBeVisible();
+}
+const items = (on: Page) => on.getByRole('menuitem');
 
 test.describe('anyone', () => {
   test('a local profile: card, tabs, posts and comments, and no axe violations', async ({ page }) => {
@@ -62,9 +69,11 @@ test.describe('anyone', () => {
     await expect(card.getByRole('heading', { level: 1, name: 'Pat Profile' })).toBeVisible();
     await expect(card).toContainText(seed.owner.name);
     await expect(card.locator('strong, b')).toContainText('write');
-    await expect(card.getByText('Joined')).toBeVisible();
-    // Signed out: no actions at all.
-    await expect(card.getByRole('button')).toHaveCount(0);
+    // Signed out: the menu alone, with Copy link alone.
+    await expect(card.getByRole('button')).toHaveCount(1);
+    await openMenu(page);
+    await expect(items(page)).toHaveText(['Copy link']);
+    await page.keyboard.press('Escape');
     await expect(card.getByRole('link', { name: 'Edit profile' })).toHaveCount(0);
 
     const tabs = page.getByRole('navigation', { name: 'Activity' });
@@ -84,7 +93,7 @@ test.describe('anyone', () => {
 
     await gotoHydrated(page, `${profile(seed.owner.name)}?tab=comments`);
     await expect(page.getByRole('list', { name: 'Posts and comments' }).getByRole('listitem')).toHaveCount(3);
-    await expect(page.getByRole('link', { name: 'reply' }).first()).toHaveAttribute('href', /\/post\/.+\/comments\/.+/);
+    await expect(page.getByRole('link', { name: 'Reply', exact: true }).first()).toHaveAttribute('href', /\/post\/.+\/comments\/.+/);
   });
 
   test('the Sort menu has New and Top, keeps the tab, and a bad cursor starts again at the first page', async ({ page }) => {
@@ -136,7 +145,7 @@ test.describe('anyone', () => {
     await plain.context().close();
   });
 
-  test('a community page and a profile have the same Sort and View menus as home, at the end of the toolbar, and a view chosen there stays', async ({
+  test('a community page and a profile have the same Sort and View menus as home, at the end of their row, and a view chosen there stays', async ({
     page,
     context,
   }) => {
@@ -168,7 +177,7 @@ test.describe('anyone', () => {
     }
     for (const [path, toolbar] of [
       [`/c/${seed.community.name}?sort=new`, '.feed-toolbar'],
-      [`${profile(seed.owner.name)}?tab=posts`, '.prof-toolbar'],
+      [`${profile(seed.owner.name)}?tab=posts`, '.prof-tabs'],
     ] as const) {
       await context.clearCookies({ name: 'feddit_core_prefs' });
       for (const width of [320, 1280]) {
@@ -199,7 +208,7 @@ test.describe('anyone', () => {
       const page = await context.newPage();
       for (const [path, toolbar] of [
         [`/c/${seed.community.name}?sort=top&period=all`, '.feed-toolbar'],
-        [`${profile(seed.owner.name)}?tab=posts&sort=top`, '.prof-toolbar'],
+        [`${profile(seed.owner.name)}?tab=posts&sort=top`, '.prof-tabs > .pb-list-menus'],
       ] as const) {
         await gotoHydrated(page, path);
         const parts = page.locator(toolbar).locator('h2, a, button').filter({ visible: true });
@@ -213,25 +222,66 @@ test.describe('anyone', () => {
     }
   });
 
-  test('a remote person shows their home and when the copy was refreshed', async ({ page }) => {
-    await gotoHydrated(page, profile(seed.remote.handle));
+  test('a remote person: beside the aside About has the bio and the facts; where it gives way the bio is in the header and About is a tab', async ({
+    page,
+  }) => {
     const card = personOf(page);
+    const about = railOf(page).getByRole('region', { name: 'About' });
+    const tabs = page.getByRole('navigation', { name: 'Activity' }).getByRole('link');
+    const menus = page.locator('.prof-tabs > .pb-list-menus');
+    const list = page.getByRole('list', { name: 'Posts and comments' }).or(page.getByText('No activity yet.'));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoHydrated(page, profile(seed.remote.handle));
     await expect(card.getByRole('heading', { level: 1, name: 'Remote Rita' })).toBeVisible();
-    await expect(card).toContainText('Hello from elsewhere');
-    await expect(card).toContainText(`${seed.remoteHost}, copy refreshed 3h`);
+    await expect(about).toContainText('Hello from elsewhere');
+    await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
+    // Once on the screen; the handle alone names the server.
+    await expect(card.getByText('Hello from elsewhere')).toBeHidden();
+    await expect(about).not.toContainText(seed.remoteHost);
+    await expect(tabs).toHaveText(['Overview', 'Posts', 'Comments']);
     await expectAccessible(page);
 
-    // Wide enough for the rail, the home is there and not in the page twice; narrower, it is back under the person.
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const rail = page.getByRole('complementary', { name: 'About this person' });
-    const home = rail.getByRole('region', { name: 'Home instance' });
-    await expect(home).toContainText(seed.remoteHost);
-    await expect(home).toContainText('3h');
-    await expect(card.getByText(`${seed.remoteHost}, copy refreshed 3h`)).toBeHidden();
-    await expectAccessible(page);
     await page.setViewportSize({ width: 900, height: 900 });
-    await expect(rail).toBeHidden();
-    await expect(card.getByText(`${seed.remoteHost}, copy refreshed 3h`)).toBeVisible();
+    await expect(railOf(page)).toBeHidden();
+    await expect(card.getByText('Hello from elsewhere')).toBeVisible();
+    await expect(tabs).toHaveText(['Overview', 'Posts', 'Comments', 'About']);
+    await tabs.filter({ hasText: 'About' }).click();
+    await expect(page).toHaveURL(/\?tab=about$/);
+    await expect(tabs.filter({ hasText: 'About' })).toHaveAttribute('aria-current', 'page');
+    await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
+    await expect(about.getByText('Hello from elsewhere')).toBeHidden();
+    await expect(menus).toBeHidden();
+    await expect(list).toBeHidden();
+    await expectAccessible(page);
+
+    // The same address beside the aside is Overview, with its menus and its list.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(tabs).toHaveText(['Overview', 'Posts', 'Comments']);
+    await expect(tabs.first()).toHaveAttribute('aria-current', 'page');
+    await expect(menus).toBeVisible();
+    await expect(list).toBeVisible();
+  });
+
+  test('from 860 to 1288 the four tabs and both menus share a row, in English and German', async ({ browser }) => {
+    for (const locale of ['en', 'de']) {
+      const context = await browser.newContext({ locale });
+      const page = await context.newPage();
+      for (const width of [860, 1288]) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoHydrated(page, `${profile(seed.owner.name)}?sort=top`);
+        const boxes = await page
+          .locator('.prof-tabs')
+          .locator('a, button')
+          .filter({ visible: true })
+          .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON() as DOMRect));
+        expect(boxes, `${locale} ${width}`).toHaveLength(6);
+        // One line, and none over the next.
+        expect(Math.max(...boxes.map(({ top }) => top)), `${locale} ${width}`).toBeLessThan(Math.min(...boxes.map(({ bottom }) => bottom)));
+        for (const [index, box] of boxes.slice(1).entries())
+          expect(box.left, `${locale} ${width}`).toBeGreaterThanOrEqual(boxes[index]!.right - 1);
+      }
+      await context.close();
+    }
   });
 
   test('on a phone the tabs, the sort, the density and the page links are at least 24px targets', async ({ page }) => {
@@ -239,15 +289,12 @@ test.describe('anyone', () => {
     // 23 posts: a second page, so Next page shows.
     await gotoHydrated(page, `${profile(reviewSeed().prolific.name)}?tab=posts`);
     // The tabs are two navs, one shown per width (link-tabs.css): only the shown one's links count.
-    const controls = page
-      .getByRole('main')
-      .locator('.prof-main > .pb-link-tabs a, .prof-toolbar a, .prof-toolbar button, .pb-pager a')
-      .filter({ visible: true });
+    const controls = page.getByRole('main').locator('.prof-tabs a, .prof-tabs button, .pb-pager a').filter({ visible: true });
     const sides = await controls.evaluateAll((nodes) =>
       nodes.map((node) => Math.round(Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height))),
     );
-    // Three tabs, the Sort and View menus and Next page.
-    expect(sides.length).toBeGreaterThanOrEqual(6);
+    // Four tabs, the Sort and View menus and Next page.
+    expect(sides.length).toBeGreaterThanOrEqual(7);
     expect(sides.filter((side) => side < 24)).toEqual([]);
   });
 
@@ -256,13 +303,14 @@ test.describe('anyone', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoHydrated(page, `${profile(seed.owner.name)}?tab=comments`);
     const sides = await page
-      .locator('.prof-comment-actions')
+      .locator('.pb-said')
       .first()
-      .locator('a, button')
+      .locator('.pb-post__meta a, .pb-post__corner button, .pb-post__actions a, .pb-post__actions button')
       .evaluateAll((nodes) =>
         nodes.map((node) => Math.round(Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height))),
       );
-    expect(sides.length).toBeGreaterThanOrEqual(3);
+    // The community, the post, the menu, two arrows, Reply and Share.
+    expect(sides.length).toBeGreaterThanOrEqual(7);
     expect(sides.filter((side) => side < 24)).toEqual([]);
   });
 
@@ -309,31 +357,40 @@ test.describe('anyone', () => {
 });
 
 test.describe('signed in', () => {
-  test('a member blocks a person from their profile and unblocks from the notice', async ({ page }) => {
+  test('a member blocks a person from their profile’s menu and unblocks in the header', async ({ page }) => {
     await signedIn(page, seed.viewers[0]!);
     await gotoHydrated(page, profile(seed.owner.name));
     const card = personOf(page);
     await expect(card.getByRole('link', { name: 'Edit profile' })).toHaveCount(0);
-    await card.getByRole('button', { name: 'Block' }).click();
+    await openMenu(page);
+    await expect(items(page)).toHaveText(['Copy link', 'Report', 'Block']);
+    await items(page).filter({ hasText: 'Block' }).click();
     await expect(page.getByText('You blocked this person.')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Activity' })).toHaveCount(0);
-    await expect(card.getByRole('button', { name: 'Block' })).toHaveCount(0);
+    // Focus is back on the menu's button, whose Block has gone.
+    await expect(card.getByRole('button', { name: /^More actions for / })).toBeFocused();
+    await openMenu(page);
+    await expect(items(page)).toHaveText(['Copy link', 'Report']);
+    await page.keyboard.press('Escape');
 
     // Reloaded, the notice stays and no activity is read.
     await gotoHydrated(page, profile(seed.owner.name));
     await expect(page.getByText(seed.posts.owner[0]!)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Unblock' }).click();
+    // With no tabs, the facts are in the header where the aside gives way.
+    await expect(card.getByText('Joined')).toBeVisible();
+    await card.getByRole('button', { name: 'Unblock' }).click();
     await expect(page.getByRole('navigation', { name: 'Activity' })).toBeVisible();
     await expect(page.getByText(seed.posts.owner[0]!)).toBeVisible();
-    // Off the spot where Unblock was, which the Top sort tab now fills, so the tab is measured at rest rather than hovered.
-    await page.mouse.move(0, 0);
     await expectAccessible(page);
-    // A member's comment rows carry the action slots (the Block form among them): they hydrate cleanly.
+    // A member's comment rows, with the action slots in place until they hydrate: they hydrate cleanly.
     const log = recordConsole(page);
     await gotoHydrated(page, `${profile(seed.owner.name)}?tab=comments`);
-    await expect(
-      page.getByRole('list', { name: 'Posts and comments' }).getByRole('listitem').getByRole('button', { name: 'Block' }).first(),
-    ).toBeVisible();
+    await page
+      .locator('.pb-said')
+      .first()
+      .getByRole('button', { name: /^More actions for the comment on / })
+      .click();
+    await expect(items(page)).toHaveText(['Copy link', 'Report', 'Block']);
     expect(log.hydrationProblems()).toEqual([]);
   });
 
@@ -360,14 +417,16 @@ test.describe('signed in', () => {
     await expect(page.getByRole('link', { name: 'Manage blocked instances' })).toBeVisible();
   });
 
-  test("one's own profile offers Edit profile and Settings, no Block", async ({ page }) => {
+  test("one's own profile offers Edit profile, and Copy link and Settings in the menu", async ({ page }) => {
     await signedIn(page, seed.owner.name);
     await gotoHydrated(page, profile(seed.owner.name));
     const card = personOf(page);
     await expect(card.getByRole('link', { name: 'Edit profile' })).toHaveAttribute('href', `${profile(seed.owner.name)}/edit`);
-    await expect(card.getByRole('link', { name: 'Settings' })).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Block' })).toHaveCount(0);
     await expect(card.getByText('You', { exact: true })).toBeVisible();
+    await openMenu(page);
+    await expect(items(page)).toHaveText(['Copy link', 'Settings']);
+    await items(page).filter({ hasText: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings\/account$/);
   });
 
   test('Edit profile saves the name and the bio, shows the preview, and limits the lengths', async ({ page, browser }) => {
@@ -438,6 +497,12 @@ type Review = {
   password: string;
   long: { handle: string; name: string; host: string; displayName: string };
   prolific: { name: string; id: string; posts: string[] };
+  talker: {
+    name: string;
+    post: { id: string; title: string };
+    replied: { id: string; title: string };
+    comments: { reply: string; onPost: string; onOwn: string };
+  };
   target: { name: string; id: string };
   banned: { name: string; id: string };
   other: { name: string };
@@ -493,8 +558,10 @@ test.describe('review cases', () => {
       await expect(card.getByRole('heading', { level: 1, name: review.long.displayName })).toBeVisible();
       await expect(card).toContainText(`@${review.long.handle}`);
       await expect(card.locator('.pb-handle__host')).toHaveText(`@${review.long.host}`);
-      await expect(card.getByText(new RegExp(`^${review.long.host.replaceAll('.', '\\.')}, copy refreshed`))).toBeVisible();
       await expectUnclipped(card);
+      await page.getByRole('navigation', { name: 'Activity' }).getByRole('link', { name: 'About' }).click();
+      await expect(railOf(page).getByText('Joined')).toBeVisible();
+      await expectUnclipped(railOf(page));
     });
   }
 
@@ -589,33 +656,96 @@ test.describe('review cases', () => {
     await german.context().close();
   });
 
+  test('a comment row names who it answers or says Commented, marks OP, links the post, and Reply opens the comment', async ({
+    page,
+    baseURL,
+  }) => {
+    const { talker, visitor } = review;
+    const row = (id: string) => page.locator(`#comment-${id}`);
+    for (const density of ['card', 'compact'] as const) {
+      await page.context().addCookies([{ ...prefsCookie(density, 'system'), url: baseURL! }]);
+      await gotoHydrated(page, `${profile(talker.name)}?tab=comments`);
+      const reply = row(talker.comments.reply);
+      await expect(reply).toContainText(`Replied to@${visitor.name}`);
+      await expect(reply.getByRole('link', { name: `@${visitor.name}` })).toHaveAttribute('href', profile(visitor.name));
+      await expect(reply.getByRole('link', { name: talker.replied.title })).toHaveAttribute('href', `/post/${talker.replied.id}`);
+      await expect(reply.getByText('OP', { exact: true })).toHaveCount(0);
+      for (const id of [talker.comments.onPost, talker.comments.onOwn]) {
+        await expect(row(id)).toContainText('Commented');
+        await expect(row(id)).not.toContainText('Replied to');
+      }
+      await expect(row(talker.comments.onOwn).getByText('OP', { exact: true })).toBeVisible();
+      await expect(reply.getByRole('link', { name: 'Reply', exact: true })).toHaveAttribute(
+        'href',
+        `/post/${talker.replied.id}/comments/${talker.comments.reply}`,
+      );
+      // Signed out: the arrows rest, as in a thread, and the menu has Copy link alone.
+      await expect(reply.getByRole('button', { name: 'Upvote' })).toBeDisabled();
+      await expectAccessible(page);
+    }
+    // Every row is this person's: a post's leaves the author out.
+    await gotoHydrated(page, `${profile(talker.name)}?tab=posts`);
+    await expect(page.locator('.pb-post')).toHaveCount(1);
+    await expect(page.locator('.pb-post__author')).toHaveCount(0);
+  });
+
+  test('a post’s row has the feed’s menu, and Compact shows two whole lines of a comment’s own words', async ({ page }) => {
+    await signedIn(page, review.visitor.name);
+    await gotoHydrated(page, profile(review.talker.name));
+    await page.getByRole('button', { name: `More actions for ${review.talker.post.title}`, exact: true }).click();
+    await expect(items(page)).toHaveText(['Save', 'Copy link', 'Report', 'Block']);
+    await page.keyboard.press('Escape');
+    // Card shows the whole comment, the quote it starts with too. Compact shows two whole lines of the person's own words.
+    const comment = page.locator(`#comment-${review.talker.comments.reply}`);
+    await expect(comment.locator('blockquote')).toContainText('Quoted');
+    await pickView(page, 'Compact');
+    await expect(comment.locator('blockquote')).toHaveCount(0);
+    const text = comment.locator('.pb-post__body > :last-child');
+    await expect(text).toHaveText(new RegExp(`^Reply ${review.suffix}\\. The second paragraph\\. Drop`));
+    await expect(text.locator('a')).toHaveCount(0);
+    const lines = await text.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const shown = [...range.getClientRects()].map(
+        (line) => (Math.min(line.bottom, box.bottom) - Math.max(line.top, box.top)) / line.height,
+      );
+      return { whole: shown.filter((part) => part > 0.95).length, cut: shown.filter((part) => part > 0.05 && part <= 0.95).length };
+    });
+    expect(lines).toEqual({ whole: 2, cut: 0 });
+  });
+
   test('a moderator sees the community ban, an admin the instance ban, and a visitor neither, in the aside', async ({ page, browser }) => {
     const moderationOf = (on: Page) => railOf(on).getByRole('region', { name: 'Moderation' });
 
     await page.setViewportSize(wide);
     await signedIn(page, review.visitor.name);
     await gotoHydrated(page, profile(review.prolific.name));
-    await expect(personOf(page).getByRole('button', { name: 'Block' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Moderation' })).toHaveCount(0);
-    await expect(page.locator('.mod-menu')).toHaveCount(0);
+    await openMenu(page);
+    await expect(items(page)).toHaveText(['Copy link', 'Report', 'Block']);
 
     const moderator = await (await browser.newContext({ viewport: wide })).newPage();
     await signedIn(moderator, review.moderator.name);
     await gotoHydrated(moderator, profile(review.prolific.name));
-    // First in the aside, as on a post; Block and Report stay in the header, and the forms in place are gone.
+    // First in the aside, as on a post, so not in the menu; and the forms in place are gone.
     await expect(railOf(moderator).getByRole('heading').first()).toHaveText('Moderation');
     await expect(moderationOf(moderator).getByRole('button', { name: `Ban from !${review.community.name}`, exact: true })).toBeVisible();
-    await expect(moderationOf(moderator).getByText('Ban from this instance', { exact: true })).toHaveCount(0);
-    await expect(personOf(moderator).getByRole('button', { name: 'Block' })).toBeVisible();
-    await expect(personOf(moderator).getByRole('link', { name: 'Report' })).toBeVisible();
-    await expect(personOf(moderator).getByRole('button', { name: 'Mod tools' })).toBeHidden();
+    await expect(moderationOf(moderator).getByText(`Ban from ${siteHost()}`, { exact: true })).toHaveCount(0);
+    await openMenu(moderator);
+    await expect(items(moderator)).toHaveText(['Copy link', 'Report', 'Block']);
     await expect(moderator.getByTestId('profile-moderate')).toHaveCount(0);
+    // A browser that cannot tell whether the aside shows (Safari before 17.4) opens the menu all the same, with the tools.
+    await moderator.addInitScript(() => Reflect.deleteProperty(Element.prototype, 'checkVisibility'));
+    await gotoHydrated(moderator, profile(review.prolific.name));
+    await openMenu(moderator);
+    await expect(items(moderator)).toHaveText(['Copy link', 'Report', 'Block', `Ban from !${review.community.name}`]);
     await moderator.context().close();
 
     const admin = await (await browser.newContext({ viewport: wide })).newPage();
     await signInAdmin(admin, review.admin);
     await gotoHydrated(admin, profile(review.prolific.name));
-    await expect(moderationOf(admin).getByRole('button', { name: 'Ban from this instance', exact: true })).toBeVisible();
+    await expect(moderationOf(admin).getByRole('button', { name: `Ban from ${siteHost()}`, exact: true })).toBeVisible();
     await expect(moderationOf(admin).getByText(/^Ban from !/)).toHaveCount(0);
     await admin.context().close();
   });
@@ -659,24 +789,29 @@ test.describe('review cases', () => {
     await expect(moderation.getByRole('button')).toHaveText([`Ban from !${review.other.name}`, `Lift ban in !${review.community.name}`]);
   });
 
-  test('where the rail gives way (1000, and a phone at 390) Mod tools in the header has the same, and lifts a ban', async ({ page }) => {
-    const modTools = personOf(page).getByRole('button', { name: 'Mod tools' });
+  test('where the rail gives way (1000, and a phone at 390) the header’s menu has the same, and lifts a ban', async ({ page }) => {
+    const more = personOf(page).getByRole('button', { name: /^More actions for / });
     const liftDialog = page.getByRole('dialog', { name: `Lift the ban on @${review.banned.name} in !${review.community.name}` });
     await signedIn(page, review.moderator.name);
     for (const size of [{ width: 1000, height: 800 }, phone]) {
       await page.setViewportSize(size);
-      await gotoHydrated(page, profile(review.banned.name));
-      await expect(railOf(page)).toBeHidden();
-      // In the header's action row, after Block and Report.
-      await expect(personOf(page).getByRole('button', { name: 'Block' })).toBeVisible();
-      await expect(personOf(page).getByRole('link', { name: 'Report' })).toBeVisible();
-      await modTools.click();
-      await expect(page.getByRole('menuitem')).toHaveText([`Ban from !${review.other.name}`, `Lift ban in !${review.community.name}`]);
+      // On the About tab too, whose aside leaves the tools to the menu.
+      await gotoHydrated(page, `${profile(review.banned.name)}${size === phone ? '?tab=about' : ''}`);
+      await expect(page.getByRole('heading', { name: 'Moderation' })).toBeHidden();
+      await openMenu(page);
+      await expect(page.getByRole('menu').getByText('Mod tools', { exact: true })).toBeVisible();
+      await expect(items(page)).toHaveText([
+        'Copy link',
+        'Report',
+        'Block',
+        `Ban from !${review.other.name}`,
+        `Lift ban in !${review.community.name}`,
+      ]);
       await page.getByRole('menuitem', { name: `Lift ban in !${review.community.name}` }).click();
       await expect(liftDialog).toBeVisible();
       await liftDialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(liftDialog).toHaveCount(0);
-      await expect(modTools).toBeFocused();
+      await expect(more).toBeFocused();
     }
   });
 
@@ -715,12 +850,21 @@ test.describe('review cases', () => {
       await expect(inPlace.getByRole('link', { name: `Ban from !${review.other.name}`, exact: true })).toBeVisible();
       await expect(inPlace.getByRole('link', { name: `Lift ban in !${review.community.name}`, exact: true })).toBeVisible();
       await expect(personOf(plain).getByRole('button', { name: 'Block' })).toBeVisible();
+      await expect(personOf(plain).getByRole('link', { name: 'Report' })).toBeVisible();
       // Sent, and not drawn.
-      for (const tools of [plain.locator('.mod-rail'), plain.locator('.mod-menu')]) {
+      for (const tools of [plain.locator('.mod-rail'), personOf(plain).locator('.pb-save-trigger')]) {
         await expect(tools).toHaveCount(1);
         await expect(tools).toBeHidden();
       }
     }
+    // A comment's forms come back to the page of the list it is on, and its menu's button, which needs scripts, is not drawn.
+    await plain.goto(`${profile(review.talker.name)}?tab=comments&after=page2`);
+    const row = plain.locator(`#comment-${review.talker.comments.reply}`);
+    const report = new URL((await row.getByRole('link', { name: 'Report' }).getAttribute('href'))!, plain.url());
+    expect(report.searchParams.get('back')).toBe(
+      `${profile(review.talker.name)}?tab=comments&after=page2#comment-${review.talker.comments.reply}`,
+    );
+    await expect(row.locator('.pb-save-trigger')).toBeHidden();
     await plain.goto(`${profile(review.banned.name)}?${new URLSearchParams({ modFor: `unban:${review.banned.id}` })}`);
     const form = plain.locator(`#mod-unban-${review.banned.id}`);
     await expect(form.getByRole('textbox', { name: 'Reason' })).toBeVisible();

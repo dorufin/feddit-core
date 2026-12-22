@@ -87,7 +87,12 @@ export function CommunityPage({
 
   return (
     <>
-      <main className="pb-page cm-page" data-state={data.strip ? 'remote' : 'local'} data-tab={tab} aria-busy={loading ? true : undefined}>
+      <main
+        className="pb-page cm-page"
+        data-state={data.strip ? 'remote' : 'local'}
+        data-rail={tab === 'about' ? 'tab' : undefined}
+        aria-busy={loading ? true : undefined}
+      >
         {data.banner && <Image className="cm-banner" src={data.banner} alt="" radius="md" />}
         <header className="cm-hero">
           <Avatar.Root size="lg" className="cm-icon" aria-hidden="true">
@@ -170,7 +175,7 @@ export function CommunityPage({
         </section>
       </main>
       {/* The charter, once: the rail beside a wide page, and where the rail gives way, on the About tab, the
-          rail in the page's flow in place of the posts (community.css), so an id inside it names one element. */}
+          rail in the page's flow in place of the posts (shell.css, community.css), so an id inside it names one element. */}
       <Rail label={t('communities', 'page.rail', { title: data.title })} className="cm-rail">
         <ModRailPanel items={modLinks} onOpen={noDialog} />
         <Charter data={data} modlog={modLinks.length === 0} />
