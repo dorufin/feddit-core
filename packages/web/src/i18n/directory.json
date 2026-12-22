@@ -30,7 +30,7 @@
     "directory.hint.lookup": "That looks like a handle or a link.",
     "directory.hint.find": "Find it on its own server",
     "directory.table.label": "Communities",
-    "directory.row.remote": "{host} · local copy refreshed {time} ago",
+    "directory.row.remote": "{host} · local copy refreshed {time}",
     "directory.row.remoteCopy": "{host} · local copy",
     "directory.row.nsfw": "NSFW",
     "directory.row.join": "Join",

@@ -3,7 +3,7 @@ import type { NameCardControl, NameCardTarget } from '@feddit-core/ui/components
 import { CommunityCardBody, NameCardMenu, PersonCardBody } from '@feddit-core/ui/components/name-card-body';
 import { NameCardMessage, NameCardSkeleton } from '@feddit-core/ui/components/name-card-skeleton';
 import { JoinButton } from '@feddit-core/ui/components/join-button';
-import { compactAge } from '@feddit-core/ui/components/time';
+import { ageInWords } from '@feddit-core/ui/components/time';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts';
 import { useToast } from '@feddit-core/ui/components/toast';
@@ -282,7 +282,7 @@ function CommunityHost({
         (remote.refreshedAt
           ? t('directory', 'directory.row.remote', {
               host: neutraliseBidi(remote.host),
-              time: compactAge(remote.refreshedAt, now, locale),
+              time: ageInWords(remote.refreshedAt, now, locale),
             })
           : t('directory', 'directory.row.remoteCopy', { host: neutraliseBidi(remote.host) }))
       }
@@ -351,7 +351,7 @@ function PersonHost({
         (card.home.refreshedAt
           ? t('profiles', 'card.homeValue', {
               host: neutraliseBidi(card.home.host),
-              age: compactAge(card.home.refreshedAt, now, locale),
+              age: ageInWords(card.home.refreshedAt, now, locale),
             })
           : t('profiles', 'card.homeNever', { host: neutraliseBidi(card.home.host) }))
       }

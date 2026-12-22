@@ -10,7 +10,6 @@ import { Text } from './text.tsx';
 export function SavedMarker({ label, confirm = false }: { label: string; confirm?: boolean }) {
   return (
     <span className="pb-saved-marker" data-confirm={confirm ? 'on' : undefined}>
-      <Text aria-hidden="true">·</Text>
       <BookmarkIcon className="pb-saved-marker__icon" fill="currentColor" aria-hidden="true" />
       <Text variant="label" size="sm">
         {label}

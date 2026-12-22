@@ -39,7 +39,7 @@ test('the view header names the community, the meta line gives the age as a feed
   await gotoHydrated(page, url(seed.posts.plain));
   await expect(page.getByRole('link', header(seed.community.handle))).toHaveAttribute('href', `/c/${seed.community.handle}`);
   const age = page.locator('.post .pb-post__meta time');
-  await expect(age.locator('span').first()).toHaveText(/^\d+\s?[a-z]+$/);
+  await expect(age.locator('span').first()).toHaveText(/^\d+\s[a-z]+\sago$/);
   const rail = page.getByRole('complementary', { name: 'About this post' });
   await expect(rail.getByRole('link', { name: new RegExp(`!${seed.community.handle}`) }).first()).toBeVisible();
   await expect(rail).toContainText('In this thread');

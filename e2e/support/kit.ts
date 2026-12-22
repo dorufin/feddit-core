@@ -36,3 +36,7 @@ export const prefsCookie = (density: 'card' | 'compact', scheme: 'system' | 'lig
   name: 'feddit_core_prefs',
   value: `density=${density}&scheme=${scheme}`,
 });
+
+/** One of the thread's comment sorts: a link, with `aria-current` on the one shown. */
+export const sortBy = (page: Page, name: 'Hot' | 'Top' | 'New' | 'Old') =>
+  page.getByRole('navigation', { name: 'Sort comments by' }).getByRole('link', { name, exact: true });

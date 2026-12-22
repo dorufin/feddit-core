@@ -19,8 +19,11 @@ type Seed = {
   community: string;
   posts: string[];
   comment: string;
-  /** Two remote posts: one whose community's name and host fit the tile each but not together, one whose host is too long for it. */
-  far: [string, string];
+  /**
+   * Three remote posts: one whose community's name and host fit the tile each but not together, one whose host is too
+   * long for it, and one whose handle fits it, but not with the age.
+   */
+  far: [string, string, string];
   handles: [string, string];
   /** The first remote post's author, as long as its community. */
   author: string;
@@ -307,7 +310,9 @@ test('a post removed since it was opened drops out of the tile and of the list',
 const metaLayout = (row: ReturnType<Page['getByRole']>) =>
   row.evaluate((item) => {
     const meta = item.querySelector('.pb-recent__meta')!;
-    const box = meta.getBoundingClientRect();
+    // The row's text edge, where the title starts: the line itself starts a clipped dot's width before it (post-row.css).
+    const left = item.querySelector('.pb-recent__title')!.getBoundingClientRect().left;
+    const right = meta.getBoundingClientRect().right;
     const part = (selector: string) => {
       const element = meta.querySelector(selector)!;
       const range = document.createRange();
@@ -319,23 +324,24 @@ const metaLayout = (row: ReturnType<Page['getByRole']>) =>
         middle: Math.round((rect.top + rect.height / 2) / 2) * 2,
         lines: lines.size,
         cut: element.scrollWidth > element.clientWidth + 1,
-        inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5,
+        inside: rect.left >= left - 0.5 && rect.right <= right + 0.5,
         text: element.textContent,
       };
     };
     return {
-      avatar: part('.muxui-avatar'),
       name: part('.pb-handle__name'),
       host: part('.pb-handle__host'),
-      when: part('.pb-recent__when'),
+      when: part('time > span'),
+      /** How far the age starts from the row's text edge. */
+      indent: meta.querySelector('time')!.getBoundingClientRect().left - left,
     };
   });
 
-test('a long handle breaks at its @ in the tile, each part on one line, a host too long cut and still whole when read or hovered', async ({
+test('a long handle breaks at its @ in the tile, its age wraps inside the tile, a host too long cut and still whole when read or hovered', async ({
   page,
 }) => {
   await open(page, 0);
-  for (const n of [0, 1] as const) {
+  for (const n of [0, 1, 2] as const) {
     await gotoHydrated(page, `/post/${seed.far[n]}`);
     await expect.poll(async () => (await stored(page)) ?? '').toContain(seed.far[n]);
   }
@@ -344,24 +350,29 @@ test('a long handle breaks at its @ in the tile, each part on one line, a host t
   const [fits, tooLong] = [`!${seed.handles[0]}`, `!${seed.handles[1]}`];
 
   // A short handle keeps its age on its line.
-  const [shortName, shortWhen] = await Promise.all(
-    ['.pb-handle__name', '.pb-recent__when'].map((part) => row(title(0)).locator(part).boundingBox()),
-  );
+  const [shortName, shortWhen] = await Promise.all(['.pb-handle__name', 'time'].map((part) => row(title(0)).locator(part).boundingBox()));
   expect(Math.abs(shortName!.y + shortName!.height / 2 - (shortWhen!.y + shortWhen!.height / 2))).toBeLessThan(2);
 
-  // The name beside the avatar, the host and the age on the next line; neither part broken or cut.
+  // A handle that fills its line stays whole on it; the age goes to the next one, from the tile's left edge.
+  const whole = await metaLayout(row(`${seed.suffix} near`));
+  expect(whole.host.middle).toBe(whole.name.middle);
+  expect(whole.when).toMatchObject({ lines: 1, inside: true });
+  expect(whole.when.middle).toBeGreaterThan(whole.host.middle);
+  expect(whole.indent).toBeCloseTo(0, 0);
+
+  // The host under the name, neither broken or cut; the age under them.
   const split = await metaLayout(row(`${seed.suffix} 8`));
   expect(split.name.text + split.host.text).toBe(fits);
-  expect(split.name.middle).toBe(split.avatar.middle);
   expect(split.host.middle).toBeGreaterThan(split.name.middle);
-  expect(split.when.middle).toBe(split.host.middle);
+  expect(split.when.middle).toBeGreaterThan(split.host.middle);
+  expect(split.when).toMatchObject({ lines: 1, inside: true });
   for (const part of [split.name, split.host]) expect(part).toMatchObject({ lines: 1, cut: false, inside: true });
 
-  // A host wider than the tile is cut inside it, its whole text kept, and the age stays on its line.
+  // A host wider than the tile is cut inside it, its whole text kept, and the age inside it too.
   const cut = await metaLayout(row(`${seed.suffix} 9`));
   expect(cut.name.text + cut.host.text).toBe(tooLong);
   expect(cut.host).toMatchObject({ lines: 1, cut: true, inside: true });
-  expect(cut.when).toMatchObject({ middle: cut.host.middle, inside: true });
+  expect(cut.when).toMatchObject({ lines: 1, inside: true });
 
   // The whole handle on a hover anywhere on the row, and read once, whole, in the link's description (the name and
   // the host, inline blocks here, are read as two words).
@@ -391,6 +402,16 @@ test('a long handle in a narrow feed row breaks at its @, the host whole on the 
     return { nameLines: new Set(name).size, hostLines: new Set(host).size, hostBelow: Math.min(...host) > Math.max(...name) };
   });
   expect(drawn).toEqual({ nameLines: 1, hostLines: 1, hostBelow: true });
+  // The meta line starts where the title does, here too: this page's styles reset the margin of every Text.
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const starts = await page
+      .getByRole('main')
+      .locator('article')
+      .first()
+      .evaluate((row) => ['.muxui-avatar', '.pb-post__title'].map((part) => row.querySelector(part)!.getBoundingClientRect().left));
+    expect(starts[0], `at ${width}`).toBeCloseTo(starts[1]!, 0);
+  }
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 

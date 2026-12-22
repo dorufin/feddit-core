@@ -98,19 +98,17 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
   return (
     <div className="pb-recent__row">
       <Text id={meta} size="xs" color="muted" className="pb-recent__meta">
-        <span className="pb-recent__community">
-          <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} />
-          <Handle prefix="!" handle={post.community} />
+        <span className="pb-meta-line">
+          <span className="pb-meta-part pb-recent__community">
+            <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} />
+            <Handle prefix="!" handle={post.community} />
+          </span>
+          <span className="pb-meta-part">
+            <Time iso={post.publishedAt} locale={locale} now={now} />
+            {post.nsfw && <Badge kind="nsfw">{labels.nsfw}</Badge>}
+            {post.nsfl && <Badge kind="nsfl">{labels.nsfl}</Badge>}
+          </span>
         </span>
-        {/* The dot travels with the age, so a wrapped line never ends on it. */}
-        <span className="pb-recent__when">
-          <Text size="xs" aria-hidden="true">
-            ·
-          </Text>
-          <Time iso={post.publishedAt} locale={locale} now={now} />
-        </span>
-        {post.nsfw && <Badge kind="nsfw">{labels.nsfw}</Badge>}
-        {post.nsfl && <Badge kind="nsfl">{labels.nsfl}</Badge>}
       </Text>
       <Text variant="label" size="sm" className="pb-recent__title">
         <Link
