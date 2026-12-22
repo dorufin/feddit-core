@@ -74,25 +74,25 @@ test('a text post and an SVG link pass through', () => {
   expect(svg).toMatchObject({ thumbnailSrc: null, post: { url: 'https://images.example.test/a.svg' } });
 });
 
-test("the author's avatar is resolved for the person, its own address left out, and the initial worked out here", () => {
+test("the author's picture is neither resolved nor sent: a row shows nobody who posted", () => {
   const asked: unknown[] = [];
   const image = (url: string | null, content: unknown) => (asked.push(content), proxy(url));
-  const item = feedItem(post({ authorIconUrl: 'https://lemmy.test/pictrs/a.png', author: { ...person, displayName: 'élan' } }), image);
-  expect(item.authorAvatarSrc).toBe('/media/proxy?u=https%3A%2F%2Flemmy.test%2Fpictrs%2Fa.png');
-  expect(asked).toContainEqual({ kind: 'actor', id: person.id, apId: person.apId });
-  expect(item.post.authorIconUrl).toBeNull();
-  expect(item.authorInitial).toBe('É');
-  expect(feedItem(post({}), proxy)).toMatchObject({ authorAvatarSrc: null, authorInitial: 'A' });
+  const item = feedItem(post({ authorIconUrl: 'https://lemmy.test/pictrs/a.png' }), image);
+  expect(asked).not.toContainEqual({ kind: 'actor', id: person.id, apId: person.apId });
+  expect(JSON.stringify(item)).not.toContain('pictrs/a.png');
 });
 
 test('only the avatar is asked for with the avatar mark; the thumbnail never is', () => {
   const asked: [string | null, unknown, unknown][] = [];
   const image = (url: string | null, content: unknown, options?: unknown) => (asked.push([url, content, options]), proxy(url));
-  feedItem(post({ thumbnailUrl: 'https://images.example.test/t.jpg', authorIconUrl: 'https://lemmy.test/pictrs/image/a.png' }), image);
+  feedItem(post({ thumbnailUrl: 'https://images.example.test/t.jpg', communityIconUrl: 'https://lemmy.test/pictrs/image/c.png' }), image);
   expect(asked).toEqual([
     ['https://images.example.test/t.jpg', { kind: 'post', id: post({}).id, apId: post({}).apId }, undefined],
-    ['https://lemmy.test/pictrs/image/a.png', { kind: 'actor', id: person.id, apId: person.apId }, { avatar: true }],
-    [null, { kind: 'actor', id: post({}).community.id, apId: post({}).community.apId }, { avatar: true }],
+    [
+      'https://lemmy.test/pictrs/image/c.png',
+      { kind: 'actor', id: post({}).community.id, apId: post({}).community.apId },
+      { avatar: true },
+    ],
   ]);
 });
 
@@ -108,6 +108,8 @@ test("the community's icon is resolved for the community with the avatar mark, i
   expect(asked).toContainEqual([{ kind: 'actor', id: community.id, apId: community.apId }, { avatar: true }]);
   expect(item.post.communityIconUrl).toBeNull();
   expect(item.communityInitial).toBe('Ü');
+  // The initial of the name the row shows: a name that draws nothing gives way to the short one.
+  expect(feedItem(post({ community: { ...community, displayName: '\u200B' } }), proxy).communityInitial).toBe('C');
   expect(feedItem(post({}), proxy)).toMatchObject({ communityAvatarSrc: null, communityInitial: 'C' });
 });
 

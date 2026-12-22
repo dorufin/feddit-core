@@ -1,7 +1,8 @@
+import type { ActorRef } from '@feddit-core/schema/views';
 import { useId, useState } from 'react';
 import { Badge } from './badge.tsx';
 import { Button } from './button.tsx';
-import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
+import { BidiText, CommunityName, neutraliseBidi } from './handle.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { NsfwCoverMark } from './nsfw-cover.tsx';
@@ -14,8 +15,8 @@ export interface RecentPostItem {
   id: string;
   href: string;
   title: string;
-  /** The community's handle (`news`, `news@lemmy.world`). */
-  community: string;
+  /** The row shows the community's name; its address is the link's tooltip. */
+  community: Pick<ActorRef, 'name' | 'displayName' | 'handle'>;
   communityAvatarSrc: string | null;
   communityInitial: string;
   publishedAt: string;
@@ -101,7 +102,7 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
         <span className="pb-meta-line">
           <span className="pb-meta-part pb-recent__community">
             <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} />
-            <Handle prefix="!" handle={post.community} />
+            <CommunityName community={post.community} />
           </span>
           <span className="pb-meta-part">
             <Time iso={post.publishedAt} locale={locale} now={now} />
@@ -115,7 +116,7 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
           href={post.href}
           className="pb-recent__link pb-link-quiet"
           aria-describedby={`${meta} ${counts}`}
-          title={neutraliseBidi(`!${post.community}`)}
+          title={neutraliseBidi(`!${post.community.handle}`)}
         >
           <BidiText text={post.title} />
         </Link>

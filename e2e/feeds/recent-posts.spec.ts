@@ -20,10 +20,11 @@ type Seed = {
   posts: string[];
   comment: string;
   /**
-   * Three remote posts: one whose community's name and host fit the tile each but not together, one whose host is too
-   * long for it, and one whose handle fits it, but not with the age.
+   * Three remote posts, their communities' own names in `names`: 100 characters of words, one word as long, and one
+   * that fits the tile's line, but not with the age.
    */
   far: [string, string, string];
+  names: [string, string, string];
   handles: [string, string];
   /** The first remote post's author, as long as its community. */
   author: string;
@@ -329,15 +330,14 @@ const metaLayout = (row: ReturnType<Page['getByRole']>) =>
       };
     };
     return {
-      name: part('.pb-handle__name'),
-      host: part('.pb-handle__host'),
+      name: part('.pb-name'),
       when: part('time > span'),
       /** How far the age starts from the row's text edge. */
       indent: meta.querySelector('time')!.getBoundingClientRect().left - left,
     };
   });
 
-test('a long handle breaks at its @ in the tile, its age wraps inside the tile, a host too long cut and still whole when read or hovered', async ({
+test('a long community name wraps inside the tile, in words or in one, its age after it, and its address is the row’s tooltip', async ({
   page,
 }) => {
   await open(page, 0);
@@ -347,50 +347,43 @@ test('a long handle breaks at its @ in the tile, its age wraps inside the tile, 
   }
   await gotoHydrated(page, '/');
   const row = (name: string) => rows(rail(page)).filter({ hasText: name });
-  const [fits, tooLong] = [`!${seed.handles[0]}`, `!${seed.handles[1]}`];
 
-  // A short handle keeps its age on its line.
-  const [shortName, shortWhen] = await Promise.all(['.pb-handle__name', 'time'].map((part) => row(title(0)).locator(part).boundingBox()));
-  expect(Math.abs(shortName!.y + shortName!.height / 2 - (shortWhen!.y + shortWhen!.height / 2))).toBeLessThan(2);
+  // A short name keeps its age on its line; this community has no name of its own, so its short one stands.
+  const short = await metaLayout(row(title(0)));
+  expect(short.name.text).toBe(seed.community);
+  expect(Math.abs(short.when.middle - short.name.middle)).toBeLessThanOrEqual(2);
 
-  // A handle that fills its line stays whole on it; the age goes to the next one, from the tile's left edge.
+  // A name that fills its line stays whole on it; the age goes to the next one, from the tile's left edge.
   const whole = await metaLayout(row(`${seed.suffix} near`));
-  expect(whole.host.middle).toBe(whole.name.middle);
+  expect(whole.name).toMatchObject({ text: seed.names[2], lines: 1, inside: true });
   expect(whole.when).toMatchObject({ lines: 1, inside: true });
-  expect(whole.when.middle).toBeGreaterThan(whole.host.middle);
+  expect(whole.when.middle).toBeGreaterThan(whole.name.middle);
   expect(whole.indent).toBeCloseTo(0, 0);
 
-  // The host under the name, neither broken or cut; the age under them.
-  const split = await metaLayout(row(`${seed.suffix} 8`));
-  expect(split.name.text + split.host.text).toBe(fits);
-  expect(split.host.middle).toBeGreaterThan(split.name.middle);
-  expect(split.when.middle).toBeGreaterThan(split.host.middle);
-  expect(split.when).toMatchObject({ lines: 1, inside: true });
-  for (const part of [split.name, split.host]) expect(part).toMatchObject({ lines: 1, cut: false, inside: true });
+  // As long as a name can be: it takes the lines it needs, none of it cut, and the age follows it.
+  for (const [n, post] of [`${seed.suffix} 8`, `${seed.suffix} 9`].entries()) {
+    const long = await metaLayout(row(post));
+    expect(long.name).toMatchObject({ text: seed.names[n], cut: false, inside: true });
+    expect(long.name.lines).toBeGreaterThan(1);
+    expect(long.when).toMatchObject({ lines: 1, inside: true });
+    expect(long.when.middle).toBeGreaterThan(long.name.middle);
+    expect(long.indent).toBeCloseTo(0, 0);
+  }
 
-  // A host wider than the tile is cut inside it, its whole text kept, and the age inside it too.
-  const cut = await metaLayout(row(`${seed.suffix} 9`));
-  expect(cut.name.text + cut.host.text).toBe(tooLong);
-  expect(cut.host).toMatchObject({ lines: 1, cut: true, inside: true });
-  expect(cut.when).toMatchObject({ lines: 1, inside: true });
-
-  // The whole handle on a hover anywhere on the row, and read once, whole, in the link's description (the name and
-  // the host, inline blocks here, are read as two words).
+  // The address on a hover anywhere on the row; the name in the link's description.
   const link = row(`${seed.suffix} 9`).getByRole('link');
-  await expect(link).toHaveAttribute('title', tooLong);
+  await expect(link).toHaveAttribute('title', `!${seed.handles[1]}`);
   await expect(link).toHaveAccessibleName(title(8));
-  const [name, host] = [cut.name.text, cut.host.text].map((part) => part!.replaceAll('.', '\\.'));
-  await expect(link).toHaveAccessibleDescription(new RegExp(`^${name} ?${host} (?!.*${host})`));
+  await expect(link).toHaveAccessibleDescription(new RegExp(`^${seed.names[1]} `));
   await expectAccessible(page);
 });
 
-test('a long handle in a narrow feed row breaks at its @, the host whole on the next line', async ({ page }) => {
+test('a long handle in a post’s byline breaks at its @ on a phone, the host whole on the next line; a community’s rows start at its edge', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 800 });
-  await gotoHydrated(page, `/c/${seed.handles[0]}`);
-  const handle = page
-    .getByRole('main')
-    .locator('article', { has: page.locator(`a[href="/post/${seed.far[0]}"]`) })
-    .locator('.pb-post__by .pb-handle');
+  await gotoHydrated(page, `/post/${seed.far[0]}`);
+  const handle = page.locator('.post .pb-post__by .pb-handle');
   await expect(handle).toHaveText(`@${seed.author}`);
   const drawn = await handle.evaluate((element) => {
     const lines = (selector: string) => {
@@ -402,6 +395,7 @@ test('a long handle in a narrow feed row breaks at its @, the host whole on the 
     return { nameLines: new Set(name).size, hostLines: new Set(host).size, hostBelow: Math.min(...host) > Math.max(...name) };
   });
   expect(drawn).toEqual({ nameLines: 1, hostLines: 1, hostBelow: true });
+  await gotoHydrated(page, `/c/${seed.handles[0]}`);
   // The meta line starts where the title does, here too: this page's styles reset the margin of every Text.
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 800 });

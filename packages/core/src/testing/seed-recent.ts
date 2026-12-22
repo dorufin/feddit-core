@@ -62,23 +62,29 @@ if (import.meta.main) {
       }
       // A comment on the newest post, for its own page.
       const comment = await seedReply(instance, { id: ids[0]! }, null, author);
-      // Three remote posts for the tile's long handles: a name and a host that fit the tile each but not together, by
-      // an author as long; a host too long for the tile; and a handle that fits the tile, but not with its age. No hyphen in the first host, so it has no break of its own.
+      // Three remote posts for the tile's long community names: 100 characters of words (as long as a name can be), by
+      // an author with a long handle; one word as long; and a name that fits the tile's line, but not with its age.
+      // No hyphen in the first host, so it has no break of its own.
       const blahaj = await seedInstance(`lemmy.blahaj${suffix}.zone`, false);
       const longer = await seedInstance(`a-host-name-much-too-long-for-the-tile-${suffix}.example`, false);
       const near = await seedInstance(`lemmy${suffix}.org`, false);
+      const names = [
+        `Words ${suffix} `.padEnd(100, 'a community of people ').trimEnd(),
+        `Word${suffix}`.padEnd(100, 'unbroken'),
+        `Quiet corner of town ${suffix}`,
+      ];
       const far = [
         await seedPost(
           blahaj,
-          await seedActor(blahaj, 'Group', `onehundredninetysix_${suffix}`),
+          await seedActor(blahaj, 'Group', `onehundredninetysix_${suffix}`, { displayName: names[0] }),
           await seedActor(blahaj, 'Person', `twohundredandthirteen_${suffix}`),
           { title: `Recent ${suffix} 8`, publishedAt: new Date(Date.now() - 8_000) },
         ),
-        await seedPost(longer, await seedActor(longer, 'Group', `weather_${suffix}`), author, {
+        await seedPost(longer, await seedActor(longer, 'Group', `weather_${suffix}`, { displayName: names[1] }), author, {
           title: `Recent ${suffix} 9`,
           publishedAt: new Date(Date.now() - 9_000),
         }),
-        await seedPost(near, await seedActor(near, 'Group', `news_${suffix}`), author, {
+        await seedPost(near, await seedActor(near, 'Group', `news_${suffix}`, { displayName: names[2] }), author, {
           title: `Recent ${suffix} near`,
           publishedAt: new Date(Date.now() - 10_000),
         }),
@@ -92,6 +98,7 @@ if (import.meta.main) {
           posts: ids,
           comment: comment.id,
           far: far.map((post) => post.id),
+          names,
           handles: [`onehundredninetysix_${suffix}@${blahaj.domain}`, `weather_${suffix}@${longer.domain}`],
           author: `twohundredandthirteen_${suffix}@${blahaj.domain}`,
         }),
