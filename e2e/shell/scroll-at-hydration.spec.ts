@@ -173,9 +173,9 @@ test('a link to an anchor lands on it, on the same page, on another address, and
   await expect(page).toHaveURL(/#comments$/);
   await expect.poll(() => onAnchor(page, 'comments')).toBe(true);
 
-  // The thread's sort is a form the router turns into a navigation to ?sort=old#comments.
+  // The thread's sorts are links the router follows, to ?sort=old#comments.
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.getByRole('button', { name: 'Old' }).click();
+  await page.getByRole('navigation', { name: 'Sort comments by' }).getByRole('link', { name: 'Old' }).click();
   await expect(page).toHaveURL(/\?sort=old#comments$/);
   await expect.poll(() => onAnchor(page, 'comments')).toBe(true);
 

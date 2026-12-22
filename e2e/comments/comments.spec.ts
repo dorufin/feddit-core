@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
+import { sortBy } from '../support/kit.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane D end to end, on the built server and the lane database: the thread under a post, its
@@ -122,7 +123,7 @@ test.describe('anyone', () => {
       `Second comment ${seed.suffix}`,
       `Third comment ${seed.suffix}`,
     ]);
-    await plain.getByRole('button', { name: 'New' }).click();
+    await sortBy(plain, 'New').click();
     await expect(plain).toHaveURL(/\?sort=new#comments$/);
     // The address commits before the new document has its thread: read until it does.
     await expect
@@ -131,14 +132,14 @@ test.describe('anyone', () => {
     await plain.close();
 
     await gotoHydrated(page, postUrl(seed.posts.thread));
-    await expect(page.getByRole('button', { name: 'Hot' })).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: 'Old' }).click();
+    await expect(sortBy(page, 'Hot')).toHaveAttribute('aria-current', 'page');
+    await sortBy(page, 'Old').click();
     await expect(page).toHaveURL(/\?sort=old#comments$/);
-    await expect(page.getByRole('button', { name: 'Old' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(sortBy(page, 'Old')).toHaveAttribute('aria-current', 'page');
     await expect
       .poll(() => topLevel(page))
       .toEqual([`First comment ${seed.suffix}`, `Second comment ${seed.suffix}`, `Third comment ${seed.suffix}`]);
-    await page.getByRole('button', { name: 'New' }).click();
+    await sortBy(page, 'New').click();
     await expect
       .poll(() => topLevel(page))
       .toEqual([`Third comment ${seed.suffix}`, `Second comment ${seed.suffix}`, `First comment ${seed.suffix}`]);
@@ -169,7 +170,7 @@ test.describe('anyone', () => {
     await gotoHydrated(page, second);
     expect(await topLevel(page)).toEqual(['Comment 25', 'Comment 26', 'Comment 27']);
     await expectAccessible(page);
-    await page.getByRole('button', { name: 'New' }).click();
+    await sortBy(page, 'New').click();
     await expect(page).toHaveURL(/\?sort=new#comments$/);
     await expect.poll(() => topLevel(page)).toEqual(Array.from({ length: 25 }, (_, index) => `Comment ${27 - index}`));
     expect(log.hydrationProblems()).toEqual([]);
@@ -310,7 +311,7 @@ test.describe('a German browser', () => {
   test('the thread speaks German, with no axe violations', async ({ page }) => {
     await gotoHydrated(page, postUrl(seed.posts.thread));
     await expect(page.getByRole('heading', { level: 2, name: 'Kommentare' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Kommentare sortieren nach' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Kommentare sortieren nach' })).toBeVisible();
     await expect(page.getByText('Melde dich an, um zu kommentieren.')).toBeVisible();
     await expectAccessible(page);
   });
@@ -411,9 +412,9 @@ test.describe('a signed-in person', () => {
     await signedIn(page, seed.replier.name);
     await gotoHydrated(page, postUrl(seed.posts.thread));
     await page.evaluate(() => Object.assign(window, { loadedOnce: true }));
-    await page.getByRole('button', { name: 'Old' }).click();
+    await sortBy(page, 'Old').click();
     await expect(page).toHaveURL(/\?sort=old#comments$/);
-    await expect(page.getByRole('button', { name: 'Old' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(sortBy(page, 'Old')).toHaveAttribute('aria-current', 'page');
     await replyAtPost(page, `Reply on the old sort ${seed.suffix}`);
     // Oldest first, so the new comment is the last.
     await expect.poll(async () => (await topLevel(page)).at(-1)).toBe(`Reply on the old sort ${seed.suffix}`);
@@ -425,7 +426,7 @@ test.describe('a signed-in person', () => {
     await signedIn(page, seed.replier.name);
     await gotoHydrated(page, postUrl(seed.posts.paged));
     await page.evaluate(() => Object.assign(window, { loadedOnce: true }));
-    await page.getByRole('button', { name: 'Old' }).click();
+    await sortBy(page, 'Old').click();
     // The address changes first; the default view, and its link to the default sort's next page, stay until the Old fetch arrives.
     const more = page.getByRole('link', { name: 'More comments' });
     await expect(more).toHaveAttribute('href', /sort=old/);
