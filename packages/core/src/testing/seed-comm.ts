@@ -86,6 +86,7 @@ async function e2e() {
   const lab = await seedActor(lemmy, 'Group', 'lab', {
     displayName: 'Lab',
     summaryHtml: '<p>The remote lab.</p>',
+    iconUrl: `https://${lemmy.domain}/icons/lab.png`,
     fetchedAt: new Date(Date.now() - 26 * hour),
     publishedAt: new Date('2025-03-01T00:00:00Z'),
   });

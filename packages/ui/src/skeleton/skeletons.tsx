@@ -138,7 +138,7 @@ export function PersonSkeleton() {
   );
 }
 
-/** The head of a community's page: its picture, name and handle, the way to post, then the row its list starts with. */
+/** The head of a community's page: its picture, name and handle, then the row its list starts with. */
 export function CommunityHeadSkeleton() {
   return (
     <Group className="pb-skeleton--community">
@@ -149,7 +149,6 @@ export function CommunityHeadSkeleton() {
           <SkelLine kind="excerpt" width={30} />
         </div>
       </div>
-      <SkelField />
       <div className="pb-skel__tabs" />
     </Group>
   );
