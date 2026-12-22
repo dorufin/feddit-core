@@ -28,6 +28,7 @@ import { useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { clientIp, forbidden, formSession, forwardedHeaders, pageSession, readForm, sameOrigin } from '../../../server/auth.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { asFormError, type FormError } from '../../auth/-ui/errors.ts';
 import { AuthForm, CodeField, Field, Hidden } from '../../auth/-ui/form.tsx';
 import { GoogleButton } from '../../auth/-ui/google-button.tsx';
@@ -36,7 +37,6 @@ import { QrCode } from '../../auth/-ui/qr.tsx';
 import { settingsHead } from '../-head.ts';
 import { EmailCodeField, SendCodeForm } from '../-ui/email-code.tsx';
 import { SettingsPending } from '../-pending.tsx';
-import { SettingsSection } from '../account/-nav.tsx';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { takesOnce } from '../../../shell/kept-pages.ts';
@@ -237,10 +237,10 @@ function Security() {
   const sent = (action: string) => search.sent === action;
   useRouteHydrated();
   return (
-    <>
+    <div className="pb-sections">
       <SignInMethods data={data} search={search} error={errorFor} sent={sent} />
       {data.methods.hasPassword ? (
-        <SettingsSection id="sec-password" title={t('settings', 'security.password')}>
+        <PageSection id="sec-password" title={t('settings', 'security.password')}>
           {search.saved === 'password' && <Notice tone="success">{t('settings', 'security.changed')}</Notice>}
           {search.saved === 'password-added' && (
             <Notice tone="success" role="status">
@@ -267,12 +267,13 @@ function Security() {
               {t('settings', 'security.change')}
             </Button>
           </AuthForm>
-        </SettingsSection>
+        </PageSection>
       ) : (
-        <SettingsSection id="sec-password" title={t('settings', 'add.title')}>
-          <Text as="p" color="muted">
-            {data.methods.google ? t('settings', 'add.body') : t('settings', 'add.bodyEmail')}
-          </Text>
+        <PageSection
+          id="sec-password"
+          title={t('settings', 'add.title')}
+          hint={data.methods.google ? t('settings', 'add.body') : t('settings', 'add.bodyEmail')}
+        >
           <AuthForm action={page} label={t('settings', 'add.title')} error={errorFor('add-password')}>
             <Field
               label={t('settings', 'security.new')}
@@ -289,11 +290,11 @@ function Security() {
             </Button>
           </AuthForm>
           <SendCodeForm action="add-password" page={page} />
-        </SettingsSection>
+        </PageSection>
       )}
       <TwoFactorSection data={data} error={errorFor} sent={sent} />
       <Sessions sessions={data.sessions} />
-    </>
+    </div>
   );
 }
 
@@ -325,7 +326,7 @@ function SignInMethods({
   const { methods } = data;
   const linking = methods.google === null && data.googleEnabled && search.link === 'google';
   return (
-    <SettingsSection id="sign-in-methods" title={t('settings', 'methods.title')}>
+    <PageSection id="sign-in-methods" title={t('settings', 'methods.title')}>
       {search.google === 'linked' && methods.google && (
         <Notice tone="success" role="status">
           {t('settings', 'methods.linked')}
@@ -336,7 +337,7 @@ function SignInMethods({
           {t('settings', 'methods.unlinked')}
         </Notice>
       )}
-      <ul className="settings__rows">
+      <ul className="settings__rows pb-section__rows">
         <li data-testid="method-email">
           <div>
             <Text variant="label" size="md">
@@ -391,7 +392,7 @@ function SignInMethods({
         </li>
       </ul>
       {linking && (
-        <div id="link-google" className="settings__body">
+        <div id="link-google" className="pb-fields">
           <AuthForm action={page} label={t('settings', 'methods.linkTitle')} error={error('google-link')}>
             <Hidden name="intent" value="google-link" />
             <Text as="p" size="sm" color="muted">
@@ -418,7 +419,7 @@ function SignInMethods({
           {!methods.hasPassword && <SendCodeForm action="link-google" page={page} />}
         </div>
       )}
-    </SettingsSection>
+    </PageSection>
   );
 }
 
@@ -426,12 +427,23 @@ function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: Fo
   const { t } = useTranslate();
   const { hasPassword } = data.methods;
   return (
-    <SettingsSection id="two-factor" title={t('settings', 'security.twoFactor')}>
+    <PageSection
+      id="two-factor"
+      title={t('settings', 'security.twoFactor')}
+      hint={
+        data.twoFactorEnabled ? (
+          <>
+            <Badge tone="success">{t('settings', 'security.on')}</Badge> {t('settings', 'security.onBody')}
+          </>
+        ) : (
+          <>
+            <Badge tone="danger">{t('settings', 'security.off')}</Badge> {t('settings', 'security.offBody')}
+          </>
+        )
+      }
+    >
       {data.twoFactorEnabled ? (
         <>
-          <Text as="p" color="muted">
-            <Badge tone="success">{t('settings', 'security.on')}</Badge> {t('settings', 'security.onBody')}
-          </Text>
           {data.recoveryCodes && <RecoveryCodes codes={data.recoveryCodes} host={data.host} />}
           <AuthForm action={page} label={t('settings', 'security.turnOff')} error={error('totp-off')}>
             {hasPassword ? (
@@ -459,11 +471,8 @@ function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: Fo
         </>
       ) : (
         <>
-          <Text as="p" color="muted">
-            <Badge tone="danger">{t('settings', 'security.off')}</Badge> {t('settings', 'security.offBody')}
-          </Text>
           {data.setup ? (
-            <ol className="settings__steps">
+            <ol className="settings__steps pb-section__rows">
               <li>
                 <Text variant="title" size="sm">
                   1
@@ -544,7 +553,7 @@ function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: Fo
           )}
         </>
       )}
-    </SettingsSection>
+    </PageSection>
   );
 }
 
@@ -605,8 +614,8 @@ function Sessions({ sessions }: { sessions: DeviceSession[] }) {
   });
   const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return (
-    <SettingsSection id="sec-sessions" title={t('settings', 'security.sessions')}>
-      <ul className="settings__rows">
+    <PageSection id="sec-sessions" title={t('settings', 'security.sessions')}>
+      <ul className="settings__rows pb-section__rows">
         {sessions.map((session) => {
           const device =
             session.browser && session.os
@@ -649,6 +658,6 @@ function Sessions({ sessions }: { sessions: DeviceSession[] }) {
           </Button>
         </form>
       )}
-    </SettingsSection>
+    </PageSection>
   );
 }

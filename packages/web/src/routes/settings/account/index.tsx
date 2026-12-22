@@ -20,6 +20,7 @@ import {
   signedOutCookies,
 } from '../../../server/auth.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { asFormError } from '../../auth/-ui/errors.ts';
 import { AuthForm, Field } from '../../auth/-ui/form.tsx';
 import { SearchText } from '../../auth/-route.ts';
@@ -30,7 +31,6 @@ import { settingsHead } from '../-head.ts';
 import { EmailCodeField, SendCodeForm } from '../-ui/email-code.tsx';
 import { AppearanceSection } from './-appearance.tsx';
 import { SettingsPending } from '../-pending.tsx';
-import { SettingsSection } from './-nav.tsx';
 import { areaPage } from '../../../shell/area-page.ts';
 
 // ?sent=delete: a code went out for the deletion (EmailCodeField).
@@ -107,49 +107,44 @@ function Account() {
   const date = useDate();
   useRouteHydrated();
   return (
-    <>
-      <div className="settings__section">
-        <div className="settings__body">
-          <FactList
-            items={[
-              { label: t('settings', 'account.username'), value: <Text variant="mono">@{account.handle}</Text> },
-              {
-                label: t('settings', 'account.email'),
-                value: (
-                  <span className="settings__row-name">
-                    {account.email}
-                    {account.emailVerified ? (
-                      <Badge tone="success">{t('settings', 'account.verified')}</Badge>
-                    ) : (
-                      <>
-                        <Badge tone="warning">{t('settings', 'account.unverified')}</Badge>
-                        <Link href="/auth/verify">{t('settings', 'account.verify')}</Link>
-                      </>
-                    )}
-                  </span>
-                ),
-              },
-              {
-                label: t('settings', 'account.age'),
-                value: account.ageDeclaredAt
-                  ? t('settings', 'account.declared', { date: date(account.ageDeclaredAt) })
-                  : t('settings', 'account.notDeclared'),
-              },
-            ]}
-          />
-          <form method="post" action="/auth/sign-out">
-            <Button type="submit" variant="neutral">
-              {t('settings', 'account.signOut')}
-            </Button>
-          </form>
-        </div>
-      </div>
+    <div className="pb-sections">
+      <PageSection>
+        <FactList
+          items={[
+            { label: t('settings', 'account.username'), value: <Text variant="mono">@{account.handle}</Text> },
+            {
+              label: t('settings', 'account.email'),
+              value: (
+                <span className="settings__row-name">
+                  {account.email}
+                  {account.emailVerified ? (
+                    <Badge tone="success">{t('settings', 'account.verified')}</Badge>
+                  ) : (
+                    <>
+                      <Badge tone="warning">{t('settings', 'account.unverified')}</Badge>
+                      <Link href="/auth/verify">{t('settings', 'account.verify')}</Link>
+                    </>
+                  )}
+                </span>
+              ),
+            },
+            {
+              label: t('settings', 'account.age'),
+              value: account.ageDeclaredAt
+                ? t('settings', 'account.declared', { date: date(account.ageDeclaredAt) })
+                : t('settings', 'account.notDeclared'),
+            },
+          ]}
+        />
+        <form method="post" action="/auth/sign-out">
+          <Button type="submit" variant="neutral">
+            {t('settings', 'account.signOut')}
+          </Button>
+        </form>
+      </PageSection>
       {/* Delete account stays the tab's last section. */}
       <AppearanceSection />
-      <SettingsSection id="delete" title={t('settings', 'account.deleteTitle')}>
-        <Text as="p" color="muted">
-          {t('settings', 'account.deleteBody')}
-        </Text>
+      <PageSection id="delete" title={t('settings', 'account.deleteTitle')} hint={t('settings', 'account.deleteBody')}>
         <AuthForm action={page} label={t('settings', 'account.deleteTitle')} error={asFormError(search.error)}>
           <Field label={t('settings', 'account.confirm')} name="confirm" required autoComplete="off" placeholder={account.name} />
           {account.hasPassword ? (
@@ -163,7 +158,7 @@ function Account() {
           </Button>
         </AuthForm>
         {!account.hasPassword && <SendCodeForm action="delete" page={page} />}
-      </SettingsSection>
-    </>
+      </PageSection>
+    </div>
   );
 }

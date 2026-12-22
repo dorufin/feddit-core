@@ -4,7 +4,7 @@ import { readPost, type Viewer } from '@feddit-core/core/posts/read';
 import { Uuid } from '@feddit-core/schema/ids';
 import type { PostView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
-import { neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { actorName } from '@feddit-core/ui/components/handle';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -67,7 +67,7 @@ export const loadPost = createServerFn({ method: 'GET' })
       view.deleted || (view.removed && !page.moderator) ? null : threadFacts(view.id, viewer),
     ]);
     if (!inCommunity) return null;
-    const initialOf = (actor: typeof author) => avatarInitial(neutraliseBidi(actor.displayName || actor.name, ''), '?');
+    const initialOf = (actor: typeof author) => avatarInitial(actorName(actor), '?');
     return {
       kind: 'post' as const,
       post,

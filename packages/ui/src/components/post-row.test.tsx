@@ -274,22 +274,27 @@ function metaOf(density: Density, icon: string | null = null, extra: Partial<Pos
   };
 }
 
-test('a row names the community by its own name and gives the age: no address, and nobody who posted', () => {
+test('a row names the community by its own name and its site and gives the age: no address, and nobody who posted', () => {
   const community = { ...post.community, displayName: 'Global News', handle: 'news@lemmy.world' };
   for (const density of ['card', 'compact'] as const) {
     const { community: link, meta } = metaOf(density, null, { community, authorBadge: 'moderator' });
-    expect(link, density).toContain('<bdi>Global News</bdi>');
+    expect(link, density).toContain('<bdi class="pb-name__own">Global News</bdi> <bdi class="pb-name__host" dir="ltr">(lemmy.world)</bdi>');
     expect(meta, density).toContain('3\u00a0hours\u00a0ago');
-    expect(meta, density).not.toMatch(/pb-handle|lemmy\.world|jun|Mod/);
+    expect(meta, density).not.toMatch(/pb-handle|!news|@|jun|Mod/);
     // The stylesheet draws a dot before every part but the first.
     expect(meta.match(/pb-meta-part/g), density).toHaveLength(2);
   }
 });
 
-test('a post’s own byline keeps the address, the author’s picture and address, and their badge', () => {
+test('a post’s own byline names the community and the author with their sites, the author’s picture, and their badge', () => {
   const html = renderToStaticMarkup(
     <PostMeta
-      post={{ ...post, community: { ...post.community, displayName: 'Global News' }, authorBadge: 'moderator' }}
+      post={{
+        ...post,
+        community: { ...post.community, displayName: 'Global News', handle: 'news@lemmy.world' },
+        author: { ...post.author, displayName: 'Jun Sample', handle: 'jun@fedia.io' },
+        authorBadge: 'moderator',
+      }}
       hrefs={{ community: '/c/news', author: '/u/jun' }}
       badges={{ admin: 'Admin', moderator: 'Mod', op: 'OP' }}
       locale="en-US"
@@ -298,9 +303,14 @@ test('a post’s own byline keeps the address, the author’s picture and addres
       author={{ src: '/media/proxy/signed/avatar', initial: 'J' }}
     />,
   );
-  expect(html).toContain('!news');
-  expect(html).not.toContain('Global News');
-  expect(html).toMatch(/<a [^>]*href="\/u\/jun"[^>]*><span aria-hidden="true"[^]*?<img [^>]*src="\/media\/proxy\/signed\/avatar"[^]*?@jun/);
+  const named = (own: string, host: string) =>
+    `<bdi class="pb-name__own">${own}</bdi> <bdi class="pb-name__host" dir="ltr">(${host})</bdi>`;
+  expect(html).toContain(named('Global News', 'lemmy.world'));
+  expect(html).toContain(named('Jun Sample', 'fedia.io'));
+  expect(html).not.toMatch(/pb-handle|!news|@/);
+  expect(html).toMatch(
+    /<a [^>]*href="\/u\/jun"[^>]*><span aria-hidden="true"[^]*?<img [^>]*src="\/media\/proxy\/signed\/avatar"[^]*?Jun Sample/,
+  );
   expect(html).toContain('Mod');
 });
 

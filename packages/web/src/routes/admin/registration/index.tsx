@@ -27,6 +27,7 @@ import { useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin } from '../../../server/auth.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { adminPaths } from '../../../shell/paths.ts';
 import { asFormError, errorKey } from '../../auth/-ui/errors.ts';
 import { SearchText } from '../../auth/-route.ts';
@@ -176,7 +177,7 @@ function Registration() {
   const error = asFormError(search.error);
   const cap = t('invites', 'admin.cap', { count: registration.accounts, cap: registration.cap });
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       <div className="adm-summary">
         <Text variant="label" size="md">
           {t('invites', 'admin.registration')}
@@ -210,34 +211,36 @@ function Registration() {
         </Notice>
       )}
       <QuestionsSection questions={data.questions} site={data.site} />
-      <form method="post" action={path} aria-label={t('invites', 'admin.createLabel')} className="adm-create">
-        <Input.Input type="hidden" name="intent" value="create" />
-        <TextField label={t('invites', 'admin.label')} name="label" placeholder={t('invites', 'admin.labelPlaceholder')} />
-        <TextField label={t('invites', 'admin.referrer')} name="referrer" defaultValue={`@${data.me}`} />
-        <TextField
-          label={t('invites', 'admin.maxUses')}
-          name="maxUses"
-          type="number"
-          min={1}
-          inputMode="numeric"
-          defaultValue="1"
-          required
-        />
-        <Select
-          label={t('invites', 'admin.expires')}
-          name="expires"
-          defaultValue="30"
-          items={[
-            { id: '7', label: t('invites', 'admin.in7') },
-            { id: '30', label: t('invites', 'admin.in30') },
-            { id: '90', label: t('invites', 'admin.in90') },
-            { id: 'never', label: t('invites', 'admin.never') },
-          ]}
-        />
-        <Button type="submit" variant="primary" className="adm-create__submit">
-          {t('invites', 'admin.create')}
-        </Button>
-      </form>
+      <PageSection>
+        <form method="post" action={path} aria-label={t('invites', 'admin.createLabel')} className="adm-create">
+          <Input.Input type="hidden" name="intent" value="create" />
+          <TextField label={t('invites', 'admin.label')} name="label" placeholder={t('invites', 'admin.labelPlaceholder')} />
+          <TextField label={t('invites', 'admin.referrer')} name="referrer" defaultValue={`@${data.me}`} />
+          <TextField
+            label={t('invites', 'admin.maxUses')}
+            name="maxUses"
+            type="number"
+            min={1}
+            inputMode="numeric"
+            defaultValue="1"
+            required
+          />
+          <Select
+            label={t('invites', 'admin.expires')}
+            name="expires"
+            defaultValue="30"
+            items={[
+              { id: '7', label: t('invites', 'admin.in7') },
+              { id: '30', label: t('invites', 'admin.in30') },
+              { id: '90', label: t('invites', 'admin.in90') },
+              { id: 'never', label: t('invites', 'admin.never') },
+            ]}
+          />
+          <Button type="submit" variant="primary" className="adm-create__submit">
+            {t('invites', 'admin.create')}
+          </Button>
+        </form>
+      </PageSection>
       {data.created && <CreatedInvite created={data.created} origin={data.origin} />}
       <InvitesList invites={data.invites} open={search.usedBy} />
     </div>
@@ -284,7 +287,7 @@ function InvitesList({ invites, open }: { invites: InviteRow[]; open: string | u
   const date = useDate();
   if (invites.length === 0) return <EmptyState title={t('invites', 'admin.empty')} />;
   return (
-    <>
+    <PageSection>
       {/* One form for every Revoke button: each submits it with its invite's id. */}
       <form id={revokeForm} method="post" action={path} hidden>
         <Input.Input type="hidden" name="intent" value="revoke" />
@@ -349,6 +352,6 @@ function InvitesList({ invites, open }: { invites: InviteRow[]; open: string | u
           </AdminRow>
         ))}
       </AdminRows>
-    </>
+    </PageSection>
   );
 }

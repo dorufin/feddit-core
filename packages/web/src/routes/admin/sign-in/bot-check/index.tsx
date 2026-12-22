@@ -20,13 +20,14 @@ import type { MessageKey } from '../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../../../../server/auth.ts';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
+import { PageSection } from '../../../../shell/page-section.tsx';
 import { adminPaths } from '../../../../shell/paths.ts';
 import { SearchText } from '../../../auth/-route.ts';
 import { areaPage } from '../../../../shell/area-page.ts';
 import { adminPending } from '../../-pending.tsx';
 import { AdminRow, AdminRows } from '../../-rows.tsx';
 import { adminHead } from '../../settings/-head.ts';
-import { AccessNotice, SectionTitle } from '../../settings/-ui.tsx';
+import { AccessNotice } from '../../settings/-ui.tsx';
 import { BotCheckBadge, botCheckState, providerName, type BotCheckState } from '../-bot-check.tsx';
 import { signInData } from '../-load.ts';
 
@@ -155,7 +156,7 @@ function BotCheckPage() {
   const name = providerName(view);
   const removed = search.removed && isProviderId(search.removed) ? providers[search.removed].name : null;
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       <Breadcrumbs
         aria-label={t('admin', 'botCheck.trail')}
         items={[{ label: t('admin', 'signin.title'), href: adminPaths.signIn }, { label: t('admin', 'botCheck.title') }]}
@@ -216,76 +217,80 @@ function BotCheckForm({ view, state }: { view: BotCheckAdminView; state: BotChec
   const enabledAtFirst = typing ? search.enabled === 'on' : chosen === view.provider ? view.enabled : true;
   return (
     <>
-      <form className="adm-form" method="post" action={path} noValidate aria-label={t('admin', 'botCheck.formLabel')}>
-        <Input.Input type="hidden" name="intent" value="save" />
-        <RadioGroup<Choice>
-          label={t('admin', 'botCheck.provider')}
-          name="provider"
-          value={chosen}
-          onChange={setChosen}
-          options={[
-            { value: 'none', label: t('admin', 'botCheck.provider.none') },
-            ...providerIds.map((id) => ({ value: id, label: providers[id].name })),
-          ]}
-        />
-        {chosen === 'none' ? (
-          <Text as="p" size="sm" color="muted">
-            {t('admin', 'botCheck.none')}
-          </Text>
-        ) : (
-          <>
+      <PageSection>
+        <form className="pb-fields" method="post" action={path} noValidate aria-label={t('admin', 'botCheck.formLabel')}>
+          <Input.Input type="hidden" name="intent" value="save" />
+          <RadioGroup<Choice>
+            label={t('admin', 'botCheck.provider')}
+            name="provider"
+            value={chosen}
+            onChange={setChosen}
+            options={[
+              { value: 'none', label: t('admin', 'botCheck.provider.none') },
+              ...providerIds.map((id) => ({ value: id, label: providers[id].name })),
+            ]}
+          />
+          {chosen === 'none' ? (
             <Text as="p" size="sm" color="muted">
-              {t('admin', where[chosen], { host: view.host })} <Link href={providers[chosen].keysUrl}>{t('admin', keysLink[chosen])}</Link>
+              {t('admin', 'botCheck.none')}
             </Text>
-            {before && (
-              <RadioGroup
-                label={t('admin', 'botCheck.previous', { provider: providers[before].name })}
-                name="previous"
-                defaultValue="keep"
-                options={[
-                  { value: 'keep', label: t('admin', 'botCheck.previous.keep') },
-                  { value: 'remove', label: t('admin', 'botCheck.previous.remove') },
-                ]}
+          ) : (
+            <>
+              <Text as="p" size="sm" color="muted">
+                {t('admin', where[chosen], { host: view.host })}{' '}
+                <Link href={providers[chosen].keysUrl}>{t('admin', keysLink[chosen])}</Link>
+              </Text>
+              {before && (
+                <RadioGroup
+                  label={t('admin', 'botCheck.previous', { provider: providers[before].name })}
+                  name="previous"
+                  defaultValue="keep"
+                  options={[
+                    { value: 'keep', label: t('admin', 'botCheck.previous.keep') },
+                    { value: 'remove', label: t('admin', 'botCheck.previous.remove') },
+                  ]}
+                />
+              )}
+              <ProviderFields
+                key={chosen}
+                id={chosen}
+                initial={
+                  typing && search.provider === chosen
+                    ? Object.fromEntries(new URLSearchParams(search.typed ?? ''))
+                    : (current?.values ?? {})
+                }
+                secrets={current?.secrets ?? []}
+                refused={refused}
+                replace={search.replace ?? null}
+                broken={state === 'broken' && view.incomplete.length === 0}
               />
-            )}
-            <ProviderFields
-              key={chosen}
-              id={chosen}
-              initial={
-                typing && search.provider === chosen ? Object.fromEntries(new URLSearchParams(search.typed ?? '')) : (current?.values ?? {})
-              }
-              secrets={current?.secrets ?? []}
-              refused={refused}
-              replace={search.replace ?? null}
-              broken={state === 'broken' && view.incomplete.length === 0}
-            />
-            <Switch
-              key={`enabled-${chosen}`}
-              label={t('admin', 'botCheck.enabled')}
-              description={t('admin', 'botCheck.enabled.hint')}
-              name="enabled"
-              value="on"
-              defaultSelected={enabledAtFirst}
-            />
-          </>
-        )}
-        <div className="adm-actions">
-          <Text color="muted" size="sm">
-            {t('admin', 'settings.save.hint')}
-          </Text>
-          {current && (
-            <Button type="submit" form={removeForm(current.id)} variant="danger-ghost">
-              {t('admin', 'botCheck.remove')}
-            </Button>
+              <Switch
+                key={`enabled-${chosen}`}
+                label={t('admin', 'botCheck.enabled')}
+                description={t('admin', 'botCheck.enabled.hint')}
+                name="enabled"
+                value="on"
+                defaultSelected={enabledAtFirst}
+              />
+            </>
           )}
-          <Button type="submit" variant="primary">
-            {t('admin', 'botCheck.save')}
-          </Button>
-        </div>
-      </form>
+          <div className="adm-actions">
+            <Text color="muted" size="sm">
+              {t('admin', 'settings.save.hint')}
+            </Text>
+            {current && (
+              <Button type="submit" form={removeForm(current.id)} variant="danger-ghost">
+                {t('admin', 'botCheck.remove')}
+              </Button>
+            )}
+            <Button type="submit" variant="primary">
+              {t('admin', 'botCheck.save')}
+            </Button>
+          </div>
+        </form>
+      </PageSection>
       {others.length > 0 && (
-        <section className="adm-section" aria-labelledby="bot-check-others">
-          <SectionTitle id="bot-check-others">{t('admin', 'botCheck.others')}</SectionTitle>
+        <PageSection title={t('admin', 'botCheck.others')}>
           <AdminRows label={t('admin', 'botCheck.others')}>
             {others.map((saved) => (
               <AdminRow
@@ -299,7 +304,7 @@ function BotCheckForm({ view, state }: { view: BotCheckAdminView; state: BotChec
               />
             ))}
           </AdminRows>
-        </section>
+        </PageSection>
       )}
       {view.saved.map((saved) => (
         <form key={saved.id} id={removeForm(saved.id)} method="post" action={path} hidden>
@@ -414,7 +419,7 @@ function ServerManaged({ view }: { view: BotCheckAdminView }) {
   const provider = providers[view.provider];
   const shown = new Set(provider.shown(saved.values));
   return (
-    <div className="adm-form">
+    <PageSection>
       <RadioGroup
         label={t('admin', 'botCheck.provider')}
         value={view.provider}
@@ -450,6 +455,6 @@ function ServerManaged({ view }: { view: BotCheckAdminView }) {
           ),
         )}
       <Switch label={t('admin', 'botCheck.enabled')} description={t('admin', 'botCheck.enabled.hint')} defaultSelected disabled />
-    </div>
+    </PageSection>
   );
 }

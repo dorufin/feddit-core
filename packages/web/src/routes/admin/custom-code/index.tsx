@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin } from '../../../server/auth.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { adminPaths } from '../../../shell/paths.ts';
 import { SearchText } from '../../auth/-route.ts';
 import { areaPage } from '../../../shell/area-page.ts';
@@ -21,7 +22,7 @@ import { adminPending } from '../-pending.tsx';
 import { accessOf } from '../settings/-access.ts';
 import { useSendOnce } from '../settings/-banner.tsx';
 import { adminHead } from '../settings/-head.ts';
-import { AccessNotice, SectionTitle } from '../settings/-ui.tsx';
+import { AccessNotice } from '../settings/-ui.tsx';
 
 // /admin/custom-code (pick B, 2026-12-12, with three fields): the warning once at the top, then the
 // header, the footer and the CSS stacked across the column (side by side, a provider's script tag no longer fits
@@ -90,7 +91,7 @@ function CustomCode() {
   });
   const form = (field: CustomCodeField) => <CodeForm key={field} field={field} stored={data.fields[field]} {...answer(field)} />;
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       {search.error && !search.field && (
         <Notice role="alert" tone="danger">
           {t('admin', search.error === 'custom_code.too_large' ? 'customCode.tooLarge' : 'settings.failed')}
@@ -138,76 +139,75 @@ function CodeForm({
   const { sending, onSubmit } = useSendOnce();
   const area = useRef<HTMLTextAreaElement>(null);
   const bytes = utf8Bytes(customCodeText(code));
-  const titleId = `custom-code-${field}`;
   const when = stored.changedAt
     ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(stored.changedAt))
     : null;
   return (
-    <form
-      id={field}
-      className="adm-form adm-code"
-      method="post"
-      action={path}
-      noValidate
-      aria-labelledby={titleId}
-      onSubmit={(event) => {
-        if (!customCodeFits(customCodeText(code))) {
-          event.preventDefault();
-          setTooLarge(true);
-          area.current?.focus();
-          return;
-        }
-        onSubmit(event);
-      }}
-    >
-      <SectionTitle id={titleId}>{t('admin', `customCode.${field}`)}</SectionTitle>
-      {saved && (
-        <Notice role="status" tone="success">
-          {t('admin', 'settings.saved')}
-        </Notice>
-      )}
-      {error && error !== 'custom_code.too_large' && (
-        <Notice role="alert" tone="danger">
-          {t('admin', 'settings.failed')}
-        </Notice>
-      )}
-      <Input.Input type="hidden" name="field" value={field} />
-      <TextArea.Root
-        value={code}
-        onChange={(next) => {
-          setCode(next);
-          setTooLarge(false);
+    <PageSection id={field} title={t('admin', `customCode.${field}`)}>
+      <form
+        className="pb-fields"
+        method="post"
+        action={path}
+        noValidate
+        aria-labelledby={`${field}-title`}
+        onSubmit={(event) => {
+          if (!customCodeFits(customCodeText(code))) {
+            event.preventDefault();
+            setTooLarge(true);
+            area.current?.focus();
+            return;
+          }
+          onSubmit(event);
         }}
-        invalid={tooLarge}
       >
-        <TextArea.Label>{t('admin', `customCode.${field}.label`)}</TextArea.Label>
-        <TextArea.TextArea
-          ref={area}
-          name="code"
-          rows={field === 'css' ? 16 : 12}
-          wrap="off"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          className="adm-code__area"
-        />
-        <TextArea.Description>{t('admin', `customCode.${field}.hint`, { size: size(bytes) })}</TextArea.Description>
-        {tooLarge && <TextArea.Error>{t('admin', 'customCode.tooLarge')}</TextArea.Error>}
-      </TextArea.Root>
-      {stored.changedBy && when && (
-        <Text as="p" size="sm" color="muted">
-          {t('admin', 'customCode.changed', { who: `@${stored.changedBy}`, when })}{' '}
-          <Link href="/modlog?action=site">{t('admin', 'customCode.modlog')}</Link>
-        </Text>
-      )}
-      <div className="adm-actions">
-        <Text color="muted" size="sm">
-          {t('admin', 'settings.save.hint')}
-        </Text>
-        <Button type="submit" variant="primary" pending={sending}>
-          {t('admin', 'customCode.save')}
-        </Button>
-      </div>
-    </form>
+        {saved && (
+          <Notice role="status" tone="success">
+            {t('admin', 'settings.saved')}
+          </Notice>
+        )}
+        {error && error !== 'custom_code.too_large' && (
+          <Notice role="alert" tone="danger">
+            {t('admin', 'settings.failed')}
+          </Notice>
+        )}
+        <Input.Input type="hidden" name="field" value={field} />
+        <TextArea.Root
+          value={code}
+          onChange={(next) => {
+            setCode(next);
+            setTooLarge(false);
+          }}
+          invalid={tooLarge}
+        >
+          <TextArea.Label>{t('admin', `customCode.${field}.label`)}</TextArea.Label>
+          <TextArea.TextArea
+            ref={area}
+            name="code"
+            rows={field === 'css' ? 16 : 12}
+            wrap="off"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            className="adm-code__area"
+          />
+          <TextArea.Description>{t('admin', `customCode.${field}.hint`, { size: size(bytes) })}</TextArea.Description>
+          {tooLarge && <TextArea.Error>{t('admin', 'customCode.tooLarge')}</TextArea.Error>}
+        </TextArea.Root>
+        {stored.changedBy && when && (
+          <Text as="p" size="sm" color="muted">
+            {t('admin', 'customCode.changed', { who: `@${stored.changedBy}`, when })}{' '}
+            <Link href="/modlog?action=site">{t('admin', 'customCode.modlog')}</Link>
+          </Text>
+        )}
+        <div className="adm-actions">
+          <Text color="muted" size="sm">
+            {t('admin', 'settings.save.hint')}
+          </Text>
+          <Button type="submit" variant="primary" pending={sending}>
+            {t('admin', 'customCode.save')}
+          </Button>
+        </div>
+      </form>
+    </PageSection>
   );
 }

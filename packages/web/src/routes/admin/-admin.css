@@ -24,6 +24,11 @@
     align-content: start;
   }
 
+  /* A page of sections in containers (PageSection) takes their gap. */
+  .adm-page.pb-sections {
+    gap: var(--muxui-semantic-layout-inset-xlarge);
+  }
+
   /* Mux Text sets no margin, so a paragraph would keep the browser's; the grid gaps space the page. */
   .adm-page .muxui-text {
     margin: 0;
@@ -32,12 +37,6 @@
   .adm-section {
     display: grid;
     gap: var(--muxui-semantic-layout-group-gap);
-  }
-
-  /* Sections after the first are set apart by a rule, as the mock's admin sections are. */
-  .adm-section + .adm-section {
-    padding-block-start: var(--muxui-semantic-layout-section-gap);
-    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
   }
 
   .adm-section__title {
@@ -85,11 +84,6 @@
     justify-content: space-between;
     gap: var(--muxui-semantic-layout-group-gap);
     padding-block: var(--muxui-semantic-layout-inset-small);
-    border-block-end: 1px solid var(--muxui-semantic-border-faint);
-  }
-
-  .adm-switch:last-child {
-    border-block-end: 0;
   }
 
   .adm-switch__text {
@@ -375,13 +369,6 @@
     color: var(--pb-ok);
   }
 
-  /* Settings: the site banner (-banner.tsx). The banner's section follows the
-     main form, so it takes the rule between sections itself. */
-  .adm-form + .adm-banner {
-    padding-block-start: var(--muxui-semantic-layout-section-gap);
-    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
-  }
-
   /* Two short fields side by side where there is room, stacked where there is not; never wider than the form. */
   .adm-pair {
     display: grid;
@@ -429,11 +416,6 @@
 
   /* Custom code (custom-code/index.tsx): the three fields stacked across the column, each monospace, not wrapping,
      scrolling both ways. */
-  .adm-code {
-    align-content: start;
-    gap: var(--muxui-semantic-layout-group-gap);
-  }
-
   .adm-code__area {
     font-family: var(--muxui-semantic-typography-mono-font-family);
     font-size: var(--muxui-semantic-typography-mono-s-font-size);
@@ -458,10 +440,12 @@
   .adm-option-rows,
   .adm-words {
     display: grid;
-    gap: var(--muxui-semantic-layout-tight-gap);
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .adm-option-rows {
+    gap: var(--muxui-semantic-layout-tight-gap);
   }
   .adm-option-rows li {
     display: flex;
@@ -476,8 +460,7 @@
     gap: var(--muxui-semantic-layout-micro-gap);
   }
   .adm-words > li {
-    padding-block: var(--muxui-semantic-layout-tight-gap);
-    border-block-end: 1px solid var(--muxui-semantic-border-faint);
+    padding-block: var(--muxui-semantic-layout-inset-tiny);
   }
   /* A text question's fields for a choice (registration/questions/$id.tsx): the page shows them once the kind is
      changed, so they are there from the start only without scripts. */

@@ -1,5 +1,4 @@
 import { TabColumn } from '@feddit-core/ui/components/tab-column';
-import { Text } from '@feddit-core/ui/components/text';
 import { useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -52,27 +51,5 @@ export function SettingsFrame({
         {children}
       </TabColumn>
     </main>
-  );
-}
-
-/** One settings section, flat on the page and named by its heading; a rule sets it off from the one before. */
-export function SettingsSection({
-  id,
-  title,
-  className,
-  children,
-}: {
-  id: string;
-  title: ReactNode;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-labelledby={`${id}-title`} id={id} className={['settings__section', className].filter(Boolean).join(' ')}>
-      <Text as="h2" variant="title" size="sm" id={`${id}-title`}>
-        {title}
-      </Text>
-      <div className="settings__body">{children}</div>
-    </section>
   );
 }

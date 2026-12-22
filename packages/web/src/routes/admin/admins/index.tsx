@@ -15,6 +15,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode }
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { alwaysFresh } from '../../../shell/kept-pages.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { adminPaths, userPath } from '../../../shell/paths.ts';
 import { headTitle } from '../../../shell/title.ts';
 import { authHead } from '../../auth/-route.ts';
@@ -74,7 +75,7 @@ function Admins() {
   useRouteHydrated();
   if (data.access !== 'ok')
     return (
-      <div className="admins-page">
+      <div className="adm-page">
         <Denial
           access={data.access}
           copy={{
@@ -140,48 +141,47 @@ function AdminsPage({ data, search }: { data: Extract<AdminsData, { access: 'ok'
   const error = search.error ? asAdminsError(search.error) : undefined;
   const removing = search.remove ? admins.find((admin) => admin.person.id === search.remove) : undefined;
   return (
-    <div className="admins-page">
+    <div className="pb-sections">
       {done && (
         <Notice tone="success" role="status" data-testid="admins-done">
           {rich(t('admins', done.kind), { handle: <Handle prefix="@" handle={done.handle} /> })}
         </Notice>
       )}
-      <SendingForm method="get" className="admins-find">
-        {(busy) => (
-          <>
-            <TextField
-              name="person"
-              label={t('admins', 'find')}
-              placeholder={t('admins', 'findPlaceholder')}
-              defaultValue={candidate ? ('missing' in candidate ? candidate.missing : `@${candidate.person.handle}`) : ''}
-              description={t('admins', 'findHint')}
-              required
-            />
-            <Button type="submit" variant="neutral" pending={busy} aria-busy={busy}>
-              {t('admins', 'check')}
-            </Button>
-          </>
-        )}
-      </SendingForm>
+      <PageSection>
+        <SendingForm method="get" className="admins-find">
+          {(busy) => (
+            <>
+              <TextField
+                name="person"
+                label={t('admins', 'find')}
+                placeholder={t('admins', 'findPlaceholder')}
+                defaultValue={candidate ? ('missing' in candidate ? candidate.missing : `@${candidate.person.handle}`) : ''}
+                description={t('admins', 'findHint')}
+                required
+              />
+              <Button type="submit" variant="neutral" pending={busy} aria-busy={busy}>
+                {t('admins', 'check')}
+              </Button>
+            </>
+          )}
+        </SendingForm>
+      </PageSection>
       {candidate && 'missing' in candidate && (
         <Notice tone="warning" role="alert" data-testid="admin-missing">
           {t('admins', 'missing', { handle: candidate.missing })}
         </Notice>
       )}
       {candidate && 'person' in candidate && <GrantCard candidate={candidate} error={error} />}
-      <div className="admins-head">
-        <Text as="h2" variant="label" className="adm-section__title">
-          {t('admins', 'list')}
-        </Text>
-        <Text as="p" size="sm" color="muted">
-          {t('admins', admins.length === 1 ? 'count.one' : 'count.other', { count: admins.length })}
-        </Text>
-      </div>
-      <AdminRows label={t('admins', 'list')} testId="admins-list">
-        {admins.map((admin) => (
-          <Row key={admin.person.id} admin={admin} mine={admin.person.id === me} date={date} others={admins} />
-        ))}
-      </AdminRows>
+      <PageSection
+        title={t('admins', 'list')}
+        hint={t('admins', admins.length === 1 ? 'count.one' : 'count.other', { count: admins.length })}
+      >
+        <AdminRows label={t('admins', 'list')} testId="admins-list">
+          {admins.map((admin) => (
+            <Row key={admin.person.id} admin={admin} mine={admin.person.id === me} date={date} others={admins} />
+          ))}
+        </AdminRows>
+      </PageSection>
       {removing && <RemoveCard key={removing.person.id} admin={removing} self={removing.person.id === me} error={error} />}
       {search.remove && !removing && (
         <Notice tone="warning" role="alert" data-testid="remove-missing">

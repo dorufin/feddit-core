@@ -98,11 +98,7 @@
     inline-size: calc(var(--muxui-semantic-layout-tight-gap) * 2);
   }
 
-  .pb-comment__author {
-    font-weight: var(--muxui-semantic-typography-strong-font-weight);
-  }
-
-  /* The head's links are 24px targets (WCAG 2.2, 2.5.8), as the post rows' meta links are; a long handle still wraps inside its link. */
+  /* The head's links are 24px targets (WCAG 2.2, 2.5.8), as the post rows' meta links are; a long name still wraps inside its link. */
   .pb-comment__head .muxui-link {
     display: inline-flex;
     align-items: center;
@@ -135,6 +131,11 @@
   /* Its arrow parts it from the author, not a dot. */
   .pb-comment__meta > .pb-comment__to:not(:first-child)::before {
     content: none;
+  }
+
+  /* A long name wraps beside its arrow, not under it. */
+  .pb-comment__to {
+    flex-wrap: nowrap;
   }
 
   .pb-comment__to svg {

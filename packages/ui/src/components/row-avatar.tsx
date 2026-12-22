@@ -36,8 +36,8 @@ export function subscribeFailedAvatars(listener: () => void) {
 }
 
 /**
- * A row's small avatar, decorative: the handle beside it names the person or community. It sits
- * inside that link, so it opens the same page and stays with the handle. A picture that failed
+ * A row's small avatar, decorative: the name beside it says which person or community. It sits
+ * inside that link, so it opens the same page and stays with the name. A picture that failed
  * here or on another row shows the initial instead. The post page's byline draws the same one, and
  * the sidebar's community rows, the directory's (at Mux's `md`) and the finder's too, with their own
  * `className` in place of the feed row's where they size it otherwise.

@@ -18,7 +18,7 @@ import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { useFold, setFold } from './comment-folds.ts';
 import { buildCommentTree, type CommentNode } from './comment-tree.ts';
-import { Handle } from './handle.tsx';
+import { ActorName } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
 import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon, ShieldIcon } from './icons.tsx';
 import { Link } from './link.tsx';
@@ -509,7 +509,7 @@ const CommentRow = memo(function CommentRowBody({
                 }}
               >
                 <Link className="pb-comment__author pb-link-muted" href={ctx.authorHref(comment)}>
-                  <Handle prefix="@" handle={comment.author.handle} />
+                  <ActorName actor={comment.author} />
                 </Link>
               </NameCard>
               {comment.author.id === ctx.postAuthorId && <Badge kind="op" labels={labels.badges} />}
@@ -520,7 +520,7 @@ const CommentRow = memo(function CommentRowBody({
             <Text size="sm" color="muted" className="pb-meta-part pb-comment__to">
               <CornerDownRightIcon />
               <Text className="pb-sr">{labels.inReplyTo} </Text>
-              <Handle prefix="@" handle={answers.handle} />
+              <ActorName actor={answers} />
             </Text>
           )}
           <Text size="sm" color="muted" className="pb-meta-part pb-comment__when">

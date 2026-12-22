@@ -15,8 +15,8 @@ import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { getRouteApi } from '@tanstack/react-router';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
+import { PageSection } from '../../../../shell/page-section.tsx';
 import { Field } from '../../../auth/-ui/form.tsx';
-import { SettingsSection } from '../../account/-nav.tsx';
 import type { NewTokenData } from '../-load.ts';
 import {
   asTokenError,
@@ -43,20 +43,15 @@ type NewTokenSearch = { error?: string; exact?: number | string; preset?: string
 export function NewTokenPage({ data, search }: { data: NewTokenData; search: NewTokenSearch }) {
   const { t } = useTranslate();
   return (
-    <>
-      <SettingsSection id="new-token" title={t('tokens', 'new')}>
-        <Text as="p" size="sm" color="muted">
-          {t('tokens', 'form.lead')}
-        </Text>
-        {!data.api ? (
-          <Notice>{t('tokens', 'off')}</Notice>
-        ) : data.full ? (
-          <Notice tone="warning">{t('tokens', 'full', { limit: tokenLimit })}</Notice>
-        ) : (
-          <TokenForm data={data} initialError={asTokenError(search.error)} search={search} />
-        )}
-      </SettingsSection>
-    </>
+    <PageSection id="new-token" title={t('tokens', 'new')} hint={t('tokens', 'form.lead')}>
+      {!data.api ? (
+        <Notice>{t('tokens', 'off')}</Notice>
+      ) : data.full ? (
+        <Notice tone="warning">{t('tokens', 'full', { limit: tokenLimit })}</Notice>
+      ) : (
+        <TokenForm data={data} initialError={asTokenError(search.error)} search={search} />
+      )}
+    </PageSection>
   );
 }
 
@@ -147,7 +142,14 @@ function TokenForm({ data, initialError, search }: { data: NewTokenData; initial
   }
 
   return (
-    <form method="post" action={tokensPath} className="tok-form" aria-label={t('tokens', 'new')} aria-busy={busy} onSubmit={submit}>
+    <form
+      method="post"
+      action={tokensPath}
+      className="pb-fields tok-form"
+      aria-label={t('tokens', 'new')}
+      aria-busy={busy}
+      onSubmit={submit}
+    >
       {error && (
         <Notice tone="danger" role="alert">
           {t('tokens', `error.${error}`)}

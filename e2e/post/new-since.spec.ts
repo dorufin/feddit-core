@@ -276,7 +276,7 @@ await closePools();`,
 
 /** The name of the seed's other author (who wrote `first`), from the page. */
 const authorOf = async (tab: Page, id: string) =>
-  (await row(tab, id).locator('> .pb-comment__head .pb-comment__author').textContent())!.trim().replace(/^@/, '').split('@')[0]!;
+  (await row(tab, id).locator('> .pb-comment__head .pb-comment__author').getAttribute('href'))!.replace('/u/', '');
 
 /** `name` comments on `postId` through the real action; the new comment's id. */
 const say = (postId: string, name: string) =>

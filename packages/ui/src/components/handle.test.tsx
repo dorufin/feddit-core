@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
-import { BidiText, communityName, Handle, handleHost, neutraliseBidi } from './handle.tsx';
+import { describe, expect, test } from 'vitest';
+import { ActorName, actorName, BidiText, Handle, handleHost, neutraliseBidi } from './handle.tsx';
 
 // Remote names and hosts come from other servers. A directional override (U+202E) or isolate
 // (U+2066) in one could reorder what follows it, so `evil@evil.example` could be drawn to read
@@ -54,11 +54,38 @@ test('the host of a handle is what follows its last @, and a local handle has no
   expect(handleHost('news')).toBe('');
 });
 
-test('a community is named by its own name, or by its short one when that is missing or shows nothing', () => {
-  const named = (displayName: string | null) => communityName({ displayName, name: 'news' });
+test('a community or a person is named by their own name, or by the short one when that is missing or shows nothing', () => {
+  const named = (displayName: string | null) => actorName({ displayName, name: 'news' });
   expect(named(' Global News ')).toBe('Global News');
   expect(named('Global\u202E News')).toBe('Global News');
   expect(named('👩‍🚀')).toBe('👩‍🚀');
   for (const unseen of [null, '', '   ', '\u202E', '\u200B\u2060', '\u3164', '\u2800'])
     expect(named(unseen), JSON.stringify(unseen)).toBe('news');
+});
+
+describe('a name with its site', () => {
+  const drawn = (displayName: string | null, handle: string) =>
+    renderToStaticMarkup(<ActorName actor={{ displayName, name: handle.slice(0, handle.lastIndexOf('@')) || handle, handle }} />);
+  const parts = (own: string, host?: string) =>
+    `<span class="pb-name"><bdi class="pb-name__own">${own}</bdi>${host ? ` <bdi class="pb-name__host" dir="ltr">(${host})</bdi>` : ''}</span>`;
+
+  test('a remote one has its host in parentheses, in a run of its own; one on this site is the name alone', () => {
+    expect(drawn('Global News', 'news@lemmy.example')).toBe(parts('Global News', 'lemmy.example'));
+    expect(drawn('Global News', 'news')).toBe(parts('Global News'));
+  });
+
+  test('without a display name it is the short one, never the host twice', () => {
+    expect(drawn(null, 'jun@lemmy.example')).toBe(parts('jun', 'lemmy.example'));
+    expect(drawn(null, 'alice@good.example@evil.example')).toBe(parts('alice@good.example', 'evil.example'));
+  });
+
+  test('controls in a name are removed and in a host marked, so neither can move or reverse the host', () => {
+    expect(drawn('Jun\u202E\u2066 moc.live', 'jun@evil.example')).toBe(parts('Jun moc.live', 'evil.example'));
+    expect(drawn('Jun', 'jun@\u202Eelpmaxe.live')).toBe(parts('Jun', `${mark}elpmaxe.live`));
+  });
+
+  test('parentheses in a name stay in the name, so they cannot pose as the site', () => {
+    expect(drawn('News (good.example)', 'news@evil.example')).toBe(parts('News (good.example)', 'evil.example'));
+    expect(drawn('News (good.example)', 'news')).toBe(parts('News (good.example)'));
+  });
 });

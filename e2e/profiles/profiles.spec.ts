@@ -667,8 +667,8 @@ test.describe('review cases', () => {
       await page.context().addCookies([{ ...prefsCookie(density, 'system'), url: baseURL! }]);
       await gotoHydrated(page, `${profile(talker.name)}?tab=comments`);
       const reply = row(talker.comments.reply);
-      await expect(reply).toContainText(`Replied to@${visitor.name}`);
-      await expect(reply.getByRole('link', { name: `@${visitor.name}` })).toHaveAttribute('href', profile(visitor.name));
+      await expect(reply).toContainText(`Replied to${visitor.name}`);
+      await expect(reply.getByRole('link', { name: visitor.name, exact: true })).toHaveAttribute('href', profile(visitor.name));
       await expect(reply.getByRole('link', { name: talker.replied.title })).toHaveAttribute('href', `/post/${talker.replied.id}`);
       await expect(reply.getByText('OP', { exact: true })).toHaveCount(0);
       for (const id of [talker.comments.onPost, talker.comments.onOwn]) {

@@ -37,8 +37,33 @@
     padding: var(--muxui-semantic-layout-inset-large);
   }
 
+  /* A heading with nothing to hold yet (a question nobody has answered) draws no empty box. */
+  .pb-section__body:empty {
+    display: none;
+  }
+
   /* Mux Text sets no margin, so a paragraph would keep the browser's; the gaps space a section. */
-  .pb-section .muxui-text {
+  .pb-section .muxui-text,
+  .pb-section__body .muxui-text {
     margin: 0;
+  }
+
+  /* A list of rows: the container is its edge, so a line stands only between two rows, and the first and the last end on
+     the container's padding. With something under the list the last row keeps its own, which holds that clear of it. */
+  .pb-section__body > .pb-section__rows,
+  .pb-section__body > .pb-section__rows > li {
+    border-block: 0;
+  }
+
+  .pb-section__body > .pb-section__rows > li + li {
+    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
+  }
+
+  .pb-section__body > .pb-section__rows > :first-child {
+    padding-block-start: 0;
+  }
+
+  .pb-section__body > .pb-section__rows:last-child > :last-child {
+    padding-block-end: 0;
   }
 }

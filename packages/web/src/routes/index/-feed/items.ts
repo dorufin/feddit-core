@@ -4,7 +4,7 @@ import type { ImageContent } from '@feddit-core/core/media/image-src';
 import type { ProxyOptions } from '@feddit-core/core/media/proxy-url';
 import type { ActorRef, PostView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
-import { communityName } from '@feddit-core/ui/components/handle';
+import { actorName } from '@feddit-core/ui/components/handle';
 
 /**
  * One post of a page: the view, the picture the card may load and the community's avatar (both already
@@ -35,7 +35,7 @@ type ImageOf = (url: string | null, content: ImageContent, options?: ProxyOption
 /** What a row draws for its community, a post's or a comment's: the picture, asked for with the avatar mark, and the initial it shows without one. */
 export const communityPicture = (community: ActorRef, iconUrl: string | null, image: ImageOf) => ({
   communityAvatarSrc: image(iconUrl, { kind: 'actor', id: community.id, apId: community.apId }, { avatar: true }),
-  communityInitial: avatarInitial(communityName(community), '?'),
+  communityInitial: avatarInitial(actorName(community), '?'),
 });
 
 /**

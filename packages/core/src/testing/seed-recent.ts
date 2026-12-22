@@ -63,7 +63,7 @@ if (import.meta.main) {
       // A comment on the newest post, for its own page.
       const comment = await seedReply(instance, { id: ids[0]! }, null, author);
       // Three remote posts for the tile's long community names: 100 characters of words (as long as a name can be), by
-      // an author with a long handle; one word as long; and a name that fits the tile's line, but not with its age.
+      // an author with a long name; one word as long; and a name that fits the tile's line, but not with its site.
       // No hyphen in the first host, so it has no break of its own.
       const blahaj = await seedInstance(`lemmy.blahaj${suffix}.zone`, false);
       const longer = await seedInstance(`a-host-name-much-too-long-for-the-tile-${suffix}.example`, false);
@@ -100,7 +100,8 @@ if (import.meta.main) {
           far: far.map((post) => post.id),
           names,
           handles: [`onehundredninetysix_${suffix}@${blahaj.domain}`, `weather_${suffix}@${longer.domain}`],
-          author: `twohundredandthirteen_${suffix}@${blahaj.domain}`,
+          hosts: [blahaj.domain, longer.domain, near.domain],
+          author: `twohundredandthirteen_${suffix}`,
         }),
       );
     } else throw new Error('usage: node packages/core/src/testing/seed-recent.ts [remove <id> | score <id> <score>]');

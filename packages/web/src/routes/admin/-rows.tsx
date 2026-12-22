@@ -5,7 +5,7 @@ import { Fragment, useId, type ReactNode } from 'react';
 // Media's Failed and Blocked hashes. Each item is a list item named by its first line: the item's name with its
 // status at the line's end, then one muted line of details, then whatever the item holds below (a reason, a
 // disclosure, the queue's forms), and its action at the row's end, or under the rest (`stacked`). Hairlines
-// between items, no boxes. A long name or detail ends in an ellipsis on screen but stays whole in the markup, so
+// between items, no boxes; in a page section's container (PageSection) the container is the list's edge. A long name or detail ends in an ellipsis on screen but stays whole in the markup, so
 // a screen reader and a keyboard user meet all of it, and `full` gives a pointer the whole value on hover.
 
 /** The list, named like the table it replaces. */
@@ -21,7 +21,7 @@ export function AdminRows({
   children: ReactNode;
 }) {
   return (
-    <ul className={['adm-rows', className].filter(Boolean).join(' ')} aria-label={label} data-testid={testId}>
+    <ul className={['adm-rows pb-section__rows', className].filter(Boolean).join(' ')} aria-label={label} data-testid={testId}>
       {children}
     </ul>
   );
