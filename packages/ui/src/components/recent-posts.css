@@ -84,12 +84,12 @@
   }
 
   .pb-recent__community .pb-handle__name {
-    max-inline-size: calc(100% - 1.25rem - var(--muxui-semantic-layout-dense-gap));
+    max-inline-size: calc(100% - 1.5rem - var(--muxui-semantic-layout-dense-gap));
   }
 
   /* A local handle has no host to break before, so its name keeps room for the age as well. */
   .pb-recent__community .pb-handle__name:last-child {
-    max-inline-size: calc(100% - 1.25rem - var(--muxui-semantic-layout-dense-gap) - var(--muxui-semantic-layout-tight-gap) - 3.5em);
+    max-inline-size: calc(100% - 1.5rem - var(--muxui-semantic-layout-dense-gap) - var(--muxui-semantic-layout-tight-gap) - 3.5em);
   }
 
   .pb-recent__community .pb-handle__host {
