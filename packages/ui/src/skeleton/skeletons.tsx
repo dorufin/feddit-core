@@ -127,7 +127,7 @@ export function PersonSkeleton() {
   return (
     <Group className="pb-skeleton--person">
       <div className="pb-skel__row">
-        <SkelCircle size="lg" />
+        <SkelCircle width="var(--prof-avatar)" />
         <div className="pb-skel__lines">
           <SkelLine kind="heading" width={40} />
           <SkelLine kind="excerpt" width={30} />

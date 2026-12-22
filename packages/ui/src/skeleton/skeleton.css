@@ -118,6 +118,8 @@
 
   /* A person's head (PersonSkeleton): their row, then the tabs' over its track, spaced as the page's. */
   .pb-skeleton--person .pb-skeleton__shapes {
+    /* The picture's size, as the header sets it (profile.css), whose sheet comes with the page this stands in for. */
+    --prof-avatar: 6rem;
     gap: var(--muxui-semantic-layout-section-gap);
     padding-block: var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-group-gap);
   }
@@ -140,6 +142,10 @@
 
   /* On a phone the list's menus have a row under the tabs. */
   @media (max-width: 859.98px) {
+    .pb-skeleton--person .pb-skeleton__shapes {
+      --prof-avatar: 3.5rem;
+    }
+
     .pb-skel__tabs {
       block-size: calc(2 * var(--muxui-semantic-control-size-lg) + var(--muxui-semantic-layout-group-gap));
       border: 0;

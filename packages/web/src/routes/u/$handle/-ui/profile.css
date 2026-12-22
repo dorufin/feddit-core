@@ -8,6 +8,8 @@
 
   /* The picture, the name and handle, and the actions on one row; what follows runs across. */
   .prof-hero {
+    /* The picture's size, which Mux's Avatar takes (profile-hero.tsx); PersonSkeleton's is the same (skeleton.css). */
+    --prof-avatar: 6rem;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
@@ -133,6 +135,10 @@
   }
 
   @media (max-width: 859.98px) {
+    .prof-hero {
+      --prof-avatar: 3.5rem;
+    }
+
     .prof-tabs > .pb-list-menus {
       grid-area: 2 / 2;
     }

@@ -18,9 +18,9 @@ export function SkelLine({
   return <Skeleton.Line className="pb-skel-line" data-kind={kind} width={`${width}%`} />;
 }
 
-/** An avatar or community icon, at a control size. */
-export function SkelCircle({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
-  return <Skeleton.Circle size={size} />;
+/** An avatar or community icon, at a control size, or as wide as `width` says (a custom property). */
+export function SkelCircle({ size = 'md', width }: { size?: 'sm' | 'md' | 'lg'; width?: string }) {
+  return <Skeleton.Circle size={size} style={width === undefined ? undefined : { inlineSize: width, blockSize: width }} />;
 }
 
 /** A picture, by aspect ratio. */
