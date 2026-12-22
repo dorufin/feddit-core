@@ -119,7 +119,7 @@ test('signed out: the card opens after the delay, the pointer can move onto it, 
 }) => {
   await gotoHydrated(page, feed);
   const name = communityName(page, seed.posts.vienna);
-  // The row says the community's name; its address is in the card.
+  // The row says the community's name, alone as it is on this site; its address is in the card.
   await expect(name).toHaveAccessibleName('Night Trains');
   await expect(name).toHaveAttribute('aria-haspopup', 'dialog');
   await rest(page, name);
@@ -149,7 +149,8 @@ test('signed out: the card opens after the delay, the pointer can move onto it, 
 
 test('a comment’s author: a remote person’s card says the counts are this server’s', async ({ page }) => {
   await gotoHydrated(page, `/post/${seed.posts.vienna}`);
-  const name = page.locator('.pb-comment__author', { hasText: `@${seed.people.pell.split('@')[0]}` });
+  const name = page.locator('.pb-comment__author', { hasText: 'Pell Arden' });
+  await expect(name).toHaveAccessibleName(`Pell Arden (${seed.people.pell.split('@')[1]})`);
   await rest(page, name);
   const dialog = page.getByRole('dialog', { name: `About @${seed.people.pell}` });
   await expect(dialog).toContainText('Pell Arden');
@@ -305,7 +306,8 @@ test('the post page’s byline: both avatars, cards on hover and on keyboard foc
   const author = byline(page).locator('.pb-post__author');
   await expect(community.locator('.pb-post__avatar[aria-hidden="true"]')).toHaveText('N');
   await expect(author.locator('.pb-post__avatar[aria-hidden="true"]')).toHaveText('J');
-  await expect(community).toHaveAccessibleName(`!${seed.communities.nighttrains}`);
+  await expect(community).toHaveAccessibleName('Night Trains');
+  await expect(author).toHaveAccessibleName('Juniper Vale');
 
   await rest(page, community);
   await expect(page.getByRole('dialog', { name: `About !${seed.communities.nighttrains}` })).toContainText('Night Trains');

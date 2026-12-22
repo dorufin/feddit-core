@@ -52,7 +52,7 @@ test('an eight-level branch stays readable on a phone: no sideways scroll, a mea
   for (let level = 0; level < 8; level++) {
     const to = comments.nth(level).locator('> .pb-comment__head .pb-comment__to');
     if (level < 3) await expect(to).toHaveCount(0);
-    else await expect(to).toHaveText(/^in reply to @(jun|kofi)@/);
+    else await expect(to).toHaveText(/^in reply to (jun \(lemmy\.world\)|kofi \(fedia\.io\))$/);
   }
   const small = await sample.locator('button, a[href]').evaluateAll((nodes) =>
     nodes

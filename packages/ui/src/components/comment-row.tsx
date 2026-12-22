@@ -5,7 +5,7 @@ import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { CommunityLink } from './community-link.tsx';
-import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
+import { ActorName, BidiText, neutraliseBidi } from './handle.tsx';
 import { CommentsIcon, ShareIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { NameCard } from './name-card.tsx';
@@ -18,7 +18,7 @@ import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.t
 export interface CommentRowLabels {
   vote: VoteControlLabels;
   badges: BadgeLabels;
-  /** Before the handle of who the comment answers: "Replied to". */
+  /** Before the name of who the comment answers: "Replied to". */
   repliedTo: string;
   /** In its place when nobody is named: "Commented". */
   commented: string;
@@ -112,7 +112,7 @@ export function CommentRow({
                   {labels.repliedTo}
                   <NameCard target={{ kind: 'person', handle: replyTo.handle, community: community.handle }}>
                     <Link className="pb-link-muted" href={hrefs.replyTo}>
-                      <Handle prefix="@" handle={replyTo.handle} />
+                      <ActorName actor={replyTo} />
                     </Link>
                   </NameCard>
                 </>

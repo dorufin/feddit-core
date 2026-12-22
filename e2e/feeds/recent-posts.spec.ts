@@ -26,7 +26,9 @@ type Seed = {
   far: [string, string, string];
   names: [string, string, string];
   handles: [string, string];
-  /** The first remote post's author, as long as its community. */
+  /** The three remote communities' sites; the first is its author's too. */
+  hosts: [string, string, string];
+  /** The first remote post's author, by a name as long as its community's short one. */
   author: string;
 };
 
@@ -324,14 +326,15 @@ const metaLayout = (row: ReturnType<Page['getByRole']>) =>
       };
     };
     return {
-      name: part('.pb-name'),
+      name: part('.pb-name__own'),
+      host: meta.querySelector('.pb-name__host') && part('.pb-name__host'),
       when: part('time > span'),
       /** How far the age starts from the row's text edge. */
       indent: meta.querySelector('time')!.getBoundingClientRect().left - left,
     };
   });
 
-test('a long community name wraps inside the tile, in words or in one, its age after it, and its address is the row’s tooltip', async ({
+test('a long community name wraps inside the tile, in words or in one, its site and its age after it, and its address is the row’s tooltip', async ({
   page,
 }) => {
   await open(page, 0);
@@ -345,47 +348,53 @@ test('a long community name wraps inside the tile, in words or in one, its age a
   // A short name keeps its age on its line; this community has no name of its own, so its short one stands.
   const short = await metaLayout(row(title(0)));
   expect(short.name.text).toBe(seed.community);
+  expect(short.host).toBeNull();
   expect(Math.abs(short.when.middle - short.name.middle)).toBeLessThanOrEqual(2);
 
-  // A name that fills its line stays whole on it; the age goes to the next one, from the tile's left edge.
+  // A name that fills its line stays whole on it, its site whole on the next; the age goes to the one after, from the
+  // tile's left edge.
   const whole = await metaLayout(row(`${seed.suffix} near`));
   expect(whole.name).toMatchObject({ text: seed.names[2], lines: 1, inside: true });
   expect(whole.when).toMatchObject({ lines: 1, inside: true });
-  expect(whole.when.middle).toBeGreaterThan(whole.name.middle);
+  expect(whole.host).toMatchObject({ text: `(${seed.hosts[2]})`, lines: 1, cut: false, inside: true });
+  expect(whole.host!.middle).toBeGreaterThan(whole.name.middle);
+  expect(whole.when.middle).toBeGreaterThan(whole.host!.middle);
   expect(whole.indent).toBeCloseTo(0, 0);
 
-  // As long as a name can be: it takes the lines it needs, none of it cut, and the age follows it.
+  // As long as a name can be: it takes the lines it needs, none of it cut, and its site and the age follow it.
   for (const [n, post] of [`${seed.suffix} 8`, `${seed.suffix} 9`].entries()) {
     const long = await metaLayout(row(post));
     expect(long.name).toMatchObject({ text: seed.names[n], cut: false, inside: true });
     expect(long.name.lines).toBeGreaterThan(1);
     expect(long.when).toMatchObject({ lines: 1, inside: true });
-    expect(long.when.middle).toBeGreaterThan(long.name.middle);
+    expect(long.host).toMatchObject({ text: `(${seed.hosts[n]})`, cut: false, inside: true });
+    expect(long.host!.middle).toBeGreaterThan(long.name.middle);
+    expect(long.when.middle).toBeGreaterThan(long.host!.middle);
     expect(long.indent).toBeCloseTo(0, 0);
   }
 
-  // The address on a hover anywhere on the row; the name in the link's description.
+  // The address on a hover anywhere on the row; the name and site in the link's description.
   const link = row(`${seed.suffix} 9`).getByRole('link');
   await expect(link).toHaveAttribute('title', `!${seed.handles[1]}`);
   await expect(link).toHaveAccessibleName(title(8));
-  await expect(link).toHaveAccessibleDescription(new RegExp(`^${seed.names[1]} `));
+  await expect(link).toHaveAccessibleDescription(new RegExp(`^${seed.names[1]} \\(${seed.hosts[1]}\\) `));
   await expectAccessible(page);
 });
 
-test('a long handle in a post’s byline breaks at its @ on a phone, the host whole on the next line; a community’s rows start at its edge', async ({
+test('a long name in a post’s byline breaks before its site on a phone, the site whole on the next line; a community’s rows start at its edge', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await gotoHydrated(page, `/post/${seed.far[0]}`);
-  const handle = page.locator('.post .pb-post__by .pb-handle');
-  await expect(handle).toHaveText(`@${seed.author}`);
-  const drawn = await handle.evaluate((element) => {
+  const author = page.locator('.post .pb-post__by .pb-name');
+  await expect(author).toHaveText(`${seed.author} (${seed.hosts[0]})`);
+  const drawn = await author.evaluate((element) => {
     const lines = (selector: string) => {
       const range = document.createRange();
       range.selectNodeContents(element.querySelector(selector)!);
       return [...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top));
     };
-    const [name, host] = [lines('.pb-handle__name'), lines('.pb-handle__host')];
+    const [name, host] = [lines('.pb-name__own'), lines('.pb-name__host')];
     return { nameLines: new Set(name).size, hostLines: new Set(host).size, hostBelow: Math.min(...host) > Math.max(...name) };
   });
   expect(drawn).toEqual({ nameLines: 1, hostLines: 1, hostBelow: true });

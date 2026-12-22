@@ -8,7 +8,7 @@ import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { CommunityLink } from './community-link.tsx';
-import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
+import { ActorName, BidiText, neutraliseBidi } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
 import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, ShareIcon, TextIcon } from './icons.tsx';
 import { Image } from './image.tsx';
@@ -174,20 +174,14 @@ export interface PostMetaProps {
 }
 
 /**
- * The byline on a post's own page: the community's avatar and address, the author's with their badge, and the post's
+ * The byline on a post's own page: the community's avatar and name with its site, the author's with their badge, and the post's
  * age (its exact date in the title and read after it), each name opening its hover card. A row says less (PostRow).
  */
 export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, communityInitial, author, now, marker }: PostMetaProps) {
   return (
     <MetaLine
       community={
-        <CommunityLink
-          community={post.community}
-          href={hrefs.community}
-          avatarSrc={communityAvatarSrc}
-          initial={communityInitial}
-          address
-        />
+        <CommunityLink community={post.community} href={hrefs.community} avatarSrc={communityAvatarSrc} initial={communityInitial} />
       }
       by={
         author && (
@@ -203,7 +197,7 @@ export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, comm
             >
               <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
                 <RowAvatar src={author.src} initial={author.initial} colourKey={avatarKey('@', post.author.handle)} />
-                <Handle prefix="@" handle={post.author.handle} />
+                <ActorName actor={post.author} />
               </Link>
             </NameCard>
             {post.authorBadge && <Badge kind={post.authorBadge} labels={badges} />}

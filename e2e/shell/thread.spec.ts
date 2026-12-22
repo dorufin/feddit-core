@@ -38,7 +38,7 @@ test('Tab walks the controls in reading order', async ({ page }) => {
     );
   }
   // The author link, the vote arrows, Reply and the comment's menu, then the next comment's fold button.
-  expect(order.slice(0, 5)).toEqual(['@jun@lemmy.world', 'Upvote', 'Downvote', 'Reply', 'More actions']);
+  expect(order.slice(0, 5)).toEqual(['jun (lemmy.world)', 'Upvote', 'Downvote', 'Reply', 'More actions']);
   expect(order[5]).toMatch(/^Collapse comment/);
   // The menu holds Copy link (and Share where the browser has a share sheet), as the thread page's does.
   await thread.getByRole('button', { name: 'More actions' }).first().click();

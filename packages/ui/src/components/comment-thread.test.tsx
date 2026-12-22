@@ -106,7 +106,7 @@ describe('a tombstone', () => {
     const html = draw([comment('a', null, 0, { deleted: true, removed: true, contentHtml: null })]);
     expect(html).toContain('[removed]');
     expect(html).not.toContain('[deleted]');
-    expect(html).not.toContain('@jun');
+    expect(html).not.toMatch(/pb-name|jun/);
   });
 
   test('removed or deleted alone carries no author, badge, text, vote or reply', () => {
@@ -116,7 +116,7 @@ describe('a tombstone', () => {
         onReply: () => {},
         onVote: () => {},
       });
-      expect(html).not.toContain('@jun');
+      expect(html).not.toMatch(/pb-name|jun/);
       expect(html).not.toContain('href="/u/jun"');
       expect(html).not.toContain('text of a');
       expect(html).not.toContain('>OP<');
@@ -164,6 +164,17 @@ describe('a tombstone', () => {
     // d (level 3) answers the tombstone: no name; e (level 4) answers d, whose author is shown.
     expect(html.match(/in reply to/g)).toHaveLength(1);
   });
+});
+
+test('a comment names its author, and a deep one who it answers, with their site', () => {
+  const author = { ...person, displayName: 'Jun Sample', local: false, handle: 'jun@lemmy.world' };
+  const chain = ['a', 'b', 'c', 'd'].map((id, level) => comment(id, 'abc'[level - 1] ?? null, 3 - level, { author }));
+  const html = draw(chain, () => null, { labels: { ...labels, inReplyTo: 'in reply to' } });
+  const named =
+    '<span class="pb-name"><bdi class="pb-name__own">Jun Sample</bdi> <bdi class="pb-name__host" dir="ltr">(lemmy.world)</bdi></span>';
+  expect(html.split(`${named}</a>`)).toHaveLength(5);
+  expect(html.split(`in reply to </span>${named}`)).toHaveLength(2);
+  expect(html).not.toContain('@');
 });
 
 describe('folding', () => {
