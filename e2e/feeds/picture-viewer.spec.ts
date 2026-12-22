@@ -7,16 +7,16 @@ import { pickView } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // An image post's picture opens in the viewer over the feed (packages/ui/src/picture-viewer). The reader's Subscribed
-// feed is the depth seed's, whose pictures are this instance's own and answered here. One
-// worker, as a new run of that seed takes the last one's posts away.
+// feed is the depth seed's under a title of its own, so the depth spec can run beside it; its pictures are this
+// instance's own and answered here. One worker, as a new run of that seed takes the last one's posts away.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
 const run = (...args: string[]) =>
   execFileSync('node', ['packages/core/src/testing/seed-depth.ts', ...args], { cwd: join(import.meta.dirname, '../..'), encoding: 'utf8' });
 let seed: { password: string; name: string; suffix: string };
-const title = (n: number) => `Depth ${seed.suffix} ${String(n).padStart(3, '0')}`;
+const title = (n: number) => `Viewer ${seed.suffix} ${String(n).padStart(3, '0')}`;
 test.beforeAll(() => {
-  seed = JSON.parse(run()) as typeof seed;
+  seed = JSON.parse(run('titled', 'Viewer')) as typeof seed;
   run('picture', 'true', title(6), title(7));
   run('link', title(8), 'https://example.com/article');
 });

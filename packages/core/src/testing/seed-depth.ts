@@ -13,8 +13,10 @@ import { seedActor, seedInstance } from './seed.ts';
 // from scripts/lane.sh). `node packages/core/src/testing/seed-depth.ts` prints a person whose Subscribed feed is one remote
 // community of 220 posts, `Depth <suffix> 001` the newest. The posts are two years old: the oldest in All, and
 // at the end of every other feed, so no other spec's first pages change. The person has not declared 16+, so
-// a post marked sensitive is withheld from them. Fresh names every run. The other commands change a post, by
-// its title, as another person or a moderator would while the reader is away: `remove <title>`,
+// a post marked sensitive is withheld from them. Fresh names every run, and the posts of the runs before leave every
+// feed. `titled <word>` seeds the same for a spec that may run beside the depth one: its posts are `<word> <suffix> 001`
+// and a month newer, so `Depth` keeps Home's oldest, and it clears only posts of its own word. The other commands
+// change a post, by its title, as another person or a moderator would while the reader is away: `remove <title>`,
 // `restore <title>`, `swap <title> <title>` (their publication times) and `sensitive <title> <true|false>`; and
 // `arrive <suffix> <count>` publishes that many newer posts in the run's community (`Depth <suffix> new 01` …, still
 // two years old, so they lead only that community's feeds), which `depart <suffix>` removes again. `picture <true|false>
@@ -101,6 +103,7 @@ try {
       await tx.update(posts).set({ publishedAt: one!.publishedAt }).where(eq(posts.id, other!.id));
     });
   } else {
+    const word = command === 'titled' ? ids[0]! : 'Depth';
     const suffix = Math.random().toString(36).slice(2, 8);
     const far = await seedInstance(`depth-${suffix}.example`, false);
     const [reader, community, author] = await Promise.all([
@@ -110,7 +113,7 @@ try {
     ]);
     await seedFollow({ id: reader.actorId }, community);
     await writer().delete(ageDeclarations).where(eq(ageDeclarations.actorId, reader.actorId));
-    const old = 2 * 365 * 24 * 3_600_000;
+    const old = (2 * 365 - (word === 'Depth' ? 0 : 30)) * 24 * 3_600_000;
     const rows = Array.from({ length: 220 }, (_, index) => {
       const id = uuidv7();
       return {
@@ -120,14 +123,13 @@ try {
         instanceId: far.id,
         authorId: author.id,
         communityId: community.id,
-        title: `Depth ${suffix} ${String(index + 1).padStart(3, '0')}`,
+        title: `${word} ${suffix} ${String(index + 1).padStart(3, '0')}`,
         publishedAt: new Date(Date.now() - old - index * 60_000),
       };
     });
     await writer().insert(posts).values(rows);
-    // Earlier runs' depth posts leave every feed.
     await writer().execute(
-      sql`update posts set removed_at = now() where removed_at is null and title ~ '^Depth [a-z0-9]{6} ' and title !~ ${`^Depth ${suffix} `}`,
+      sql`update posts set removed_at = now() where removed_at is null and title ~ ${`^${word} [a-z0-9]{6} `} and title !~ ${`^${word} ${suffix} `}`,
     );
     console.log(JSON.stringify({ password: PASSWORD, name: reader.name, suffix }));
   }

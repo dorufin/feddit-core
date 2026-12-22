@@ -289,9 +289,10 @@ test('Block from the card: the card closes and the person’s posts leave the fe
   await choose(page, 'Block');
   // The pointer stays where the menu was, which may now be over another row's name: that card is not this one.
   await expect(page.getByRole('dialog', { name: `About @${seed.people.wren}` })).toHaveCount(0);
-  await gotoHydrated(page, feed);
-  await expect(row(page, seed.posts.couchette)).toHaveCount(0);
+  // In their community's feed, where no other spec's newer posts push the rows off the first page.
+  await gotoHydrated(page, `/c/${seed.communities.nighttrains}?sort=new`);
   await expect(row(page, seed.posts.vienna)).toHaveCount(1);
+  await expect(row(page, seed.posts.couchette)).toHaveCount(0);
 });
 
 test('the post page’s byline: both avatars, cards on hover and on keyboard focus, one summary per person in a community', async ({
