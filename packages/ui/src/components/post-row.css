@@ -82,10 +82,10 @@
     text-decoration: underline;
   }
 
-  /* Sized to the meta line, under its 24px link targets, so no row grows. */
+  /* 24px, the smallest avatar anywhere, as tall as the meta line's 24px link targets, so no row grows. */
   .pb-post__avatar.muxui-avatar {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     font-size: var(--muxui-semantic-typography-badge-size);
   }
 

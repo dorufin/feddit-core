@@ -6,7 +6,7 @@ import { prefsCookie, skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The public Instances page (branch 5, lane f-facts): reached from the site pages, it lists the peers
-// this server federates with by domain and software, and nothing else about them.
+// this server federates with by domain (a link to the peer's site) and software, and nothing else about them.
 
 type Seed = { suffix: string; listed: string; unknown: string; hidden: string[] };
 
@@ -28,6 +28,8 @@ test.describe('seeded', () => {
     const list = page.getByRole('list', { name: /^Instances .* federates with$/ });
     await expect(list.getByRole('listitem').filter({ hasText: seed.listed })).toContainText('PieFed');
     await expect(list.getByRole('listitem').filter({ hasText: seed.unknown })).toContainText('Software unknown');
+    // Each domain links to the peer's own site.
+    await expect(list.getByRole('link', { name: seed.listed, exact: true })).toHaveAttribute('href', `https://${seed.listed}/`);
     // The whole document, the dehydrated loader data included.
     const html = await page.content();
     for (const hidden of [...seed.hidden, `9.9.9-${seed.suffix}`, '2026-02-03', `Blocked reason ${seed.suffix}`])
