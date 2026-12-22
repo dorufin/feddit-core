@@ -95,8 +95,8 @@ for (const scheme of ['Light', 'Dark'] as const) {
     await measure(signedIn, `${scheme} signed in`, {
       'header Create post': bar.getByRole('link', { name: 'Create post' }),
       'header Inbox': bar.getByRole('link', { name: /^Inbox/ }),
-      // The menu's button, the viewer's initial; the no-script link beside it is not displayed with scripts on.
-      'header account initial': bar.locator('button.pb-account__trigger .muxui-avatar'),
+      // The menu's button, the viewer's initial on its colour; the no-script link beside it is not displayed with scripts on.
+      'header account initial': bar.locator('button.pb-account__trigger .muxui-avatar__fallback'),
     });
     await signedIn.context().close();
   });
