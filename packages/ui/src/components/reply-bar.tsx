@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { CompactMarkdownEditor, type MarkdownHelp } from '../composer/compact-markdown-editor.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
 import { Text } from './text.tsx';
-import { TextAreaField } from './text-area.tsx';
 
 export interface ReplyBarLabels {
   /** The bar's name for assistive technology: "Reply". */
@@ -22,6 +22,8 @@ export interface ReplyBarProps {
   /** The comment being answered; null when the reply goes to the post itself. */
   target: { handle: string; excerpt: string } | null;
   labels: ReplyBarLabels;
+  /** The Markdown editor's words, spoiler and preview. */
+  markdown: MarkdownHelp;
   /** Called with the text when the form is submitted (the button, or Ctrl or Command with Enter). Without it the browser posts the form to `action`. */
   onSubmit?: (body: string) => void | Promise<void>;
   /** Where the form posts without JavaScript, with `fields` added to its query string (the parent id, the page it came from): the endpoint reads them there. */
@@ -29,12 +31,14 @@ export interface ReplyBarProps {
   fields?: Readonly<Record<string, string>>;
   /** Switches the reply to the post. Shown only while `target` is set. */
   onPostInstead?: () => void;
-  /** Closes the bar. */
+  /** The bar is closed with nothing written: the target may go. With a draft both stay, for when it opens again. */
   onCancel?: () => void;
   /** A reply is being sent: the field keeps its text and focus but takes no typing, and Reply shows it is busy. */
   pending?: boolean;
   /** Error text for the field, such as a refusal's message. */
   error?: string;
+  /** Open from the start, for a gallery of its states. */
+  defaultOpen?: boolean;
   /** Sticks to the bottom of the screen (the default). False lays it out in the page, for a gallery or a test. */
   docked?: boolean;
   /** The most characters (code points) a reply may have, and what the field says of a draft past it, given by how many. */
@@ -51,14 +55,17 @@ function withFields(action: string | undefined, fields: Readonly<Record<string, 
 /**
  * The thread's docked reply (Commons): the last thing in the comments, sticky to the bottom of the window
  * on the page's own opaque surface under a hairline, so it stays in view while the comments run on below
- * and comes to rest under the last one. It says who is being answered, with "post instead" and cancel, and
- * holds the Markdown text field and Reply. A plain form, so it posts without JavaScript when given an
- * `action`; once hydrated it calls `onSubmit` instead. Its height stays within the scroll padding the frame
- * keeps for a docked bar (web/src/shell/shell.css), so a focused element is never left under it.
+ * and comes to rest under the last one. It rests closed to one quiet line, and opens on a press, focus,
+ * typing or a comment's Reply (which focuses its text): who is being answered, with "post instead", then
+ * the compact Markdown editor with Cancel and Reply. Cancel and Escape close it and keep what was written.
+ * A plain form, so it posts without JavaScript when given an `action`, open from the start there; once
+ * hydrated it calls `onSubmit` instead. Closed by CSS alone (reply-bar.css), so a text typed before the page
+ * hydrates stays where it is.
  */
 export function ReplyBar({
   target,
   labels,
+  markdown,
   onSubmit,
   action,
   fields,
@@ -66,6 +73,7 @@ export function ReplyBar({
   onCancel,
   pending,
   error,
+  defaultOpen = false,
   docked = true,
   limit,
 }: ReplyBarProps) {
@@ -77,7 +85,40 @@ export function ReplyBar({
   // A refusal marks the field invalid (React Aria sets a custom validity), which would hold the retry back
   // before `submit` runs: while one shows, the browser's check is off and `submit` refuses an empty reply
   // itself. Otherwise, and before hydration or without scripts, the browser checks the form as before.
-  const checksItself = useHydrated() && onSubmit !== undefined && problem !== undefined;
+  const hydrated = useHydrated();
+  const checksItself = hydrated && onSubmit !== undefined && problem !== undefined;
+  // `idle` is the server's: closed while the text is empty and without focus. `closed` holds a draft closed too.
+  const [state, setState] = useState<'idle' | 'open' | 'closed'>(defaultOpen ? 'open' : 'idle');
+  const open = state === 'open';
+  const form = useRef<HTMLFormElement>(null);
+  const field = () => form.current?.querySelector('textarea') ?? null;
+  /** The comment's Reply the bar was opened by, which has focus back once it closes. */
+  const opener = useRef<HTMLElement | null>(null);
+  /** Focus put back in the closed line, which does not open it. */
+  const quietly = useRef(false);
+
+  // Written in or focused before the page hydrated: open from then on.
+  useEffect(() => {
+    const text = field();
+    // What the person did to the server's markup is only known here.
+    // oxlint-disable-next-line react/set-state-in-effect
+    if (text && (text.value !== '' || text === document.activeElement)) setState('open');
+  }, []);
+
+  function close(back: HTMLElement | null) {
+    setState('closed');
+    const text = field();
+    if (text) text.scrollTop = 0;
+    if (back) return back.focus({ preventScroll: true });
+    quietly.current = true;
+    text?.focus({ preventScroll: true });
+    quietly.current = false;
+  }
+
+  function cancel() {
+    close(opener.current?.isConnected ? opener.current : null);
+    if (body.trim() === '') onCancel?.();
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     if (!onSubmit) return;
@@ -88,8 +129,13 @@ export function ReplyBar({
     try {
       await onSubmit(body);
       setBody('');
+      opener.current = null;
+      // A reader who went on elsewhere meanwhile keeps their place.
+      if (form.current?.contains(document.activeElement) || document.activeElement === document.body) close(null);
+      else setState('closed');
     } catch {
-      // The caller shows the refusal (the `error` prop); the text stays.
+      // The caller shows the refusal (the `error` prop) under the text, which stays: a bar closed meanwhile opens on it.
+      setState('open');
     }
   }
 
@@ -136,24 +182,82 @@ export function ReplyBar({
     if (box.top < top || box.bottom > bottom) window.scrollTo(moved.x, moved.y);
   }
 
-  function shortcut(event: KeyboardEvent<HTMLFormElement>) {
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && event.target instanceof HTMLTextAreaElement) {
+  // Open, the bar is taller than the line it was, and a phone's keyboard covers the window's foot without making the window
+  // smaller: the bar stands on the keyboard, its height is told to the frame, and the page moves only as far as brings the
+  // whole bar into view (near the thread's start it cannot rise further) and, as it opens, the comment being answered.
+  useLayoutEffect(() => {
+    const bar = form.current;
+    if (!docked || !open || !bar) return;
+    // Told to the frame, which keeps what has focus clear of them (web/src/shell/shell.css).
+    const tell = (name: '--pb-keyboard' | '--pb-reply-height', size: number) =>
+      document.documentElement.style.setProperty(name, `${Math.round(size)}px`);
+    const shown = window.visualViewport;
+    const opened = performance.now();
+    let covered = 0;
+    // A phone's address bar changes the window too, as the reader scrolls, and they may go up to read the post again: the
+    // page moves only as the box opens or grows and as the keyboard comes up, which covers far more than that bar.
+    const settle = (grown: boolean) => {
+      // A pinch zoom makes the visual viewport smaller too, and is no keyboard.
+      const keyboard = shown && shown.scale === 1 ? Math.max(0, window.innerHeight - shown.height - shown.offsetTop) : 0;
+      tell('--pb-keyboard', keyboard);
+      tell('--pb-reply-height', bar.offsetHeight);
+      const box = bar.getBoundingClientRect();
+      const below = box.bottom - (window.innerHeight - parseFloat(getComputedStyle(bar).insetBlockEnd));
+      const opening = performance.now() - opened < 800;
+      const answered = opening && opener.current?.isConnected ? opener.current.getBoundingClientRect().bottom - box.top : 0;
+      const moves = grown || opening || keyboard - covered > 100;
+      covered = moves ? keyboard : Math.min(covered, keyboard);
+      if (moves && (below > 1 || answered > 1)) window.scrollBy(0, Math.max(below, answered));
+    };
+    const viewed = () => settle(false);
+    const sized = new ResizeObserver(() => settle(true));
+    sized.observe(bar);
+    // A phone with its keyboard up also pans what it shows, without changing its size.
+    shown?.addEventListener('resize', viewed);
+    shown?.addEventListener('scroll', viewed);
+    return () => {
+      sized.disconnect();
+      shown?.removeEventListener('resize', viewed);
+      shown?.removeEventListener('scroll', viewed);
+      tell('--pb-keyboard', 0);
+      tell('--pb-reply-height', 0);
+    };
+  }, [docked, open]);
+
+  function focused(event: FocusEvent<HTMLFormElement>) {
+    keepPlace(event);
+    if (quietly.current || !(event.target instanceof HTMLTextAreaElement)) return;
+    const from = event.relatedTarget;
+    if (from instanceof HTMLElement && from.closest('.pb-comment')) opener.current = from;
+    setState('open');
+  }
+
+  function keys(event: KeyboardEvent<HTMLFormElement>) {
+    if (!(event.target instanceof HTMLTextAreaElement) || event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       event.currentTarget.requestSubmit();
+    } else if (event.key === 'Escape' && open && !pending) {
+      event.preventDefault();
+      cancel();
     }
   }
 
   return (
     <form
+      ref={form}
       className={docked ? 'pb-reply' : 'pb-reply pb-reply--inline'}
+      data-state={state}
       method="post"
       action={withFields(action, fields)}
       aria-label={labels.region}
       aria-busy={pending || undefined}
       noValidate={checksItself}
       onSubmit={submit}
-      onFocus={keepPlace}
-      onKeyDown={shortcut}
+      onFocus={focused}
+      onKeyDown={keys}
+      // The line may have focus already, after Cancel.
+      onClick={(event) => event.target instanceof HTMLTextAreaElement && setState('open')}
     >
       {target && (
         <div className="pb-reply__to">
@@ -168,38 +272,50 @@ export function ReplyBar({
               {target.excerpt}
             </Text>
           </Text>
-          {onPostInstead && (
-            <Button variant="ghost" size="sm" className="pb-reply__action" onActivate={onPostInstead}>
+          {hydrated && onPostInstead && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onActivate={() => {
+                opener.current = null;
+                onPostInstead();
+                field()?.focus({ preventScroll: true });
+              }}
+            >
               {labels.postInstead}
-            </Button>
-          )}
-          {onCancel && (
-            <Button variant="ghost" size="sm" className="pb-reply__action" onActivate={onCancel}>
-              {labels.cancel}
             </Button>
           )}
         </div>
       )}
-      <div className="pb-reply__input">
-        <TextAreaField
-          label={labels.field}
-          hideLabel
-          className="pb-reply__field"
-          name="body"
-          rows={2}
-          placeholder={labels.placeholder}
-          value={body}
-          onChange={setBody}
-          // Not disabled while sending: a disabled field would drop the focus it holds.
-          readOnly={pending}
-          required
-          invalid={problem !== undefined}
-          errorMessage={problem}
-        />
-        <Button type="submit" variant="primary" className="pb-reply__send" pending={pending} showTextWhileLoading>
-          {labels.submit}
-        </Button>
-      </div>
+      <CompactMarkdownEditor
+        {...markdown}
+        name="body"
+        label={labels.field}
+        placeholder={labels.placeholder}
+        value={body}
+        onChange={(next) => {
+          setBody(next);
+          setState('open');
+        }}
+        // Not disabled while sending: a disabled field would drop the focus it holds.
+        readOnly={pending}
+        required
+        invalid={problem !== undefined}
+        errorMessage={problem}
+        open={open}
+        actions={
+          <>
+            {hydrated && (
+              <Button variant="ghost" size="sm" onActivate={cancel}>
+                {labels.cancel}
+              </Button>
+            )}
+            <Button type="submit" variant="primary" size="sm" pending={pending} showTextWhileLoading>
+              {labels.submit}
+            </Button>
+          </>
+        }
+      />
     </form>
   );
 }

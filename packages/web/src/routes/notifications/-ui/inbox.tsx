@@ -22,12 +22,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { useViewState } from '../../../shell/kept-page.ts';
+import { useMarkdownHelp } from '../../../shell/markdown-help.ts';
 import { commentPath, communityPath, modlogEntryPath } from '../../../shell/paths.ts';
 import { ViewHeader } from '../../../shell/view-header.tsx';
 import { asCommentError, errorKey } from '../../post/$id/comments/-ui/errors.ts';
 import { noticeTarget } from './target.ts';
 import type { InboxData, InboxNotice } from '../-load.ts';
 import { inboxAction, inboxHref, type InboxSearch } from '../-search.ts';
+import { held } from '../../post/-ui/held.ts';
 import { ReplyDrafts, useReplyDraft } from './drafts.tsx';
 import { NoticeGroups } from './groups.tsx';
 import { MarkedStatus, undoButtonId } from './marked.tsx';
@@ -472,6 +474,7 @@ export function NoticeRow({
   const formId = `reply-${item.id}`;
   // Kept above the date groups, so a notice drawn anew in the next group keeps its reply (drafts.tsx).
   const reply = useReplyDraft(item.id, formId);
+  const markdownHelp = useMarkdownHelp();
   const { open, text, pending, error, posted } = reply.draft;
   // Back to Reply once the field has closed, unless focus left the row before the frame came (a Tab, a press elsewhere).
   const backToReply = () =>
@@ -490,7 +493,7 @@ export function NoticeRow({
     let keep: (() => void) | null = null;
     reply.change({ error: undefined });
     try {
-      const answer = await sendReply(item, body);
+      const answer = await held(sendReply(item, body));
       if (!('ok' in answer)) {
         // The text stays in the field, with the refusal under it.
         reply.change({ error: asCommentError(answer.error) ?? 'generic' });
@@ -614,6 +617,7 @@ export function NoticeRow({
                 send: t('notifications', 'reply'),
                 cancel: t('notifications', 'reply.cancel'),
               }}
+              markdown={markdownHelp}
               value={text}
               onChange={(value) => reply.change({ text: value })}
               onSubmit={() => void sendNow()}

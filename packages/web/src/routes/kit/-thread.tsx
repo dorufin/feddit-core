@@ -5,6 +5,7 @@ import { ReplyBar, ReplyNotice } from '@feddit-core/ui/components/reply-bar';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useReplyBarLabels } from '../../shell/labels.ts';
+import { useMarkdownHelp } from '../../shell/markdown-help.ts';
 import { commentPath, userPath } from '../../shell/paths.ts';
 import commentsCss from '../post/$id/comments/-ui/comments.css?url';
 import { useTreeLabels } from '../post/$id/comments/-ui/thread-section.tsx';
@@ -121,12 +122,14 @@ function Tree({ list, signedOut, focusId, maxDepth }: { list: CommentView[]; sig
   );
 }
 
-function Dock({ target, pending, error }: { target?: boolean; pending?: boolean; error?: boolean }) {
+function Dock({ open, target, pending, error }: { open?: boolean; target?: boolean; pending?: boolean; error?: boolean }) {
   const { t } = useTranslate();
   const kofi: ActorRef = people.kofi;
   return (
     <Sample className="kit-dock th-thread" styles={[commentsCss]}>
       <ReplyBar
+        defaultOpen={open}
+        markdown={useMarkdownHelp()}
         target={target ? { handle: `@${kofi.handle}`, excerpt: 'Mbin already accepts both forms.' } : null}
         labels={useReplyBarLabels()}
         onSubmit={() => undefined}
@@ -182,11 +185,11 @@ export const threadPieces: Readonly<Record<string, Composition>> = {
     states: {
       rest: () => <Dock />,
       // Answering a comment.
-      selected: () => <Dock target />,
+      selected: () => <Dock open target />,
       // Where the dock would be on a locked post.
       disabled: Locked,
-      pending: () => <Dock target pending />,
-      invalid: () => <Dock error />,
+      pending: () => <Dock open target pending />,
+      invalid: () => <Dock open error />,
     },
   },
   'post-pills': {

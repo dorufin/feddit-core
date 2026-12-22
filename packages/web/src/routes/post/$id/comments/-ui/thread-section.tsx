@@ -20,7 +20,9 @@ import { type } from 'arktype';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { translatePlural } from '../../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
+import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import { useCommentThreadLabels, useReplyBarLabels } from '../../../../../shell/labels.ts';
+import { useMarkdownHelp } from '../../../../../shell/markdown-help.ts';
 import { commentPath, postPath, userPath } from '../../../../../shell/paths.ts';
 import { loadThreadFn } from '../-thread-fn.ts';
 import { CommentBlock } from './actions/block.tsx';
@@ -28,6 +30,7 @@ import { CommentModerate } from './actions/moderate.tsx';
 import { CommentReport } from './actions/report.tsx';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
 import type { ThreadData } from '../-thread.ts';
+import { shownLongEnough } from '../../../-ui/held.ts';
 import { replyTargetName } from '../../../-withheld.ts';
 import commentsCss from './comments.css?url';
 import { asCommentError, errorKey, type CommentError } from './errors.ts';
@@ -150,12 +153,12 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
 
   const labels = useTreeLabels();
   const replyLabels = useReplyBarLabels();
+  const markdownHelp = useMarkdownHelp();
   // The comment being answered: on a permalink page the one it starts from, else the post. The reply goes to
   // the comment chosen when the editor opened, whatever the list shows meanwhile (a refresh, another sort or
   // page): it is never sent to the post instead, and a parent gone from the server is refused there.
-  const [choice, setChoice] = useState<{ id: string; comment: CommentView | null } | null>(
-    loaded.focus ? { id: loaded.focus.id, comment: null } : null,
-  );
+  const pageTarget = loaded.focus ? { id: loaded.focus.id, comment: null } : null;
+  const [choice, setChoice] = useState<{ id: string; comment: CommentView | null } | null>(pageTarget);
   const targetId = choice?.id ?? null;
   const target = data.comments.find((comment) => comment.id === targetId) ?? choice?.comment ?? null;
   const [pending, setPending] = useState(false);
@@ -170,6 +173,7 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
   async function reply(body: string) {
     setPending(true);
     setError(undefined);
+    const shown = shownLongEnough();
     try {
       const form = new URLSearchParams({ intent: 'reply', parent: targetId ?? '', body, ...(data.focus && { focus: data.focus.id }) });
       const response = await fetch(`/post/${data.postId}/comments`, {
@@ -180,16 +184,19 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
       const answer = Answer(await response.json());
       if (answer instanceof type.errors) throw new Error('unreadable answer');
       if (!answer.ok) {
+        await shown;
         setError(asCommentError(answer.error) ?? 'generic');
         throw new Error(answer.error);
       }
-      setChoice(loaded.focus ? { id: loaded.focus.id, comment: null } : null);
       setArrivingId(answer.id ?? null);
-      await router.invalidate();
+      // The comment comes in at once; the bar closes once its spinner has shown for long enough.
+      await Promise.all([router.invalidate(), shown]);
+      setChoice(pageTarget);
       clearTimeout(postedTimer.current);
       setPosted(t('comments', 'reply.posted'));
       postedTimer.current = setTimeout(() => setPosted(''), 4000);
     } catch (failure) {
+      await shown;
       // The reply bar keeps what was typed when this rejects.
       setError((current) => current ?? 'network');
       throw failure;
@@ -266,7 +273,7 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
   // A comment's own address, for Copy link and Share, built when one is pressed (the page's origin).
   const linkOf = useCallback((comment: CommentView) => absoluteUrl(commentPath(postId, comment.id)), [postId]);
 
-  // Reply on a comment points the docked bar at it and puts the caret there without scrolling: the bar is
+  // Reply on a comment points the docked bar at it and puts the caret there, which opens it, without scrolling: the bar is
   // in view, and a stuck bar scrolled into view would carry the page to the thread's end, away from the
   // comment being answered. The thread calls its latest onReply, so this needs no stable identity.
   const startReply = (comment: CommentView) => {
@@ -286,6 +293,8 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
     >
       {/* Without precedence, React leaves the link where it is. A precedence link would hold this part of the page back until a script reveals it. */}
       <link rel="stylesheet" href={commentsCss} />
+      {/* The Markdown editor in the reply bar and in a comment being edited. */}
+      {data.reply === 'yes' || data.actions ? <link rel="stylesheet" href={composerCss} /> : null}
       {!none && (
         <div className="th-head">
           <Text as="h2" variant="title" size="sm" id="comments-heading" className="th-heading">
@@ -373,11 +382,12 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
             }
           }
           labels={replyLabels}
+          markdown={markdownHelp}
           action={`/post/${data.postId}/comments`}
           fields={{ intent: 'reply', parent: targetId ?? '', ...(data.focus && { focus: data.focus.id }) }}
           onSubmit={reply}
           onPostInstead={() => setChoice(null)}
-          onCancel={() => setChoice(null)}
+          onCancel={() => setChoice(pageTarget)}
           pending={pending}
           {...(error && { error: t('comments', errorKey(error)) })}
           limit={{

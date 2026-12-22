@@ -71,7 +71,8 @@ export function ReplyDrafts({ children }: { children: ReactNode }) {
   return <Shared.Provider value={useContext(Shared) ?? own}>{children}</Shared.Provider>;
 }
 
-const focusable = 'textarea, button';
+// Write and Preview each have an inert copy, which Mux draws a moment after them.
+const focusable = 'textarea, button:not([inert])';
 
 /**
  * A notice's reply: kept by ReplyDrafts above the row when there is one, else the row's own (the gallery's flat lists).

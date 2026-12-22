@@ -1,5 +1,12 @@
 [
   {
+    "file": "packages/ui/src/components/reply-bar.tsx",
+    "rule": "inline-style",
+    "match": ".style.setProperty(...)",
+    "anchor": "ReplyBar",
+    "reason": "The open reply bar tells the frame two measured lengths, its own height and a phone keyboard's, which no stylesheet can know; shell.css reads them."
+  },
+  {
     "file": "packages/ui/src/components/prose.tsx",
     "rule": "raw-html",
     "match": "<div dangerouslySetInnerHTML>",

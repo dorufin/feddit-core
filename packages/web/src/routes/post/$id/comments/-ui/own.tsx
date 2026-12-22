@@ -4,14 +4,15 @@ import type { CommentMenuItem, CommentMenuSection } from '@feddit-core/ui/compon
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
-import { TextAreaField } from '@feddit-core/ui/components/text-area';
+import { CompactMarkdownEditor } from '@feddit-core/ui/composer/compact-markdown-editor';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
-import { MIN_PENDING_MS } from '../../../-ui/follow-thread.tsx';
+import { useMarkdownHelp } from '../../../../../shell/markdown-help.ts';
+import { held } from '../../../-ui/held.ts';
 import type { ThreadData } from '../-thread.ts';
 import { asCommentError, errorKey, type CommentError } from './errors.ts';
 
@@ -31,12 +32,6 @@ export function ownHref(here: string, search: { sort: string; after: string | nu
   return `${here}?${params}#comment-${id}`;
 }
 
-/** Answers no sooner than MIN_PENDING_MS after it started, so a quick save does not flicker the spinner. */
-async function held<T>(work: Promise<T>): Promise<T> {
-  const [result] = await Promise.all([work, new Promise((resolve) => setTimeout(resolve, MIN_PENDING_MS))]);
-  return result;
-}
-
 /** Posts an intent for one comment the way the forms do, read as JSON: null when done, else what to say. */
 async function send(address: string, body: Record<string, string>): Promise<CommentError | null> {
   try {
@@ -49,11 +44,15 @@ async function send(address: string, body: Record<string, string>): Promise<Comm
   }
 }
 
-/** The field in the row: a plain form that saves without scripts, and by fetch (`onSave`) once hydrated. Uncontrolled, so what is typed before hydration stays. */
+/**
+ * The Markdown editor in the row: a plain form that saves without scripts, and by fetch (`onSave`) once hydrated. Cancel and
+ * Escape close it; what was changed and not saved is told to `onDraft`, and is there when Edit opens it again.
+ */
 function CommentEditor({
   id,
   action,
   bodyMd,
+  onDraft,
   saving,
   error,
   cancelHref,
@@ -63,6 +62,7 @@ function CommentEditor({
   id: string;
   action: string;
   bodyMd: string;
+  onDraft: (body: string) => void;
   saving: boolean;
   error: string | undefined;
   cancelHref: string;
@@ -71,10 +71,16 @@ function CommentEditor({
 }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
-  function shortcut(event: KeyboardEvent<HTMLFormElement>) {
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && event.target instanceof HTMLTextAreaElement) {
+  const markdownHelp = useMarkdownHelp();
+  const [body, setBody] = useState(bodyMd);
+  function keys(event: KeyboardEvent<HTMLFormElement>) {
+    if (!(event.target instanceof HTMLTextAreaElement) || event.nativeEvent.isComposing) return;
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       event.currentTarget.requestSubmit();
+    } else if (event.key === 'Escape' && !saving) {
+      event.preventDefault();
+      onCancel();
     }
   }
   return (
@@ -85,38 +91,43 @@ function CommentEditor({
       aria-label={t('comments', 'own.editLabel')}
       aria-busy={saving || undefined}
       data-comment={id}
-      onKeyDown={shortcut}
+      onKeyDown={keys}
       onSubmit={(event) => {
         if (!hydrated) return;
         event.preventDefault();
-        if (!saving) onSave(String(new FormData(event.currentTarget).get('body') ?? ''));
+        if (!saving) onSave(body);
       }}
     >
-      <TextAreaField
-        label={t('comments', 'own.editLabel')}
-        hideLabel
+      <CompactMarkdownEditor
+        {...markdownHelp}
         name="body"
-        rows={4}
-        defaultValue={bodyMd}
+        label={t('comments', 'own.editLabel')}
+        value={body}
+        onChange={(next) => {
+          setBody(next);
+          onDraft(next);
+        }}
         readOnly={saving}
         required
         invalid={Boolean(error)}
         errorMessage={error}
+        actions={
+          <>
+            {hydrated ? (
+              <Button variant="ghost" size="sm" disabled={saving} onActivate={onCancel}>
+                {t('modlog', 'panel.cancel')}
+              </Button>
+            ) : (
+              <ButtonLink href={cancelHref} variant="ghost" size="sm">
+                {t('modlog', 'panel.cancel')}
+              </ButtonLink>
+            )}
+            <Button type="submit" variant="primary" size="sm" pending={saving} showTextWhileLoading aria-busy={saving || undefined}>
+              {t('comments', 'own.save')}
+            </Button>
+          </>
+        }
       />
-      <div className="th-edit__actions">
-        <Button type="submit" variant="primary" size="sm" pending={saving} showTextWhileLoading aria-busy={saving || undefined}>
-          {t('comments', 'own.save')}
-        </Button>
-        {hydrated ? (
-          <Button variant="ghost" size="sm" disabled={saving} onActivate={onCancel}>
-            {t('modlog', 'panel.cancel')}
-          </Button>
-        ) : (
-          <ButtonLink href={cancelHref} variant="ghost" size="sm">
-            {t('modlog', 'panel.cancel')}
-          </ButtonLink>
-        )}
-      </div>
     </form>
   );
 }
@@ -144,6 +155,8 @@ export function useOwnComments({
   const focusId = data.focus?.id ?? null;
   const [editing, setEditing] = useState(search.edit);
   const [saving, setSaving] = useState(false);
+  // What an edit closed without saving held, by comment, for as long as the page is open.
+  const drafts = useRef(new Map<string, string>());
   const [editError, setEditError] = useState<CommentError>();
   const [asking, setAsking] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -212,6 +225,7 @@ export function useOwnComments({
       setSaving(false);
       return;
     }
+    drafts.current.delete(id);
     await router.invalidate();
     setSaving(false);
     close(id);
@@ -300,7 +314,8 @@ export function useOwnComments({
               <CommentEditor
                 id={editing}
                 action={address('edit', editing)}
-                bodyMd={bodyMd}
+                bodyMd={drafts.current.get(editing) ?? bodyMd}
+                onDraft={(body) => drafts.current.set(editing, body)}
                 saving={saving}
                 error={shownError}
                 cancelHref={`${here}?${new URLSearchParams({ sort: data.sort, ...(data.after && { after: data.after }) })}#comment-${editing}`}
