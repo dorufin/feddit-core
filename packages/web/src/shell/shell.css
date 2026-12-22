@@ -32,6 +32,9 @@
     /* What the frame docks at the window's foot: nothing, and on a phone the bottom bar. A bar a page docks
        there (the thread's reply bar) sits above it, at `inset-block-end: var(--pb-dock-end, 0px)`. */
     --pb-dock-end: 0px;
+    /* A phone's keyboard over the window's foot, and the open reply bar's height: reply-bar.tsx sets both. */
+    --pb-keyboard: 0px;
+    --pb-reply-height: 0px;
     /* Keyboard focus and in-page jumps stop clear of the sticky bands (WCAG 2.4.11). */
     scroll-padding-block: calc(var(--pb-top-h) + var(--pb-bar-h)) var(--pb-dock-end);
   }
@@ -700,11 +703,19 @@
   /* The thread's docked reply bar (reply-bar.css) docks above the frame's own bar at the window's foot,
      and what the page scrolls into view stops above both. */
   .pb-reply:not(.pb-reply--inline) {
-    inset-block-end: var(--pb-dock-end);
+    inset-block-end: max(var(--pb-dock-end), var(--pb-keyboard));
   }
 
   :root:has(.pb-reply:not(.pb-reply--inline)) {
-    scroll-padding-block-end: calc(var(--muxui-semantic-control-size-lg) * 4 + var(--pb-dock-end));
+    scroll-padding-block-end: calc(
+      max(var(--muxui-semantic-control-size-lg) * 4, var(--pb-reply-height)) + max(var(--pb-dock-end), var(--pb-keyboard))
+    );
+  }
+
+  /* While it is written in, nothing under it can have focus: the browser keeps the caret above the padding, which for a
+     stuck bar means carrying the page to the thread's end, away from the comment being answered. */
+  :root:has(.pb-reply:not(.pb-reply--inline):focus-within) {
+    scroll-padding-block-end: 0;
   }
 
   .pb-app__tab-avatar.muxui-avatar {

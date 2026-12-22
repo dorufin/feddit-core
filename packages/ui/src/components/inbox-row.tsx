@@ -3,7 +3,7 @@ import { Avatar } from './avatar.tsx';
 import { Button } from './button.tsx';
 import { AtSignIcon, ReplyIcon, ShieldIcon, UserCheckIcon, UserXIcon } from './icons.tsx';
 import { Text } from './text.tsx';
-import { TextAreaField } from './text-area.tsx';
+import { CompactMarkdownEditor, type MarkdownHelp } from '../composer/compact-markdown-editor.tsx';
 import { rowPress } from './row-press.ts';
 
 /**
@@ -118,6 +118,8 @@ export interface InboxReplyLabels {
 export interface InboxReplyProps {
   id: string;
   labels: InboxReplyLabels;
+  /** The Markdown editor's words, spoiler and preview. */
+  markdown: MarkdownHelp;
   value: string;
   onChange: (value: string) => void;
   /** Called on Send (or Ctrl or Command with Enter). Without it the browser posts the form to `action`. */
@@ -135,7 +137,7 @@ export interface InboxReplyProps {
  * A reply written in place under a notice: a plain form, so it posts to `action` before scripts run;
  * once hydrated the caller sends it (`onSubmit`). The caller moves focus into it when the reader opens it.
  */
-export function InboxReply({ id, labels, value, onChange, onSubmit, onCancel, action, pending, error }: InboxReplyProps) {
+export function InboxReply({ id, labels, markdown, value, onChange, onSubmit, onCancel, action, pending, error }: InboxReplyProps) {
   function submit(event: FormEvent<HTMLFormElement>) {
     if (!onSubmit) return;
     event.preventDefault();
@@ -164,11 +166,10 @@ export function InboxReply({ id, labels, value, onChange, onSubmit, onCancel, ac
       onSubmit={submit}
       onKeyDown={keys}
     >
-      <TextAreaField
-        label={labels.field}
-        hideLabel
+      <CompactMarkdownEditor
+        {...markdown}
         name="body"
-        rows={2}
+        label={labels.field}
         placeholder={labels.field}
         value={value}
         onChange={onChange}
@@ -176,15 +177,24 @@ export function InboxReply({ id, labels, value, onChange, onSubmit, onCancel, ac
         required
         invalid={error !== undefined}
         errorMessage={error}
+        actions={
+          <>
+            <Button variant="ghost" size="sm" onActivate={onCancel}>
+              {labels.cancel}
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              pending={pending}
+              showTextWhileLoading
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+            >
+              {labels.send}
+            </Button>
+          </>
+        }
       />
-      <div className="pb-notice__actions">
-        <Button variant="ghost" size="sm" onActivate={onCancel}>
-          {labels.cancel}
-        </Button>
-        <Button type="submit" variant="primary" size="sm" pending={pending} aria-keyshortcuts="Control+Enter Meta+Enter">
-          {labels.send}
-        </Button>
-      </div>
     </form>
   );
 }

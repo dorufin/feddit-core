@@ -25,6 +25,7 @@ import { createFileRoute, notFound, useLocation } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../shell/hydration.ts';
+import { useMarkdownHelp } from '../../shell/markdown-help.ts';
 import { usePostCardLabels, useReplyBarLabels, useVoteLabels } from '../../shell/labels.ts';
 import { commentPath, communityPath, postPath, userPath } from '../../shell/paths.ts';
 import { usePrefs } from '../../shell/prefs.tsx';
@@ -37,13 +38,14 @@ import { ChosenFields } from './-chosen-fields.tsx';
 import { TrimmedFields } from './-trimmed-fields.tsx';
 import { loadKitContent } from './-render.ts';
 import { authorAvatarSrc, authorInitial, communityAvatarSrc, communityInitial, feed, now, posts, thumbnailSrc } from './-samples.ts';
+import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import kitCss from './-kit.css?url';
 
 // The component gallery: every @feddit-core/ui component in its states, for e2e (axe, density,
 // keyboard, first tap) and for reading. It answers 404 unless FEDDIT_CORE_UI_KIT=1. Its own
 // headings are not translated; the components' labels are.
 export const Route = createFileRoute('/kit/')({
-  head: () => ({ links: [{ rel: 'stylesheet', href: kitCss }] }),
+  head: () => ({ links: [composerCss, kitCss].map((href) => ({ rel: 'stylesheet', href })) }),
   beforeLoad: async () => {
     if (!(await kitEnabled())) throw notFound();
   },
@@ -71,6 +73,7 @@ function KitPage() {
   // The thread page's own labels (thread-section.tsx), so the sample has the comment menu: Copy link, and Share where the browser has a share sheet.
   const threadLabels = useTreeLabels();
   const replyLabels = useReplyBarLabels();
+  const markdownHelp = useMarkdownHelp();
   const voteLabels = useVoteLabels();
   const toast = useToast();
   const { thread, deepThread, markdown, remote } = Route.useLoaderData();
@@ -430,6 +433,7 @@ function KitPage() {
         docked={false}
         target={replyTarget}
         labels={replyLabels}
+        markdown={markdownHelp}
         onSubmit={() => {
           toast.add('Reply sent', { variant: 'success' });
         }}

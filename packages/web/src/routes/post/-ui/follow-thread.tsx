@@ -8,6 +8,7 @@ import { type } from 'arktype';
 import { useEffect, useState, useSyncExternalStore, type AnimationEvent, type FormEvent } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { watchAction } from '../../notifications/-search.ts';
+import { MIN_PENDING_MS } from './held.ts';
 
 // Follow thread on the post page (Commons' Thread.tsx FollowBell; lane f-notify): the bell in the view
 // header, the thread's one control for it. The bell is a plain form, so it follows and unfollows without
@@ -17,8 +18,7 @@ import { watchAction } from '../../notifications/-search.ts';
 // (`data-confirm`) once the spinner gives way and that state shows, so confirm-motion.css rings the bell on a
 // follow and settles it on an unfollow: only on a press, never as the page loads or moves to another post.
 
-/** How long the spinner shows at least, from the press: a quicker save would only flicker it. */
-export const MIN_PENDING_MS = 1000;
+export { MIN_PENDING_MS };
 
 /** The state a press asked for, by post, until the server answers: what the bell is meanwhile. */
 const asked = new Map<string, boolean>();
