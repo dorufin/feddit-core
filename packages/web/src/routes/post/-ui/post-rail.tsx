@@ -16,6 +16,8 @@ import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, remoteFacts, 
 import type { PostCommunity } from '../-community.ts';
 import { useThreadFacts } from './thread-facts.tsx';
 
+type Named = Pick<ActorRef, 'handle'> & Partial<Pick<ActorRef, 'name' | 'displayName'>>;
+
 interface AsideProps {
   /** What it shows of the post: the comment page passes these alone. */
   post: Pick<PostView, 'author' | 'counts' | 'publishedAt' | 'editedAt'>;
@@ -103,13 +105,15 @@ function CommunityPanel({ community, back }: { community: PostCommunity; back: s
   );
 }
 
-/** A community's name, when the page has one, over its handle: the section's heading is the first of them. */
-function CommunityText({ community, headingId }: { community: Pick<ActorRef, 'handle' | 'displayName'>; headingId: string }) {
+/** A community's name over its handle, the section's heading; the NSFW gate has its handle alone. */
+function CommunityText({ community, headingId }: { community: Named; headingId: string }) {
   const handle = <Handle prefix="!" handle={community.handle} />;
-  return community.displayName ? (
+  // As its own page names it (c/-details.ts): without a display name, by its short name.
+  const title = community.displayName || community.name;
+  return title ? (
     <>
       <Text as="h2" id={headingId} variant="label" size="md" className="post-community__name">
-        <BidiText text={community.displayName} />
+        <BidiText text={title} />
       </Text>
       <Text size="sm" color="muted" className="post-community__handle">
         {handle}
@@ -123,7 +127,7 @@ function CommunityText({ community, headingId }: { community: Pick<ActorRef, 'ha
 }
 
 /** A community's name and handle alone, as a section. */
-function CommunityName({ community }: { community: Pick<ActorRef, 'handle' | 'displayName'> }) {
+function CommunityName({ community }: { community: Named }) {
   const headingId = useId();
   return (
     <RailPanel labelledBy={headingId}>
@@ -171,7 +175,7 @@ export function GateRail({ handle }: { handle: string }) {
   const { t } = useTranslate();
   return (
     <Rail label={t('posts', 'rail.label')} className="cm-rail">
-      <CommunityName community={{ handle, displayName: null }} />
+      <CommunityName community={{ handle }} />
     </Rail>
   );
 }

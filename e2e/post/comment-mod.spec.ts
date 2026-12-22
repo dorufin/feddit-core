@@ -20,8 +20,8 @@ const commentPage = () => `/post/${world.posts.author}/comments/${world.comments
 const more = (page: Page) => commentRow(page, world.comments.spam).getByRole('button', { name: 'More actions' }).first();
 const rail = (page: Page) => page.getByRole('complementary', { name: 'About this post' });
 const modTools = (page: Page) => page.getByRole('button', { name: 'Mod tools' });
-/** The aside's first heading: the community, by its handle where it has no name. */
-const place = () => `!${world.community.handle}`;
+/** The aside's first heading: the community, by its short name where it has no other. */
+const place = () => world.community.handle;
 const banTitle = () => `Ban @${world.spammer.name} from !${world.community.handle}`;
 
 test('a thread row’s menu has Copy link, then Mod tools: Remove comment opens a dialog, removes, and the menu then offers Restore', async ({
