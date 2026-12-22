@@ -3,18 +3,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { expectAccessible } from '../auth/support.ts';
 import { contrast } from '../support/contrast.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
-import {
-  choose,
-  community,
-  communityField,
-  communityRadio,
-  listSettled,
-  openCommunities,
-  radioLabel,
-  seed,
-  type Seed,
-  signedIn,
-} from './support.ts';
+import { choose, community, communityField, communityRadio, listSettled, openCommunities, seed, type Seed, signedIn } from './support.ts';
 
 // Create post's community field (CommunityField on Mux ComboBox): the person's joined communities first, the rest,
 // then Browse; keyboard-complete; the chosen community posted under the same name and value as the radio list a
@@ -437,11 +426,14 @@ test('without scripts the radio list is the field, and the radio chosen is what 
   await context.close();
 });
 
-test('with its scripts slow, a radio chosen before the page hydrates is the choice the field takes over', async ({ browser, baseURL }) => {
+test('with its scripts slow, the field is there from the start, disabled, where it stays, and the radios never show', async ({
+  browser,
+  baseURL,
+}) => {
   const context = await freshPoster(browser, baseURL!);
   const page = await context.newPage();
-  const { open, remote } = world.communities;
-  // Every script asked for in the first seconds waits until then: the person has the server's page to act on.
+  const { open } = world.communities;
+  // Every script asked for in the first seconds waits until then: the person sees the server's page.
   let release = 0;
   await page.route('**/*', async (route) => {
     const wait = release - Date.now();
@@ -450,20 +442,25 @@ test('with its scripts slow, a radio chosen before the page hydrates is the choi
   });
   release = Date.now() + 4_000;
   await page.goto(`/submit?community=${open.handle}`, { waitUntil: 'commit' });
-  const radio = communityRadio(page, remote.handle);
-  await expect(communityRadio(page, open.handle)).toBeChecked();
-  await radioLabel(radio).click();
-  await expect(radio).toBeChecked();
+  const field = communityField(page);
+  await expect(field).toBeDisabled();
+  await expect(field).toHaveValue(`!${open.handle}`);
+  await expect(communityRadio(page, open.handle)).toHaveCount(0);
+  const starting = await field.boundingBox();
+  // A form sent now posts the choice once, from the radio.
+  expect(
+    await page
+      .locator('form')
+      .filter({ has: field })
+      .evaluate((form: HTMLFormElement) => new FormData(form).getAll('community')),
+  ).toEqual([open.id]);
   expect(await page.evaluate(() => document.documentElement.dataset.hydrated)).toBeUndefined();
-  // Back to the top before the page hydrates: the view header's observer (shell/view-header.tsx, another lane's)
-  // fails on a bar scrolled above the window then (a negative rootMargin), which shows the error page.
-  await page.evaluate(() => window.scrollTo(0, 0));
-  // Hydrated: the field shows that choice, posts it and shows its rules; the radios are gone.
+
   await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached', timeout: 30_000 });
-  await expect(communityField(page)).toHaveValue(`!${remote.handle}`);
-  await expect(posted(page)).toHaveValue(remote.id);
-  await expect(rules(page).getByRole('heading', { level: 2 })).toContainText(remote.handle);
-  await expect(page.getByRole('radio', { name: new RegExp(`^!${remote.handle}`) })).toHaveCount(0);
+  await expect(field).toBeEnabled();
+  await expect(field).toHaveValue(`!${open.handle}`);
+  expect(await field.boundingBox()).toEqual(starting);
+  await expect(posted(page)).toHaveValue(open.id);
   await context.close();
 });
 
