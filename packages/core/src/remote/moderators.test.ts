@@ -10,8 +10,10 @@ import { follows } from '../db/tables/follows.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedActor, seedInstance } from '../testing/seed.ts';
-import { outboxEvents, seedModerator } from '../testing/seed-az.ts';
+import { readProfile } from '../profiles/read.ts';
+import { outboxEvents, seedAdmin, seedModerator } from '../testing/seed-az.ts';
 import { seedLocalInstance } from '../testing/seed-fed-a.ts';
+import { seedSiteAccount } from '../testing/seed-home.ts';
 import {
   communitiesDueForMirror,
   deferMirror,
@@ -76,6 +78,14 @@ describe('mirroring a remote community’s moderators', () => {
     const log = await db().select().from(modlog);
     expect(log).toHaveLength(4);
     expect(log.every((row) => row.public === false && row.communityId === w.lab.id)).toBe(true);
+  });
+
+  test('the site account is left out, however a peer lists it: no row, no badge', async () => {
+    const w = await world();
+    const site = await seedSiteAccount((await seedAdmin(w.instance, 'Avery')).id);
+    expect(await w.mirror([site.id, w.ann.id])).toEqual({ added: 1, removed: 0, confirmed: 0 });
+    expect((await w.rows()).map((row) => row.moderatorId)).toEqual([w.ann.id]);
+    expect((await readProfile(site.name, null))?.badges.moderator).toBe(false);
   });
 
   test('a list that did not change writes nothing but the new expiry', async () => {

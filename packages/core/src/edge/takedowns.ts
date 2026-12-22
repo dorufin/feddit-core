@@ -19,6 +19,7 @@ export const takedownEvents = [
   'mod.ban',
   'actor.deleted',
   'actor.updated',
+  'community.removed',
   'peer.updated',
   'media.hash_listed',
   'settings.updated',
@@ -50,6 +51,9 @@ export async function purgeFor(event: TakedownEvent, q: Queryable): Promise<Purg
       return [actorTag(event.actorId)];
     case 'actor.updated':
       return (await publicTags({ kind: 'actor', id: event.actorId }, q)) ? null : [actorTag(event.actorId)];
+    case 'community.removed':
+      // The community's tag is on its own images and on everything posted in it.
+      return event.removed ? [actorTag(event.communityId)] : null;
     case 'peer.updated':
       // Only a peer whose media is shown (approved, every peer's default) and not blocked has it
       // proxied. Every public answer carries the tags of its supplier's and its hosts' domains at

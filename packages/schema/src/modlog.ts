@@ -5,7 +5,7 @@ import { IsoDate, Uuid } from './ids.ts';
 // Owned by lane AZ after G0. One immutable modlog row; the table refuses updates and deletes.
 export const ModAction = type({
   id: Uuid,
-  /** The action name: mod.* such as 'mod.remove' or 'mod.site_ban' (recheck keys on that prefix), or a community change: 'community.create', 'community.update', 'community.set_moderator'. */
+  /** The action name: mod.* such as 'mod.remove' or 'mod.site_ban' (recheck keys on that prefix), or a community change: 'community.create', 'community.update', 'community.set_moderator', 'community.remove', 'community.restore'. */
   action: 'string',
   /** Who acted; null once that actor row is purged (or when only an announcing community is known), when actorApId still names them. */
   actorId: Uuid.or('null'),
@@ -67,6 +67,8 @@ export const ModlogDetails = type({
   'fields?': 'string[]',
   /** settings.update: each changed key with its value before and after. */
   'changes?': type.Record('string', { before: 'unknown', after: 'unknown' }),
+  /** home.add: how many addresses the list had. */
+  'addresses?': 'number.integer > 0',
   /** report.resolve: how the group of reports was closed. */
   'resolution?': "'resolved' | 'dismissed' | 'removed'",
   /** page.publish: the page and the revision that went live. */

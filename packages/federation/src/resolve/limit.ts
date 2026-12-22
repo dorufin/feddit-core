@@ -15,8 +15,10 @@ export const windowMs = 15_000;
 
 export type Limited = {
   fetch: Fetcher;
-  /** The allowance ran out: a request was refused for its count or for the time. */
+  /** The allowance ran out: a request was refused, for the time (`late`) or else for its count. */
   readonly spent: boolean;
+  /** The time ran out before the count did: the servers asked were slow, not many. */
+  readonly late: boolean;
   /** The blocked host a request was refused for, redirects and the community's host included. */
   readonly blockedHost: string | null;
   /** Requests let through so far. */
@@ -28,10 +30,12 @@ export function limit(inner: Fetcher, { now = Date.now }: { now?: () => number }
   const began = now();
   let used = 0;
   let spent = false;
+  let late = false;
   let blockedHost: string | null = null;
   const fetch: Fetcher = async (url, init) => {
     const left = windowMs - (now() - began);
     if (used >= maxRequests || left <= 0) {
+      if (!spent) late = used < maxRequests;
       spent = true;
       throw new Error(`a lookup may make ${maxRequests} requests in ${windowMs / 1000} seconds`);
     }
@@ -50,6 +54,9 @@ export function limit(inner: Fetcher, { now = Date.now }: { now?: () => number }
     fetch,
     get spent() {
       return spent;
+    },
+    get late() {
+      return late;
     },
     get blockedHost() {
       return blockedHost;

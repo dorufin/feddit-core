@@ -1,6 +1,7 @@
 import { declareAgeAs } from '@feddit-core/core/communities/age';
 import { chooseNsfw, nsfwSetCookies, parseNsfwChoice } from '@feddit-core/core/communities/gate';
 import { findCommunityId } from '@feddit-core/core/communities/read';
+import { removeCommunityAs, restoreCommunityAs } from '@feddit-core/core/communities/removal';
 import { followAs, unfollowAs } from '@feddit-core/core/follows/service';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { type } from 'arktype';
@@ -9,13 +10,14 @@ import { communityPath } from '../../shell/paths.ts';
 import { secureCookies } from './-gate.ts';
 import { reply, wantsJson } from './-reply.ts';
 
-// The form posts of /c/<handle>: Join and Leave, the 16+ declaration and the Hide NSFW choices.
+// The form posts of /c/<handle>: Join and Leave, the 16+ declaration, the Hide NSFW choices, and a
+// site admin's Remove from this site and Restore.
 // Post pages post their gate forms here too, because Show once is per community. Like the other
 // pages' forms: without JavaScript a post answers 303 back to `redirect` (a path on this site,
 // through safeRedirect), with ?error=<reason> on a refusal; once hydrated the form posts by fetch
 // with Accept: application/json and reads { ok } or { error }.
 
-const Body = type({ intent: "'follow' | 'unfollow' | 'declare' | 'nsfw-once' | 'nsfw-always' | 'nsfw-hide'" });
+const Body = type({ intent: "'follow' | 'unfollow' | 'declare' | 'nsfw-once' | 'nsfw-always' | 'nsfw-hide' | 'remove' | 'restore'" });
 
 /** POST /c/<handle>. */
 export async function communityPost(request: Request, handle: string): Promise<Response> {
@@ -40,6 +42,9 @@ export async function communityPost(request: Request, handle: string): Promise<R
     return new Response(null, { status: 303, headers: { location: `/auth/sign-in?redirect=${encodeURIComponent(back)}` } });
   }
   const principal = principalOf(session.view);
+  if (intent === 'remove')
+    return reply(request, cookies, await removeCommunityAs(principal, communityId, { reason: form.reason ?? null }), back);
+  if (intent === 'restore') return reply(request, cookies, await restoreCommunityAs(principal, communityId), back);
   if (intent === 'follow') return reply(request, cookies, await followAs(principal, communityId), back);
   if (intent === 'unfollow') {
     const left = await unfollowAs(principal, communityId);

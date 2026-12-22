@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { truncateAll } from '@feddit-core/core/testing/db';
 import { seedActor } from '@feddit-core/core/testing/seed';
-import { seedPost } from '@feddit-core/core/testing/seed-az';
+import { seedCommunityRemoval, seedPost } from '@feddit-core/core/testing/seed-az';
 import { rsaKeys, seedLocalInstance, seedSigningKey } from '@feddit-core/core/testing/seed-fed-a';
 import { seedInstance } from '@feddit-core/core/testing/seed';
 import { lookupBudgets, resetKeyFetchBudget, takeKeyLookup } from './inbound/throttle.ts';
@@ -54,12 +54,14 @@ describe('answering federation requests', () => {
   const origin = 'https://fed-a.test';
   const ask = (path: string, init: RequestInit = {}) => handleFederationRequest(new Request(`${origin}${path}`, init));
 
+  let community: { id: string };
   beforeEach(async () => {
     await truncateAll();
     const { instance } = await seedLocalInstance('fed-a.test');
     const alice = await seedActor(instance, 'Person', 'alice');
     await seedSigningKey(alice);
     const news = await seedActor(instance, 'Group', 'news', { followersUrl: `${origin}/ap/c.news/followers` });
+    community = news;
     await seedPost(instance, news, alice);
   });
 
@@ -77,6 +79,10 @@ describe('answering federation requests', () => {
   test('a page path with no actor behind it is declined, so the UI renders its own not-found page; a path of ours is a 404', async () => {
     expect(await ask('/u/nobody', { headers: { accept: activity } })).toBeNull();
     expect(await ask('/c/nobody', { headers: { accept: activity } })).toBeNull();
+    // A removed community's page is a 410 for people; a peer is told 404, as a 410 reads as deleted for good.
+    await seedCommunityRemoval(community);
+    expect((await ask('/c/news', { headers: { accept: activity } }))?.status).toBe(404);
+    expect((await ask('/ap/c.news'))?.status).toBe(404);
     expect((await ask('/ap/u.nobody'))?.status).toBe(404);
     expect((await ask('/ap/post/0190b7a8-0000-7000-8000-000000000001'))?.status).toBe(404);
     expect((await ask('/nodeinfo/9.9'))?.status).toBe(404);

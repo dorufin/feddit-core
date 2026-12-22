@@ -2,6 +2,7 @@ import type { ContentRef, Uuid } from '@feddit-core/schema/ids';
 import type { RefusalReason } from '@feddit-core/schema/refusal';
 import { eq } from 'drizzle-orm';
 import { actors } from '../../db/tables/actors.ts';
+import { isSiteAccount } from '../../home/site-account.ts';
 import { deny, forShare, type PolicyRequest, type PolicyResult } from '../policy.ts';
 import { communityRole, isSiteAdmin, moderationAuthority } from '../roles.ts';
 import {
@@ -13,6 +14,7 @@ import {
   isBanned,
   liveDenial,
   postState,
+  takedownDenial,
   type CommunityState,
   type ContentState,
   type PostState,
@@ -29,9 +31,10 @@ async function moderateContent<S extends ContentState>(
   request: PolicyRequest<unknown>,
   target: S | null,
   check: (target: S) => RefusalReason | null,
+  denial = communityDenial,
 ): Promise<PolicyResult> {
   if (!target) return deny('target.not_found');
-  const closed = communityDenial(target.community);
+  const closed = denial(target.community);
   if (closed) return closed;
   const authority = await moderationAuthority(request, target.community);
   if (!authority.ok) return authority;
@@ -41,10 +44,11 @@ async function moderateContent<S extends ContentState>(
 
 const live = (target: ContentState): RefusalReason | null => liveDenial(target)?.reason ?? null;
 
-const content =
-  (check: (target: ContentState) => RefusalReason | null) =>
-  async (request: PolicyRequest<{ target: ContentRef }>): Promise<PolicyResult> =>
-    moderateContent(request, await contentState(request, request.subject.target), check);
+/** mod.remove. It takes content away, so a peer's reaches a community removed here (takedownDenial). */
+const remove = async (request: PolicyRequest<{ target: ContentRef }>): Promise<PolicyResult> =>
+  moderateContent(request, await contentState(request, request.subject.target), live, (community) =>
+    takedownDenial(request.principal, community),
+  );
 
 /**
  * mod.restore clears a moderator's removal. Restoring your own removed post or comment also
@@ -104,6 +108,7 @@ const member =
     if (!ban) return banned ? authority : deny('target.not_banned');
     if (target.id === principal.actorId || target.kind === 'Application' || (await isProtectedMember(request, community, target)))
       return deny('target.protected');
+    if (principal.kind === 'local' && !target.userId && (await isSiteAccount(request.db, target.id))) return deny('account.site');
     if (target.deletedAt) return deny('target.deleted');
     return banned ? deny('target.banned') : authority;
   };
@@ -113,7 +118,7 @@ async function isProtectedMember(request: PolicyRequest<unknown>, community: Com
 }
 
 export const policies = {
-  'mod.remove': content((target) => live(target)),
+  'mod.remove': remove,
   'mod.restore': restore,
   'mod.lock': post((target) => (target.locked ? 'target.locked' : null)),
   'mod.unlock': post((target) => (target.locked ? null : 'target.not_locked')),

@@ -15,6 +15,7 @@ import { useRecordRecent } from '../../../../../shell/recent-posts.ts';
 import { useBack } from '../../../-ui/back.ts';
 import { refusalText } from '../../../-ui/errors.ts';
 import { PostHeader } from '../../../-ui/post-header.tsx';
+import { RemovedPost } from '../../../-ui/removed-post.tsx';
 import { GateRail, PostAside, PostInfo } from '../../../-ui/post-rail.tsx';
 import { ThreadSection } from './thread-section.tsx';
 
@@ -29,6 +30,7 @@ export type PermalinkData = NonNullable<Awaited<ReturnType<typeof loadPermalinkF
 
 export function PermalinkPage({ data, postId, error }: { data: PermalinkData; postId: string; error?: string | undefined }) {
   useRouteHydrated();
+  if (data.kind === 'removed') return <RemovedPost data={data} error={error} />;
   if (data.kind === 'gate')
     return (
       <>

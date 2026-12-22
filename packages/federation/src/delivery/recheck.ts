@@ -1,8 +1,11 @@
 import { localInstance } from '@feddit-core/core/db/local-instance';
 import { db, type Queryable } from '@feddit-core/core/db/read';
+import { actors } from '@feddit-core/core/db/tables/actors';
+import { follows } from '@feddit-core/core/db/tables/follows';
 import { media } from '@feddit-core/core/db/tables/media';
 import { type } from 'arktype';
-import { and, inArray, isNotNull, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { heldContent } from './records.ts';
 
 // The last look at a queued activity before the worker sends it (C2 of the B07 review). A row's
@@ -10,8 +13,10 @@ import { heldContent } from './records.ts';
 // retry; by then a moderator may have removed the post, its author deleted it, or the scan
 // quarantined its image. A Create, Update or Announce of content (an Announce's inner Create or
 // Update unwrapped to its real object) is therefore checked against the content's state now,
-// and settles as skipped when it is withheld. Every other activity goes as queued: a Delete or
-// an Undo is how peers learn to take content down, and a vote or a Follow carries none.
+// and settles as skipped when it is withheld. An Undo of a Follow whose sender follows that
+// community again is skipped too: it would arrive after the new Follow, and a server that knows a
+// follower by the pair alone would end the new one. Every other activity goes as queued: a Delete or
+// any other Undo is how peers learn to take content down, and a vote or a Follow carries none.
 
 /** The object types that are content (a post or a comment); anything else, an actor's Update for one, is not checked. */
 const contentTypes = new Set(['Page', 'Note', 'Article', 'Question', 'Image', 'Video', 'Event']);
@@ -109,15 +114,32 @@ async function mediaWithheld(q: Queryable, activity: unknown): Promise<boolean> 
   return withheld.length > 0;
 }
 
+const UndoFollow = type({ type: "'Undo'", actor: 'string', object: { type: "'Follow'", object: 'string' } });
+
+/** Whether the activity takes back a Follow that its sender has made again since: the row it ended is gone, so one there now is newer. */
+async function followsAgain(q: Queryable, activity: unknown): Promise<boolean> {
+  const undo = UndoFollow(activity);
+  if (undo instanceof type.errors) return false;
+  const followee = alias(actors, 'followee');
+  const rows = await q
+    .select({ id: follows.id })
+    .from(follows)
+    .innerJoin(actors, eq(actors.id, follows.followerId))
+    .innerJoin(followee, eq(followee.id, follows.followeeId))
+    .where(and(eq(actors.apId, undo.actor), eq(followee.apId, undo.object.object)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 /**
  * Why a queued activity must not be sent any more, or null when it may go: the content it
  * carries is deleted or removed, sits under a deleted or removed post or in a deleted or
  * removed community (records.ts heldContent), is no longer held at all, or shows an upload the
- * scan quarantined or blocked.
+ * scan quarantined or blocked; or it takes back a Follow the sender has made again.
  */
 export async function withheldReason(body: string, q: Queryable = db()): Promise<string | null> {
   const content = sentContent(body);
-  if (!content) return null;
+  if (!content) return (await followsAgain(q, JSON.parse(body))) ? 'the sender follows the community again' : null;
   const held = await heldContent(q, content.id);
   if (!held) return content.type !== null && contentTypes.has(content.type) ? 'the content is no longer held' : null;
   if (!held.servable) return 'the content is deleted or removed';

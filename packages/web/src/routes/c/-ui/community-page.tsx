@@ -24,7 +24,7 @@ import { feedHref, resolveFeedSearch, type FeedSearch } from '../../index/-feed/
 import { ModRailPanel } from '../../modlog/-ui/mod-tools.tsx';
 import { blocksHref } from '../../settings/blocks/-tabs.ts';
 import { BlockForm } from '../../settings/blocks/-ui/block-form.tsx';
-import { errorKey } from '../-errors.ts';
+import { removalErrorKey } from '../-errors.ts';
 import type { CommunityPageData } from '../-load.ts';
 import { communityModLinks } from './actions/moderate.tsx';
 import { CommunityMenu, CommunityMenuFallback } from './community-menu.tsx';
@@ -54,6 +54,7 @@ export function CommunityPage({
   search,
   tab = 'posts',
   error,
+  removing = false,
   loading,
 }: {
   data: CommunityPageData;
@@ -62,6 +63,8 @@ export function CommunityPage({
   /** Below the rail's width, which tab shows: the posts or the charter. */
   tab?: CommunityTab;
   error?: string | undefined;
+  /** The address asks for the removal form in place (?remove=1), as the link to it has it without scripts. */
+  removing?: boolean;
   /** While another sort, period or batch loads, the last one's posts give way to this ($handle/route.tsx). */
   loading?: ReactNode;
 }) {
@@ -138,11 +141,11 @@ export function CommunityPage({
               ))}
             <CommunityMenu data={data} path={path} modLinks={modLinks} />
           </div>
-          {actions && <CommunityMenuFallback data={data} actions={actions} modLinks={modLinks} />}
+          {actions && <CommunityMenuFallback data={data} path={path} actions={actions} modLinks={modLinks} removing={removing} />}
         </header>
         {error && (
           <Notice tone="danger" role="alert" className="cm-notice">
-            {t('communities', errorKey(error))}
+            {t('communities', removalErrorKey(error))}
           </Notice>
         )}
         {/* Keyed by the list: a refused Unblock's notice belongs to the sort it was pressed on, as Join's. */}

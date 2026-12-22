@@ -9,6 +9,7 @@ export const adminScopes = [
   'admin:bans',
   'admin:peers',
   'admin:registration',
+  'admin:communities',
   'admin:settings',
   'admin:pages',
   'admin:media',

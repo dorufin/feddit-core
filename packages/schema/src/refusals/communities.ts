@@ -10,5 +10,7 @@ export const refusals = {
   'community.create_limit': "The member already has the most live communities a member may create (core's MEMBER_COMMUNITY_CAP).",
   'community.rate_limited': "The member created as many communities as the rolling window allows (core's MEMBER_CREATE_RATE).",
   'community.attempts_limited': 'The member used up the create submits the hour allows (identity/throttle.ts, scope community-create).',
+  'community.already_removed': 'A site admin has already removed the community from this site.',
+  'community.not_removed': 'The community is not removed from this site, so there is nothing to restore.',
   'community.role_unchanged': 'The actor already holds this role in the community, or holds none and none was asked for.',
 };

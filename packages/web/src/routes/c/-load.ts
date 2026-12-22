@@ -1,4 +1,5 @@
 import { communityGate, readCommunityPage } from '@feddit-core/core/communities/page';
+import { followersHere } from '@feddit-core/core/communities/removal';
 import { findCommunityId } from '@feddit-core/core/communities/read';
 import { defaultPageSize, Period, Sort } from '@feddit-core/core/feeds/input';
 import { readFeed } from '@feddit-core/core/feeds/read';
@@ -17,9 +18,10 @@ import { feedItem } from '../index/-feed/items.ts';
 import { communityDetails } from './-details.ts';
 import { languageName } from './-format.ts';
 import { gateData, requestNsfw } from './-gate.ts';
+import { removedData } from './-removed.ts';
 import { input } from '../../server/input.ts';
 
-/** No such community (unknown, deleted or removed): the route throws notFound with the handle for its own not-found page. */
+/** No such community (unknown or deleted): the route throws notFound with the handle for its own not-found page. */
 const missing = (handle: string) => ({ kind: 'missing' as const, handle });
 
 /**
@@ -28,7 +30,8 @@ const missing = (handle: string) => ({ kind: 'missing' as const, handle });
  * handle and nothing else is read. Otherwise the page: the community with its counts held here,
  * the sidebar rendered once, moderators with how far to trust each, and the first page of its
  * posts (the feed machinery, scoped to the community). Numbers, dates and ages are text made
- * here, in the request's locale, so hydration formats nothing. `kind: 'missing'`: no such community (404).
+ * here, in the request's locale, so hydration formats nothing. `kind: 'missing'`: no such community (404);
+ * `kind: 'removed'`: a site admin removed it (410, -removed.ts).
  */
 export const loadCommunityPage = createServerFn({ method: 'GET' })
   .validator(input(type({ handle: 'string', sort: Sort, period: Period, 'cursor?': 'string <= 400' })))
@@ -37,7 +40,8 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
     const viewer: Viewer = session ? { actorId: session.view.actorId, siteRole: session.view.siteRole } : null;
     const id = await findCommunityId(data.handle);
     const gate = id && (await communityGate(id, viewer, requestNsfw()));
-    if (!id || !gate) return missing(data.handle);
+    if (!id) return missing(data.handle);
+    if (!gate) return (await removedData({ communityId: id }, session)) ?? missing(data.handle);
     if (gate !== 'none') return gateData({ subject: 'community', gate, handle: data.handle, back: communityPath({ handle: data.handle }) });
 
     const renderer = await createMarkdownRenderer(await siteMarkdown());
@@ -99,6 +103,8 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
         viewer !== null &&
         (viewer.siteRole === 'admin' || page.moderators.some((row) => row.actor.id === viewer.actorId && row.role === 'owner')),
       viewer: slotViewer,
+      /** How many people here a removal would take out of it, for the site admin it is offered to. */
+      membersHere: slotViewer?.admin ? await followersHere(id) : null,
       about: sidebar,
       languages: page.languages.map((code) => (code === 'und' ? text('page.language.und') : languageName(locale, code))),
       feed: {

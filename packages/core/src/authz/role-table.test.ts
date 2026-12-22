@@ -107,6 +107,17 @@ const refused = (post: string, mod: string, removedPost = CRM, removedMod = CRM)
   };
 };
 
+/**
+ * A peer's row: its mod.remove is decided in a removed community as in a live one (state.ts
+ * takedownDenial), since it says what its own server took down.
+ */
+const peer = (expected: Expected): Expected => ({
+  ...expected,
+  'community removed': expected['community removed'].map((reason, column) =>
+    columns[column]!.name.startsWith('mod.remove') ? expected.normal[column]! : reason,
+  ),
+});
+
 type Role = { role: string; community: 'local' | 'remote'; principal: (subject: Subject) => Principal; expected: Expected };
 
 /** A remote moderator acting directly (no Announce), its row in the given state. */
@@ -128,7 +139,7 @@ const roles: Role[] = [
     role: 'remote actor, direct',
     community: 'local',
     principal: () => ({ kind: 'remote', actorId: world.people.remoteUser.id, announcedBy: null }),
-    expected: refused(OK, MOD),
+    expected: peer(refused(OK, MOD)),
   },
   {
     role: "remote actor, owning community's Announce",
@@ -138,7 +149,7 @@ const roles: Role[] = [
       actorId: world.people.remoteUser.id,
       announcedBy: { communityId: s.communityId, announceApId: 'https://lemmy.test/activities/announce/1' },
     }),
-    expected: moderates(OK),
+    expected: peer(moderates(OK)),
   },
   {
     role: "remote actor, another community's Announce",
@@ -148,7 +159,7 @@ const roles: Role[] = [
       actorId: world.people.remoteUser.id,
       announcedBy: { communityId: world.elsewhere.id, announceApId: 'https://other.test/activities/announce/1' },
     }),
-    expected: refused(MIS, MIS),
+    expected: peer(refused(MIS, MIS)),
   },
   {
     // A local community's Announce cannot have come from a peer.
@@ -159,28 +170,28 @@ const roles: Role[] = [
       actorId: world.people.remoteUser.id,
       announcedBy: { communityId: s.communityId, announceApId: 'https://feddit.test/activities/announce/1' },
     }),
-    expected: refused(MIS, MIS),
+    expected: peer(refused(MIS, MIS)),
   },
   // Remote moderator rows (roles.ts: fresh). A local row with no expiry grants (community
   // moderator above); a remote one grants only once verified and before an expiry it must have.
-  { role: 'remote moderator, unverified', community: 'remote', principal: remoteModerator('unverified'), expected: refused(OK, MOD) },
+  { role: 'remote moderator, unverified', community: 'remote', principal: remoteModerator('unverified'), expected: peer(refused(OK, MOD)) },
   {
     role: 'remote moderator, verified, expired',
     community: 'remote',
     principal: remoteModerator('verified, expired'),
-    expected: refused(OK, MOD),
+    expected: peer(refused(OK, MOD)),
   },
   {
     role: 'remote moderator, verified, no expiry',
     community: 'remote',
     principal: remoteModerator('verified, no expiry'),
-    expected: refused(OK, MOD),
+    expected: peer(refused(OK, MOD)),
   },
   {
     role: 'remote moderator, verified, unexpired',
     community: 'remote',
     principal: remoteModerator('verified, unexpired'),
-    expected: moderates(OK),
+    expected: peer(moderates(OK)),
   },
   { role: 'banned user', community: 'local', principal: () => localUser(world.people.banned.id), expected: refused(BAN, BAN) },
 ];

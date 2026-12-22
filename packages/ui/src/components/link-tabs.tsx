@@ -21,8 +21,8 @@ export interface LinkTabsProps {
   /** `vertical`: a column of tabs, the underline on the list's end edge, for an area's tab column. */
   orientation?: 'horizontal' | 'vertical';
   /**
-   * Whether a horizontal underline row becomes Mux's `overflow` row on a phone (the default). `false` keeps the
-   * underline row at every width, for a row that always fits, such as a bar of one tab.
+   * Whether a horizontal row becomes Mux's `overflow` row on a phone: an underline row does by default, a segment row
+   * where this is set. `false` keeps the underline row at every width, for a row that always fits, such as a bar of one tab.
    */
   phoneOverflow?: boolean;
   /**
@@ -40,8 +40,8 @@ export interface LinkTabsProps {
  * new tab. The selected mark slides to a newly current tab only while the row stays mounted, so keep it in a part of
  * the page that persists across the navigations it links between.
  *
- * A horizontal underline row renders twice, and link-tabs.css shows one per width: Mux's `overflow` variant on a
- * phone (one line that scrolls sideways, with Mux's arrows once scripts run) and `underline` above it. CSS picks, so
+ * A horizontal row that overflows on a phone renders twice, and link-tabs.css shows one per width: Mux's `overflow` variant on a
+ * phone (one line that scrolls sideways, with Mux's arrows once scripts run) and its own variant above it. CSS picks, so
  * the server's first paint is already right, with no switch after hydration; the hidden one is `display: none`, so
  * only one `nav` landmark is exposed. `className` goes on both. `phoneOverflow={false}` draws the underline row alone.
  */
@@ -51,7 +51,7 @@ export function LinkTabs({
   variant = 'underline',
   size,
   orientation,
-  phoneOverflow = true,
+  phoneOverflow = variant === 'underline',
   align = 'start',
   className,
 }: LinkTabsProps) {
@@ -68,10 +68,10 @@ export function LinkTabs({
       items={items.map((item) => ({ id: id(item), href: item.to, label: item.label }))}
     />
   );
-  if (variant !== 'underline' || orientation === 'vertical' || !phoneOverflow) return nav(variant);
+  if (orientation === 'vertical' || !phoneOverflow) return nav(variant);
   return (
     <>
-      {nav('underline', 'pb-link-tabs--wide')}
+      {nav(variant, 'pb-link-tabs--wide')}
       {nav('overflow', 'pb-link-tabs--phone')}
     </>
   );

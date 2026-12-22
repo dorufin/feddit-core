@@ -207,7 +207,8 @@ export async function resolveLookup(lookup: Lookup, { fetch = safeFetch }: { fet
     return { ok: true, found: await (lookup.kind === 'handle' ? byHandle(lookup, guard.fetch) : byUrl(lookup.url, guard.fetch)) };
   } catch (error) {
     // The request allowance and a blocked host are why a fetcher failed, however it reports it.
-    if (guard.spent) return { ok: false, error: 'resolve.too_large' };
+    // Out of time is a server too slow to answer, as when its own request times out.
+    if (guard.spent) return { ok: false, error: guard.late ? 'peer.unreachable' : 'resolve.too_large' };
     if (guard.blockedHost !== null) return { ok: false, error: 'instance.blocked' };
     if (error instanceof Stop) return { ok: false, error: error.code };
     // The switch went off while this lookup ran.

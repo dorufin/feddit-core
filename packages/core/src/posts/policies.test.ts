@@ -116,11 +116,14 @@ describe.each([
     expect(actual).toEqual(asAuthor[state]);
   });
 
-  test.each(postStates)('a remote author acts on their post the same way: %s', async (state) => {
-    const principal = remote(world.people.remoteAuthor.id);
-    const actual = await each(authorActions, (action) => act(action, principal, world.posts.remote[state]));
-    expect(actual).toEqual(asAuthor[state]);
-  });
+  test.each(postStates)(
+    'a remote author acts on their post the same way, and also deletes it in a removed community: %s',
+    async (state) => {
+      const principal = remote(world.people.remoteAuthor.id);
+      const actual = await each(authorActions, (action) => act(action, principal, world.posts.remote[state]));
+      expect(actual).toEqual(state === 'community removed' ? [CRM, OK, CRM] : asAuthor[state]);
+    },
+  );
 
   test.each([
     ['anonymous', anonymous, REQ],

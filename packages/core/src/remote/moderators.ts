@@ -4,6 +4,7 @@ import { communityState } from '../authz/state.ts';
 import type { Queryable } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
 import { communityModerators } from '../db/tables/moderation.ts';
+import { siteAccountId } from '../home/site-account.ts';
 import { locked, vanished } from '../moderation/shared.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { defineMutation } from '../tx/mutation.ts';
@@ -77,7 +78,9 @@ export const mirrorModerators = defineMutation({
         .select({ id: actors.id, apId: actors.apId })
         .from(actors)
         .where(and(inArray(actors.id, listed), inArray(actors.kind, ['Person', 'Service']), sql`${actors.deletedAt} is null`));
-      for (const person of people) wanted.set(person.id, person.apId);
+      // A peer may list anyone; the site account (home/account.ts) moderates nothing.
+      const site = await siteAccountId(t.db);
+      for (const person of people) if (person.id !== site) wanted.set(person.id, person.apId);
     }
     const held = await t.db
       .select({ id: communityModerators.moderatorId, source: communityModerators.source, apId: actors.apId })

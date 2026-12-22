@@ -17,17 +17,20 @@ import detailsCss from '../-ui/details.css?url';
 import { gateTitle } from '../-ui/gate.tsx';
 import gateCss from '../-ui/gate.css?url';
 
-// /c/<handle>: the community page, or the NSFW gate in its place. `name` is a local community,
-// `name@host` a remote one (communityPath). The page is personal (the gate, the join state and
+// /c/<handle>: the community page, or in its place the NSFW gate or that a site admin removed it.
+// `name` is a local community, `name@host` a remote one (communityPath). The page is personal (the gate, the join state and
 // the tools depend on who looks), so the loader's server function sets cache-control: no-store.
-// POST takes the form intents of c/-intents.ts (join, leave, declare, show and hide NSFW).
+// POST takes the form intents of c/-intents.ts (join, leave, declare, show and hide NSFW, a site
+// admin's remove and restore).
 
 // ?tab=about shows the charter in place of the posts where the page is too narrow for the rail; it
 // reads nothing more, so it is not a loader dependency.
-const Search = (raw: Parameters<typeof parseFeedSearch>[0] & { error?: unknown; tab?: unknown }) => ({
+const Search = (raw: Parameters<typeof parseFeedSearch>[0] & { error?: unknown; tab?: unknown; remove?: unknown }) => ({
   ...parseFeedSearch(raw),
   error: typeof raw.error === 'string' ? raw.error : undefined,
   tab: raw.tab === 'about' ? ('about' as const) : undefined,
+  // Without scripts, the link to the site admin's removal form (-ui/remove.tsx).
+  remove: raw.remove === 1 ? (1 as const) : undefined,
 });
 
 export const Route = createFileRoute('/c/$handle/')({
@@ -54,7 +57,9 @@ export const Route = createFileRoute('/c/$handle/')({
         ? ownTitle(context, `${shown.title} · ${site}`)
         : shown?.kind === 'gate'
           ? headTitle(context, 'communities', gateTitle(shown))
-          : headTitle(context, 'communities', 'page.notFound.title', { on: 'notFound' });
+          : shown?.kind === 'removed'
+            ? headTitle(context, 'communities', 'removed.title')
+            : headTitle(context, 'communities', 'page.notFound.title', { on: 'notFound' });
     // The Atom feed is what a signed-out visitor sees, so a community behind the NSFW gate has none.
     const atom =
       shown?.kind === 'page' && !shown.nsfw && !shown.nsfl ? [atomLink(`${shown.title} · ${site}`, communityPath(shown.actor))] : [];
@@ -77,7 +82,7 @@ export const Route = createFileRoute('/c/$handle/')({
   server: { handlers: { POST: ({ request, params }) => communityPost(request, params.handle) } },
 });
 
-/** Unknown, deleted or removed. An unknown remote handle may just not be held here yet: /resolve can fetch it. */
+/** Unknown or deleted. An unknown remote handle may just not be held here yet: /resolve can fetch it. */
 function CommunityNotFound({ handle }: { handle: string }) {
   const { t } = useTranslate();
   useRouteHydrated();

@@ -27,6 +27,7 @@ test('every admin, sign-in, sign-up, invite and credentials page is left out, an
       '/admin/',
       '/admin/admins/',
       '/admin/bans/',
+      '/admin/communities/',
       '/admin/custom-code/',
       '/admin/media/',
       '/admin/pages/',

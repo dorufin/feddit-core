@@ -4,6 +4,7 @@ import { checkRemoteActor, storeRemoteActor } from '@feddit-core/core/remote/act
 import { eq } from 'drizzle-orm';
 import { importGrant } from '../../actors/grants.ts';
 import type { ActorRecord } from '../../mapping/records.ts';
+import { checkNotRemoved } from '../authorize.ts';
 import { prepared, type InboundContext, type InboundHandler, type Prepared } from '../handler.ts';
 import { skip } from '../reasons.ts';
 import { prepareContent } from './_content.ts';
@@ -28,6 +29,7 @@ async function prepareActor(ctx: InboundContext, record: ActorRecord): Promise<P
   const [held] = await db().select({ id: actors.id, local: actors.local }).from(actors).where(eq(actors.apId, record.apId));
   if (!held) throw skip('actor.unknown', record.apId);
   if (held.local) throw skip('actor.update_unauthorized', record.apId);
+  await checkNotRemoved(db(), { id: held.id, apId: record.apId });
   if (checkRemoteActor(record) !== null) throw skip('object.origin_mismatch', record.apId);
   const grant = await importGrant('remote.actor_store', { apId: record.apId });
   return prepared(ctx, async (t) => {

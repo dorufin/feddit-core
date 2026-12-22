@@ -5,7 +5,16 @@ import { actors } from '../../db/tables/actors.ts';
 import { switchedOn } from '../../media/settings.ts';
 import { allow, deny, forNoKeyUpdate, type PolicyRequest, type PolicyResult } from '../policy.ts';
 import { communityRole, emailUnverified, ownerAuthority } from '../roles.ts';
-import { ageDenial, communityDenial, flaggedContent, isBanned, postState, postingDenial, type PostState } from '../state.ts';
+import {
+  ageDenial,
+  communityDenial,
+  flaggedContent,
+  isBanned,
+  postState,
+  postingDenial,
+  takedownDenial,
+  type PostState,
+} from '../state.ts';
 
 // Owned by lane B1. Rows are read in the lock order of state.ts: the acting actor, the
 // community, the post. Lane AZ's guards refuse removed communities and community bans
@@ -85,18 +94,19 @@ const create = async (request: PolicyRequest<{ communityId: Uuid }>): Promise<Po
  * The author's own actions on a post, local or remote. Order, as in lane AZ's policies: the
  * post exists, its community is neither deleted nor removed, the principal is the author
  * (post.author_required), then `check` on the post's state. A post a moderator removed takes
- * no author action but a moderator's restore (target.removed), as lock and pin do. Only the
+ * no author action but a moderator's restore (target.removed), as lock and pin do. `takesAway`:
+ * the action deletes, so a peer's reaches a community removed here (takedownDenial). Only the
  * author acts: a moderator removes or restores through mod.remove and mod.restore.
  */
 const authorAction =
-  (check: (request: PolicyRequest<unknown>, post: PostState) => Promise<RefusalReason | null>) =>
+  (check: (request: PolicyRequest<unknown>, post: PostState) => Promise<RefusalReason | null>, takesAway = false) =>
   async (request: PolicyRequest<{ postId: Uuid }>): Promise<PolicyResult> => {
     const { principal } = request;
     if (principal.kind === 'system') return deny('auth.required');
     if (await isGroupPrincipal(request)) return deny('post.group_cannot_act');
     const post = await postState(request, request.subject.postId);
     if (!post) return deny('target.not_found');
-    const closed = communityDenial(post.community);
+    const closed = takesAway ? takedownDenial(principal, post.community) : communityDenial(post.community);
     if (closed) return closed;
     const authority = ownerAuthority(principal, post.authorId);
     if (!authority) return deny('post.author_required');
@@ -120,7 +130,7 @@ const gated = async (request: PolicyRequest<unknown>, post: PostState): Promise<
 export const policies = {
   'post.create': create,
   'post.update': authorAction(async (request, post) => (await banned(request, post)) ?? gone(post) ?? (await gated(request, post))),
-  'post.delete': authorAction(async (_request, post) => gone(post)),
+  'post.delete': authorAction(async (_request, post) => gone(post), true),
   'post.restore': authorAction(
     async (request, post) =>
       (await banned(request, post)) ?? (post.removed ? 'target.removed' : post.deleted ? await gated(request, post) : 'post.not_deleted'),

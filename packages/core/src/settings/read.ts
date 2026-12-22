@@ -78,6 +78,7 @@ export async function readSettingsChecked(q: Queryable = db()): Promise<{ values
     'remote_nsfw.accepted': read('remote_nsfw.accepted'),
     'site.brand': read('site.brand'),
     'site.banner': read('site.banner'),
+    'home.shows': read('home.shows'),
     'api.enabled': read('api.enabled'),
   };
   return { values, unreadable: unreadable.sort() };

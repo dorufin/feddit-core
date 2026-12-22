@@ -1,11 +1,11 @@
 import { freshModerator } from '@feddit-core/core/authz/roles';
+import { isRemoved } from '@feddit-core/core/communities/removal';
 import type { Queryable } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { posts } from '@feddit-core/core/db/tables/content';
 import { activities } from '@feddit-core/core/db/tables/federation';
 import { follows } from '@feddit-core/core/db/tables/follows';
 import { communityModerators } from '@feddit-core/core/db/tables/moderation';
-import { communityRemovals } from '@feddit-core/core/moderation/tables';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { create, page } from '../delivery/activities.ts';
 import {
@@ -79,6 +79,20 @@ export async function localActorForPath(db: Queryable, origin: string, pathname:
   return row ?? null;
 }
 
+/**
+ * A community a site admin removed is served to no one: not its document, its collections or its
+ * WebFinger. The answer is a plain 404, never a 410, which peers read as deleted for good: it may
+ * be restored.
+ */
+export const withheld = async (db: Queryable, actor: Pick<ActorRow, 'id' | 'kind'>): Promise<boolean> =>
+  actor.kind === 'Group' && (await isRemoved(actor.id, db));
+
+/** Whether `pathname` is the page of a local community that is withheld, whose 410 page a peer must not be given. */
+export async function withheldPage(db: Queryable, origin: string, pathname: string): Promise<boolean> {
+  const actor = await localActorForPath(db, origin, pathname);
+  return actor !== null && withheld(db, actor);
+}
+
 /** The document at `pathname` of this server, or null when nothing local is served there. */
 export async function localDocument(db: Queryable, origin: string, pathname: string): Promise<Served | null> {
   const object = objectPath.exec(pathname);
@@ -87,10 +101,10 @@ export async function localDocument(db: Queryable, origin: string, pathname: str
   if (collection) {
     // The instance actor's collections sit at the root: /outbox is the "" prefix of its id.
     const actor = await actorByApId(db, `${origin}${collection[1] || '/'}`);
-    return actor ? collectionDocument(db, origin, actor, collection[2]!, `${origin}${pathname}`) : null;
+    return actor && !(await withheld(db, actor)) ? collectionDocument(db, origin, actor, collection[2]!, `${origin}${pathname}`) : null;
   }
   const actor = await localActorForPath(db, origin, pathname);
-  if (!actor) return null;
+  if (!actor || (await withheld(db, actor))) return null;
   return { status: 200, json: toWire({ kind: 'actor', actor: await localActorRecord(db, origin, actor) }) };
 }
 
@@ -139,22 +153,24 @@ async function objectDocument(db: Queryable, origin: string, kind: 'post' | 'com
     const stored = row.raw as JsonObject;
     // What a Create, Update or Announce carried is gone, never held or no longer shown: so is the
     // activity, as far as peers can fetch it. The community's Announce of a remote Page or Note is
-    // a local activity too, so authorship does not matter here.
+    // a local activity too, so authorship does not matter here. What only a community's removal hides
+    // may come back, so it is not there (404) rather than gone.
     const carried = contentActivities.has(row.type) ? carriedContentId(stored) : null;
     if (carried) {
       const content = await heldContent(db, carried);
+      if (content?.byRemovalOnly) return null;
       if (!content?.servable) return tombstone(apId, row.type, content?.deletedAt ?? null);
     }
     return { status: 200, json: stored };
   }
   if (kind === 'post') {
     const loaded = await loadPostByApId(db, origin, apId);
-    if (!loaded) return null;
+    if (!loaded || loaded.byRemovalOnly) return null;
     if (!loaded.servable) return tombstone(apId, 'Page', loaded.deletedAt);
     return { status: 200, json: await withMentions(db, origin, toWire({ kind: 'post', post: loaded.record }), loaded.bodyMd) };
   }
   const loaded = await loadCommentByApId(db, origin, apId);
-  if (!loaded) return null;
+  if (!loaded || loaded.byRemovalOnly) return null;
   if (!loaded.servable) return tombstone(apId, 'Note', loaded.deletedAt);
   return { status: 200, json: await withMentions(db, origin, toWire({ kind: 'comment', comment: loaded.record }), loaded.bodyMd) };
 }
@@ -231,17 +247,12 @@ async function pinnedPages(db: Queryable, origin: string, community: ActorRow): 
  * A community's outbox: a Create activity for each of its live local posts, newest first (Lemmy's
  * lists Create(Page) too), each rebuilt from the post as it is now under the id and author of
  * the Create we stored, so an edit shows and nothing deleted or removed lingers. Empty for a
- * community that is deleted or removed. A Person's or the instance actor's is empty; their
+ * community that is deleted (a removed one is not served at all). A Person's or the instance actor's is empty; their
  * posts are read in their communities.
  */
 async function outboxCollection(db: Queryable, origin: string, actor: ActorRow, url: string): Promise<JsonObject> {
   const empty: JsonObject = { type: 'OrderedCollection', id: url, totalItems: 0, orderedItems: [] };
   if (actor.kind !== 'Group' || actor.deletedAt) return empty;
-  const [removal] = await db
-    .select({ communityId: communityRemovals.communityId })
-    .from(communityRemovals)
-    .where(eq(communityRemovals.communityId, actor.id));
-  if (removal) return empty;
   const live = and(
     eq(activities.type, 'Create'),
     eq(activities.local, true),

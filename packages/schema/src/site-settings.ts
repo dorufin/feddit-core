@@ -8,6 +8,10 @@ export const brandPacks = ['feddit'] as const;
 export const SiteBrand = type.enumerated('', ...brandPacks);
 export type SiteBrand = typeof SiteBrand.infer;
 
+/** `home.shows`: every community this site receives posts from, or this site's own and the remote ones admins put on Home (core home/). */
+export const HomeShows = type.enumerated('everything', 'chosen');
+export type HomeShows = typeof HomeShows.infer;
+
 // The site settings key contract. Anyone may read; only lane ADM's admin settings service
 // writes (c/settings). A missing row means the default below.
 const definitions = {
@@ -70,6 +74,8 @@ const definitions = {
   'site.brand': { schema: SiteBrand, default: '' as const },
   /** The site banner (banner.ts); off until an admin publishes one. */
   'site.banner': { schema: SiteBanner, default: defaultBanner },
+  /** Which communities' posts Home lists, its Atom feed and the API's `all` feed included. */
+  'home.shows': { schema: HomeShows, default: 'everything' as const },
   /** The token-authenticated JSON API (/api/v1): off until an admin turns it on, so deploying it exposes nothing. */
   'api.enabled': { schema: type('boolean'), default: false },
 };

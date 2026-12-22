@@ -33,7 +33,9 @@ export function Whole({ full, children }: { full: string; children: ReactNode })
 }
 
 export function AdminRow({
+  lead,
   title,
+  name,
   full,
   status,
   details,
@@ -41,9 +43,14 @@ export function AdminRow({
   end,
   stacked = false,
   testId,
+  rowId,
 }: {
+  /** A picture before the item's lines. */
+  lead?: ReactNode;
   /** The item's name: line one. */
   title: ReactNode;
+  /** What tells it from another of the same name (a community's address), after it on line one. With it nothing on the line is cut short: both wrap. */
+  name?: ReactNode;
   /** The name as plain text, shown whole on hover where the line cuts it short. */
   full?: string;
   /** Badges at the end of line one (they wrap under the name before the name is squeezed). */
@@ -57,16 +64,38 @@ export function AdminRow({
   /** The action under the rest, across the row's width (the queue's forms). */
   stacked?: boolean;
   testId?: string;
+  /** Names the row for what looks for it after a change. */
+  rowId?: string;
 }) {
   const id = useId();
   const parts = details?.filter((part) => part !== null && part !== undefined && part !== false && part !== '') ?? [];
+  const heading = (
+    <Text variant="label" className="adm-row__title" id={id} title={full}>
+      {title}
+    </Text>
+  );
   return (
-    <li className="adm-row" data-stacked={stacked || undefined} aria-labelledby={id} data-testid={testId}>
+    <li
+      className="adm-row"
+      data-lead={lead ? '' : undefined}
+      data-stacked={stacked || undefined}
+      data-row={rowId}
+      aria-labelledby={id}
+      data-testid={testId}
+    >
+      {lead}
       <div className="adm-row__main">
         <div className="adm-row__first">
-          <Text variant="label" className="adm-row__title" id={id} title={full}>
-            {title}
-          </Text>
+          {name ? (
+            <span className="adm-row__who">
+              {heading}
+              <Text size="sm" color="muted" className="adm-row__name">
+                {name}
+              </Text>
+            </span>
+          ) : (
+            heading
+          )}
           {status && <span className="adm-row__status">{status}</span>}
         </div>
         {parts.length > 0 && (

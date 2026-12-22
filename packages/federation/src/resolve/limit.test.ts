@@ -26,7 +26,7 @@ describe('the request allowance of one lookup', () => {
     for (let n = 0; n < maxRequests; n += 1) await guard.fetch(`https://lemmy.test/${n}`, init);
     expect(guard.spent).toBe(false);
     await expect(guard.fetch('https://lemmy.test/13', init)).rejects.toThrow('12 requests in 15 seconds');
-    expect(guard.spent).toBe(true);
+    expect(guard).toMatchObject({ spent: true, late: false });
     expect(guard.used).toBe(maxRequests);
     expect(seen).toHaveLength(maxRequests);
   });
@@ -42,7 +42,7 @@ describe('the request allowance of one lookup', () => {
     clock += 3_000;
     expect(clock - 1_000_000).toBe(windowMs);
     await expect(guard.fetch('https://lemmy.test/c', init)).rejects.toThrow();
-    expect(guard.spent).toBe(true);
+    expect(guard).toMatchObject({ spent: true, late: true });
     expect(seen).toHaveLength(2);
   });
 

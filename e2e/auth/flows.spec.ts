@@ -100,6 +100,7 @@ test('the admin signs in with a TOTP code and creates an invite', async ({ page 
     'Settings',
     'Pages',
     'Sidebar',
+    'Communities',
     'Reports',
     'Bans',
     'Peers',

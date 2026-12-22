@@ -64,6 +64,7 @@ export const adminPaths = {
   settings: '/admin/settings',
   pages: '/admin/pages',
   sidebar: '/admin/sidebar',
+  communities: '/admin/communities',
   reports: '/admin/reports',
   bans: '/admin/bans',
   peers: '/admin/peers',

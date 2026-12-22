@@ -4,7 +4,7 @@
 import { db, type Queryable } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { and, eq } from 'drizzle-orm';
-import { localDocument } from './actors/serve.ts';
+import { localDocument, withheldPage } from './actors/serve.ts';
 import { localOrigin } from './federation.ts';
 import { receiveInbound } from './inbound/receive.ts';
 import { serveNodeInfo } from './nodeinfo/serve.ts';
@@ -116,8 +116,8 @@ async function answer(request: Request, context: FederationContext): Promise<Res
   const served = await localDocument(db(), origin, pathname);
   if (served) return jsonResponse(served.status, served.json);
   // A page path nobody here owns is the UI's to render (its own not-found page); the rest of
-  // ours is plain: there is no such document.
-  return negotiatesByAccept(pathname) ? null : new Response('not found', { status: 404 });
+  // ours is plain: there is no such document. So is a removed community's, whose page is a 410.
+  return negotiatesByAccept(pathname) && !(await withheldPage(db(), origin, pathname)) ? null : new Response('not found', { status: 404 });
 }
 
 /**

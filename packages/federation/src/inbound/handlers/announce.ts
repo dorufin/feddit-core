@@ -1,3 +1,4 @@
+import { isRemoved } from '@feddit-core/core/communities/removal';
 import { db } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { follows } from '@feddit-core/core/db/tables/follows';
@@ -7,7 +8,7 @@ import { activityFromWire } from '../../mapping/activity.ts';
 import { fromWire } from '../../mapping/document.ts';
 import { MappingError, type JsonObject } from '../../mapping/json.ts';
 import type { Activity, ContentObject } from '../../mapping/records.ts';
-import { checkActivityOrigin, checkNotEcho } from '../authorize.ts';
+import { checkActivityOrigin, checkNotEcho, storedContent } from '../authorize.ts';
 import type { InboundContext, InboundHandler } from '../handler.ts';
 import { skip } from '../reasons.ts';
 import { notPublic } from '../visibility.ts';
@@ -19,7 +20,8 @@ import { asWithdrawal, heldContent, withdrawnId } from '../withdrawal.ts';
 // one that vouched for it (the principal's announcedBy, which core's policies read).
 //
 // - Only a community announces. A Person's Announce is a boost, not a relay (ignored).
-// - Only a community someone here follows. Nothing else was asked for.
+// - Only a community someone here follows. Nothing else was asked for. From one a site admin
+//   removed here, which has no follower, only what takes away content we hold of it (takesAwayHeld).
 // - The activity inside speaks for its own actor's server. An activity on the announcer's own
 //   origin is read as embedded; one from another origin (Lemmy announcing a PieFed user's
 //   post) is read again from its own origin, and refused if that origin does not serve it, so a
@@ -104,6 +106,16 @@ async function followedHere(communityId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/**
+ * Whether the activity takes away a post or comment stored in this community: a Delete, or an Update
+ * that withdraws our copy (withdrawal.ts). Asked before anything is fetched, so a removed community
+ * cannot have us read from whatever server its Announce names.
+ */
+async function takesAwayHeld({ activity, raw }: Announced, communityId: string): Promise<boolean> {
+  const target = activity.type === 'Delete' ? activity.objectApId : withdrawnId(raw);
+  return target !== null && (await storedContent(db(), target))?.communityId === communityId;
+}
+
 export const handler: InboundHandler = {
   type: 'Announce',
   async prepare(ctx) {
@@ -116,7 +128,9 @@ export const handler: InboundHandler = {
     // Our own activity coming back, or a copy already applied, is dropped before anything is fetched.
     checkNotEcho(inner.activity, ctx.origin);
     if (await ctx.seen(inner.activity.id)) throw skip('duplicate');
-    if (!(await followedHere(community.id))) throw skip('announce.unfollowed', community.apId);
+    if (await isRemoved(community.id)) {
+      if (!(await takesAwayHeld(inner, community.id))) throw skip('community.removed', community.apId);
+    } else if (!(await followedHere(community.id))) throw skip('announce.unfollowed', community.apId);
     if (!inner.content) checkActivityOrigin(inner.activity);
     if (originOf(inner.activity.id) !== originOf(activity.id)) inner = await readFromOrigin(ctx, inner);
     const handler = ctx.handlerFor(inner.activity.type);

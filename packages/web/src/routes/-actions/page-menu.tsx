@@ -1,4 +1,5 @@
 import type { ActorRef } from '@feddit-core/schema/views';
+import type { CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
 import { FeedRowActions, type FeedRowChoice } from '@feddit-core/ui/components/feed-row-actions';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts';
@@ -32,6 +33,7 @@ export function PageMenu({
   blocked,
   settings,
   tools,
+  sections = [],
   onOpen,
 }: {
   kind: 'person' | 'community';
@@ -42,6 +44,8 @@ export function PageMenu({
   blocked: boolean;
   settings?: FeedRowChoice | undefined;
   tools: readonly ModItem[];
+  /** More choices at the menu's end at every width, each part under its title (a site admin's). */
+  sections?: readonly CommentMenuSection[];
   onOpen?: (form: ModForm) => void;
 }) {
   const { t } = useTranslate();
@@ -77,8 +81,8 @@ export function PageMenu({
         report={more.report}
         block={blocked ? undefined : more.block}
         blocks={kind}
-        sections={
-          withTools
+        sections={[
+          ...(withTools
             ? [
                 {
                   id: 'mod',
@@ -90,8 +94,9 @@ export function PageMenu({
                   })),
                 },
               ]
-            : []
-        }
+            : []),
+          ...sections,
+        ]}
         onOpen={() => setWithTools(!asideHasTools())}
         busy={more.busy}
         triggerRef={trigger}

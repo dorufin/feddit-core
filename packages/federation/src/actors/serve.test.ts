@@ -265,10 +265,10 @@ describe('collections', () => {
     expect(JSON.stringify(item)).toContain('new text');
     expect(JSON.stringify(item)).not.toContain('old text');
 
-    // The outbox and the pinned posts of a removed community are empty, and so are a deleted one's.
+    // Nothing of a removed community is served, its document included; a deleted one's outbox is empty.
     await seedCommunityRemoval(w.news);
-    expect(await json('/ap/c.news/outbox')).toMatchObject({ totalItems: 0, orderedItems: [] });
-    expect((await json('/ap/c.news/featured')).orderedItems).toEqual([]);
+    for (const path of ['/ap/c.news', '/c/news', ...['outbox', 'featured', 'followers', 'moderators'].map((name) => `/ap/c.news/${name}`)])
+      expect(await get(path), path).toBeNull();
     await writer().execute(sql`delete from community_removals`);
     expect((await json('/ap/c.news/featured')).orderedItems).toEqual([expect.objectContaining({ id: pinned.apId })]);
     await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, w.news.id));
@@ -390,18 +390,47 @@ describe('posts, comments and activities', () => {
       json: expect.objectContaining({ type: 'Tombstone', id, formerType }),
     });
 
-    test('posts and comments of a removed or deleted community are Tombstones, and come back with it', async () => {
+    test('posts and comments of a deleted community are Tombstones; of a removed one they are not there, and come back with it', async () => {
       const w = await world();
       const post = await seedPost(w.here, w.news, w.alice);
       const note = await seedComment(w.here, post, w.alice);
       await seedCommunityRemoval(w.news);
-      expect(await get(`/ap/post/${post.id}`)).toMatchObject(tombstone(post.apId, 'Page'));
-      expect(await get(`/ap/comment/${note.id}`)).toMatchObject(tombstone(note.apId, 'Note'));
+      expect(await get(`/ap/post/${post.id}`)).toBeNull();
+      expect(await get(`/ap/comment/${note.id}`)).toBeNull();
       await writer().execute(sql`delete from community_removals`);
       expect((await get(`/ap/post/${post.id}`))?.status).toBe(200);
+      expect((await get(`/ap/comment/${note.id}`))?.status).toBe(200);
       await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, w.news.id));
       expect(await get(`/ap/post/${post.id}`)).toMatchObject(tombstone(post.apId, 'Page'));
       expect(await get(`/ap/comment/${note.id}`)).toMatchObject(tombstone(note.apId, 'Note'));
+    });
+
+    test('what our people wrote in a removed community elsewhere is not there and comes back; what is deleted or moderated besides stays a Tombstone', async () => {
+      const w = await world();
+      const peer = await seedInstance('peer.test', false);
+      const far = await seedActor(peer, 'Group', 'far');
+      const post = await seedPost(w.here, far, w.alice);
+      const note = await seedComment(w.here, post, w.alice);
+      const sent = `${origin}/ap/activity/0190b7a8-0000-7000-8000-0000000000aa`;
+      const raw = { type: 'Create', id: sent, object: { type: 'Page', id: post.apId } };
+      await writer().insert(activities).values({ apId: sent, type: 'Create', actorApId: w.alice.apId, local: true, raw });
+      const statuses = () =>
+        Promise.all(
+          [`/ap/post/${post.id}`, `/ap/comment/${note.id}`, new URL(sent).pathname].map(async (path) => (await get(path))?.status ?? 404),
+        );
+      expect(await statuses()).toEqual([200, 200, 200]);
+      await seedCommunityRemoval(far);
+      expect(await statuses()).toEqual([404, 404, 404]);
+      await writer().update(posts).set({ removedAt: new Date() }).where(eq(posts.id, post.id));
+      expect(await statuses()).toEqual([410, 410, 410]);
+      await writer().update(posts).set({ removedAt: null, deletedAt: new Date() }).where(eq(posts.id, post.id));
+      expect(await statuses()).toEqual([410, 410, 410]);
+      await writer().update(posts).set({ deletedAt: null }).where(eq(posts.id, post.id));
+      await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, far.id));
+      expect(await statuses()).toEqual([410, 410, 410]);
+      await writer().update(actors).set({ deletedAt: null }).where(eq(actors.id, far.id));
+      await writer().execute(sql`delete from community_removals`);
+      expect(await statuses()).toEqual([200, 200, 200]);
     });
 
     test('a comment on a deleted or removed post is a Tombstone, a reply to a deleted comment is not', async () => {
@@ -584,8 +613,10 @@ describe('posts, comments and activities', () => {
     test('a removed or deleted community serves none of its Announces', async () => {
       const { pages, notes, w } = await relayed();
       await seedCommunityRemoval(w.news);
-      expect(await statuses([...pages, ...notes])).toEqual([410, 410, 410]);
+      // Undefined is a 404: a removal may be undone, so nothing says the content is gone.
+      expect(await statuses([...pages, ...notes])).toEqual([undefined, undefined, undefined]);
       await writer().execute(sql`delete from community_removals`);
+      expect(await statuses([...pages, ...notes])).toEqual([200, 200, 200]);
       await writer().update(actors).set({ deletedAt: new Date() }).where(eq(actors.id, w.news.id));
       expect(await statuses([...pages, ...notes])).toEqual([410, 410, 410]);
     });

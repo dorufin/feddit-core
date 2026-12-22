@@ -1,6 +1,7 @@
 import { authorize } from '@feddit-core/core/authz/authorize';
 import type { Authorized } from '@feddit-core/core/authz/brand';
 import type { ActionName, SubjectOf } from '@feddit-core/core/authz/policy';
+import { isRemoved } from '@feddit-core/core/communities/removal';
 import { db, type Queryable } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { comments, posts } from '@feddit-core/core/db/tables/content';
@@ -71,6 +72,15 @@ export function checkAnnouncer(ctx: InboundContext, communityApId: string): void
   if (ctx.announce && ctx.announce.community.apId !== communityApId) throw skip('mod.announce_mismatch');
 }
 
+/**
+ * A community a site admin removed changes nothing here any more. What takes content away still
+ * applies (the policies' takedownDenial, and handlers/announce.ts), so that restoring the community
+ * does not bring back what its server deleted meanwhile.
+ */
+export async function checkNotRemoved(q: Queryable, community: { id: string; apId: string }) {
+  if (await isRemoved(community.id, q)) throw skip('community.removed', community.apId);
+}
+
 type CommunityRef = { id: string; apId: string; local: boolean };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -116,7 +126,8 @@ export function checkCommunity(ctx: InboundContext, community: CommunityRef, cla
  * Whether an activity about content in a remote community came straight from that community's
  * own server: it is signed on the community's host (the signer is the activity's actor,
  * receive.ts holds the key's owner to it), it or its object is addressed to the community, and
- * someone here follows the community. Mbin sends a magazine's Create, Update and Delete to its
+ * someone here follows the community, or followed it until an admin removed it here (the policies
+ * then refuse everything but what takes content away). Mbin sends a magazine's Create, Update and Delete to its
  * subscribers this way and never announces them. That server holds the community's key and
  * could have announced the activity itself, so it vouches as well; a person on any other host
  * still needs the community's Announce. Roles are unchanged: the principal has no Announce, so
@@ -131,7 +142,7 @@ async function fromCommunityServer(ctx: InboundContext, community: CommunityRef)
     .innerJoin(actors, eq(actors.id, follows.followerId))
     .where(and(eq(follows.followeeId, community.id), eq(follows.state, 'accepted'), eq(actors.local, true)))
     .limit(1);
-  return followed.length > 0;
+  return followed.length > 0 || isRemoved(community.id);
 }
 
 /** checkCommunity for a Create, Update or Delete, which may also come straight from the community's own server (fromCommunityServer). */
