@@ -1,7 +1,7 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { choose, chooseType, communityField, composeIn, seed, type Seed, setUploads, signedIn } from './support.ts';
+import { choose, chooseType, communityField, composeIn, listSettled, seed, type Seed, setUploads, signedIn } from './support.ts';
 
 // The Image type: disabled, with its reason, while uploads.enabled is off (the default until
 // scanning is live), and a working upload path behind the switch. The spec flips the switch on
@@ -169,6 +169,7 @@ test('Browse with an image chosen says the image is not kept before leaving, and
     void dialog.dismiss();
   });
   await communityField(page).fill('zzzz no such community');
+  await listSettled(page);
   await page.getByRole('option', { name: 'Browse all communities' }).click();
   await expect.poll(() => asked).toContain('image');
   expect(page.url()).toMatch(/\/submit\?community=[^&]+$/);

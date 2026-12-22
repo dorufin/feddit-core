@@ -432,6 +432,10 @@ test.describe('a viewer', () => {
     expect(cursor).not.toBeNull();
     await gotoHydrated(page, `/subscribed?sort=new&cursor=${cursor}`);
     expect((await titles(page))[0]).toBe(`Followed ${seed.suffix} 20`);
+    // The way back is at the list's end, which loads the next batch as it comes into view: the batch goes first, so
+    // its rows do not move the link out from under the click (a press that ends elsewhere does nothing).
+    await loadUntil(page, 26);
+    await expect(page.locator('.pb-feed-end')).toHaveText('That is everything for now.');
     await page.getByRole('link', { name: 'Back to the first page' }).click();
     await page.waitForURL('**/subscribed?sort=new');
     // The address changes before the first page's rows are drawn again.
