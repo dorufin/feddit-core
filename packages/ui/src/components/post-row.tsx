@@ -310,10 +310,9 @@ export function PostRow({
    */
   function tile() {
     // Beside the picture's link rather than in it, so it keeps Mux's own colours (forced colours too); hidden from
-    // assistive technology with the tile, as the title names the domain. Soft, not the mock's solid, until Mux's fix
-    // ships: a solid Badge keeps its own text colour under forced colours.
+    // assistive technology with the tile, as the title names the domain.
     const badge = kind === 'link' && domain && !(sensitive && picture && !revealed) && (
-      <MuxBadge variant="soft" tone="neutral" icon={<ExternalLinkIcon />} className="pb-post__tile-domain" aria-hidden="true">
+      <MuxBadge variant="solid" tone="neutral" icon={<ExternalLinkIcon />} className="pb-post__tile-domain" aria-hidden="true">
         <bdi dir="ltr">{neutraliseBidi(domain)}</bdi>
       </MuxBadge>
     );
