@@ -1,5 +1,6 @@
 import type { SettingsPatch } from '@feddit-core/core/settings/write';
 import { customBannerContrast, customBannerMinimum, defaultBanner, SiteBanner, type BannerAction } from '@feddit-core/schema/banner';
+import { DISALLOWED_NAMES_MAX, patternProblem, storedPattern, type PatternProblem } from '@feddit-core/schema/disallowed-names';
 import { killSwitches } from '@feddit-core/schema/site-settings';
 import { type } from 'arktype';
 
@@ -36,12 +37,24 @@ export function savePatch(form: Record<string, string>): SettingsPatch {
     'legal.age_restriction_law': text(form['legal.age_restriction_law']),
     'contact.email': text(form['contact.email']),
     'registration.cap': whole(form['registration.cap']),
+    'registration.disallowed_names': lines(form['registration.disallowed_names'] ?? ''),
     'communities.member_create': form['communities.member_create'] === 'on',
     'posting.per_hour': whole(form['posting.per_hour']),
     'posting.wait_minutes': whole(form['posting.wait_minutes']),
     'remote_nsfw.accepted': form['remote_nsfw.accepted'] === 'on',
     'modlog.trusted_instances': lines(form['modlog.trusted_instances'] ?? ''),
   };
+}
+
+/** What is wrong with the Disallowed names box as typed: each wrong line by its number, or too many names. Empty when it can be saved. */
+export function namesProblems(typed: string): (({ line: number } & PatternProblem) | { kind: 'tooMany'; count: number })[] {
+  const rows = typed.split(/\r?\n/);
+  const wrong = rows.flatMap((row, index) => {
+    const problem = row.trim() ? patternProblem(row) : null;
+    return problem ? [{ line: index + 1, ...problem }] : [];
+  });
+  const count = new Set(rows.map(storedPattern).filter(Boolean)).size;
+  return count > DISALLOWED_NAMES_MAX ? [...wrong, { kind: 'tooMany', count }] : wrong;
 }
 
 /** One kill switch's own form: the key and the state it should have, so a second click does nothing. Null for any other key. */

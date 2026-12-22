@@ -1,6 +1,6 @@
 import { TextArea } from '@feddit-core/ui/components/mux-text-area';
 import { Text } from '@feddit-core/ui/components/text';
-import type { ReactNode, TextareaHTMLAttributes } from 'react';
+import type { ReactNode, Ref, TextareaHTMLAttributes } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { Denial } from '../-denial.tsx';
 import type { Access } from './-access.ts';
@@ -37,7 +37,8 @@ export function AccessNotice({ access }: { access: Exclude<Access, 'ok'> }) {
 /**
  * A labelled multi-line field on Mux UI's TextArea parts, with its hint and, when marked, its
  * error, both tied to the control. Native textarea attributes (`name`, `rows`, `form`) reach the
- * control; the value goes to the field root, which owns it.
+ * control; the value goes to the field root, which owns it and tells `onText` of every change, text
+ * typed before the page hydrated included.
  */
 export function AreaField({
   label,
@@ -45,13 +46,21 @@ export function AreaField({
   error,
   defaultValue,
   value,
+  onText,
   ...area
-}: { label: string; hint?: ReactNode; error?: string | undefined } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: {
+  label: string;
+  hint?: ReactNode;
+  error?: string | undefined;
+  onText?: (text: string) => void;
+  ref?: Ref<HTMLTextAreaElement>;
+} & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return (
     <TextArea.Root
       invalid={Boolean(error)}
       defaultValue={defaultValue === undefined ? undefined : String(defaultValue)}
       value={value === undefined ? undefined : String(value)}
+      onChange={onText}
     >
       <TextArea.Label>{label}</TextArea.Label>
       <TextArea.TextArea {...area} />

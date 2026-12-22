@@ -1,4 +1,5 @@
 import type { Principal } from '@feddit-core/schema/authz';
+import { patternProblem, storedPattern } from '@feddit-core/schema/disallowed-names';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { siteSettings as contract, type SiteSettingKey, type SiteSettingValue } from '@feddit-core/schema/site-settings';
 import { type } from 'arktype';
@@ -21,13 +22,16 @@ const isKey = (key: string): key is SiteSettingKey => Object.hasOwn(contract, ke
 const DOMAIN = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
 
 /**
- * The value as stored: text trimmed, and the trusted instances as lowercase, unique domains.
+ * The value as stored: text trimmed, the trusted instances as lowercase, unique domains and the
+ * disallowed names as lowercase, unique patterns.
  * What cannot be normalised passes through for the contract schema to refuse.
  */
 function normalised(key: SiteSettingKey, value: unknown): unknown {
   if (typeof value === 'string') return value.trim();
   if (key === 'modlog.trusted_instances' && Array.isArray(value))
     return [...new Set(value.map((entry) => (typeof entry === 'string' ? entry.trim().toLowerCase() : entry)))];
+  if (key === 'registration.disallowed_names' && Array.isArray(value))
+    return [...new Set(value.map((entry) => (typeof entry === 'string' ? storedPattern(entry) : entry)))].filter((entry) => entry !== '');
   return value;
 }
 
@@ -53,6 +57,7 @@ function check(patch: SettingsPatch): { invalid: string } | { entries: [SiteSett
     const value = normalised(key, patch[key]);
     if (contract[key].schema(value) instanceof type.errors || !storableDeep(value)) return { invalid: key };
     if (key === 'modlog.trusted_instances' && !(value as string[]).every((domain) => DOMAIN.test(domain))) return { invalid: key };
+    if (key === 'registration.disallowed_names' && (value as string[]).some(patternProblem)) return { invalid: key };
     entries.push([key, value]);
   }
   return { entries };

@@ -1,6 +1,6 @@
 import { siteSettings } from '@feddit-core/schema/site-settings';
 import { expect, test } from 'vitest';
-import { bannerPatch, savePatch, switchPatch } from './-form.ts';
+import { bannerPatch, namesProblems, savePatch, switchPatch } from './-form.ts';
 
 test('the save form becomes a patch of known keys, with lines split, CRLF folded and a bad cap left for the contract to refuse', () => {
   const patch = savePatch({
@@ -10,6 +10,7 @@ test('the save form becomes a patch of known keys, with lines split, CRLF folded
     'remote_nsfw.accepted': 'on',
     'communities.member_create': 'on',
     'modlog.trusted_instances': 'lemmy.world\r\n\r\n  piefed.social \n',
+    'registration.disallowed_names': 'mayor\r\n\r\n *staff* ',
   });
   expect(Object.keys(patch).every((key) => key in siteSettings)).toBe(true);
   expect(patch).toMatchObject({
@@ -19,6 +20,7 @@ test('the save form becomes a patch of known keys, with lines split, CRLF folded
     'remote_nsfw.accepted': true,
     'communities.member_create': true,
     'modlog.trusted_instances': ['lemmy.world', 'piefed.social'],
+    'registration.disallowed_names': ['mayor', '*staff*'],
   });
   expect(savePatch({ 'registration.cap': '4x' })['registration.cap']).toBeNaN();
   expect(savePatch({})['remote_nsfw.accepted']).toBe(false);
@@ -33,6 +35,19 @@ test('the post limit fields become whole numbers; anything else is left for the 
   const bad = savePatch({ 'posting.per_hour': '2.5', 'posting.wait_minutes': '-1' });
   expect(bad['posting.per_hour']).toBeNaN();
   expect(bad['posting.wait_minutes']).toBeNaN();
+});
+
+test('wrong lines of the disallowed names are named by their number in the box, empty lines counted', () => {
+  expect(namesProblems('mayor\r\n\r\n*staff*\n')).toEqual([]);
+  expect(namesProblems('mayor\n\ntown crier\n**\nü')).toEqual([
+    { line: 3, kind: 'space' },
+    { line: 4, kind: 'every' },
+    { line: 5, kind: 'character', character: 'ü' },
+  ]);
+  // Repeats are stored once, so they do not count.
+  const names = Array.from({ length: 500 }, (_, index) => `name${index}`);
+  expect(namesProblems([...names, 'NAME1'].join('\n'))).toEqual([]);
+  expect(namesProblems([...names, 'another'].join('\n'))).toEqual([{ kind: 'tooMany', count: 501 }]);
 });
 
 test('a switch form names a kill switch and the state to set; anything else is no switch', () => {

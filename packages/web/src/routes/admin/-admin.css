@@ -281,6 +281,28 @@
     display: none;
   }
 
+  /* Settings: Try a name (settings/-disallowed-names.tsx) needs scripts. Its answer is an icon in its tone
+     beside the field's own description text. */
+  @media (scripting: none) {
+    .adm-try {
+      display: none;
+    }
+  }
+  .adm-try__answer {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    overflow-wrap: anywhere;
+  }
+  .adm-try__icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--pb-error);
+  }
+  .adm-try__icon[data-free] {
+    color: var(--pb-ok);
+  }
+
   /* Settings: the site banner (-banner.tsx). The banner's section follows the
      main form, so it takes the rule between sections itself. */
   .adm-form + .adm-banner {

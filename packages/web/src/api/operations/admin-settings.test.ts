@@ -28,7 +28,11 @@ test('every setting with its value and its default', async () => {
   const answer = await callOperation(getSettings, { caller: adminCaller() });
   expect(answer).toMatchObject({
     status: 200,
-    body: { values: { 'api.enabled': true }, defaults: { 'api.enabled': false, 'registration.cap': 25 }, unreadable: ['site.banner'] },
+    body: {
+      values: { 'api.enabled': true },
+      defaults: { 'api.enabled': false, 'registration.cap': 25, 'registration.disallowed_names': [] },
+      unreadable: ['site.banner'],
+    },
   });
 });
 
@@ -39,7 +43,7 @@ test('a caller who is not an admin now is refused before the operation runs', as
 });
 
 test('a change passes to core as it came, switches included, and answers the settings', async () => {
-  const body = { 'posting.enabled': false, 'site.name': 'Feddit', 'registration.cap': 40 };
+  const body = { 'posting.enabled': false, 'site.name': 'Feddit', 'registration.cap': 40, 'registration.disallowed_names': ['*staff*'] };
   expect(await callOperation(updateSettings, { caller: adminCaller(), body })).toMatchObject({ status: 200 });
   expect(core.update).toHaveBeenCalledWith(expect.objectContaining({ siteRole: 'admin' }), body);
 });
@@ -50,6 +54,7 @@ test("each value is checked against its own setting's shape, and unknown keys ar
     { 'registration.cap': -1 },
     { 'site.name': 'x'.repeat(41) },
     { 'site.colour': 'red' },
+    { 'registration.disallowed_names': 'mayor' },
   ]) {
     expect(await callOperation(updateSettings, { caller: adminCaller(), body })).toMatchObject(refusal('form.invalid', 422));
   }

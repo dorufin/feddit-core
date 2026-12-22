@@ -1,5 +1,6 @@
 import { type, type Type } from 'arktype';
 import { defaultBanner, SiteBanner } from './banner.ts';
+import { DISALLOWED_NAMES_MAX } from './disallowed-names.ts';
 
 /** The brand packs checked in with the app (one folder each in packages/ui/src/brand/). */
 export const brandPacks = ['feddit'] as const;
@@ -25,6 +26,8 @@ const definitions = {
   'communities.member_create': { schema: type('boolean'), default: false },
   /** Cap on registered accounts: local people with a login who have not deleted it. Sign-up refuses at the cap. */
   'registration.cap': { schema: type('number.integer >= 0'), default: 25 },
+  /** Patterns (disallowed-names.ts) for names nobody may sign up with or give a community they make. Site admins may. */
+  'registration.disallowed_names': { schema: type('string[]').atMostLength(DISALLOWED_NAMES_MAX), default: [] },
   /** Instances (lowercase domains, as in instances.domain) whose modlog reasons the public modlog shows. */
   'modlog.trusted_instances': { schema: type('string[]'), default: [] },
   /** The instance's name: the sidebar brand, page titles and /about. Empty shows the host instead. */

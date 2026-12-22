@@ -66,6 +66,12 @@ test('an admin makes an ordinary account under a reserved name, with sign-up off
   ]);
 });
 
+test('an admin may give out a name on the disallowed list', async () => {
+  const avery = await seedAdmin();
+  await seedSetting('registration.disallowed_names', ['*mira*']);
+  expect(await createAccountAs(local(avery.actorId), person)).toMatchObject({ ok: true });
+});
+
 test('a refusal has its exact reason and writes nothing', async () => {
   const avery = await seedAdmin();
   const plain = await seedAccount('plain', { role: 'admin' });
