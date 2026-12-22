@@ -26,6 +26,8 @@ export type DirectoryViewer = (NonNullable<Viewer> & { declared: boolean }) | nu
 
 export type DirectoryRow = {
   actor: ActorRef;
+  /** The community's raw icon URL, null when it has none: pages pass it through the renderer's `image()`. */
+  iconUrl: string | null;
   /** Plain text, sanitised from the community's summary; null when it has none. */
   excerpt: string | null;
   sensitive: boolean;
@@ -168,6 +170,7 @@ export async function listCommunities(query: DirectoryQuery, viewer: DirectoryVi
         displayName: actors.displayName,
         local: actors.local,
         host: instances.domain,
+        iconUrl: actors.iconUrl,
         summaryHtml: actors.summaryHtml,
         sensitive: actors.sensitive,
         nsfl: actors.nsfl,
@@ -204,6 +207,7 @@ export async function listCommunities(query: DirectoryQuery, viewer: DirectoryVi
   return {
     rows: rows.map((row) => ({
       actor: actorRef(row),
+      iconUrl: row.iconUrl,
       excerpt:
         row.summaryHtml === null
           ? null

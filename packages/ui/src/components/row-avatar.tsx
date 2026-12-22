@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Avatar } from './avatar.tsx';
+import { Avatar, type AvatarSize } from './avatar.tsx';
 
 // The feed rows' small avatars (PostRow) and the post page's byline, which draws the same ones: its own
 // module, so the post page takes the avatar without the row.
@@ -39,16 +39,27 @@ export function subscribeFailedAvatars(listener: () => void) {
  * A row's small avatar, decorative: the handle beside it names the person or community. It sits
  * inside that link, so it opens the same page and stays with the handle. A picture that failed
  * here or on another row shows the initial instead. The post page's byline draws the same one, and
- * the sidebar's community rows too, with their own `className` in place of the feed row's.
+ * the sidebar's community rows, the directory's (at Mux's `md`) and the finder's too, with their own
+ * `className` in place of the feed row's where they size it otherwise.
  */
-export function RowAvatar({ src, initial, className = 'pb-post__avatar' }: { src: string | null; initial: string; className?: string }) {
+export function RowAvatar({
+  src,
+  initial,
+  className = 'pb-post__avatar',
+  size = 'sm',
+}: {
+  src: string | null;
+  initial: string;
+  className?: string;
+  size?: AvatarSize;
+}) {
   const gone = useSyncExternalStore(
     subscribeFailedAvatars,
     () => src !== null && avatarFailed(src),
     () => false,
   );
   return (
-    <Avatar.Root size="sm" className={className} aria-hidden="true">
+    <Avatar.Root size={size} className={className} aria-hidden="true">
       {src && !gone && <Avatar.Image src={src} alt="" loading="lazy" decoding="async" onError={() => recordFailedAvatar(src)} />}
       <Avatar.Fallback>{initial}</Avatar.Fallback>
     </Avatar.Root>

@@ -112,8 +112,10 @@ export default function Finder({ onClose, id }: { onClose: () => void; id: strin
   const groups = finderGroups({ followed: answer?.followed ?? [], found, query: q });
   const status = current ? 'ready' : failed === q ? 'error' : 'loading';
 
-  const row = ({ actor, pending }: FinderEntry): FinderRow => ({
+  const row = ({ actor, pending, initial, iconSrc }: FinderEntry): FinderRow => ({
     id: actor.id,
+    initial,
+    iconSrc,
     title: actor.displayName || actor.name,
     handle: actor.handle,
     href: communityPath(actor),

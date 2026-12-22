@@ -12,12 +12,19 @@ import finderCss from './-finder.css?url';
 // the words come from the finder's and the composer's catalogues.
 
 const joined: FinderRow[] = [
-  { id: 'tidepools', title: 'Tide pools', handle: 'tidepools', href: '/c/tidepools' },
-  { id: 'loomwork', title: 'Loomwork', handle: 'loomwork@weave.example', href: '/c/loomwork@weave.example', note: 'request pending' },
+  { id: 'tidepools', initial: 'T', title: 'Tide pools', handle: 'tidepools', href: '/c/tidepools' },
+  {
+    id: 'loomwork',
+    initial: 'L',
+    title: 'Loomwork',
+    handle: 'loomwork@weave.example',
+    href: '/c/loomwork@weave.example',
+    note: 'request pending',
+  },
 ];
 const others: FinderRow[] = [
-  { id: 'tidewater', title: 'Tidewater rowing', handle: 'tidewater', href: '/c/tidewater' },
-  { id: 'tides', title: 'Tide tables', handle: 'tides@sea.example', href: '/c/tides@sea.example' },
+  { id: 'tidewater', initial: 'T', title: 'Tidewater rowing', handle: 'tidewater', href: '/c/tidewater' },
+  { id: 'tides', initial: 'T', title: 'Tide tables', handle: 'tides@sea.example', href: '/c/tides@sea.example' },
 ];
 
 function Finder({ status = 'ready', query = 'tide', rows = true, lookup = null }: Partial<FinderPanelProps> & { rows?: boolean }) {

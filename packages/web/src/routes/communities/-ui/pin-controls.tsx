@@ -11,6 +11,7 @@ import { Tooltip } from '@feddit-core/ui/components/tooltip';
 import { getRouteApi } from '@tanstack/react-router';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
+import type { SidebarCommunity } from '../../../shell/data.ts';
 import { communityPath } from '../../../shell/paths.ts';
 import { pinErrorKey, usePinAction, type PinFields, type PinPlace } from '../../../shell/pin-post.ts';
 
@@ -23,8 +24,8 @@ import { pinErrorKey, usePinAction, type PinFields, type PinPlace } from '../../
 
 const root = getRouteApi('__root__');
 
-/** The viewer's pinned communities as the shell has them (the sidebar's order); none when signed out. */
-export function useShellPins(): ShellCommunity[] {
+/** The viewer's pinned communities as the shell has them (the sidebar's order, initial and picture); none when signed out. */
+export function useShellPins(): SidebarCommunity[] {
   const shell = root.useLoaderData({ select: ({ shell }) => shell });
   return [...shell.local, ...shell.remote].filter((c) => c.pinned).sort((a, b) => (a.pinPosition ?? 0) - (b.pinPosition ?? 0));
 }
@@ -268,7 +269,7 @@ export function PinnedGroup({
   next,
   onStatus,
 }: {
-  pinned: readonly ShellCommunity[];
+  pinned: readonly SidebarCommunity[];
   movable?: boolean;
   view: CommunityView;
   next: string;
@@ -285,7 +286,8 @@ export function PinnedGroup({
       href: communityPath(community),
       linkId,
       title: <BidiText text={communityName(community)} />,
-      initial: ([...communityName(community).trim()][0] ?? '?').toUpperCase(),
+      initial: community.initial,
+      iconSrc: community.iconSrc,
       meta: <Handle prefix="!" handle={community.handle} />,
       action: (
         <span className="dir-pin__actions">

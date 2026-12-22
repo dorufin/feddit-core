@@ -88,8 +88,25 @@ async function cast() {
   };
 }
 
+/**
+ * Two communities under a fresh word for the pictures check: a remote one with a picture its host never serves (a spec
+ * answers for the media proxy) and a local one without.
+ */
+async function pictures() {
+  const word = `pic${Math.random().toString(36).slice(2, 8)}`;
+  const here = await localInstance(db());
+  const local = { ...here, domain: new URL(here.origin).host, local: true };
+  const far = await seedInstance(`pics-${word}.test`, false);
+  const iconUrl = `https://${far.domain}/icons/${word}.png`;
+  const pictured = await seedActor(far, 'Group', `lens_${word}`, { displayName: `Lenses ${word}`, iconUrl, fetchedAt: new Date() });
+  const plain = await seedActor(local, 'Group', `quill_${word}`, { displayName: `Quills ${word}` });
+  return { word, iconUrl, pictured: { title: pictured.displayName }, plain: { title: plain.displayName } };
+}
+
 try {
-  if (process.argv[2] === 'outbox') {
+  if (process.argv[2] === 'pictures') {
+    console.log(JSON.stringify(await pictures()));
+  } else if (process.argv[2] === 'outbox') {
     console.log(JSON.stringify({ rows: await db().$count(outbox) }));
   } else if (process.argv[2] === 'remove') {
     await seedCommunityRemoval({ id: process.argv[3]! });

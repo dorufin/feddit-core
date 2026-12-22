@@ -91,7 +91,8 @@ test('the finder lists only the followed communities the server lets this viewer
   await expect(finder(page).getByRole('option')).toHaveCount(0);
   // Answered: the one joined and the one asked to join, though the directory's first page is full of others; none
   // age-gated, on a blocked host, blocked by the member, on an instance they blocked, or removed.
-  await expect(rows(page, 'Joined')).toHaveText([new RegExp(`^${hidden.asked.title}`), new RegExp(`^${hidden.shown.title}`)]);
+  // After each row's avatar, whose initial is its first character.
+  await expect(rows(page, 'Joined')).toHaveText([new RegExp(`^.${hidden.asked.title}`), new RegExp(`^.${hidden.shown.title}`)]);
   await expect(rows(page, 'Joined').first()).toContainText('request pending');
   await expect(rows(page, 'More communities')).toHaveCount(25);
   await expect(count(page)).toHaveText('27 communities');
@@ -122,6 +123,35 @@ test('the link opens the finder, whose rows are in named groups, read as one lis
   await landed(page, `/c/${glaze.handle}`);
   await expect(finder(page)).toHaveCount(0);
   await page.close();
+});
+
+test('a community’s picture shows in the directory and the finder through the media proxy, and the initial where there is none', async ({
+  browser,
+  baseURL,
+}) => {
+  const { word, iconUrl, pictured, plain } = run('pictures');
+  const context = await browser.newContext({ baseURL });
+  // Its host does not exist: the spec answers for the proxy.
+  const body = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#888"/></svg>';
+  await context.route('**/media/proxy/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body }));
+  const page = await context.newPage();
+  const html = await (await page.request.get(`/communities?q=${word}`)).text();
+  expect(html).not.toContain(iconUrl);
+  const drawn = async (rows: Locator) => {
+    const picture = rows.filter({ hasText: pictured.title }).locator('.muxui-avatar img');
+    await expect(picture).toHaveAttribute('src', /^\/media\/proxy\//);
+    await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+    const initial = rows.filter({ hasText: plain.title }).locator('.muxui-avatar');
+    await expect(initial.locator('img')).toHaveCount(0);
+    await expect(initial).toHaveText('Q');
+  };
+  await gotoHydrated(page, `/communities?q=${word}`);
+  await drawn(page.getByRole('main').getByRole('list', { name: 'Communities' }).getByRole('listitem'));
+  await finderLink(page).click();
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.type(word);
+  await drawn(rows(page, 'More communities'));
+  await context.close();
 });
 
 test('a search for a host finds the communities on it, and a handle finds a joined one by it', async () => {

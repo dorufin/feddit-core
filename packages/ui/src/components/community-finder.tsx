@@ -2,6 +2,7 @@ import { CommandPalette } from '@muxui/react';
 import { Button } from './button.tsx';
 import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
 import { SearchIcon } from './icons.tsx';
+import { RowAvatar } from './row-avatar.tsx';
 import { Text } from './text.tsx';
 
 /** A community the finder lists: a link to its page. */
@@ -14,6 +15,9 @@ export interface FinderRow {
   href: string;
   /** After the handle, such as "request pending". */
   note?: string;
+  /** Its avatar's initial, and where its picture loads from (this instance or the signed media proxy), null or absent for none. */
+  initial: string;
+  iconSrc?: string | null;
 }
 
 /** The last row: what was typed, as a handle or an address, sent to the resolve flow when chosen. */
@@ -67,6 +71,9 @@ export interface FinderPanelProps {
 function Row({ row }: { row: FinderRow }) {
   return (
     <CommandPalette.Item id={row.id} textValue={neutraliseBidi(`${row.title} !${row.handle}`, '')} href={row.href}>
+      {/* The feed rows' small avatar, as wide as the slot Mux gives an item's icon (the lookup row's), and beside it rather
+          than in it: the slot draws in the muted icon colour, too faint for the initial's text. */}
+      <RowAvatar src={row.iconSrc ?? null} initial={row.initial} />
       <CommandPalette.ItemContent>
         <CommandPalette.ItemTitle>
           <BidiText text={row.title} />
