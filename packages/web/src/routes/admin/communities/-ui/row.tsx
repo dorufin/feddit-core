@@ -2,7 +2,7 @@ import { avatarKey } from '@feddit-core/ui/components/avatar';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
-import { BidiText, communityName, Handle } from '@feddit-core/ui/components/handle';
+import { BidiText, actorName, Handle } from '@feddit-core/ui/components/handle';
 import { EllipsisIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { Menu } from '@feddit-core/ui/components/menu';
@@ -21,7 +21,7 @@ import type { Tab } from '../-read.ts';
 import { pathOf, type CommunityRow } from '../-shared.ts';
 import { refusal } from './errors.ts';
 
-export const titleOf = ({ title, handle }: Pick<CommunityRow, 'title' | 'handle'>) => communityName({ displayName: title, name: handle });
+export const titleOf = ({ title, handle }: Pick<CommunityRow, 'title' | 'handle'>) => actorName({ displayName: title, name: handle });
 
 /** Where the row's own button is, once a change has put another in its place. */
 export const rowButton = (id: string, act = '') => `[data-row="${id}"] button${act && `[data-act="${act}"]`}`;
