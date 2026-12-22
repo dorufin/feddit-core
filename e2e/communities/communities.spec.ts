@@ -154,32 +154,25 @@ test.describe('the NSFW gate', () => {
     await expectAccessible(page);
   });
 
-  test("before declaring, an empty day or year is explained under its box, in the page's language, and the three boxes stay in line", async ({
-    browser,
-  }) => {
+  test('before declaring, an empty day or year is explained under its box, and the three boxes stay in line', async ({ browser }) => {
     const signing = await (await browser.newContext({ locale: 'en-US' })).newPage();
     await signedIn(signing, seed.people.undeclared);
     const storageState = await signing.context().storageState();
     await signing.context().close();
-    for (const [locale, day, month, year, submit, words] of [
-      ['en-US', 'Day', 'Month', 'Year', 'Declare and continue', 'Fill in this field.'],
-      ['de-DE', 'Tag', 'Monat', 'Jahr', 'Erklären und weiter', 'Fülle dieses Feld aus.'],
-    ] as const) {
-      const context = await browser.newContext({ locale, storageState });
-      const page = await context.newPage();
-      await gotoHydrated(page, community(seed.communities.nsfw.handle));
-      const boxes = [
-        page.getByRole('textbox', { name: day }),
-        page.getByRole('combobox', { name: month }),
-        page.getByRole('textbox', { name: year }),
-      ];
-      await boxes[0]!.fill('3');
-      await page.getByRole('button', { name: submit }).click();
-      await expect(boxes[2]!).toHaveAccessibleDescription(words);
-      const tops = await Promise.all(boxes.map(async (box) => (await box.boundingBox())?.y));
-      expect(new Set(tops).size).toBe(1);
-      await context.close();
-    }
+    const context = await browser.newContext({ storageState });
+    const page = await context.newPage();
+    await gotoHydrated(page, community(seed.communities.nsfw.handle));
+    const boxes = [
+      page.getByRole('textbox', { name: 'Day' }),
+      page.getByRole('combobox', { name: 'Month' }),
+      page.getByRole('textbox', { name: 'Year' }),
+    ];
+    await boxes[0]!.fill('3');
+    await page.getByRole('button', { name: 'Declare and continue' }).click();
+    await expect(boxes[2]!).toHaveAccessibleDescription('Fill in this field.');
+    const tops = await Promise.all(boxes.map(async (box) => (await box.boundingBox())?.y));
+    expect(new Set(tops).size).toBe(1);
+    await context.close();
   });
 
   test('declaring 16 or older, a viewer lands on Hide NSFW is on; a false date is refused in place', async ({ page }) => {
@@ -791,35 +784,5 @@ test.describe('the community form', () => {
     await expect(plain.getByRole('heading', { level: 1 })).toHaveText('Edited without script');
     await expect(plain.locator('.cm-rules > li')).toHaveText(['Plain rule']);
     await plain.context().close();
-  });
-});
-
-test.describe('a German browser', () => {
-  test.use({ locale: 'de-DE' });
-
-  test('the community page speaks German and passes axe', async ({ page }) => {
-    const log = recordConsole(page);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await gotoHydrated(page, community(seed.communities.open.handle));
-    await expect(page.getByRole('button', { name: 'Beitreten' })).toBeVisible();
-    // Signed out: the count is of the posts this viewer is shown, so the open community's flagged post is not in it.
-    await expect(stat(page, 'Beiträge')).toHaveText('2');
-    await page.waitForLoadState('networkidle');
-    expect(log.hydrationProblems()).toEqual([]);
-    await expectAccessible(page);
-  });
-
-  test('the community form speaks German and passes axe', async ({ browser }) => {
-    const page = await adminPage(browser, { locale: 'de-DE' });
-    await gotoHydrated(page, '/c/new');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Neue Community');
-    await expect(page.getByRole('button', { name: 'Community anlegen' })).toBeVisible();
-    await expectAccessible(page);
-  });
-
-  test('the gate speaks German', async ({ page }) => {
-    await gotoHydrated(page, community(seed.communities.nsfw.handle));
-    await expect(page.getByRole('heading', { name: 'Diese Community ist NSFW' })).toBeVisible();
-    await expectAccessible(page);
   });
 });

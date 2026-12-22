@@ -1,14 +1,15 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { skipWithoutKit, prefsCookie } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { settle } from '../support/states.ts';
 
 // axe on the shell (the home page) and on the component gallery, after hydration, in the two
-// colour schemes and both locales: WCAG 2.2 A and AA plus axe best practices.
+// colour schemes and every shipped locale: WCAG 2.2 A and AA plus axe best practices.
 const schemes = ['light', 'dark'] as const;
 
-for (const locale of ['en-US', 'de-DE'] as const) {
+for (const locale of SUPPORTED_LOCALES) {
   test.describe(locale, () => {
     test.use({ locale, extraHTTPHeaders: { 'Accept-Language': locale } });
     for (const path of ['/', '/kit']) {
@@ -18,8 +19,7 @@ for (const locale of ['en-US', 'de-DE'] as const) {
           await context.addCookies([{ ...prefsCookie('compact', scheme), url: baseURL! }]);
           await gotoHydrated(page, path);
           await expect(page.locator('html')).toHaveAttribute('lang', locale);
-          // The page really is in the locale: the sidebar's Local feed link.
-          await expect(page.getByRole('link', { name: locale === 'de-DE' ? 'Lokal' : 'Local', exact: true })).toBeVisible();
+          await expect(page.getByRole('link', { name: 'Local', exact: true })).toBeVisible();
           await expect(page.locator('html')).toHaveAttribute('data-scheme', scheme);
           // A first visit below 1289px draws the sidebar open and folds it once hydrated (side-state.ts): axe measures
           // the page after that fold, not halfway through it, when the section toggles are clipped to nothing.

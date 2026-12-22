@@ -24,11 +24,17 @@
 
   .pb-comment__head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--muxui-semantic-layout-tight-gap);
+    align-items: flex-start;
+    gap: var(--muxui-semantic-layout-tight-gap);
     min-block-size: var(--pb-comment-rail);
     font-size: var(--muxui-semantic-typography-text-s-font-size);
+  }
+
+  /* Beside the fold button, its first 24px line level with it, so a wrapped line starts under the name. */
+  .pb-comment__meta {
+    flex: 1;
+    row-gap: 0;
+    padding-block-start: calc((var(--pb-comment-rail) - 24px) / 2); /* layout */
   }
 
   .pb-comment__fold {
@@ -92,14 +98,6 @@
     inline-size: calc(var(--muxui-semantic-layout-tight-gap) * 2);
   }
 
-  .pb-comment__by,
-  .pb-comment__to {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-dense-gap);
-    min-inline-size: 0;
-  }
-
   .pb-comment__author {
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
@@ -132,6 +130,11 @@
     inset-inline-start: calc(var(--pb-comment-rail) - 2px);
     border-inline-start: 2px solid var(--muxui-component-taggroup-success-foreground);
     content: '';
+  }
+
+  /* Its arrow parts it from the author, not a dot. */
+  .pb-comment__meta > .pb-comment__to:not(:first-child)::before {
+    content: none;
   }
 
   .pb-comment__to svg {
@@ -257,7 +260,7 @@
       visibility: hidden;
     }
 
-    .pb-comment[data-soft] > .pb-comment__head > .pb-comment__summary,
+    .pb-comment[data-soft] > .pb-comment__head .pb-comment__summary,
     .pb-comment__reply,
     .pb-comment__menu {
       display: none;

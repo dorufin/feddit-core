@@ -21,7 +21,7 @@ export type PageRow = {
   edited: { at: string; by: string | null } | null;
 };
 
-/** The ten slugs in two languages, each with its status: what the admin pages list shows; for an admin only (adminReader). */
+/** The ten slugs in each of `pageLanguages`, each with its status: what the admin pages list shows; for an admin only (adminReader). */
 export async function listPages(viewer: ActingPrincipal | null, q: Queryable = db()): Promise<Result<{ pages: PageRow[] }>> {
   const allowed = await adminReader(viewer, q);
   if (!allowed.ok) return allowed;

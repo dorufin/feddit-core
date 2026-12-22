@@ -44,11 +44,11 @@ test('registration off: the paused message and the ways on, no form, with script
   await expect(main(page).locator('input')).toHaveCount(0);
 
   // The server renders it: no script needed.
-  const context = await browser.newContext({ javaScriptEnabled: false, locale: 'de-DE', extraHTTPHeaders: { 'Accept-Language': 'de-DE' } });
+  const context = await browser.newContext({ javaScriptEnabled: false });
   const plain = await context.newPage();
   await plain.goto('/auth/sign-up');
-  await expect(main(plain).getByRole('status')).toHaveText('Die Registrierung ist gerade pausiert. Versuch es später noch einmal.');
-  await expect(main(plain).getByRole('link', { name: 'Zurück zu den Feeds' })).toBeVisible();
+  await expect(main(plain).getByRole('status')).toHaveText('Sign-up is paused for now. Try again later.');
+  await expect(main(plain).getByRole('link', { name: 'Back to the feeds' })).toBeVisible();
   await expect(main(plain).locator('input')).toHaveCount(0);
   await context.close();
 

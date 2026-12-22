@@ -5,7 +5,7 @@ import { expectAccessible, landed, signIn } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane E1 end to end, on the built server and the lane database: the blocks page (three tabs as
-// links, one add field each, Undo, every refusal, with and without JavaScript, in German), and
+// links, one add field each, Undo, every refusal, with and without JavaScript), and
 // what a block does to a feed and a thread. Each step has a viewer of its own, so they do not
 // share state; the people they block are shared and are only ever blocked by one viewer each.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -82,7 +82,7 @@ test('signed out, the page sends you to sign in', async ({ page }) => {
   await expect(page).toHaveURL(/\/auth\/sign-in\?redirect=%2Fsettings%2Fblocks/);
 });
 
-test('the page hydrates, lists the three tabs with counts, and has no axe violations, in English and German', async ({ page, browser }) => {
+test('the page hydrates, lists the three tabs with counts, and has no axe violations', async ({ page }) => {
   const log = recordConsole(page);
   await signedIn(page, seed.viewers[0]!);
   await gotoHydrated(page, '/settings/blocks');
@@ -92,13 +92,6 @@ test('the page hydrates, lists the three tabs with counts, and has no axe violat
   await expect(page.getByText('You have not blocked anyone.')).toBeVisible();
   await expectAccessible(page);
   expect(log.hydrationProblems()).toEqual([]);
-
-  const german = await sameSession(browser, page, { locale: 'de-DE' });
-  await gotoHydrated(german, '/settings/blocks?tab=instances');
-  await expect(german.getByRole('heading', { level: 1, name: 'Blockierungen' })).toBeVisible();
-  await expect(german.getByText('Du hast keine Instanzen blockiert.')).toBeVisible();
-  await expectAccessible(german);
-  await german.context().close();
 });
 
 test('a person is blocked by handle, listed with the date, and unblocked from the list or Undo', async ({ page }) => {

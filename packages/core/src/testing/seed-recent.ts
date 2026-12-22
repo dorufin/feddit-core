@@ -62,10 +62,11 @@ if (import.meta.main) {
       }
       // A comment on the newest post, for its own page.
       const comment = await seedReply(instance, { id: ids[0]! }, null, author);
-      // Two remote posts for the tile's long handles: a name and a host that fit the tile each but not together, by
-      // an author as long; and a host too long for the tile. No hyphen in the first host, so it has no break of its own.
+      // Three remote posts for the tile's long handles: a name and a host that fit the tile each but not together, by
+      // an author as long; a host too long for the tile; and a handle that fits the tile, but not with its age. No hyphen in the first host, so it has no break of its own.
       const blahaj = await seedInstance(`lemmy.blahaj${suffix}.zone`, false);
       const longer = await seedInstance(`a-host-name-much-too-long-for-the-tile-${suffix}.example`, false);
+      const near = await seedInstance(`lemmy${suffix}.org`, false);
       const far = [
         await seedPost(
           blahaj,
@@ -76,6 +77,10 @@ if (import.meta.main) {
         await seedPost(longer, await seedActor(longer, 'Group', `weather_${suffix}`), author, {
           title: `Recent ${suffix} 9`,
           publishedAt: new Date(Date.now() - 9_000),
+        }),
+        await seedPost(near, await seedActor(near, 'Group', `news_${suffix}`), author, {
+          title: `Recent ${suffix} near`,
+          publishedAt: new Date(Date.now() - 10_000),
         }),
       ];
       console.log(

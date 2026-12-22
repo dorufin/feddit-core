@@ -111,21 +111,26 @@ export function CommentRow({
       {corner && <div className="pb-post__corner">{corner}</div>}
       <div className="pb-post__body">
         <Text as="div" size="sm" color="muted" className="pb-post__meta">
-          {replyTo && hrefs.replyTo ? (
-            <>
-              {labels.repliedTo}
-              <NameCard target={{ kind: 'person', handle: replyTo.handle, community: community.handle }}>
-                <Link className="pb-link-muted" href={hrefs.replyTo}>
-                  <Handle prefix="@" handle={replyTo.handle} />
-                </Link>
-              </NameCard>
-            </>
-          ) : (
-            labels.commented
-          )}
-          <Text aria-hidden="true">·</Text>
-          <Time iso={comment.publishedAt} locale={locale} now={now} />
-          {post.byPerson && <Badge kind="op" labels={labels.badges} />}
+          <div className="pb-meta-line">
+            <span className="pb-meta-part">
+              {replyTo && hrefs.replyTo ? (
+                <>
+                  {labels.repliedTo}
+                  <NameCard target={{ kind: 'person', handle: replyTo.handle, community: community.handle }}>
+                    <Link className="pb-link-muted" href={hrefs.replyTo}>
+                      <Handle prefix="@" handle={replyTo.handle} />
+                    </Link>
+                  </NameCard>
+                </>
+              ) : (
+                labels.commented
+              )}
+            </span>
+            <span className="pb-meta-part">
+              <Time iso={comment.publishedAt} locale={locale} now={now} />
+              {post.byPerson && <Badge kind="op" labels={labels.badges} />}
+            </span>
+          </div>
         </Text>
         {compact
           ? excerpt && (

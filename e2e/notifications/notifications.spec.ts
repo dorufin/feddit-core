@@ -49,8 +49,8 @@ async function plainPage(browser: Browser, name: string) {
   return page;
 }
 
-/** The notices, by the list's name ("Benachrichtigungen" in German). */
-const rows = (page: Page, list = 'Notices') => page.getByRole('list', { name: list }).getByRole('listitem');
+/** The notices, by the list's name. */
+const rows = (page: Page) => page.getByRole('list', { name: 'Notices' }).getByRole('listitem');
 const inboxLink = (page: Page) => page.getByRole('banner').getByRole('link', { name: /^Inbox/ });
 const filterNav = (page: Page) => page.getByRole('navigation', { name: 'Filter' });
 /** The Unread filter, whose badge says how many are unread ("Unread 11 unread"); just "Unread" once all are read. */
@@ -401,25 +401,6 @@ test.describe('a reply written in place', () => {
   });
 });
 
-test.describe('in German', () => {
-  test('the inbox speaks German, hydrates and has no violations', async ({ page, browser }) => {
-    // The sign-in page is read in English; the signed-in session then opens the inbox in a German browser.
-    await signedIn(page, seed.me.name);
-    const context = await browser.newContext({ locale: 'de-DE', storageState: await page.context().storageState() });
-    const german = await context.newPage();
-    const log = recordConsole(german);
-    await gotoHydrated(german, '/notifications');
-    await expect(german.locator('html')).toHaveAttribute('lang', 'de-DE');
-    await expect(german.getByRole('heading', { level: 1, name: 'Posteingang' })).toBeVisible();
-    await expect(german.getByRole('button', { name: 'Alle als gelesen markieren' })).toBeVisible();
-    await expect(rows(german, 'Benachrichtigungen').first().getByRole('button', { name: 'Als ungelesen markieren' })).toBeVisible();
-    await german.waitForLoadState('networkidle');
-    await expectAccessible(german);
-    expect(log.hydrationProblems()).toEqual([]);
-    await context.close();
-  });
-});
-
 // The review cases (lane e2, after the Mux restyle), on their own cast (e2e/notifications/seed.ts).
 type Review = {
   reader: { name: string };
@@ -477,7 +458,7 @@ test.describe('review cases', () => {
     });
   }
 
-  test('each Mark read button is named for its row, in English and German, and keeps its visible text', async ({ page, browser }) => {
+  test('each Mark read button is named for its row, and keeps its visible text', async ({ page }) => {
     await signedIn(page, review.reader.name);
     await gotoHydrated(page, '/notifications');
     const named = [
@@ -489,22 +470,14 @@ test.describe('review cases', () => {
       await expect(page.getByRole('button', { name: `Mark read: ${actor}, ${subject}`, exact: true })).toHaveText('Mark read');
     await expect(page.getByRole('button', { name: /^Mark read/ })).toHaveCount(3);
 
-    const context = await browser.newContext({ locale: 'de-DE', storageState: await page.context().storageState() });
-    const german = await context.newPage();
-    await gotoHydrated(german, '/notifications');
-    for (const [actor, subject] of named)
-      await expect(german.getByRole('button', { name: `Als gelesen markieren: ${actor}, ${subject}`, exact: true })).toHaveText(
-        'Als gelesen markieren',
-      );
     // Marked read, the row's button is Mark unread, named the same way.
-    await rows(german, 'Benachrichtigungen')
+    await rows(page)
       .filter({ hasText: review.ada.name })
-      .getByRole('button', { name: /^Als gelesen markieren/ })
+      .getByRole('button', { name: /^Mark read/ })
       .click();
-    await expect(
-      german.getByRole('button', { name: `Als ungelesen markieren: @${review.ada.name}, ${review.titles.ada}`, exact: true }),
-    ).toHaveText('Als ungelesen markieren');
-    await context.close();
+    await expect(page.getByRole('button', { name: `Mark unread: @${review.ada.name}, ${review.titles.ada}`, exact: true })).toHaveText(
+      'Mark unread',
+    );
   });
 
   test('a filter with nothing in it shows the empty state and no list or Older link', async ({ page }) => {

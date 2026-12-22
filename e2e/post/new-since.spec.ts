@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { expect, test, type Browser, type Page, type Request } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { cookieHeader } from '../support/cookies.ts';
+import { sortBy } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // "New since your last visit" on the lane database: a later visit marks the comments that arrived since (not the
@@ -59,7 +60,7 @@ test('a later visit marks and counts what arrived since, not the reader’s own 
   await page.reload();
   await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
   await expect(jump(page)).toHaveText('2 new since your last visit');
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await sortBy(page, 'New').click();
   await expect(page).toHaveURL(/sort=new/);
   await expect(mark(page, seed.comments.first)).toHaveText('New');
   await expect(mark(page, seed.comments.second)).toHaveText('New');
@@ -720,7 +721,7 @@ test('a reply keeps the comment it was begun on when that comment leaves the lis
   const body = `Across sorts ${Math.random().toString(36).slice(2, 8)}`;
   await dock.getByRole('textbox', { name: 'Reply' }).fill(body);
   // Newest first, the oldest comment is on the second page.
-  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await sortBy(page, 'New').click();
   await expect(page).toHaveURL(/sort=new/);
   await expect(row(page, seed.comments.old)).toHaveCount(0);
   await expect(dock.getByRole('textbox', { name: 'Reply' })).toHaveValue(body);

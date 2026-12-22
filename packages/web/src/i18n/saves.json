@@ -23,30 +23,5 @@
     "next": "Older saves",
     "rail.label": "About Saved",
     "rail.body": "Only you can see what you save, and nothing is sent to other servers. A post that is removed, or that you block, leaves this list."
-  },
-  "de": {
-    "nav": "Gespeichert",
-    "title": "Gespeichert",
-    "list.label": "Gespeicherte Beiträge",
-    "empty.title": "Noch nichts gespeichert",
-    "empty.body": "Speichere einen Beitrag über sein Menü in einem Feed oder auf seiner eigenen Seite, dann wartet er hier auf dich.",
-    "empty.home": "Zur Startseite",
-    "empty.later": "Auf dieser Seite ist nichts mehr gespeichert",
-    "action.save": "Speichern",
-    "action.unsave": "Nicht mehr speichern",
-    "action.saved": "Gespeichert",
-    "action.saveOn": "{title} speichern",
-    "action.unsaveOn": "{title} nicht mehr speichern",
-    "status.saved": "Gespeichert.",
-    "status.unsaved": "Aus Gespeichert entfernt.",
-    "status.saveFailed": "Nicht gespeichert. Versuche es noch einmal.",
-    "status.unsaveFailed": "Nicht aus Gespeichert entfernt. Versuche es noch einmal.",
-    "status.gone": "Dieser Beitrag ist nicht mehr verfügbar.",
-    "status.signIn": "Melde dich an, um Beiträge zu speichern.",
-    "pages.label": "Seiten gespeicherter Beiträge",
-    "first": "Zuletzt gespeichert",
-    "next": "Früher gespeichert",
-    "rail.label": "Über Gespeichert",
-    "rail.body": "Nur du siehst, was du speicherst, und nichts davon geht an andere Server. Ein Beitrag, der entfernt wird oder den du blockierst, verschwindet aus dieser Liste."
   }
 }

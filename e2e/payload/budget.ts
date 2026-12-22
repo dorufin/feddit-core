@@ -19,7 +19,7 @@ export const budget = {
 } as const;
 
 /**
- * A page's budget for React, React DOM and Mux UI (with React Aria pruned to en-US and de-DE) on
+ * A page's budget for React, React DOM and Mux UI (with React Aria pruned to en-US) on
  * its first visit, in kB of 1,000 bytes. `budget` is the limit, stored as the number itself; the
  * rest is the record of where it came from, so a reviewer sees the headroom.
  */

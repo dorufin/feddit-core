@@ -3,6 +3,7 @@ import { choose, chooseType, composeIn, seed as seedComposer, signedIn as compos
 import { seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
 import { toFinish } from '../auth/sign-up-support.ts';
 import { unique } from '../auth/support.ts';
+import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // The app's own field wrappers (packages/ui text-field, text-area, checkbox, select) on real
@@ -23,15 +24,6 @@ const messages = {
     more: 'More actions',
     removeComment: 'Remove comment',
     composerUrl: 'Enter a full web address that starts with http:// or https://.',
-  },
-  'de-DE': {
-    required: 'Fülle dieses Feld aus.',
-    requiredCheck: 'Setze hier ein Häkchen, um fortzufahren.',
-    requiredChoice: 'Wähle eine Option aus.',
-    tooLong: 'Verwende höchstens 10.000 Zeichen.',
-    more: 'Weitere Aktionen',
-    removeComment: 'Kommentar entfernen',
-    composerUrl: 'Gib eine vollständige Webadresse ein, die mit http:// oder https:// beginnt.',
   },
 } as const;
 type Locale = keyof typeof messages;
@@ -128,7 +120,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
   await context.close();
 });
 
-for (const locale of ['en-US', 'de-DE'] as const) {
+for (const locale of SUPPORTED_LOCALES) {
   test.describe(locale, () => {
     const text = messages[locale];
 

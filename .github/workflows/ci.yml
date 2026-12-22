@@ -159,7 +159,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - name: Install Chromium for Playwright
         run: pnpm exec playwright install --with-deps chromium
-      - name: Playwright (hydration marker in en-US and de-DE, axe, payload budget)
+      - name: Playwright (hydration marker, axe, payload budget)
         run: pnpm e2e
         env:
           E2E_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}

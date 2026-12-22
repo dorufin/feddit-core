@@ -1,16 +1,20 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { Time, absoluteTime, compactAge } from './time.tsx';
+import { Time, absoluteTime, ageInWords } from './time.tsx';
 
 const now = new Date('2026-11-09T12:00:00Z');
 
-test('ages are the largest whole unit, at least a minute, in the locale', () => {
-  expect(compactAge('2026-11-09T11:59:40Z', now, 'en-US')).toBe('1m');
-  expect(compactAge('2026-11-09T09:00:00Z', now, 'en-US')).toBe('3h');
-  expect(compactAge('2026-11-08T12:00:00Z', now, 'en-US')).toBe('1d');
-  expect(compactAge('2026-11-09T09:00:00Z', now, 'de-DE')).toMatch(/^3\s*(h|Std)/);
+// The spaces are no-break ones, so an age wraps as a whole.
+const age = (iso: string) => ageInWords(iso, now, 'en-US').replaceAll('\u00a0', ' ');
+
+test('ages are the largest whole unit in words, always with a number, at least a minute', () => {
+  expect(ageInWords('2026-10-19T12:00:00Z', now, 'en-US')).toBe('3\u00a0weeks\u00a0ago');
+  expect(age('2026-11-02T12:00:00Z')).toBe('1 week ago');
+  expect(age('2026-11-09T11:59:40Z')).toBe('1 minute ago');
+  expect(age('2026-11-09T09:00:00Z')).toBe('3 hours ago');
+  expect(age('2026-11-08T12:00:00Z')).toBe('1 day ago');
   // A time in the future (clock skew) reads as the minimum, not a negative age.
-  expect(compactAge('2026-11-09T12:05:00Z', now, 'en-US')).toBe('1m');
+  expect(age('2026-11-09T12:05:00Z')).toBe('1 minute ago');
 });
 
 // Browsers throw a TypeError when dateStyle or timeStyle meets timeZoneName, so the absolute time
@@ -63,7 +67,7 @@ test('the date-time format prints the absolute time', () => {
 test('the age stays the default, with the exact date after it for assistive technology', () => {
   const html = renderToStaticMarkup(<Time iso={iso} locale="en-US" now={new Date('2026-11-04T02:30:00Z')} />);
   expect(html).toMatch(
-    /^<time dateTime="2026-11-03T23:30:00Z" title="Nov 3, 2026, 11:30 PM UTC"><span>3h<\/span><span class="[^"]*\bpb-sr">/,
+    /^<time dateTime="2026-11-03T23:30:00Z" title="Nov 3, 2026, 11:30 PM UTC"><span>3\u00a0hours\u00a0ago<\/span><span class="[^"]*\bpb-sr">/,
   );
   expect(html).toMatch(/>, Nov 3, 2026, 11:30 PM UTC<\/span><\/time>$/);
 });

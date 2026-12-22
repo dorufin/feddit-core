@@ -484,22 +484,13 @@ test('the brand is the site name, or the host when none is set, and never the so
   expect(site).not.toMatch(/^feddit-core$|on feddit-core/i);
 });
 
-test.describe('in German', () => {
-  test.use({ locale: 'de-DE', extraHTTPHeaders: { 'Accept-Language': 'de-DE' } });
-
-  test('the title is in the request locale', async ({ page }) => {
-    await gotoHydrated(page, '/auth/sign-in');
-    await expect(page).toHaveTitle(`Anmelden · ${await siteName(page)}`);
-  });
-});
-
 test("on a phone the sidebar is Mux UI's drawer behind the top bar's menu button, with a visitor's dark mode switch at its foot", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await gotoHydrated(page, '/');
   await expect(sidebar(page)).toBeHidden();
-  // Mux UI's own names for the button and the drawer; German ones are e2e/i18n/mux-labels.serial.spec.ts's.
+  // Mux UI's own names for the button and the drawer.
   const open = page.getByRole('button', { name: 'Open navigation' });
   const drawer = page.getByRole('dialog', { name: 'Navigation' });
   await open.click();
