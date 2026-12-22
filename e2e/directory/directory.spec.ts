@@ -114,16 +114,6 @@ test.describe('the directory, signed out', () => {
     expect(log.hydrationProblems()).toEqual([]);
   });
 
-  test('hydrates in German', async ({ browser }) => {
-    const { context, page } = await as(browser, null, { locale: 'de-DE' });
-    const log = recordConsole(page);
-    await gotoHydrated(page, search());
-    await expect(page.getByRole('heading', { level: 1, name: 'Communitys' })).toBeVisible();
-    await expect(row(page, seed.communities.remote)).toContainText('lokale Kopie vor');
-    expect(log.hydrationProblems()).toEqual([]);
-    await context.close();
-  });
-
   test('never sends an age-gated community or an NSFW control, and nsfw=show acts as Hide', async ({ page }) => {
     for (const path of [search(), search('&nsfw=show'), search('&nsfw=only')]) {
       const text = await html(page, path);
@@ -518,21 +508,15 @@ test.describe('resolve', () => {
     expect([answer.status(), await answer.json()]).toEqual([400, { error: 'auth.required' }]);
   });
 
-  test('signed in: ?q= only prefills the field, and the page passes axe in English and German', async ({ browser }) => {
-    for (const locale of ['en-US', 'de-DE']) {
-      const { context, page } = await as(browser, viewerState, { locale });
-      const log = recordConsole(page);
-      await gotoHydrated(page, '/resolve?q=%21lab%40lemmy.example');
-      await expect(page.getByRole('textbox', { name: locale === 'en-US' ? 'Handle or link' : 'Adresse oder Link' })).toHaveValue(
-        '!lab@lemmy.example',
-      );
-      if (locale === 'en-US') {
-        await expect(page.getByText('Accepts !name@host, @name@host or a link to a community, person, post or comment')).toBeVisible();
-        await expectAccessible(page);
-      }
-      expect(log.hydrationProblems()).toEqual([]);
-      await context.close();
-    }
+  test('signed in: ?q= only prefills the field, and the page passes axe', async ({ browser }) => {
+    const { context, page } = await as(browser, viewerState);
+    const log = recordConsole(page);
+    await gotoHydrated(page, '/resolve?q=%21lab%40lemmy.example');
+    await expect(page.getByRole('textbox', { name: 'Handle or link' })).toHaveValue('!lab@lemmy.example');
+    await expect(page.getByText('Accepts !name@host, @name@host or a link to a community, person, post or comment')).toBeVisible();
+    await expectAccessible(page);
+    expect(log.hydrationProblems()).toEqual([]);
+    await context.close();
   });
 
   test('says why a lookup failed, in place, with no request to another server', async ({ browser }) => {
@@ -550,18 +534,13 @@ test.describe('resolve', () => {
     await context.close();
   });
 
-  test("Find with an empty box says so under the field, in the page's language", async ({ browser }) => {
-    for (const [locale, label, find, words] of [
-      ['en-US', 'Handle or link', 'Find', 'Fill in this field.'],
-      ['de-DE', 'Adresse oder Link', 'Finden', 'Fülle dieses Feld aus.'],
-    ] as const) {
-      const { context, page } = await as(browser, viewerState, { locale });
-      await gotoHydrated(page, '/resolve');
-      await page.getByRole('button', { name: find }).click();
-      await expect(page.getByRole('textbox', { name: label })).toHaveAccessibleDescription(new RegExp(words.replace('.', '\\.')));
-      await expect(page).toHaveURL(/\/resolve$/);
-      await context.close();
-    }
+  test('Find with an empty box says so under the field', async ({ browser }) => {
+    const { context, page } = await as(browser, viewerState);
+    await gotoHydrated(page, '/resolve');
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.getByRole('textbox', { name: 'Handle or link' })).toHaveAccessibleDescription(/Fill in this field\./);
+    await expect(page).toHaveURL(/\/resolve$/);
+    await context.close();
   });
 
   test('a handle we hold goes to its local page: hydrated, and with a plain form post', async ({ browser }) => {

@@ -19,26 +19,5 @@
     "pins.error.target.not_found": "That community is no longer in your list.",
     "pins.error.generic": "That did not work. Try again.",
     "pins.error.network": "Could not reach the server. Try again."
-  },
-  "de": {
-    "pins.pin": "{name} anheften",
-    "pins.tooltip": "Oben in deinen Gemeinschaften anheften",
-    "pins.unpin": "Lösen",
-    "pins.moveUp": "{name} nach oben",
-    "pins.moveDown": "{name} nach unten",
-    "pins.up": "Nach oben",
-    "pins.down": "Nach unten",
-    "pins.menu": "Optionen für {name}",
-    "pins.menuList": "Optionen fürs Anheften",
-    "pins.place": "{name}, Platz {place} von {total}",
-    "pins.pinned": "{name} angeheftet",
-    "pins.unpinned": "{name} gelöst",
-    "pins.pending": "Ausstehend",
-    "pins.group.title": "Angeheftet",
-    "pins.group.label": "Deine angehefteten Gemeinschaften",
-    "pins.error.pin.not_followed": "Tritt der Gemeinschaft zuerst bei, dann kannst du sie anheften.",
-    "pins.error.target.not_found": "Diese Gemeinschaft ist nicht mehr in deiner Liste.",
-    "pins.error.generic": "Das hat nicht geklappt. Versuch es noch einmal.",
-    "pins.error.network": "Der Server war nicht erreichbar. Versuch es noch einmal."
   }
 }

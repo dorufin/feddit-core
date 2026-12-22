@@ -12,7 +12,7 @@ import {
   themeSheetProblems,
   vendorKind,
 } from './budget.ts';
-import { checkFirstVisit, firstVisit, fontFile } from './check.ts';
+import { checkFirstVisit } from './check.ts';
 import { notPages, routes, unaccounted } from './routes.ts';
 
 // The payload budget as a check: each page's first visit, cold cache, must stay inside its
@@ -62,15 +62,6 @@ test('every page of the app is budgeted or says why it has no payload', () => {
 for (const route of routes) {
   test(`${route.path} first visit is inside the budget`, ({ browser, baseURL }) => checkFirstVisit(route, browser, baseURL!));
 }
-
-test('the font budget holds in German too (umlauts stay in the Latin slice)', async ({ browser, baseURL }) => {
-  const kit = routes.find(({ fonts }) => fonts);
-  test.skip(!kit, 'no route is marked for fonts');
-  const { all } = await firstVisit(browser, new URL(baseURL!).origin, kit!.path, 'de-DE');
-  const fonts = all.filter(({ path }) => fontFile.test(path));
-  expect(fonts.filter(({ path }) => /ext|ttf|cyrillic|greek|vietnamese/.test(path))).toEqual([]);
-  expect(fonts.reduce((total, { bytes }) => total + bytes, 0)).toBeLessThanOrEqual(budget.fonts);
-});
 
 // Negative controls: the checks above must fail on what they exist to catch.
 // The groups as vite.config.ts writes them (the patterns' source text).

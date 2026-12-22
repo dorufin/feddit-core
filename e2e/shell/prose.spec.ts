@@ -119,12 +119,3 @@ test('every inserted control is named, and none is added twice', async ({ page }
   await expect(controls).toHaveCount(2);
   for (const control of await controls.all()) await expect(control).toHaveAccessibleName('Reveal spoiler');
 });
-
-test.describe('in German', () => {
-  test.use({ locale: 'de-DE', extraHTTPHeaders: { 'Accept-Language': 'de-DE' } });
-
-  test('the reveal control is named in the request locale', async ({ page }) => {
-    await gotoHydrated(page, '/kit');
-    await expect(page.getByTestId('kit-prose').locator('button[data-spoiler-reveal]').first()).toHaveAccessibleName('Spoiler anzeigen');
-  });
-});

@@ -85,7 +85,6 @@ export function isSignedOutPageRender(request: Request): boolean {
 
 const busy: Record<SupportedLocale, { title: string; text: string }> = {
   'en-US': { title: 'Busy', text: 'The server is busy right now. Try again in a few seconds.' },
-  'de-DE': { title: 'Ausgelastet', text: 'Der Server ist gerade ausgelastet. Versuch es in ein paar Sekunden noch einmal.' },
 };
 
 /** The refusal: a tiny page in the reader's language, built without the database. */

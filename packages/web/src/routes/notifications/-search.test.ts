@@ -3,8 +3,7 @@ import { expect, test } from 'vitest';
 import { catalogues } from '../../registry/i18n.gen.ts';
 import { inboxAction, inboxHref, parseInboxSearch, watchAction } from './-search.ts';
 
-test('the notifications catalogue has the same keys in en and de, and a type label for every kind', () => {
-  expect(Object.keys(catalogues.notifications.de).sort()).toEqual(Object.keys(catalogues.notifications.en).sort());
+test('the notifications catalogue has a type label for every kind', () => {
   for (const kind of notificationKinds) expect(catalogues.notifications.en).toHaveProperty(`type.${kind}`);
 });
 

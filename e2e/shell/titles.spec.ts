@@ -75,15 +75,6 @@ test.describe('signed in as the admin', () => {
   });
 });
 
-test.describe('in German', () => {
-  test.use({ locale: 'de-DE', extraHTTPHeaders: { 'Accept-Language': 'de-DE' } });
-
-  test('About is titled in the request locale', async ({ page }) => {
-    await gotoHydrated(page, '/about');
-    await expect(page).toHaveTitle(`Über uns · ${await siteName(page)}`);
-  });
-});
-
 /** Follows a link inside the page, as a reader clicking one does: the router navigates in the client and keeps its loader data. */
 async function clientNavigate(page: Page, href: string) {
   await page.evaluate((target) => {

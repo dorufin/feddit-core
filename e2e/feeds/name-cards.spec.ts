@@ -8,8 +8,8 @@ import { iconMoves } from '../support/confirm-motion.ts';
 // The hover cards on a feed row's community and author, the post page's byline and a comment's author: resting the pointer
 // or focusing the name by keyboard opens a card after Mux's delay, the pointer can move onto it, Escape
 // closes it; Join (Pending for a remote community), Copy link and Block work from it; signed out it
-// offers Sign in to join as a button; a phone and a browser without scripts keep the plain link; and
-// the words are German for a German reader. Invented people and communities (seed-cards.ts).
+// offers Sign in to join as a button; a phone and a browser without scripts keep the plain link.
+// Invented people and communities (seed-cards.ts).
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -343,19 +343,4 @@ test('without scripts the names are plain links, as before', async ({ browser })
   await expect(name).not.toHaveAttribute('aria-haspopup', /.*/);
   await expect(authorName(page, seed.posts.vienna)).not.toHaveAttribute('aria-haspopup', /.*/);
   await plain.close();
-});
-
-test('German: the card is named and worded in German', async ({ browser }) => {
-  const german = await context(browser, { locale: 'de-DE' });
-  const page = await german.newPage();
-  await gotoHydrated(page, feed);
-  await rest(page, communityName(page, seed.posts.vienna));
-  const dialog = page.getByRole('dialog', { name: `Über !${seed.communities.nighttrains}` });
-  await expect(dialog).toContainText('Abonnenten');
-  await expect(dialog).toContainText('Moderatoren');
-  await expect(dialog.getByRole('link', { name: 'Zum Beitreten anmelden' })).toBeVisible();
-  await away(page);
-  await rest(page, authorName(page, seed.posts.vienna));
-  await expect(page.getByRole('dialog', { name: `Über @${seed.people.juniper}` })).toContainText('Beigetreten');
-  await german.close();
 });

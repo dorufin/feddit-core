@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page, type Request } from '@playwright/test';
 import { signIn } from '../auth/support.ts';
+import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // A feed row's More menu holds Report and Block, as the post page's More menu does, in Card and Compact: Report
@@ -92,8 +93,8 @@ test('signed out, a feed row’s menu has Copy link alone', async ({ page }) => 
 
 // On a phone Compact's row has no Share: it is in the menu, after Copy link. The menu sits in the row's top right
 // corner, on the meta line, and the
-// action row (expand, the vote, comments) keeps one line, in English and in German.
-for (const locale of ['en-US', 'de-DE'] as const) {
+// action row (expand, the vote, comments) keeps one line.
+for (const locale of SUPPORTED_LOCALES) {
   test.describe(locale, () => {
     test.use({ locale, extraHTTPHeaders: { 'Accept-Language': locale } });
     test(`on a phone Compact puts Share in the row's menu and keeps the action row on one line (${locale})`, async ({
@@ -126,11 +127,9 @@ for (const locale of ['en-US', 'de-DE'] as const) {
       await page
         .locator('.feed-list article')
         .first()
-        .getByRole('button', { name: locale === 'en-US' ? /^More actions for / : /^Weitere Aktionen für / })
+        .getByRole('button', { name: /^More actions for / })
         .click();
-      await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(
-        locale === 'en-US' ? [/^Copy link/, /^Share/] : [/^Link kopieren/, /^Teilen/],
-      );
+      await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([/^Copy link/, /^Share/]);
     });
   });
 }

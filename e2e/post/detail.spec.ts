@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
@@ -81,7 +82,7 @@ test('the header’s actions run the bell, the info button, then More, last at e
 });
 
 // At 320px the info button gives way (shell.css), so the bar holds the bell, then More, then the drawer's button.
-for (const locale of ['en-US', 'de-DE'] as const) {
+for (const locale of SUPPORTED_LOCALES) {
   test(`at 320px in ${locale} the header fits with and without Back, More after the bell`, async ({ browser, baseURL, page: english }) => {
     await gotoHydrated(english, '/auth/sign-in');
     await signIn(english, `@${seed.author.name}`, seed.password);
@@ -97,9 +98,7 @@ for (const locale of ['en-US', 'de-DE'] as const) {
     const bar = page.locator('nav.pb-frame-vh');
     const fits = async (back: boolean) => {
       await expect(bar.locator('.post-menu button')).toBeEnabled();
-      await expect(bar.locator('.pb-vh__leading').getByRole('button', { name: locale === 'de-DE' ? 'Zurück' : 'Back' })).toHaveCount(
-        back ? 1 : 0,
-      );
+      await expect(bar.locator('.pb-vh__leading').getByRole('button', { name: 'Back' })).toHaveCount(back ? 1 : 0);
       const trailing = await bar
         .locator('.pb-vh__trailing button:visible')
         .evaluateAll((buttons) =>
