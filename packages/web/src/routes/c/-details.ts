@@ -44,11 +44,12 @@ export function communityDetails(
             .html
         : null,
     })),
-    moderators: moderators.map(({ actor: person, role, state, verifiedAt, since }) => ({
+    moderators: moderators.map(({ actor: person, role, state }) => ({
       handle: person.handle,
       initial: avatarInitial(person.handle, '?'),
       role: text(role === 'owner' ? 'strip.role.owner' : 'strip.role.moderator'),
-      note: text(`strip.state.${state}`, { ago: agoText(locale, verifiedAt ?? since, now) }),
+      /** Said only of one whose own server has not confirmed them lately: the role counts for nothing here until it does. */
+      note: state === 'stale' || state === 'unknown' ? text('strip.unconfirmed') : null,
     })),
   };
 }

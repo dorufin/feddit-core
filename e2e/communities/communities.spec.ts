@@ -260,7 +260,7 @@ test.describe('the community page', () => {
     expect(facts!.y - numbers!.y - numbers!.height).toBeCloseTo(24, 0);
     expect(text!.y - facts!.y - facts!.height).toBeCloseTo(24, 0);
     await expect(page.locator('.cm-rules > li')).toContainText(['Be civil', 'Stay on topic']);
-    await expect(page.locator('.cm-mods')).toContainText('local');
+    await expect(page.locator('.cm-mod__note')).toHaveText(['owner', 'moderator']);
     await expect(rail.getByRole('link', { name: 'Modlog for this community' })).toHaveAttribute('href', /\/modlog\?community=/);
     // The aside's body text is a step below the page's: the description and a rule's text match the Modlog line (Text size="sm").
     const fontSize = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).fontSize);
@@ -302,6 +302,25 @@ test.describe('the community page', () => {
     await plain.getByRole('button', { name: 'Joined' }).click();
     await expect(plain.getByRole('button', { name: 'Join', exact: true })).toBeVisible();
     await plain.context().close();
+  });
+
+  test('a post’s row has Share and its menu, as in the feeds, and Save marks the row', async ({ page }) => {
+    const { handle } = seed.communities.open;
+    const title = `Plain post ${seed.suffix}`;
+    const row = page.locator('.feed-list > li').filter({ hasText: title });
+    const menu = row.getByRole('button', { name: `More actions for ${title}` });
+    await gotoHydrated(page, community(handle));
+    await expect(row.getByRole('button', { name: 'Share' })).toBeVisible();
+    await menu.click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Copy link']);
+    // Not the post's author, who has neither Report nor Block.
+    await signedIn(page, seed.people.declared);
+    await gotoHydrated(page, community(handle));
+    await menu.click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Save', 'Copy link', 'Report', /^Block/]);
+    await page.getByRole('menuitem', { name: 'Save' }).click();
+    await expect(row.locator('.pb-saved-marker')).toBeVisible();
+    await expectAccessible(page);
   });
 
   test('signed out, Join goes to sign-in and back; a banned viewer is told so', async ({ page }) => {
@@ -346,9 +365,9 @@ test.describe('the community page', () => {
     await aboutTellsHome();
     const mods = page.locator('.cm-mods li');
     await expect(mods).toHaveCount(3);
-    await expect(mods.nth(0)).toContainText('fresh, synced');
-    await expect(mods.nth(1)).toContainText('stale, last seen');
-    await expect(mods.nth(2)).toContainText('unknown');
+    // The role alone, unless their own server has not confirmed it lately.
+    for (const [index, note] of ['moderator', 'moderator, not confirmed', 'moderator, not confirmed'].entries())
+      await expect(mods.nth(index).locator('.cm-mod__note')).toHaveText(note);
     // As a feed row's author: one link each, holding the decorative avatar and named by the handle alone.
     for (const [index, name] of ['fresh', 'stale', 'unknown'].entries()) {
       const link = mods.nth(index).getByRole('link');

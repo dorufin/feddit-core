@@ -21,14 +21,13 @@ export type Row = FeedItem & { now: string };
 
 /**
  * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
- * arrows and the score back) and, with `actions`, Share and the menu with Save, Copy link, Report and Block
+ * arrows and the score back), Share, and the menu with Save, Copy link, Report and Block
  * (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast.
  */
 export function FeedRow({
   row: { post, thumbnailSrc, pictureSrc, communityAvatarSrc, communityInitial, now, standing },
   density,
   signedIn,
-  actions,
   hydrated,
   voteFailed,
   voted,
@@ -36,7 +35,6 @@ export function FeedRow({
   row: Row;
   density: Density;
   signedIn: boolean;
-  actions: boolean;
   hydrated: boolean;
   voteFailed: () => void;
   voted: typeof acknowledgeVote;
@@ -70,25 +68,23 @@ export function FeedRow({
       communityAvatarSrc={communityAvatarSrc}
       communityInitial={communityInitial}
       savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}
-      onShare={actions ? share : undefined}
+      onShare={share}
       // Only where the page sent a standing: signed in, and not Subscribed, Moderating or the community's own page.
       join={standing && <RowJoin community={post.community} standing={standing} />}
       corner={
-        actions && (
-          <>
-            <FeedRowActions
-              labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
-              onCopy={copy}
-              disabled={!hydrated}
-              save={signedIn && !post.deleted ? save : undefined}
-              share={shareInMenu ? { label: postLabels.share, run: share } : undefined}
-              report={more.report}
-              block={more.block}
-              busy={more.busy}
-            />
-            {more.dialog}
-          </>
-        )
+        <>
+          <FeedRowActions
+            labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
+            onCopy={copy}
+            disabled={!hydrated}
+            save={signedIn && !post.deleted ? save : undefined}
+            share={shareInMenu ? { label: postLabels.share, run: share } : undefined}
+            report={more.report}
+            block={more.block}
+            busy={more.busy}
+          />
+          {more.dialog}
+        </>
       }
     />
   );
