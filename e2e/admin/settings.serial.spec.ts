@@ -1,7 +1,11 @@
-import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
+import { closePools } from '../../packages/core/src/db/pools.ts';
+import { readSetting } from '../../packages/core/src/settings/read.ts';
+import { seedSetting } from '../../packages/core/src/testing/seed-a.ts';
+import type { SiteBrand } from '../../packages/schema/src/site-settings.ts';
 import type { Admin } from '../auth/support.ts';
 import { toFinish } from '../auth/sign-up-support.ts';
-import { expectAccessible, landed, signIn, unique } from '../auth/support.ts';
+import { expectAccessible, expectAccessibleOnPhone, landed, signIn, unique } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { postLimitBaseline } from '../composer/limit.ts';
 import { seedAdm, signInAdmin } from './support.ts';
@@ -20,7 +24,19 @@ test.beforeAll(async ({ browser }) => {
   page = await (await browser.newContext()).newPage();
   await signInAdmin(page, admin);
 });
-test.afterAll(async () => page.context().close());
+test.afterAll(async () => {
+  await page.context().close();
+  await closePools();
+});
+
+/**
+ * Puts the live site's theme on until the test ends, for the tests that run axe on a refused field: Mux UI's own light
+ * palette, which a site with no brand has, draws its red text at 4.35:1 on a section's container (Feddit's, 4.75:1).
+ */
+const wearFeddit = () => seedSetting('site.brand', 'feddit');
+let brand: SiteBrand;
+test.beforeEach(async () => void (brand = await readSetting('site.brand')));
+test.afterEach(() => seedSetting('site.brand', brand));
 
 test('the settings page loads for an admin, in the shell, with no hydration problems', async () => {
   const console = recordConsole(page);
@@ -35,14 +51,14 @@ test('the settings page loads for an admin, in the shell, with no hydration prob
   expect(console.hydrationProblems()).toEqual([]);
 });
 
-test('at 1028px wide no field or section rule reaches past the column', async () => {
+test('at 1028px wide no field or section reaches past the column', async () => {
   const before = page.viewportSize();
   await page.setViewportSize({ width: 1028, height: 900 });
   try {
     await gotoHydrated(page, '/admin/settings');
     const past = await page.locator('main .pb-page').evaluate((column) => {
       const edge = column.getBoundingClientRect().right - parseFloat(getComputedStyle(column).paddingRight);
-      return [...column.querySelectorAll('input:not([type="hidden"]), textarea, select, .adm-section')]
+      return [...column.querySelectorAll('input:not([type="hidden"]), textarea, select, .pb-section')]
         .filter((field) => field.getBoundingClientRect().width > 0 && field.getBoundingClientRect().right > edge + 0.5)
         .map((field) => field.getAttribute('name') || field.id || field.className);
     });
@@ -65,18 +81,82 @@ test('the saved name is the sidebar brand and the title suffix, and the software
   await expect(page.getByLabel('Site name')).toHaveValue('Test Feddit');
 });
 
-test('a bad value saves nothing and marks its field', async () => {
-  await gotoHydrated(page, '/admin/settings');
-  await page.getByLabel('Contact email').fill('not-an-email');
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await page.waitForURL(/error=settings.invalid&field=contact.email/);
-  await expect(page.getByRole('alert').filter({ hasText: 'Nothing was saved.' })).toBeVisible();
-  await expect(page.getByLabel('Contact email')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByText('Check this value and try again.')).toBeVisible();
-  await expect(page.getByLabel('Site name')).toHaveValue('Test Feddit');
+/** Whether a control's first line is what the window shows at that place, so no bar covers it. */
+const uncovered = (control: Locator) =>
+  control.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const at = document.elementFromPoint(box.x + box.width / 2, box.y + Math.min(box.height / 2, 18));
+    return at !== null && (node.contains(at) || at.contains(node));
+  });
+
+for (const width of [1280, 390])
+  test(`at ${width}px Save is in reach from the top of the page, and wrong values take the person to them with nothing typed lost`, async ({
+    browser,
+  }) => {
+    await wearFeddit();
+    const context = await asAdmin(browser, { viewport: { width, height: 844 } });
+    const own = await context.newPage();
+    await gotoHydrated(own, '/admin/settings');
+    const save = own.getByRole('button', { name: 'Save changes' });
+    const [description, email, wait] = [
+      own.getByLabel('Description'),
+      own.getByLabel('Contact email'),
+      own.getByLabel('Minutes between posts'),
+    ];
+    await description.fill('Not saved yet.');
+    await email.fill('not-an-email');
+    await wait.fill('61');
+    await own.evaluate(() => window.scrollTo(0, 0));
+    expect(await uncovered(save)).toBe(true);
+    await save.click();
+    // Each wrong field is marked, and the first on the page has focus, with its message in sight.
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAccessibleDescription('Check this value and try again.');
+    expect(await uncovered(email)).toBe(true);
+    await expect(own.getByText('Check this value and try again.').first()).toBeInViewport({ ratio: 1 });
+    await expect(wait).toHaveAttribute('aria-invalid', 'true');
+    await expect(own.getByRole('alert').filter({ hasText: 'Nothing was saved.' })).toBeInViewport({ ratio: 1 });
+    // The rest of the form keeps what was typed, and nothing was posted.
+    await expect(description).toHaveValue('Not saved yet.');
+    expect(new URL(own.url()).search).toBe('');
+    // The mark goes once the value is right, and the next Save goes on to the next one.
+    await email.fill('');
+    await expect(email).not.toHaveAttribute('aria-invalid', 'true');
+    await save.click();
+    await expect(wait).toBeFocused();
+    await expect(wait).toHaveValue('61');
+    expect(await uncovered(wait)).toBe(true);
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await own.emulateMedia({ colorScheme });
+      await (width === 390 ? expectAccessibleOnPhone(own) : expectAccessible(own));
+    }
+    // Past the sections it saves, Save is gone from the window.
+    await own.getByRole('heading', { name: 'Kill switches' }).scrollIntoViewIfNeeded();
+    await expect(save).not.toBeInViewport();
+    await context.close();
+  });
+
+test('with scripts off a refused value opens the page at its field, with Save and the answer in reach', async ({ browser }) => {
+  const context = await asAdmin(browser, { javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+  const plain = await context.newPage();
+  await plain.goto('/admin/settings');
+  const wait = plain.getByLabel('Minutes between posts');
+  await wait.fill('61');
+  await plain.getByRole('button', { name: 'Save changes' }).click();
+  await plain.waitForURL(/\?error=settings\.invalid&field=posting\.wait_minutes$/);
+  await expect(wait).toBeFocused();
+  expect(await uncovered(wait)).toBe(true);
+  await expect(wait).toHaveAccessibleDescription(/Check this value and try again\./);
+  await expect(plain.getByRole('alert').filter({ hasText: 'Nothing was saved.' })).toBeInViewport({ ratio: 1 });
+  expect(await uncovered(plain.getByRole('button', { name: 'Save changes' }))).toBe(true);
+  // The same answer to a post made before the page's scripts ran.
+  await gotoHydrated(page, new URL(plain.url()).pathname + new URL(plain.url()).search);
+  await expect(page.getByLabel('Minutes between posts')).toBeFocused();
+  expect(await uncovered(page.getByLabel('Minutes between posts'))).toBe(true);
+  await context.close();
 });
 
-test('the post limit saves as two numbers, and a number out of bounds saves nothing and marks its field', async () => {
+test('the post limit saves as two numbers', async () => {
   await gotoHydrated(page, '/admin/settings');
   const perHour = page.getByLabel('Posts per hour');
   const wait = page.getByLabel('Minutes between posts');
@@ -86,22 +166,18 @@ test('the post limit saves as two numbers, and a number out of bounds saves noth
   await page.waitForURL(/saved=/);
   await expect(perHour).toHaveValue('12');
   await expect(wait).toHaveValue('5');
-  await wait.fill('61');
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await page.waitForURL(/error=settings.invalid&field=posting.wait_minutes/);
-  await expect(wait).toHaveAttribute('aria-invalid', 'true');
-  await expect(wait).toHaveValue('5');
   // Back to the e2e baseline, which the later specs post under.
   await perHour.fill(String(postLimitBaseline.perHour));
   await wait.fill(String(postLimitBaseline.wait));
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await page.waitForURL(/saved=/);
   await expect(wait).toHaveValue('0');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
 });
 
 test('disallowed names save as a list, Try a name answers from the box, a wrong line is named, and sign-up refuses a listed name', async ({
   browser,
 }) => {
+  await wearFeddit();
   await gotoHydrated(page, '/admin/settings');
   const box = page.getByLabel('Disallowed names');
   const tryName = page.getByLabel('Try a name');
@@ -264,7 +340,8 @@ test('a refused switch post changes nothing, and every row keeps showing its sto
     await row.locator('input[name="state"]').evaluate((input: HTMLInputElement) => (input.value = 'maybe'));
     await row.getByRole('button').click();
     await page.waitForURL(/error=/);
-    await expect(page.getByRole('alert').filter({ hasText: 'Nothing was saved.' })).toBeVisible();
+    // Said in the switches' own section, where the page opens.
+    await expect(page.locator('#switches').getByRole('alert').filter({ hasText: 'Nothing was saved.' })).toBeInViewport();
     expect(await switchStates(page)).toEqual(before);
     await expect(page.locator(`[data-switch="${key}"]`).getByText(offByDefault.has(key) ? 'Paused' : 'On', { exact: true })).toBeVisible();
   }

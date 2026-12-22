@@ -1,0 +1,82 @@
+/* The admin Settings page's own layout, on Mux tokens; its sections are page-section.css's. */
+@layer app {
+  /* Save, and the banner's Publish: what it answered at the start of the row, the button at its end. */
+  .adm-save,
+  .adm-publish {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  /* Save stays at the window's foot, above the phone's bottom bar, while any section it saves is on screen, and comes
+     to rest after the last of them, so it is never beside the banner or the switches. */
+  .adm-save {
+    position: sticky;
+    inset-block-end: var(--pb-dock-end);
+    z-index: 1;
+    padding-block: var(--muxui-semantic-layout-inset-small);
+    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
+    background: var(--muxui-semantic-surface-background);
+  }
+
+  .adm-save > .muxui-button {
+    flex: none;
+  }
+
+  .adm-save .muxui-text,
+  .adm-publish .muxui-text {
+    margin: 0;
+  }
+
+  .adm-said {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  /* What takes focus stops above the bar. */
+  :root:has(.adm-save) {
+    scroll-padding-block-end: calc(
+      var(--pb-dock-end) + var(--muxui-semantic-control-size-md) + 2 * var(--muxui-semantic-layout-inset-small) +
+        var(--muxui-semantic-layout-inset-large)
+    );
+  }
+
+  /* A window this short (a phone on its side, or one whose keyboard makes the window smaller) has no room for the bar
+     beside the field in use: it waits after the last section. */
+  @media (max-height: 24rem) {
+    .adm-save {
+      position: static;
+    }
+  }
+
+  .adm-publish {
+    flex-wrap: wrap;
+    scroll-margin-block-start: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .adm-publish > .adm-said {
+    flex-basis: 14rem;
+  }
+
+  .adm-publish__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--muxui-semantic-layout-group-gap);
+    margin-inline-start: auto;
+  }
+
+  /* The switches start and end on their container's own edges. */
+  .pb-section__body > .adm-switches > .adm-switch {
+    border-block-end-color: var(--muxui-semantic-border-subtle);
+  }
+
+  .pb-section__body > .adm-switches > :first-child {
+    padding-block-start: 0;
+  }
+
+  .pb-section__body > .adm-switches > :last-child {
+    padding-block-end: 0;
+  }
+}

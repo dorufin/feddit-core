@@ -24,6 +24,7 @@
 @import '@feddit-core/ui/components/reply-bar.css';
 @import '@feddit-core/ui/components/prose.css';
 @import './shell/shell.css';
+@import './shell/page-section.css';
 @import '@feddit-core/ui/components/badge.css';
 @import '@feddit-core/ui/components/quote.css';
 @import '@feddit-core/ui/components/link-tabs.css';

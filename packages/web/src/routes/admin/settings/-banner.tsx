@@ -6,21 +6,24 @@ import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { Select } from '@feddit-core/ui/components/select';
 import { BannerPreviews } from '@feddit-core/ui/components/site-settings-previews';
 import { Switch } from '@feddit-core/ui/components/switch';
-import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { NoEnterSubmit } from '../-no-enter-submit.tsx';
 import { showBannerAgain, useBannerDismissed } from '../../../shell/banner.tsx';
+import { PageSection } from '../../../shell/page-section.tsx';
+import { Answer, type FormAnswer } from './-answer.tsx';
 import { bannerPatch, type BannerField } from './-form.ts';
-import { AreaField, SectionTitle } from './-ui.tsx';
+import { fieldsOf, toField } from './-to-field.ts';
+import { AreaField } from './-ui.tsx';
 
 // The Site banner section of /admin/settings (Commons, the mock's Admin view): a plain form of its own
-// (intent `banner`) that answers 303 to ?saved=banner at its section, or back with
-// ?error=settings.invalid&field=<name>. Hydrated, the banner form checks itself before it posts,
-// marks and focuses the field it refuses, and posts once.
+// (intent `banner`) that answers 303 to ?saved=banner beside Publish, or back with
+// ?error=settings.invalid&form=banner&field=<name>, at that field. Hydrated, the banner form checks itself before it
+// posts, marks the field it refuses and takes the person to it, and posts once.
 
 const root = getRouteApi('__root__');
 const path = '/admin/settings';
@@ -35,44 +38,15 @@ export function useSendOnce() {
   return { sending, onSubmit };
 }
 
-const fieldsOf = (form: HTMLFormElement) =>
-  Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, typeof value === 'string' ? value : '']));
-
-/** What the page says above a section's form after its post: saved, or refused (`failed`). */
-function Answer({ saved, failed, savedText, unreadable }: { saved: boolean; failed: boolean; savedText: string; unreadable?: string }) {
-  const { t } = useTranslate();
-  if (saved)
-    return (
-      <Notice role="status" tone="success">
-        {savedText}
-      </Notice>
-    );
-  if (failed)
-    return (
-      <Notice role="alert" tone="danger">
-        {t('admin', 'settings.failed')}
-      </Notice>
-    );
-  // A stored value the contract refuses is shown at its default; saving replaces it (core settings read.ts, write.ts).
-  if (unreadable)
-    return (
-      <Notice role="alert" tone="warning">
-        {unreadable}
-      </Notice>
-    );
-  return null;
-}
-
 export function BannerSection({
   banner,
-  saved,
-  failed,
+  answer,
   invalid,
   unreadable,
 }: {
   banner: SiteBanner;
-  saved: boolean;
-  failed: boolean;
+  /** What the server said to the last post. */
+  answer: FormAnswer;
   /** The stored banner failed its contract and is shown here, and on every page, as the default (off). */
   unreadable: boolean;
   /** The field the server refused. */
@@ -84,15 +58,21 @@ export function BannerSection({
   const dismissedHere = useBannerDismissed(banner.revision, bannerDismissed);
   const [draft, setDraft] = useState(banner);
   const [problem, setProblem] = useState<string | undefined>(invalid);
+  const [said, setSaid] = useState(answer);
   const { sending, onSubmit } = useSendOnce();
+  /** A change ends the message, and what the last post was told. */
+  const changed = () => {
+    setProblem(undefined);
+    setSaid(null);
+  };
   const set =
     <K extends keyof SiteBanner>(key: K) =>
     (value: SiteBanner[K]) => {
-      setProblem(undefined);
+      changed();
       setDraft((current) => ({ ...current, [key]: value }));
     };
   const action = (slot: 'primary' | 'link', part: 'label' | 'href') => (value: string) => {
-    setProblem(undefined);
+    changed();
     setDraft((current) => {
       const before = current[slot] ?? { label: '', href: '' };
       const next = { ...before, [part]: value };
@@ -105,19 +85,19 @@ export function BannerSection({
     name,
     invalid: problem === name,
     ...(problem === name && { errorMessage: t('admin', `settings.banner.error.${errorKind(name)}`) }),
+    ...(invalid === name && { autoFocus: true }),
   });
   const [primaryLabel, primaryHref] = [banner.primary?.label ?? '', banner.primary?.href ?? ''];
   const [linkLabel, linkHref] = [banner.link?.label ?? '', banner.link?.href ?? ''];
 
   return (
-    <section className="adm-section adm-banner" aria-labelledby="settings-banner" id="banner">
-      <SectionTitle id="settings-banner">{t('admin', 'settings.banner')}</SectionTitle>
-      <Answer
-        saved={saved}
-        failed={failed}
-        savedText={t('admin', banner.enabled ? 'settings.banner.published' : 'settings.banner.off')}
-        unreadable={unreadable ? t('admin', 'settings.banner.unreadable') : undefined}
-      />
+    <PageSection id="banner" title={t('admin', 'settings.banner')}>
+      {/* A stored value the contract refuses is shown at its default; saving replaces it (core settings read.ts, write.ts). */}
+      {unreadable && (
+        <Notice role="alert" tone="warning">
+          {t('admin', 'settings.banner.unreadable')}
+        </Notice>
+      )}
       <BannerPreviews
         banner={draft}
         labels={{
@@ -128,21 +108,22 @@ export function BannerSection({
         brand={shell.brand}
       />
       <form
-        className="adm-form"
+        className="pb-fields adm-banner"
         method="post"
         action={path}
         noValidate
-        aria-labelledby="settings-banner"
+        aria-labelledby="banner-title"
         onSubmit={(event) => {
           const checked = bannerPatch(fieldsOf(event.currentTarget));
           if ('field' in checked) {
+            const form = event.currentTarget;
             event.preventDefault();
-            setProblem(checked.field ?? undefined);
-            // A field that posts through a hidden input (Mux's ColorField) is focused at its visible one beside it.
-            const named = event.currentTarget.querySelector<HTMLInputElement>(`[name="${checked.field}"]`);
-            const visible =
-              named?.type === 'hidden' ? named.parentElement?.querySelector<HTMLElement>('input:not([type="hidden"])') : named;
-            visible?.focus();
+            // Drawn first, so the message is there to be brought into view with its field.
+            flushSync(() => {
+              setProblem(checked.field ?? undefined);
+              setSaid('failed');
+            });
+            if (checked.field) toField(form, checked.field);
             return;
           }
           onSubmit(event);
@@ -174,6 +155,7 @@ export function BannerSection({
           hint={t('admin', 'settings.banner.message.hint', { count: draft.message.length })}
           error={field('banner.message').errorMessage}
           name="banner.message"
+          autoFocus={invalid === 'banner.message'}
           defaultValue={banner.message}
           onChange={(event) => set('message')(event.currentTarget.value)}
           maxLength={140}
@@ -280,24 +262,28 @@ export function BannerSection({
             onChange={set('dismissible')}
           />
         </div>
-        <div className="adm-actions">
-          <Text color="muted" size="sm">
-            {t('admin', 'settings.banner.publish.hint')}
-          </Text>
-          {/* Needs scripts: the dismissal is this browser's cookie. Disabled until it has one for this banner. */}
-          <Button
-            variant="ghost"
-            disabled={!hydrated || !banner.enabled || !dismissedHere}
-            onActivate={() => showBannerAgain(banner.revision)}
-          >
-            {t('admin', 'settings.banner.showAgain')}
-          </Button>
-          <Button type="submit" name="intent" value="banner" variant="primary" pending={sending}>
-            {t('admin', 'settings.banner.publish')}
-          </Button>
+        <div className="adm-publish" id="banner-answer">
+          <Answer
+            answer={said}
+            saved={t('admin', banner.enabled ? 'settings.banner.published' : 'settings.banner.off')}
+            rest={t('admin', 'settings.banner.publish.hint')}
+          />
+          <div className="adm-publish__buttons">
+            {/* Needs scripts: the dismissal is this browser's cookie. Disabled until it has one for this banner. */}
+            <Button
+              variant="ghost"
+              disabled={!hydrated || !banner.enabled || !dismissedHere}
+              onActivate={() => showBannerAgain(banner.revision)}
+            >
+              {t('admin', 'settings.banner.showAgain')}
+            </Button>
+            <Button type="submit" name="intent" value="banner" variant="primary" pending={sending}>
+              {t('admin', 'settings.banner.publish')}
+            </Button>
+          </div>
         </div>
       </form>
-    </section>
+    </PageSection>
   );
 }
 
