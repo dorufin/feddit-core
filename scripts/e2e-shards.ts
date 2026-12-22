@@ -11,7 +11,7 @@ export interface Shard {
   total: number;
 }
 
-/** Tests per Playwright project: `parallel` is the chromium project, `serial` the *.serial.spec.ts one. */
+/** Tests per Playwright project: `parallel` is the chromium project, `serial` the *.serial.spec.ts one, which the last shard runs. */
 export interface ProjectCounts {
   parallel: number;
   serial: number;
