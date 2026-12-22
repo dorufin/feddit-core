@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Page, type Request } from '@playwright/test';
-import { expectAccessible, landed, signIn, signOut } from '../auth/support.ts';
+import { expectAccessible, expectAccessibleOnPhone, landed, signIn, signOut } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // Recent posts in the feeds' rail (routes/index/-feed/recent-tile.tsx, shell/recent-posts.ts): the posts this
@@ -270,7 +270,8 @@ test('on Home, Clear takes the aside with it, or the info button and what it ope
     await page.waitForTimeout(300);
     await expect(title, `${width}`).toBeFocused();
     expect(await stored(page)).toBeNull();
-    await expectAccessible(page);
+    // Last at a phone's width, where the bottom bar can cover half of a row's buttons.
+    await (width < 860 ? expectAccessibleOnPhone(page) : expectAccessible(page));
   }
 });
 
