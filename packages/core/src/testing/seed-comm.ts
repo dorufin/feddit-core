@@ -9,6 +9,7 @@ import { writer } from '../db/write.ts';
 import { ageDeclarations, throttles } from '../identity/tables.ts';
 import { seedBan, seedModerator, seedPost } from './seed-az.ts';
 import { PASSWORD, seedAccount, seedTwoFactor } from './seed-a.ts';
+import { seedReply } from './seed-d.ts';
 import { seedActor, seedInstance } from './seed.ts';
 
 // Lane COMM's seeds for e2e/communities (`node packages/core/src/testing/seed-comm.ts e2e`):
@@ -24,7 +25,8 @@ const hour = 3_600_000;
  * - communities: `open` (rules, languages, a sidebar, posts, a flagged post), `restricted`
  *   (only staff post), `empty`, `quiet` (not indexable), `nsfw` and `nsfwOther` (flagged, with `secret` in their name,
  *   sidebar, rules, moderators and posts), `remote` (a Lemmy community seen from here);
- * - posts: `flaggedInOpen` (sensitive, in the open community), `inNsfw`, `inNsfwOther`, `plain`.
+ * - posts: `flaggedInOpen` (sensitive, in the open community), `inNsfw`, `inNsfwOther`, `plain`, `quiet` (in the quiet
+ *   community, with the comment `quietComment`).
  * Every run uses fresh names, so the lane database can keep earlier runs.
  */
 async function e2e() {
@@ -80,6 +82,9 @@ async function e2e() {
   const flaggedInOpen = await post(open, `${secret} flagged post`, { sensitive: true });
   const inNsfw = await post(nsfw, `${secret} nsfw post`);
   const inNsfwOther = await post(nsfwOther, `${secret} other post`);
+
+  const inQuiet = await post(quiet, `Quiet post ${suffix}`);
+  const quietComment = await seedReply(local, inQuiet, null, author, { bodyMd: 'Quiet', contentHtml: '<p>Quiet</p>' });
 
   // A Lemmy community this instance has seen: refreshed a day ago, one moderator in each state.
   const lemmy = await seedInstance(`lemmy-${suffix}.test`, false);
@@ -138,7 +143,15 @@ async function e2e() {
       nsfwOther,
       remote: { id: lab.id, handle: `lab@${lemmy.domain}`, host: lemmy.domain },
     },
-    posts: { plain: plain.id, flaggedInOpen: flaggedInOpen.id, inNsfw: inNsfw.id, inNsfwOther: inNsfwOther.id, remote: remotePost.id },
+    posts: {
+      plain: plain.id,
+      flaggedInOpen: flaggedInOpen.id,
+      inNsfw: inNsfw.id,
+      inNsfwOther: inNsfwOther.id,
+      remote: remotePost.id,
+      quiet: inQuiet.id,
+      quietComment: quietComment.id,
+    },
   };
 }
 

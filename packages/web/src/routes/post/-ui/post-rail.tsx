@@ -48,12 +48,20 @@ export function PostInfo(aside: AsideProps) {
   const { t } = useTranslate();
   return (
     <RailInfo label={t('posts', 'rail.label')} className="cm-rail">
-      <Sections {...aside} />
+      <Sections {...aside} idPrefix="info-" />
     </RailInfo>
   );
 }
 
-function Sections({ post, community, withheld, facts, back, moderation }: AsideProps & { moderation?: ReactNode }) {
+function Sections({
+  post,
+  community,
+  withheld,
+  facts,
+  back,
+  moderation,
+  idPrefix,
+}: AsideProps & { moderation?: ReactNode; idPrefix?: string }) {
   return (
     <>
       <CommunityPanel community={community} back={back} />
@@ -61,7 +69,7 @@ function Sections({ post, community, withheld, facts, back, moderation }: AsideP
       {!withheld && <ThreadPanel post={post} facts={facts} />}
       {!community.blocked && (
         <>
-          {community.rules.length > 0 && <RulesPanel rules={community.rules} />}
+          {community.rules.length > 0 && <RulesPanel rules={community.rules} idPrefix={idPrefix} />}
           {community.moderators.length > 0 && <ModeratorsPanel moderators={community.moderators} />}
         </>
       )}

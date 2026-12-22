@@ -4,6 +4,7 @@ import { type } from 'arktype';
 import detailsCss from '../../../c/-ui/details.css?url';
 import gateCss from '../../../c/-ui/gate.css?url';
 import postCss from '../../-ui/post.css?url';
+import { communityRobots } from '../../-robots.ts';
 import { loadPermalinkFn } from './-thread-fn.ts';
 import { PermalinkPage } from './-ui/permalink-page.tsx';
 import { gateTitle } from '../../../c/-ui/gate.tsx';
@@ -43,7 +44,10 @@ export const Route = createFileRoute('/post/$id/comments/$commentId')({
       meta:
         loaderData?.kind === 'gate'
           ? [...headTitle(context, 'communities', gateTitle(loaderData)), { name: 'robots', content: 'noindex' }]
-          : ownTitle(context, loaderData?.postTitle && `${loaderData.postTitle} | !${loaderData.communityHandle}`),
+          : [
+              ...ownTitle(context, loaderData?.postTitle && `${loaderData.postTitle} | !${loaderData.communityHandle}`),
+              ...communityRobots(loaderData?.rail.community),
+            ],
       links: [
         { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: postCss },

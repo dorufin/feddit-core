@@ -70,6 +70,7 @@ describe('readCommunityAside', () => {
         createdAt: page.createdAt,
         fetchedAt: page.fetchedAt,
         home: page.home,
+        indexable: page.indexable,
         rules: page.rules,
         moderators: page.moderators,
         follow: page.followState,

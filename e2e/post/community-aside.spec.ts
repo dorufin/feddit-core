@@ -15,7 +15,7 @@ type Seed = {
   suffix: string;
   people: { moderator: string; member: string; banned: string; declared: string };
   communities: { open: Community; remote: Community & { host: string } };
-  posts: { plain: string; remote: string };
+  posts: { plain: string; remote: string; quiet: string; quietComment: string };
 };
 let seed: Seed;
 test.beforeAll(() => {
@@ -68,6 +68,18 @@ test('the aside starts with the community: its name with Join at the end of the 
   await expect(aside(page).getByRole('heading')).toHaveText([`Open ${seed.suffix}`, 'In this thread', 'Rules', 'Moderators']);
   await expect(aside(page).getByRole('region', { name: 'Rules' })).toContainText('Be civil');
   await expectAccessible(page);
+});
+
+test('a post’s page and a comment’s own are noindex where their community asks search engines to stay out, and only there', async ({
+  request,
+}) => {
+  const { plain, quiet, quietComment } = seed.posts;
+  const noindex = 'name="robots" content="noindex"';
+  expect(await (await request.get(`/post/${plain}`)).text()).not.toContain('name="robots"');
+  for (const path of [`/post/${quiet}`, `/post/${quiet}/comments/${quietComment}`]) {
+    const answer = await request.get(path);
+    expect([answer.status(), (await answer.text()).includes(noindex)], path).toEqual([200, true]);
+  }
 });
 
 test('Join from a post joins and stays there; a remote community’s waits as Pending; a refusal is said under the button', async ({

@@ -28,6 +28,8 @@ export type CommunityAside =
       createdAt: string;
       fetchedAt: string | null;
       home: string;
+      /** False when the community asks search engines to leave it and its posts out: their pages are then `noindex`. */
+      indexable: boolean;
       rules: CommunityRule[];
       moderators: PageModerator[];
       /** The viewer's subscription, or null when they are banned from it and get no Join. */
@@ -54,6 +56,7 @@ export async function readCommunityAside(
         summaryMd: actors.summaryMd,
         summaryHtml: actors.summaryHtml,
         iconUrl: actors.iconUrl,
+        indexable: actors.indexable,
         subscribers: subscriberCount,
         blocked: viewer ? sql<boolean>`${communityBlockedBy(viewer.actorId, actors)}` : sql<boolean>`false`,
       })
@@ -81,6 +84,7 @@ export async function readCommunityAside(
     postCount: row.postCount,
     ...heldDates(row),
     home: row.host,
+    indexable: row.indexable,
     rules,
     moderators,
     follow: banned ? null : follow,

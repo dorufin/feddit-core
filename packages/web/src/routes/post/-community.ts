@@ -27,6 +27,7 @@ export async function postCommunity(
     /** The viewer's subscription, or null for one banned from the community, who gets no Join. */
     follow: community.follow,
     signedIn: viewer !== null,
+    indexable: community.indexable,
     ...communityDetails(community, { renderer, locale, now: new Date() }),
   };
 }

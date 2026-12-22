@@ -125,8 +125,11 @@ export function OpenOnHome({ remote }: Pick<CommunityDetails, 'remote'>) {
   );
 }
 
-/** The community's rules, always in full: they are content. */
-export function RulesPanel({ rules }: Pick<CommunityDetails, 'rules'>) {
+/**
+ * The community's rules, always in full: they are content. `idPrefix` is for a second copy on a page (the info button's,
+ * beside the aside's hidden one), so a footnote's link finds the note in its own copy; footnotes have the only ids there are.
+ */
+export function RulesPanel({ rules, idPrefix = '' }: Pick<CommunityDetails, 'rules'> & { idPrefix?: string | undefined }) {
   const { t } = useTranslate();
   return (
     <RailPanel title={t('communities', 'page.rules')}>
@@ -143,7 +146,7 @@ export function RulesPanel({ rules }: Pick<CommunityDetails, 'rules'>) {
                   <Text as="p" variant="label" size="sm">
                     {rule.title}
                   </Text>
-                  <Prose className="cm-rule-body" size="sm" html={rule.html} />
+                  <Prose className="cm-rule-body" size="sm" html={rule.html.replace(/( id="| href="#)(?=fn)/g, `$1${idPrefix}`)} />
                 </>
               ) : (
                 <Text as="p" size="sm">

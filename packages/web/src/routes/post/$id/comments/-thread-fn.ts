@@ -66,11 +66,14 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
     if (!threadShown(page)) return null;
     const thread = await loadThread({ page, session, renderer, sort: data.sort, after: data.after ?? null, rootId: data.commentId });
     if (!thread) return null;
-    const inCommunity = await postCommunity(page, viewer, { renderer, locale: negotiateLocale(getRequestHeader('accept-language')) });
-    if (!inCommunity) return null;
-    const { community, author, counts, publishedAt, editedAt } = postForViewer(page, viewer?.actorId ?? null);
     // As the post page has it (post/-load.ts): a deleted post, or one removed to a reader who does not moderate, is withheld.
     const withheld = page.view.deleted || (page.view.removed && !page.moderator);
+    const [inCommunity, facts] = await Promise.all([
+      postCommunity(page, viewer, { renderer, locale: negotiateLocale(getRequestHeader('accept-language')) }),
+      withheld ? null : threadFacts(page.view.id, viewer),
+    ]);
+    if (!inCommunity) return null;
+    const { community, author, counts, publishedAt, editedAt } = postForViewer(page, viewer?.actorId ?? null);
     return {
       kind: 'thread' as const,
       /** The post this page adds to the browser's Recent posts: its id as stored, or null when it is removed or deleted (for moderators too). */
@@ -81,7 +84,7 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
       rail: {
         post: { community, author, counts, publishedAt, editedAt },
         withheld,
-        facts: withheld ? null : await threadFacts(page.view.id, viewer),
+        facts,
         community: inCommunity,
       },
     };
