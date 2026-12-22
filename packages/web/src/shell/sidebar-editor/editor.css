@@ -163,25 +163,6 @@
     gap: var(--muxui-semantic-layout-tight-gap);
   }
 
-  /* The icon grid wraps, and scrolls in a box of its own: Mux draws the chosen button's fill and text on layers placed
-     over the group, so the group keeps its full height and the text layer wraps as the buttons do. */
-  .se-picker__scroll {
-    max-block-size: 12rem;
-    overflow: auto;
-  }
-
-  .se-picker__grid,
-  .se-picker__grid > .muxui-toggle-button-group__motion-foreground {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--muxui-semantic-layout-dense-gap);
-  }
-
-  .se-picker__grid .muxui-toggle-button {
-    flex: none;
-    white-space: nowrap;
-  }
-
   /* In the sidebar's place (inline.tsx): a heading, the list in its narrow form, and its actions at the foot. */
   .se-inline {
     display: grid;
