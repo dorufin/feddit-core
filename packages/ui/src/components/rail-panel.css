@@ -33,6 +33,14 @@
     min-block-size: 24px;
   }
 
+  /* Among the facts the target reaches past the link's lines without taking room, so a link's pair stands as far from
+     the next as a plain one's, on one line or several. */
+  .pb-panel .pb-facts .muxui-link:not(.muxui-button) {
+    box-sizing: border-box;
+    padding-block: calc((24px - 1lh) / 2); /* layout */
+    margin-block: calc((1lh - 24px) / 2); /* layout */
+  }
+
   /* Facts in a panel: the label column as wide as its longest label. */
   .pb-panel .pb-facts--rows {
     grid-template-columns: auto minmax(0, 1fr);
