@@ -124,7 +124,7 @@
     padding-block: var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-group-gap);
   }
 
-  /* A community's (CommunityHeadSkeleton): the same row, then the button to post over its list's. */
+  /* A community's (CommunityHeadSkeleton): the same row, then its list's. */
   .pb-skeleton--community .pb-skeleton__shapes {
     gap: var(--muxui-semantic-layout-inset-medium);
     padding-block-start: var(--muxui-semantic-layout-inset-large);

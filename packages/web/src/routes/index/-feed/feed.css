@@ -9,6 +9,18 @@
     border-block-end: 1px solid var(--muxui-semantic-border-subtle);
   }
 
+  /* The Sort button's glyph, not its box, lines up with the posts' edge: the box reaches past it by its own inset, the
+     named button's or, on a phone, the glyph's alone (shell.css). */
+  .feed-toolbar > .pb-list-menus {
+    margin-inline-start: calc(-1 * var(--muxui-semantic-layout-inset-medium));
+  }
+
+  @media (max-width: 859.98px) {
+    .feed-toolbar > .pb-list-menus {
+      margin-inline-start: calc(-1 * var(--muxui-semantic-layout-inset-tiny));
+    }
+  }
+
   .feed-list {
     margin: 0;
     padding: 0;
