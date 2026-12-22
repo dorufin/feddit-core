@@ -14,6 +14,7 @@ const root = getRouteApi('__root__');
 const tabs = [
   { key: 'settings', href: adminPaths.settings },
   { key: 'pages', href: adminPaths.pages },
+  { key: 'sidebar', href: adminPaths.sidebar },
   { key: 'reports', href: adminPaths.reports },
   { key: 'bans', href: adminPaths.bans },
   { key: 'peers', href: adminPaths.peers },

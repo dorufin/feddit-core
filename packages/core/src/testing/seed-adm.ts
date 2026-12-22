@@ -12,7 +12,7 @@ import { PASSWORD, seedAccount, seedTwoFactor } from './seed-a.ts';
 import { seedModerator, seedPost } from './seed-az.ts';
 import { seedActor } from './seed.ts';
 
-// Lane ADM's seed, a CLI for the e2e run (`node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google | e2e-custom-code`).
+// Lane ADM's seed, a CLI for the e2e run (`node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google | e2e-custom-code | e2e-sidebar`).
 // Test code only.
 
 /** The settings the Settings spec saves, and those the Pages spec fills: back to their contract defaults (a missing row is the default). */
@@ -109,6 +109,19 @@ async function seedCustomCode() {
   };
 }
 
+/** The sidebar's layout (settings/sidebar.ts): gone, the default sidebar. */
+const resetSidebar = () => resetSettings(['sidebar.layout']);
+
+/** For the sidebar editor spec: its admin and a member who is no admin, under this run's own names; the default sidebar. */
+async function seedSidebar() {
+  await resetSidebar();
+  const member = await seedAccount(`side_member_${Math.random().toString(36).slice(2, 8)}`);
+  return {
+    admin: await seedAdmin('adm_side_admin', 'feddit-core-e2e-adm-side-secret-0001'),
+    member: { name: member.name, password: PASSWORD },
+  };
+}
+
 /** The changes each settings.update modlog row recorded, oldest first, with whether the row is public. */
 export async function settingsLog() {
   const rows = await db()
@@ -153,10 +166,14 @@ if (import.meta.main) {
     } else if (command === 'custom-code-reset') {
       await resetCustomCode();
       console.log('{}');
+    } else if (command === 'e2e-sidebar') console.log(JSON.stringify(await seedSidebar()));
+    else if (command === 'sidebar-reset') {
+      await resetSidebar();
+      console.log('{}');
     } else if (command === 'settings-log') console.log(JSON.stringify(await settingsLog()));
     else
       throw new Error(
-        'usage: node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google | google-reset | e2e-custom-code | custom-code-set <json> | custom-code-reset | settings-log',
+        'usage: node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google | google-reset | e2e-custom-code | custom-code-set <json> | custom-code-reset | e2e-sidebar | sidebar-reset | settings-log',
       );
   } finally {
     await closePools();

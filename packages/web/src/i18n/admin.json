@@ -419,7 +419,8 @@
     "botCheck.server": "{names} are set on the web service and take precedence, so this is read only. Remove them there to manage the bot check here.",
     "botCheck.incomplete.title": "Server variables are incomplete",
     "botCheck.incomplete": "CAPTCHA_PROVIDER is set on the web service, but {names} is missing or not valid, so the check cannot run and email sign-up is refused. Fix the variables there, or remove CAPTCHA_PROVIDER to use the settings here.",
-    "botCheck.broken": "The check is on but cannot run: a key is missing or can no longer be read. Email sign-up is refused until you replace the keys and save."
+    "botCheck.broken": "The check is on but cannot run: a key is missing or can no longer be read. Email sign-up is refused until you replace the keys and save.",
+    "sidebar.title": "Sidebar"
   },
   "de": {
     "settings.title": "Einstellungen",
@@ -841,6 +842,7 @@
     "botCheck.server": "{names} sind beim Webdienst gesetzt und haben Vorrang, daher ist hier nichts änderbar. Entferne sie dort, um die Bot-Prüfung hier zu verwalten.",
     "botCheck.incomplete.title": "Servervariablen sind unvollständig",
     "botCheck.incomplete": "CAPTCHA_PROVIDER ist beim Webdienst gesetzt, aber {names} fehlt oder ist ungültig, daher kann die Prüfung nicht laufen und die Registrierung per E-Mail wird abgelehnt. Korrigiere die Variablen dort oder entferne CAPTCHA_PROVIDER, um die Einstellungen hier zu verwenden.",
-    "botCheck.broken": "Die Prüfung ist an, kann aber nicht laufen: Ein Schlüssel fehlt oder lässt sich nicht mehr lesen. Die Registrierung per E-Mail wird abgelehnt, bis du die Schlüssel ersetzt und speicherst."
+    "botCheck.broken": "Die Prüfung ist an, kann aber nicht laufen: Ein Schlüssel fehlt oder lässt sich nicht mehr lesen. Die Registrierung per E-Mail wird abgelehnt, bis du die Schlüssel ersetzt und speicherst.",
+    "sidebar.title": "Seitenleiste"
   }
 }

@@ -63,6 +63,7 @@ export const settingsPath = '/settings';
 export const adminPaths = {
   settings: '/admin/settings',
   pages: '/admin/pages',
+  sidebar: '/admin/sidebar',
   reports: '/admin/reports',
   bans: '/admin/bans',
   peers: '/admin/peers',

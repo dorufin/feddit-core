@@ -18,6 +18,7 @@ import {
   FileText,
   Flame,
   Globe,
+  GripVertical,
   HeartHandshake,
   Heading,
   House,
@@ -130,6 +131,8 @@ export const FileTextIcon = icon(FileText);
 export const CircleHelpIcon = icon(CircleHelp);
 /** A row's own actions (a sidebar row's options). */
 export const EllipsisIcon = icon(Ellipsis);
+/** A handle that drags its row (the sidebar editor's). */
+export const GripVerticalIcon = icon(GripVertical);
 export const CheckIcon = icon(Check);
 /** A visitor's light and dark switch (shell/theme-toggle.tsx): the scheme shown, light or dark. */
 export const SunIcon = icon(Sun);
