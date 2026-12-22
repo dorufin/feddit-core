@@ -1,9 +1,9 @@
 /* @generated-from: muxui:theme:feddit
- * @generated-content-sha256: sha256:e3cf1b692c4371429b6b1949f14c4550706cbab77a328e4a07883db0e4bcec47
+ * @generated-content-sha256: sha256:e89835cae2647c59554dbb7201205e48a31a79feb5c456de5c506d209a3597db
  * token-contract: 10.0.0
- * token-source-sha256: befdcd56f0a4b13e12add3c444463526bfc430052db40f396559c6a2fd3b3787
+ * token-source-sha256: 59f39d7742eee7b9a9177aa2e66215f8c0e26ea5e4a544e53e592cc4a281ff48
  * document-sha256: efc4d3ce3f6b73bf63d95bc7333dc3532157745c820bdbe3bb3f0f91d6b9f176
- * muxui-commit: 13626dce07d451e342bc3e8c73cd1320d6312be7
+ * muxui-commit: 2512710327611b4ffe6cfc88b0da69e8e1aa12f5
  * Do not edit: regenerate from the document on every Mux UI upgrade.
  */
 @layer muxui.tokens, muxui.components, muxui.utilities;
@@ -14,6 +14,7 @@
   --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
   --muxui-component-button-background: #007ba7;
   --muxui-component-button-foreground: #f7fbfd;
+  --muxui-component-button-outline-border: #5b6770;
   --muxui-component-button-radius: 1rem;
   --muxui-component-checkbox-indicator-background: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 9.5%, #00000000);
   --muxui-component-checkbox-indicator-border: #adb6bd;
@@ -306,6 +307,7 @@
   --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
   --muxui-component-button-background: #007ba7;
   --muxui-component-button-foreground: #f7fbfd;
+  --muxui-component-button-outline-border: #5b6770;
   --muxui-component-button-radius: 1rem;
   --muxui-component-checkbox-indicator-background: color-mix(in srgb, var(--muxui-semantic-color-neutral-30) 9.5%, #00000000);
   --muxui-component-checkbox-indicator-border: #adb6bd;
@@ -599,6 +601,7 @@
     --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
     --muxui-component-button-background: #6199b7;
     --muxui-component-button-foreground: #002b3d;
+    --muxui-component-button-outline-border: #88939b;
     --muxui-component-button-radius: 1rem;
     --muxui-component-checkbox-indicator-background: #21272b;
     --muxui-component-checkbox-indicator-border: #5b6770;
@@ -891,6 +894,7 @@
     --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
     --muxui-component-button-background: #6199b7;
     --muxui-component-button-foreground: #002b3d;
+    --muxui-component-button-outline-border: #88939b;
     --muxui-component-button-radius: 1rem;
     --muxui-component-checkbox-indicator-background: #21272b;
     --muxui-component-checkbox-indicator-border: #5b6770;
