@@ -169,6 +169,36 @@ export async function findHeld(lookup: Lookup, q: Queryable = readDb()): Promise
   return url.origin === here.origin ? ownPath(q, url, here.host) : null;
 }
 
+/** Whether `lookup` names a community an admin removed from this site, which findHeld does not hold. */
+export async function removedHere(lookup: Lookup, q: Queryable = readDb()): Promise<boolean> {
+  const here = await localHost(q);
+  // This server's own page, /c/name or /c/name@host for a remote one, names that community.
+  const page =
+    lookup.kind === 'url' && new URL(lookup.url).origin === here.origin
+      ? /^\/c\/([^/@]+)(?:@([^/@]+))?\/?$/.exec(new URL(lookup.url).pathname)
+      : null;
+  const handle = page
+    ? { name: segment(page[1]) ?? '', host: page[2]?.toLowerCase() ?? here.host }
+    : lookup.kind === 'handle'
+      ? lookup
+      : null;
+  const [row] = await q
+    .select({ id: actors.id })
+    .from(communityRemovals)
+    .innerJoin(actors, eq(actors.id, communityRemovals.communityId))
+    .innerJoin(instances, eq(instances.id, actors.instanceId))
+    .where(
+      handle
+        ? and(
+            sql`lower(${actors.name}) = ${handle.name.toLowerCase()}`,
+            handle.host === here.host ? eq(actors.local, true) : eq(instances.domain, handle.host),
+          )
+        : inArray(actors.apId, candidates(new URL((lookup as Extract<Lookup, { kind: 'url' }>).url))),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
 /**
  * Whether `held` is age-gated: a community flagged sensitive or NSFL, or a post flagged so or in
  * such a community, or a comment on such a post. For someone who has not declared 16+ the

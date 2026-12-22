@@ -208,6 +208,15 @@ export function communityDenial(community: CommunityState): Denial | null {
 }
 
 /**
+ * communityDenial for an action that takes content away (an author's delete, a moderator's
+ * removal). A peer's still counts in a community removed here: it is how we are told what its
+ * server deleted meanwhile, and restoring the community must not bring that back.
+ */
+export function takedownDenial(principal: Frozen<ActingPrincipal>, community: CommunityState): Denial | null {
+  return communityDenial(principal.kind === 'remote' ? { ...community, removed: false } : community);
+}
+
+/**
  * post.create's guard (authz/actions/posts.ts), after the policy's own community checks: the
  * community is not removed and the author is not banned from it.
  */

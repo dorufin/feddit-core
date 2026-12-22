@@ -31,18 +31,52 @@ export function uniqueViolation(error: unknown): string | undefined {
 }
 
 /**
+ * Writes a local Person inside a mutation's transaction: the actor with its endpoints, its RSA-2048 key and
+ * the 16+ declaration. `userId` is its login, null for the site account (home/account.ts), which has none. A
+ * name a concurrent registration took first is a unique violation (see personNameTaken).
+ */
+export async function insertPerson(
+  db: WriteTx,
+  person: { name: string; userId: Uuid | null; keys: NewAccount['keys'] } & Partial<
+    Pick<typeof actors.$inferInsert, 'summaryMd' | 'summaryHtml' | 'discoverable' | 'indexable'>
+  >,
+): Promise<Uuid> {
+  const { keys, ...fields } = person;
+  const instance = await localInstance(db);
+  const actorId = uuidv7();
+  const urls = localActorUrls(instance.origin, 'Person', person.name);
+  const now = new Date();
+  await db.insert(actors).values({
+    ...fields,
+    id: actorId,
+    apId: urls.apId,
+    kind: 'Person',
+    local: true,
+    instanceId: instance.id,
+    inboxUrl: urls.inbox,
+    outboxUrl: urls.outbox,
+    followersUrl: urls.followers,
+    sharedInboxUrl: urls.sharedInbox,
+    publishedAt: now,
+  });
+  await db.insert(actorKeys).values({ actorId, keyId: urls.keyId, algorithm: 'rsa', ...keys });
+  await db.insert(ageDeclarations).values({ actorId, declaredAt: now });
+  return actorId;
+}
+
+/** Whether `error` is insertPerson's name being taken meanwhile. */
+export const personNameTaken = (error: unknown): boolean =>
+  ['actors_local_name_unique', 'actors_ap_id_unique'].includes(uniqueViolation(error) ?? '');
+
+/**
  * Writes one local account inside a mutation's transaction: the better-auth user and its
  * credential account when it has a password (the rows better-auth's own sign-up would write) or
- * its Google link, the Person actor with
- * its endpoints and RSA-2048 key, and the 16+ declaration. A name or email that a concurrent
+ * its Google link, and its Person (insertPerson). A name or email that a concurrent
  * registration took first is refused with its reason, not a raw unique violation.
  */
 export async function insertAccount(db: WriteTx, action: string, account: NewAccount): Promise<{ userId: Uuid; actorId: Uuid }> {
-  const instance = await localInstance(db);
   const userId = uuidv7();
-  const actorId = uuidv7();
-  const urls = localActorUrls(instance.origin, 'Person', account.name);
-  const now = new Date();
+  let actorId: Uuid;
   try {
     await db.insert(authUser).values({
       id: userId,
@@ -52,30 +86,14 @@ export async function insertAccount(db: WriteTx, action: string, account: NewAcc
       role: account.role,
       twoFactorEnabled: false,
     });
-    await db.insert(actors).values({
-      id: actorId,
-      apId: urls.apId,
-      kind: 'Person',
-      local: true,
-      instanceId: instance.id,
-      name: account.name,
-      inboxUrl: urls.inbox,
-      outboxUrl: urls.outbox,
-      followersUrl: urls.followers,
-      sharedInboxUrl: urls.sharedInbox,
-      userId,
-      publishedAt: now,
-    });
+    actorId = await insertPerson(db, { name: account.name, userId, keys: account.keys });
   } catch (error) {
-    const constraint = uniqueViolation(error);
-    if (constraint === 'auth_user_email_unique') throw new Refused(action, 'email.taken');
-    if (constraint === 'actors_local_name_unique' || constraint === 'actors_ap_id_unique') throw new Refused(action, 'name.taken');
+    if (uniqueViolation(error) === 'auth_user_email_unique') throw new Refused(action, 'email.taken');
+    if (personNameTaken(error)) throw new Refused(action, 'name.taken');
     throw error;
   }
   if (account.passwordHash !== null)
     await db.insert(authAccount).values({ accountId: userId, providerId: 'credential', userId, password: account.passwordHash });
   if (account.google) await linkGoogle(db, userId, account.google);
-  await db.insert(actorKeys).values({ actorId, keyId: urls.keyId, algorithm: 'rsa', ...account.keys });
-  await db.insert(ageDeclarations).values({ actorId, declaredAt: now });
   return { userId, actorId };
 }

@@ -30,7 +30,7 @@ test('every setting with its value and its default', async () => {
     status: 200,
     body: {
       values: { 'api.enabled': true },
-      defaults: { 'api.enabled': false, 'registration.cap': 25, 'registration.disallowed_names': [] },
+      defaults: { 'home.shows': 'everything', 'api.enabled': false, 'registration.cap': 25, 'registration.disallowed_names': [] },
       unreadable: ['site.banner'],
     },
   });
@@ -55,6 +55,7 @@ test("each value is checked against its own setting's shape, and unknown keys ar
     { 'site.name': 'x'.repeat(41) },
     { 'site.colour': 'red' },
     { 'registration.disallowed_names': 'mayor' },
+    { 'home.shows': 'some' },
   ]) {
     expect(await callOperation(updateSettings, { caller: adminCaller(), body })).toMatchObject(refusal('form.invalid', 422));
   }

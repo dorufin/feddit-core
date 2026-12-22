@@ -1,14 +1,15 @@
 import { writeFileSync } from 'node:fs';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { readPool } from '../db/pools.ts';
+import { siteSettings } from '../db/tables/site.ts';
 import { writer } from '../db/write.ts';
 import { seedBulk } from '../testing/seed-c1.ts';
 import { seedPerson } from '../testing/seed-f.ts';
 import { seedInstance } from '../testing/seed.ts';
 import { decodeCursor } from './cursor.ts';
 import { periods, type FeedName } from './input.ts';
-import { followedCommunities, keyQueries, readFeed, type FeedRequest } from './read.ts';
+import { communitiesOf, keyQueries, readFeed, type FeedRequest } from './read.ts';
 
 // The performance target (C1): 100,000 posts over 90 days in 300 communities, a viewer
 // following 130 of them; every feed and sort, first page and tenth page, under 50 ms at the
@@ -16,9 +17,11 @@ import { followedCommunities, keyQueries, readFeed, type FeedRequest } from './r
 // viewer: no blocks, E1's blocker (100 people, 50 communities and 20 instances, following the
 // same 130 communities) and, in a second pass, a site with 25 blocked peers (M18; feddit.com
 // starts with about 25 banned instances): 22 that hold nothing and 3 of the 40 that hold posts.
+// Home is measured in both settings: showing everything, and with 130 remote communities chosen.
 //
 // Opt-in, because it seeds 100,000 rows and a timing is not a check for a shared CI machine:
 //   FEDDIT_CORE_FEED_PERF=1 [FEED_PERF_PLANS=<file>] pnpm exec vitest run --project core packages/core/src/feeds/perf.test.ts
+// FEED_PERF_ONLY=<pattern> measures only the cases whose "who / feed" it matches.
 // The indexes are the migrations' own (`posts_score`, `actors_gated` in 0005): the database is
 // migrated like production's, and the plan check below fails if a sort or a gate loses its index.
 
@@ -32,6 +35,7 @@ const percentile95 = (values: number[]) => [...values].sort((a, b) => a - b)[Mat
 
 describe.skipIf(!process.env.FEDDIT_CORE_FEED_PERF)('feed performance', () => {
   const cases: Case[] = [];
+  const chosenCases: Case[] = [];
   const peerCases: Case[] = [];
   const sorts: Pick<FeedRequest, 'sort' | 'period'>[] = [
     { sort: 'hot' },
@@ -74,6 +78,11 @@ describe.skipIf(!process.env.FEDDIT_CORE_FEED_PERF)('feed performance', () => {
       { who: 'blocks 100/50/20', viewer: user(blocker), feed: 'local' },
       { who: 'blocks 100/50/20', viewer: user(blocker), feed: 'subscribed' },
     );
+    chosenCases.push(
+      { who: '130 chosen, signed out', viewer: null, feed: 'all' },
+      { who: '130 chosen, follows 130', viewer: user(heavy), feed: 'all' },
+      { who: '130 chosen, blocks 100/50/20', viewer: user(blocker), feed: 'all' },
+    );
     peerCases.push(
       { who: '25 peers blocked, signed out', viewer: null, feed: 'all' },
       { who: '25 peers blocked, follows 130', viewer: user(heavy), feed: 'subscribed' },
@@ -91,6 +100,14 @@ describe.skipIf(!process.env.FEDDIT_CORE_FEED_PERF)('feed performance', () => {
     await writer().execute(sql`
       insert into peer_controls (instance_id, blocked)
       select id, true from instances where domain like 'banned%' or domain in ('r7.test', 'r19.test', 'r33.test')`);
+    await writer().execute(sql`analyze`);
+  }
+
+  /** Home shows what admins chose: this site's 10 communities and 130 of the 290 remote ones. */
+  async function chooseHome() {
+    await writer().execute(sql`
+      insert into home_communities (community_id) select id from actors where kind = 'Group' and not local order by md5(id::text || 'home') limit 130`);
+    await writer().insert(siteSettings).values({ key: 'home.shows', value: 'chosen' });
     await writer().execute(sql`analyze`);
   }
 
@@ -139,8 +156,8 @@ describe.skipIf(!process.env.FEDDIT_CORE_FEED_PERF)('feed performance', () => {
             asOf: decoded?.asOf ?? Date.now(),
             cursor: decoded,
           } as const;
-          const followed = viewer && feed === 'subscribed' ? await followedCommunities(readPool().db, viewer) : undefined;
-          const [first] = keyQueries({ ...reading, followed });
+          const among = await communitiesOf({ feed }, viewer, readPool().db);
+          const [first] = keyQueries({ ...reading, among });
           const { sql: text, params } = first!(21).toSQL();
           const plan = (await readPool().client.unsafe(`explain (analyze, buffers) ${text}`, params as never[]))
             .map((row) => String(row['QUERY PLAN']))
@@ -150,9 +167,16 @@ describe.skipIf(!process.env.FEDDIT_CORE_FEED_PERF)('feed performance', () => {
         }
       }
     };
-    for (const c of cases) await measure(c);
+    const only = new RegExp(process.env.FEED_PERF_ONLY ?? '');
+    const measureAll = async (group: Case[]) => {
+      for (const c of group) if (only.test(`${c.who} / ${c.feed}`)) await measure(c);
+    };
+    await measureAll(cases);
+    await chooseHome();
+    await measureAll(chosenCases);
+    await writer().delete(siteSettings).where(eq(siteSettings.key, 'home.shows'));
     await blockPeers();
-    for (const c of peerCases) await measure(c);
+    await measureAll(peerCases);
     console.log(report.join('\n'));
     if (process.env.FEED_PERF_PLANS) {
       writeFileSync(process.env.FEED_PERF_PLANS, plans.join('\n\n'));

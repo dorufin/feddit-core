@@ -170,12 +170,39 @@
     white-space: nowrap;
   }
 
+  /* A name with its address after it: neither is cut short, so the server always shows. The address goes under the
+     name before the statuses leave the line's end. */
+  .adm-row__first:has(> .adm-row__who) {
+    flex-wrap: nowrap;
+  }
+
+  .adm-row__who {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+  }
+
+  .adm-row__who > * {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
   .adm-row__status {
     display: flex;
     flex: none;
     flex-wrap: wrap;
     gap: var(--muxui-semantic-layout-tight-gap);
     margin-inline-start: auto;
+  }
+
+  /* After an address, two statuses stack before the address breaks. */
+  .adm-row__who + .adm-row__status {
+    flex: 0 1 auto;
+    justify-content: flex-end;
   }
 
   /* Each detail keeps to its line; one too long for the row is cut short on its own. */
@@ -205,6 +232,40 @@
   @container page (width < 34rem) {
     .adm-row__status {
       margin-inline-start: 0;
+    }
+  }
+
+  /* A row with a picture. Where the column is narrow its actions go under the lines, and the address under the name. */
+  .adm-row[data-lead] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  @container page (width < 40rem) {
+    .adm-row[data-lead] {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .adm-row[data-lead] .adm-row__end {
+      grid-column: 2;
+      justify-content: flex-start;
+    }
+
+    .adm-row[data-lead] .adm-row__status {
+      justify-content: flex-start;
+      margin-inline-start: 0;
+    }
+
+    .adm-row__first:has(> .adm-row__who) {
+      flex-wrap: wrap;
+    }
+
+    .adm-row__who {
+      display: contents;
+    }
+
+    .adm-row__name {
+      order: 1;
+      flex-basis: 100%;
     }
   }
 

@@ -14,6 +14,7 @@ import type { Queryable } from '../../db/read.ts';
 import { actors } from '../../db/tables/actors.ts';
 import { authUser } from '../../db/tables/auth.ts';
 import { communityModerators } from '../../db/tables/moderation.ts';
+import { isSiteAccount } from '../../home/site-account.ts';
 import { sessionPassedTwoFactor } from '../../identity/second-factor.ts';
 import { isDisallowedName } from '../../settings/disallowed-names.ts';
 import type { Frozen } from '../frozen.ts';
@@ -98,6 +99,24 @@ export async function createGate({ principal, subject, db, lock }: PolicyRequest
 
 type Role = 'owner' | 'moderator';
 
+/**
+ * A site admin with two-factor removes a community from this site, local or remote, or restores
+ * it. communityState locks the community's actor row FOR NO KEY UPDATE, which every write in the
+ * community and every new follow of it locks too, so none of them can slip past the removal row.
+ */
+const siteRemoval =
+  (removing: boolean) =>
+  async (request: PolicyRequest<{ communityId: Uuid }>): Promise<PolicyResult> => {
+    const { principal, subject, db, lock } = request;
+    const denied = await denyUnlessAdmin(principal, db, lock);
+    if (denied) return denied;
+    const community = await communityState(request, subject.communityId);
+    if (!community) return deny('target.not_found');
+    if (removing && community.deleted) return deny('community.deleted');
+    if (community.removed === removing) return deny(removing ? 'community.already_removed' : 'community.not_removed');
+    return allow({ kind: 'site-admin', actorId: principal.actorId });
+  };
+
 export const policies = {
   /**
    * A signed-in local person declares they are 16 or older on the NSFW gate page. The caller
@@ -144,6 +163,9 @@ export const policies = {
     return moderationAuthority(request, community);
   },
 
+  'community.remove': siteRemoval(true),
+  'community.restore': siteRemoval(false),
+
   /**
    * The owner or a site admin appoints a moderator, or removes one from the moderators (role
    * null), in a local community. The target is a live Person other than yourself
@@ -171,6 +193,7 @@ export const policies = {
     );
     if (target?.kind !== 'Person' && target?.kind !== 'Application') return deny('target.not_found');
     if (target.kind === 'Application' || subject.actorId === principal.actorId) return deny('target.protected');
+    if (await isSiteAccount(db, subject.actorId)) return deny('account.site');
     if (target.deletedAt) return deny('target.deleted');
     if (subject.role === 'owner') return deny('community.owner_change_unavailable');
     if (subject.role !== null && (await isBanned(request, community.id, subject.actorId))) return deny('target.banned');

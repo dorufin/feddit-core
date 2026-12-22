@@ -54,7 +54,10 @@ export async function authorize<A extends ActionName>(
   const lock = options.lock ?? false;
   let acting = requested;
   if (lock) {
-    const current = await currentPrincipal(q, requested, { siteBanExempt: deletesOwnAccount(action, requested, frozenSubject) });
+    const current = await currentPrincipal(q, requested, {
+      siteBanExempt: deletesOwnAccount(action, requested, frozenSubject),
+      follows: action === 'follow.request' || action === 'follow.remove',
+    });
     if (!current.ok) return current;
     acting = frozenCopy(current.principal, 'principal');
   }

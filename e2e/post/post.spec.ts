@@ -173,10 +173,13 @@ test.describe('anyone', () => {
     expect(main).not.toContain('<img');
   });
 
-  test('a post in a removed or deleted community is a 404 with none of its text', async ({ page }) => {
-    for (const id of [seed.posts.inRemovedCommunity, seed.posts.inDeletedCommunity]) {
+  test('a post in a deleted community is a 404 and one in a removed community a 410, with none of its text', async ({ page }) => {
+    for (const [id, gone] of [
+      [seed.posts.inRemovedCommunity, 410],
+      [seed.posts.inDeletedCommunity, 404],
+    ] as const) {
       const { status, text } = await html(page, id);
-      expect(status).toBe(404);
+      expect(status).toBe(gone);
       expect(text).not.toContain('Closed post');
     }
   });

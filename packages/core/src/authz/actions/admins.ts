@@ -3,6 +3,7 @@ import { and, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Queryable } from '../../db/read.ts';
 import { actors } from '../../db/tables/actors.ts';
 import { authUser } from '../../db/tables/auth.ts';
+import { isSiteAccount } from '../../home/site-account.ts';
 import { allow, deny, forNoKeyUpdate, forShare, type PolicyRequest, type PolicyResult } from '../policy.ts';
 import { siteBanned } from '../principal.ts';
 import { siteBanned as siteBannedSql } from '../roles.ts';
@@ -34,7 +35,7 @@ async function targetLogin(
   if (!actor || actor.kind !== 'Person') return { denied: deny('target.not_found') };
   if (!actor.local) return { denied: deny('admin.not_local') };
   if (actor.deletedAt) return { denied: deny('target.deleted') };
-  if (!actor.userId) return { denied: deny('target.not_found') };
+  if (!actor.userId) return { denied: deny((await isSiteAccount(db, subject.targetActorId)) ? 'account.site' : 'target.not_found') };
   const [login] = await forNoKeyUpdate(
     db
       .select({ role: authUser.role, twoFactor: authUser.twoFactorEnabled, emailVerified: authUser.emailVerified })

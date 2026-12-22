@@ -3,6 +3,7 @@ import { authorize } from '../authz/authorize.ts';
 import { systemPrincipal } from '../authz/system.ts';
 import { siteBanAs, banAs, removeAs } from '../bans/service.ts';
 import { deleteCommentAs } from '../comments/actions.ts';
+import { removeCommunityAs, restoreCommunityAs } from '../communities/removal.ts';
 import { updateCommunityAs } from '../communities/update.ts';
 import { localInstance } from '../db/local-instance.ts';
 import { db } from '../db/read.ts';
@@ -93,6 +94,14 @@ test('an NSFW or NSFL flag set on a post by its author, or on a community; an ed
   await expectOwed([postTag(other.id)]);
   expect(await updateCommunityAs(w.admin, w.community.id, { sensitive: true })).toMatchObject({ ok: true });
   await expectOwed([actorTag(w.community.id)]);
+});
+
+test('a community removed from the site owes its own tag, which every image in it carries; restoring it owes nothing', async () => {
+  const w = await world();
+  expect(await removeCommunityAs(w.admin, w.community.id)).toMatchObject({ ok: true });
+  await expectOwed([actorTag(w.community.id)]);
+  expect(await restoreCommunityAs(w.admin, w.community.id)).toMatchObject({ ok: true });
+  await expectOwed([]);
 });
 
 test('a ban that removes content, in a community or site-wide; one that keeps it owes nothing', async () => {

@@ -6,6 +6,7 @@ import { siteBans } from '../bans/tables.ts';
 import type { Queryable } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
 import { authUser } from '../db/tables/auth.ts';
+import { isSiteAccount } from '../home/site-account.ts';
 
 /** Whether the actor has a site ban in force: one without an expiry, or whose expiry is still ahead. Read plain. */
 export async function siteBanned(q: Queryable, actorId: Uuid): Promise<boolean> {
@@ -42,11 +43,12 @@ export async function siteBanned(q: Queryable, actorId: Uuid): Promise<boolean> 
  * runs): the ban took FOR NO KEY UPDATE on this actor row before inserting,
  * so this read, after the FOR SHARE above, either waits for the ban to commit and sees it, or
  * ran first and the ban waits for the write it guards. The ban row is read plain.
+ * `follows` says the action is a follow or its end, the only ones the site account takes.
  */
 export async function currentPrincipal(
   q: Queryable,
   principal: ActingPrincipal,
-  options: { siteBanExempt?: boolean } = {},
+  options: { siteBanExempt?: boolean; follows?: boolean } = {},
 ): Promise<{ ok: true; principal: ActingPrincipal } | { ok: false; reason: RefusalReason }> {
   const actsAsCommunity = principal.kind === 'remote' && principal.announcedBy?.communityId === principal.actorId;
   const [actor] = await q
@@ -66,6 +68,8 @@ export async function currentPrincipal(
       return actor.local && actor.kind === 'Application' ? { ok: true, principal } : { ok: false, reason: 'auth.required' };
     case 'local': {
       if (!actor.local || actor.kind !== 'Person') return { ok: false, reason: 'auth.required' };
+      // The site account (home/account.ts) follows and does nothing else, whoever names it as the principal.
+      if (!actor.userId && !options.follows && (await isSiteAccount(q, principal.actorId))) return { ok: false, reason: 'account.site' };
       const [user] = actor.userId
         ? await q
             .select({ role: authUser.role, twoFactorEnabled: authUser.twoFactorEnabled })

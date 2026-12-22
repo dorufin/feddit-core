@@ -16,6 +16,7 @@ import {
   isBanned,
   liveDenial,
   postState,
+  takedownDenial,
   type CommentState,
 } from '../state.ts';
 
@@ -83,13 +84,14 @@ const create = async (request: PolicyRequest<{ postId: Uuid; parentId: Uuid | nu
 /**
  * The author's own actions on a comment, local or remote. Order, as in lane AZ's and B1's
  * policies: the comment exists, its community is neither deleted nor removed, the principal is
- * the author (comment.author_required), then `check` on the comment's state. A comment a
+ * the author (comment.author_required), then `check` on the comment's state. `takesAway` is
+ * posts.ts's: a peer's delete reaches a community removed here. A comment a
  * moderator removed takes no author action (target.removed), as a post does. Only the author
  * acts: a moderator removes or restores through mod.remove and mod.restore. A remote community
  * (a Group) is refused first (comment.group_cannot_act), before any lock, as for comment.create.
  */
 const authorAction =
-  (check: (request: PolicyRequest<unknown>, comment: CommentState) => Promise<RefusalReason | null>) =>
+  (check: (request: PolicyRequest<unknown>, comment: CommentState) => Promise<RefusalReason | null>, takesAway = false) =>
   async (request: PolicyRequest<{ commentId: Uuid }>): Promise<PolicyResult> => {
     const { principal } = request;
     if (principal.kind === 'system') return deny('auth.required');
@@ -97,7 +99,7 @@ const authorAction =
     if (principal.kind === 'remote' && (await isCommunity(request, principal.actorId))) return deny('comment.group_cannot_act');
     const comment = await commentState(request, request.subject.commentId);
     if (!comment) return deny('target.not_found');
-    const closed = communityDenial(comment.community);
+    const closed = takesAway ? takedownDenial(principal, comment.community) : communityDenial(comment.community);
     if (closed) return closed;
     const authority = ownerAuthority(principal, comment.authorId);
     if (!authority) return deny('comment.author_required');
@@ -122,7 +124,7 @@ export const policies = {
   }),
   // Retracting your own comment needs none of that, the age gate included: it takes words out of
   // a thread and shows the author nothing.
-  'comment.delete': authorAction(async (_request, comment) => reason(liveDenial(comment))),
+  'comment.delete': authorAction(async (_request, comment) => reason(liveDenial(comment)), true),
   // Taking the retraction back needs the author in good standing, a comment that is only
   // deleted (a moderator's removal is not the author's to undo), and a thread the age gate does
   // not withhold from them, since it puts the words back.

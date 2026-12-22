@@ -1,6 +1,7 @@
 import { parseSort } from '@feddit-core/core/comments/sort';
 import { threadFacts } from '@feddit-core/core/posts/facts';
 import { readPost, type Viewer } from '@feddit-core/core/posts/read';
+import { Uuid } from '@feddit-core/schema/ids';
 import type { PostView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
@@ -12,6 +13,7 @@ import { pageSession } from '../../server/auth.ts';
 import { createMarkdownRenderer } from '../../server/markdown.ts';
 import { postPath } from '../../shell/paths.ts';
 import { gateData, requestNsfw } from '../c/-gate.ts';
+import { removedData } from '../c/-removed.ts';
 import { loadThread } from './$id/comments/-thread.ts';
 import { postCommunity } from './-community.ts';
 import { hasSpoiler, postMedia, postTime, threadVisible } from './-page-data.ts';
@@ -31,7 +33,7 @@ export const loadPost = createServerFn({ method: 'GET' })
     const session = await pageSession();
     const viewer: Viewer = session ? { actorId: session.view.actorId, siteRole: session.view.siteRole } : null;
     const page = await readPost(data.id, viewer, undefined, requestNsfw());
-    if (!page) return null;
+    if (!page) return Uuid.allows(data.id) ? removedData({ postId: data.id }, session) : null;
     // A flagged post that is not shown to this viewer sends the gate and nothing about the post (not even its community's name);
     // only someone who followed it before it was gated gets its id back, for their Unfollow there.
     if (page.gate !== 'none')
@@ -104,5 +106,5 @@ export const loadPost = createServerFn({ method: 'GET' })
     };
   });
 
-/** What the loader hands the page; null from loadPost means there is no such post (404). `kind: 'gate'` is the NSFW gate in place of the post. */
+/** What the loader hands the page; null from loadPost means there is no such post (404). `kind: 'gate'` is the NSFW gate in place of the post, `'removed'` that a site admin removed its community (410). */
 export type PostPageData = NonNullable<Awaited<ReturnType<typeof loadPost>>>;

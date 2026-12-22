@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 // One project per package, plus the repository's own tests and the tools/* packages (those
 // that need no database, *.offline.test.ts, in a project of their own).
-// Database tests (core, federation, tools) run files serially against the lane's test
+// Database tests (core, federation, web-db, tools) run files serially against the lane's test
 // database, which tests/db-global-setup.ts recreates from the migrations once per run.
 const db = {
   globalSetup: [join(import.meta.dirname, 'tests/db-global-setup.ts')],
@@ -19,7 +19,9 @@ export default defineConfig({
       { test: { name: 'federation', root: 'packages/federation', include: ['src/**/*.test.ts'], ...db } },
       { test: { name: 'ui', root: 'packages/ui', include: ['src/**/*.test.{ts,tsx}'] } },
       { test: { name: 'web', root: 'packages/web', include: ['src/**/*.test.{ts,tsx}'] } },
-      { test: { name: 'repo', root: '.', include: ['tests/**/*.test.ts', 'scripts/**/*.test.ts'] } },
+      { test: { name: 'repo', root: '.', include: ['tests/**/*.test.ts', 'scripts/**/*.test.ts'], exclude: ['tests/web/**'] } },
+      // Web's pages against the database: outside the package, which never imports it.
+      { test: { name: 'web-db', root: '.', include: ['tests/web/**/*.test.ts'], ...db } },
       { test: { name: 'tools', root: 'tools', include: ['*/src/**/*.test.ts'], exclude: ['*/src/**/*.offline.test.ts'], ...db } },
       // Tools tests that need no database: no database setup, so they run without Postgres.
       { test: { name: 'tools-offline', root: 'tools', include: ['*/src/**/*.offline.test.ts'] } },

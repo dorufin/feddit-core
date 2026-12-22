@@ -93,6 +93,31 @@
       display: none;
     }
   }
+  /* The removal's confirm step: the community, what happens, the reason. In place, without scripts, on a line of its own. */
+  .cm-remove {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+  .cm-remove .muxui-text {
+    margin: 0;
+  }
+  .cm-remove__lines {
+    display: grid;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cm-remove__in-place {
+    flex-basis: 100%;
+  }
+  .cm-removed {
+    overflow-wrap: anywhere;
+  }
+  .cm-removed__reason {
+    display: block;
+  }
   .cm-notice {
     margin-block-end: var(--muxui-semantic-layout-content-gap);
   }

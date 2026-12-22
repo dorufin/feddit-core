@@ -8,6 +8,7 @@ import { type } from 'arktype';
 import { pageSession } from '../../../../server/auth.ts';
 import { createMarkdownRenderer, siteMarkdown } from '../../../../server/markdown.ts';
 import { gateData, requestNsfw } from '../../../c/-gate.ts';
+import { removedData } from '../../../c/-removed.ts';
 import { commentPath } from '../../../../shell/paths.ts';
 import { negotiateLocale } from '../../../../i18n/negotiate.ts';
 import { postCommunity } from '../../-community.ts';
@@ -44,7 +45,8 @@ export const loadThreadFn = createServerFn({ method: 'GET' })
  * (post-rail.tsx: the post's community, author, comment count and times, the thread's facts and the community's details,
  * as the post page's loader gives them). While the NSFW gate withholds
  * the post the answer is `kind: 'gate'` and nothing of the post or its comments, and it is null
- * when the post or the comment does not exist.
+ * when the post or the comment does not exist. A post in a community a site admin removed answers
+ * `kind: 'removed'`, as its own page does.
  */
 export const loadPermalinkFn = createServerFn({ method: 'GET' })
   .validator(input(type({ postId: 'string', commentId: 'string', sort: ThreadSortParam, 'after?': 'string' })))
@@ -53,7 +55,7 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
     const session = await pageSession();
     const viewer: Viewer = session ? { actorId: session.view.actorId, siteRole: session.view.siteRole } : null;
     const page = await readPost(data.postId, viewer, undefined, requestNsfw());
-    if (!page) return null;
+    if (!page) return removedData({ postId: data.postId }, session);
     if (page.gate !== 'none')
       return gateData({
         subject: 'post',

@@ -86,6 +86,7 @@
     "bar.label": "Page",
     "admin.tab.custom-code": "Custom code",
     "admin.tab.admins": "Admins",
-    "admin.tab.sidebar": "Sidebar"
+    "admin.tab.sidebar": "Sidebar",
+    "admin.tab.communities": "Communities"
   }
 }

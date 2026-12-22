@@ -8,6 +8,7 @@ import type { Queryable } from '../../db/read.ts';
 import { actors } from '../../db/tables/actors.ts';
 import { authUser } from '../../db/tables/auth.ts';
 import { invites } from '../../db/tables/site.ts';
+import { isSiteAccount } from '../../home/site-account.ts';
 import { hashInviteCode, inviteRefusal, inviteStatus } from '../../registration/codes.ts';
 import { accountCount, registrationSettings } from '../../registration/settings.ts';
 import { isDisallowedName } from '../../settings/disallowed-names.ts';
@@ -21,7 +22,7 @@ import { allow, deny, forNoKeyUpdate, forShare, type PolicyRequest, type PolicyR
 // two invite.create calls by one admin; FOR SHARE still makes a deletion wait for the write.
 
 /** Serialises account creation under lock, so two sign-ups cannot both take the last cap slot. */
-const accountsLock = sql`select pg_advisory_xact_lock(hashtext('feddit-core.accounts'))`;
+export const accountsLock = sql`select pg_advisory_xact_lock(hashtext('feddit-core.accounts'))`;
 
 /**
  * A site admin with two-factor on (A03: TOTP is mandatory for admins). Returns the deny, or
@@ -145,6 +146,7 @@ export const policies = {
     );
     if (!target?.local || target.kind !== 'Person') return deny('target.not_found');
     if (target.deletedAt) return deny('target.deleted');
+    if (!target.userId && (await isSiteAccount(db, subject.actorId))) return deny('account.site');
     // An imported person without a login has no account to delete.
     if (!target.userId) return deny('target.not_found');
     if (principal.actorId === subject.actorId) return allow({ kind: 'owner', actorId: principal.actorId });

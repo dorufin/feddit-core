@@ -53,19 +53,19 @@ when Accept prefers ActivityPub JSON (`Vary: Accept` on all of them, whoever ans
 `null` answer from federation, such as a page path with no actor behind it, falls through to
 the UI, which renders HTML.
 
-| Path                                             | Document                                                                                                                                                 |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                              | The instance actor (Application) named after the host                                                                                                    |
-| `/ap/u.<name>`, `/ap/c.<name>`                   | A new local Person or community, at its stored ap_id                                                                                                     |
-| `/u/<name>`, `/c/<name>`                         | The same actor by name; an imported actor's ap_id is this path                                                                                           |
-| `<actor>/followers`                              | `Collection` with `totalItems` (accepted followers) and no people                                                                                        |
-| `<actor>/outbox`                                 | A community's live posts as Create activities rebuilt from their current state, 20 newest; empty for people, the site and a deleted or removed community |
-| `<community>/featured`, `<community>/moderators` | Pinned local posts as Pages; fresh moderators, owners first                                                                                              |
-| `/ap/post/<id>`, `/ap/comment/<id>`              | Page and Note; `410` with a Tombstone once not servable (below)                                                                                          |
-| `/ap/activity/<id>`                              | An activity we sent, as stored; a Create, Update or Announce of content that is not servable is a `410` Tombstone                                        |
-| `/.well-known/webfinger`                         | `acct:<name>@<host>`, an actor URL or its page; Lemmy's link set                                                                                         |
-| `/.well-known/nodeinfo`, `/nodeinfo/2.0`, `2.1`  | Software `feddit-core`, `openRegistrations: false`, usage (cached a minute)                                                                              |
-| `/inbox` and every actor's `/inbox`              | POST only, to `receiveInbound`                                                                                                                           |
+| Path                                             | Document                                                                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                              | The instance actor (Application) named after the host                                                                                         |
+| `/ap/u.<name>`, `/ap/c.<name>`                   | A new local Person or community, at its stored ap_id                                                                                          |
+| `/u/<name>`, `/c/<name>`                         | The same actor by name; an imported actor's ap_id is this path                                                                                |
+| `<actor>/followers`                              | `Collection` with `totalItems` (accepted followers) and no people                                                                             |
+| `<actor>/outbox`                                 | A community's live posts as Create activities rebuilt from their current state, 20 newest; empty for people, the site and a deleted community |
+| `<community>/featured`, `<community>/moderators` | Pinned local posts as Pages; fresh moderators, owners first                                                                                   |
+| `/ap/post/<id>`, `/ap/comment/<id>`              | Page and Note; `410` with a Tombstone once not servable, `404` while only its community's removal hides it (below)                            |
+| `/ap/activity/<id>`                              | An activity we sent, as stored; a Create, Update or Announce of content that is not servable is a `410` Tombstone, or a `404` as above        |
+| `/.well-known/webfinger`                         | `acct:<name>@<host>`, an actor URL or its page; Lemmy's link set                                                                              |
+| `/.well-known/nodeinfo`, `/nodeinfo/2.0`, `2.1`  | Software `feddit-core`, `openRegistrations: false`, usage (cached a minute)                                                                   |
+| `/inbox` and every actor's `/inbox`              | POST only, to `receiveInbound`                                                                                                                |
 
 An actor is served at the URLs its row advertises: a Person has no `featured`, and an
 imported actor's collections sit below its `/u/<name>` id. A deleted local actor is still
@@ -73,22 +73,31 @@ served, scrubbed (peers learn of the deletion from the Delete). Nothing on an in
 WebFinger or NodeInfo path answers 410, 418 or 500: an unexpected failure, a database outage
 for one, is `503` with `Retry-After`, the answer peers retry.
 
+A community a site admin removed (a `community_removals` row) is served to no one: its
+document, its collections, its page asked for as JSON and its WebFinger are a plain `404`,
+since it may be restored. So are the posts and comments in it, and what people here wrote in a
+removed remote one, unless they are gone for a reason of their own. Nothing new from it, or in
+it, is stored (`community.removed`); a Delete, a moderator's removal and an Update that
+withdraws a held copy still apply, so a restore does not bring back what its server took down
+meanwhile (`inbound/handlers/announce.ts` `takesAwayHeld`, core's `takedownDenial`).
+
 **Servable.** A post is served as a document only while it is live (not deleted, not removed)
 and its community is neither deleted nor removed (a `community_removals` row); a comment also
-needs its post to be live. Otherwise the id answers `410` with a Tombstone, and so do the
-Create, Update and Announce activities that carried it, whatever shape (Announce(Create(Page)),
-Announce(Page)). Delete, Undo, votes, follows and profile updates name content without
-carrying it and stay served. `LoadedPost.servable` and `LoadedComment.servable`
-(`delivery/records.ts`) say so; `live` is the publish path's, who asks only whether the thing
-itself is still there. The outbox is rebuilt from the posts as they are now, so an edit shows
-and nothing gone lingers.
+needs its post to be live. Otherwise the id answers `410` with a Tombstone, or `404` when the
+community's removal is the only reason (`byRemovalOnly`: a peer deletes its copy on a `410`,
+and a restore could not bring that back), and so do the Create, Update and Announce activities
+that carried it, whatever shape (Announce(Create(Page)), Announce(Page)). Delete, Undo, votes,
+follows and profile updates name content without carrying it and stay served.
+`LoadedPost.servable` and `LoadedComment.servable` (`delivery/records.ts`) say so; `live` is
+the publish path's, who asks only whether the thing itself is still there. The outbox is
+rebuilt from the posts as they are now, so an edit shows and nothing gone lingers.
 
 A local activity can carry content someone else wrote: the community's Announce of a remote
 Page or Note (`relay/announce.ts`) embeds it. The check for the activities (`heldContent`)
 therefore reads any held post or comment whoever authored it, and an activity whose embedded
-content is deleted, removed, on a gone post, in a deleted or removed community, or not held at
-all answers the `410` Tombstone. The post and comment documents themselves are still served
-only when they are ours: a remote object is not ours to serve.
+content is deleted, removed, on a gone post, in a deleted community, or not held at all answers
+the `410` Tombstone, and one in a removed community the `404`. The post and comment documents
+themselves are still served only when they are ours: a remote object is not ours to serve.
 
 ## Signing
 
@@ -318,6 +327,11 @@ An Accept, Reject or Undo is matched on what it names, not on the pair alone:
 - `follow.remove` takes the Follow id when the activity names one, and the delete is
   conditioned on it, so an old Reject or Undo cannot delete the newer Follow a retry put in
   its place. `follow.receive` rechecks its policy in the write (a ban can land in between).
+
+An admin can have the site's account ask to join a community on Home again (core `home/service.ts`
+`joinAgain`). The old follow's row ends here with no Undo, which could arrive after the new Follow
+and end it; the new row has a fresh Follow id and the retries of a first one. A late Accept of the
+old id is skipped as `target.not_found` and a late Reject as `target.missing`.
 
 ## For other lanes
 

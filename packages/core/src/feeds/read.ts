@@ -8,6 +8,7 @@ import { follows } from '../db/tables/follows.ts';
 import { posts } from '../db/tables/content.ts';
 import { communityModerators } from '../db/tables/moderation.ts';
 import type { NsfwChoice } from '../communities/gate.ts';
+import { homeFeedCommunities } from '../home/feed.ts';
 import { communityRemovals } from '../moderation/tables.ts';
 import { shownByChoice } from '../posts/feed-predicate.ts';
 import { postViews, type PostRow, type Viewer } from '../posts/read.ts';
@@ -117,9 +118,11 @@ export function shownTo(viewer: Viewer): SQL[] {
 
 /**
  * What every feed shows: live posts of open communities, published by the page's clock, past the
- * predicates. Subscribed needs `followed` from followedCommunities. Exported for the profile activity.
+ * predicates. `among` narrows it to those communities: Subscribed needs followedCommunities, and Home, while
+ * admins choose what it shows, takes homeFeedCommunities (communitiesOf). Without it 'all' is every open
+ * community, as the lists that share this rule but are not Home want it (a profile, the saved posts).
  */
-export function visible(feed: FeedName, viewer: Viewer, asOf: number, scope?: FeedScope, followed?: readonly Uuid[]): SQL[] {
+export function visible(feed: FeedName, viewer: Viewer, asOf: number, scope?: FeedScope, among?: readonly Uuid[]): SQL[] {
   const conditions: SQL[] = [
     isNull(posts.deletedAt),
     isNull(posts.removedAt),
@@ -131,10 +134,8 @@ export function visible(feed: FeedName, viewer: Viewer, asOf: number, scope?: Fe
     )`,
     sql`not exists (select 1 from ${communityRemovals} where ${communityRemovals.communityId} = ${posts.communityId})`,
   ];
-  if (viewer && feed === 'subscribed') {
-    if (!followed) throw new TypeError('visible: the Subscribed feed needs the followed communities');
-    conditions.push(sql`${posts.communityId} = any(${sql.param(followed)}::uuid[])`);
-  }
+  if (viewer && feed === 'subscribed' && !among) throw new TypeError('visible: the Subscribed feed needs the followed communities');
+  if (among) conditions.push(sql`${posts.communityId} = any(${sql.param(among)}::uuid[])`);
   if (viewer && feed === 'moderating')
     conditions.push(
       sql`exists (
@@ -148,14 +149,30 @@ export function visible(feed: FeedName, viewer: Viewer, asOf: number, scope?: Fe
 }
 
 /**
+ * The communities a feed is narrowed to, read before its keys and passed as an array: the follows of
+ * Subscribed, and for Home ('all' with no scope) the ones admins chose while `home.shows` is `chosen`.
+ * Undefined for a feed that is not, which then runs the very statements it always did.
+ */
+export async function communitiesOf(
+  { feed, scope }: Pick<FeedRequest, 'feed' | 'scope'>,
+  viewer: Viewer,
+  q: Queryable,
+): Promise<readonly Uuid[] | undefined> {
+  if (feed === 'subscribed') return viewer ? followedCommunities(q, viewer) : [];
+  return feed === 'all' && !scope ? homeFeedCommunities(q) : undefined;
+}
+
+/**
  * Whether `viewer` would see any post at all in `feed`, by the feed's own rules and no sort or period: one row,
  * read only when a first page came back empty, to tell a server with no local posts yet from a quiet window.
  */
 export async function feedHasPosts(feed: Exclude<FeedName, 'subscribed'>, viewer: Viewer, q: Queryable = db()): Promise<boolean> {
+  const among = await communitiesOf({ feed }, viewer, q);
+  if (among?.length === 0) return false;
   const rows = await q
     .select({ id: posts.id })
     .from(posts)
-    .where(and(...visible(feed, viewer, Date.now())))
+    .where(and(...visible(feed, viewer, Date.now(), undefined, among)))
     .limit(1);
   return rows.length > 0;
 }
@@ -169,16 +186,16 @@ type Reading = {
   asOf: number;
   cursor: Cursor | null;
   scope?: FeedScope | undefined;
-  /** Subscribed only: followedCommunities(viewer). */
-  followed?: readonly Uuid[] | undefined;
+  /** communitiesOf the feed. */
+  among?: readonly Uuid[] | undefined;
   nsfw?: NsfwChoice | undefined;
   /** The pinned posts that lead the list, which its rows leave out. */
   without?: readonly Uuid[] | undefined;
 };
 
 /** `visible` for one key query, narrowed by the request's Hide NSFW choice when it gave one, less the pins that lead it. */
-function listed({ feed, viewer, asOf, scope, followed, nsfw, without }: Reading): SQL[] {
-  const conditions = visible(feed, viewer, asOf, scope, followed);
+function listed({ feed, viewer, asOf, scope, among, nsfw, without }: Reading): SQL[] {
+  const conditions = visible(feed, viewer, asOf, scope, among);
   const chosen = nsfw && shownByChoice(nsfw);
   if (chosen) conditions.push(chosen);
   if (without?.length) conditions.push(sql`${posts.id} <> all(${sql.param(without)}::uuid[])`);
@@ -308,8 +325,8 @@ export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Quer
   const cursor = decoded && decoded.sort === request.sort && decoded.period === period ? decoded : null;
   if (!viewer && (request.feed === 'subscribed' || request.feed === 'moderating')) return { items: [], next: null };
 
-  const followed = viewer && request.feed === 'subscribed' ? await followedCommunities(q, viewer) : undefined;
-  if (followed?.length === 0) return { items: [], next: null };
+  const among = await communitiesOf(request, viewer, q);
+  if (among?.length === 0) return { items: [], next: null };
 
   const asOf = cursor?.asOf ?? Date.now();
   const reading: Reading = {
@@ -321,7 +338,7 @@ export async function readFeedRows(request: FeedRequest, viewer: Viewer, q: Quer
     asOf,
     cursor,
     scope: request.scope,
-    followed,
+    among,
     nsfw: request.nsfw,
   };
   // Every page reads the pins again, at its first page's clock, to leave the same ones out of its rows.

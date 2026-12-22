@@ -1,6 +1,7 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import { eq } from 'drizzle-orm';
 import { actors } from '../../db/tables/actors.ts';
+import { isSiteAccount } from '../../home/site-account.ts';
 import { notifications } from '../../notifications/tables.ts';
 import type { NotificationKind } from '../../notifications/view.ts';
 import { allow, deny, forNoKeyUpdate, forShare, type PolicyRequest } from '../policy.ts';
@@ -29,6 +30,8 @@ export const policies = {
     );
     if (!recipient || recipient.kind !== 'Person' || !recipient.local) return deny('target.not_found');
     if (recipient.deletedAt) return deny('target.deleted');
+    // Nobody reads the site account's notices: not its accepted joins, nor a mention of it.
+    if (await isSiteAccount(db, subject.recipientId)) return deny('account.site');
     return allow({ kind: 'system', actorId: principal.actorId, job: 'scheduled', ref: subject.refId });
   },
 

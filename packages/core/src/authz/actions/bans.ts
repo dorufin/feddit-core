@@ -3,6 +3,7 @@ import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { actors } from '../../db/tables/actors.ts';
 import { authUser } from '../../db/tables/auth.ts';
 import { siteBans } from '../../bans/tables.ts';
+import { isSiteAccount } from '../../home/site-account.ts';
 import { allow, deny, forNoKeyUpdate, forShare, type PolicyRequest, type PolicyResult } from '../policy.ts';
 
 // Lane MODF: site-level ban and unban of a Person, local or remote (M06). Community-scope
@@ -75,6 +76,7 @@ const siteBanBy =
     // A Service (a bot) is a person for a ban; the instance's Application is refused as protected below.
     if (!person || person.kind === 'Group') return deny('target.not_found');
     if (person.id === principal.actorId || person.kind === 'Application') return deny('target.protected');
+    if (!person.userId && (await isSiteAccount(db, person.id))) return deny('account.site');
     if (person.userId) {
       const [user] = await forShare(db.select({ role: authUser.role }).from(authUser).where(eq(authUser.id, person.userId)), lock);
       if (user?.role === 'admin') return deny('target.protected');

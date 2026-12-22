@@ -49,24 +49,33 @@ function html(stored: string | null, source: string | null, origin: string): str
   return source === null ? null : renderMarkdown(source, { baseOrigin: origin }).html;
 }
 
-/** Whether a community still shows what it holds: not deleted, and not removed by a site admin. */
-async function communityOpen(db: Queryable, community: Pick<ActorRef, 'id' | 'deleted'>): Promise<boolean> {
-  if (community.deleted) return false;
+/** Whether content may be served, and if not whether it may come back (Withheld.byRemovalOnly). */
+type Withheld = {
+  /** Live (a comment on a live post too), in a community that is neither deleted nor removed: still something to serve as a document. */
+  servable: boolean;
+  /**
+   * Withheld only because a site admin removed its community here, which a restore undoes: a peer is
+   * told 404, never the 410 on which it deletes its copy for good.
+   */
+  byRemovalOnly: boolean;
+};
+
+/** What `live` content of a community is to peers. Of a deleted community, removed here or not, nothing comes back. */
+async function withheldBy(db: Queryable, live: boolean, community: Pick<ActorRef, 'id' | 'deleted'>): Promise<Withheld> {
+  if (!live || community.deleted) return { servable: false, byRemovalOnly: false };
   const [removal] = await db
     .select({ communityId: communityRemovals.communityId })
     .from(communityRemovals)
     .where(eq(communityRemovals.communityId, community.id));
-  return !removal;
+  return { servable: !removal, byRemovalOnly: !!removal };
 }
 
-export type LoadedPost = {
+export type LoadedPost = Withheld & {
   record: PostRecord;
   author: ActorRef;
   community: ActorRef;
   /** Neither deleted nor removed: still something to publish. */
   live: boolean;
-  /** Live, in a community that is neither deleted nor removed: still something to serve as a document. */
-  servable: boolean;
   deletedAt: Date | null;
   bodyMd: string | null;
 };
@@ -119,20 +128,18 @@ async function postFrom(db: Queryable, origin: string, row: typeof posts.$inferS
     author,
     community,
     live,
-    servable: live && (await communityOpen(db, community)),
+    ...(await withheldBy(db, live, community)),
     deletedAt: row.deletedAt,
     bodyMd: row.bodyMd,
   };
 }
 
-export type LoadedComment = {
+export type LoadedComment = Withheld & {
   record: CommentRecord;
   author: ActorRef;
   community: ActorRef;
   /** Neither deleted nor removed: still something to publish. */
   live: boolean;
-  /** Live, on a post that is neither deleted nor removed, in a community that is neither deleted nor removed. */
-  servable: boolean;
   deletedAt: Date | null;
   bodyMd: string | null;
 };
@@ -145,7 +152,7 @@ const parents = alias(comments, 'parent');
  * for the activities we serve, which can embed content someone else wrote (the community's
  * Announce of a remote Page or Note); the objects themselves are served only when they are ours.
  */
-export async function heldContent(db: Queryable, apId: string): Promise<{ servable: boolean; deletedAt: Date | null } | null> {
+export async function heldContent(db: Queryable, apId: string): Promise<(Withheld & { deletedAt: Date | null }) | null> {
   const [post] = await db
     .select({
       deletedAt: posts.deletedAt,
@@ -158,8 +165,8 @@ export async function heldContent(db: Queryable, apId: string): Promise<{ servab
     .where(eq(posts.apId, apId));
   if (post) {
     const live = post.deletedAt === null && post.removedAt === null;
-    const open = await communityOpen(db, { id: post.communityId, deleted: post.communityDeletedAt !== null });
-    return { servable: live && open, deletedAt: post.deletedAt };
+    const community = { id: post.communityId, deleted: post.communityDeletedAt !== null };
+    return { ...(await withheldBy(db, live, community)), deletedAt: post.deletedAt };
   }
   const [comment] = await db
     .select({
@@ -175,8 +182,8 @@ export async function heldContent(db: Queryable, apId: string): Promise<{ servab
     .where(eq(comments.apId, apId));
   if (!comment) return null;
   const live = comment.deletedAt === null && comment.removedAt === null;
-  const open = await communityOpen(db, { id: comment.communityId, deleted: comment.communityDeletedAt !== null });
-  return { servable: live && !comment.postGone && open, deletedAt: comment.deletedAt };
+  const community = { id: comment.communityId, deleted: comment.communityDeletedAt !== null };
+  return { ...(await withheldBy(db, live && !comment.postGone, community)), deletedAt: comment.deletedAt };
 }
 
 /** A local comment as a record, in the community of its post. */
@@ -225,7 +232,7 @@ async function commentFrom(db: Queryable, origin: string, where: ReturnType<type
     author,
     community,
     live,
-    servable: live && !row.postGone && (await communityOpen(db, community)),
+    ...(await withheldBy(db, live && !row.postGone, community)),
     deletedAt: comment.deletedAt,
     bodyMd: comment.bodyMd,
   };

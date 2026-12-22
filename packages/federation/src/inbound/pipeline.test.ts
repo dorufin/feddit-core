@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { db } from '@feddit-core/core/db/read';
 import { actorKeys, actors } from '@feddit-core/core/db/tables/actors';
 import { posts, votes } from '@feddit-core/core/db/tables/content';
+import { joinAgainAs } from '@feddit-core/core/home/service';
 import { activities, inboxDedupe, inboxRaw } from '@feddit-core/core/db/tables/federation';
 import { follows } from '@feddit-core/core/db/tables/follows';
 import { deliveries } from '@feddit-core/core/delivery/tables';
@@ -12,7 +13,9 @@ import { storeRemoteActor } from '@feddit-core/core/remote/actors';
 import { tx } from '@feddit-core/core/tx/tx';
 import { truncateAll } from '@feddit-core/core/testing/db';
 import { seedSetting } from '@feddit-core/core/testing/seed-a';
+import { admin as adminPrincipal, seedAdmin } from '@feddit-core/core/testing/seed-az';
 import { seedAccount } from '@feddit-core/core/testing/seed-b1';
+import { seedOnHome, seedSiteAccount } from '@feddit-core/core/testing/seed-home';
 import { deliverRow, inboxState, seedFollow, seedInboundWorld, seedInboxRow } from '@feddit-core/core/testing/seed-fed-b';
 import { actorDocument, nodeInfoRoutes, rsaKeys, stubFetch } from '@feddit-core/core/testing/seed-fed-a';
 import { importGrant } from '../actors/grants.ts';
@@ -383,6 +386,28 @@ describe('a community’s answers to our Follow', () => {
     expect(await state()).toBe('accepted');
     expect((await deliver({ ...accept(followId, lab, bob.apId), type: 'Reject' })).stored).toEqual({ state: 'applied', error: null });
     expect(await state()).toBeUndefined();
+  });
+
+  test('once the site has asked to join again, a late answer to its old Follow changes nothing; one to the new does', async () => {
+    const avery = await seedAdmin(world.instances.local, 'avery');
+    const site = await seedSiteAccount(avery.id);
+    await seedOnHome(world.peers.lab);
+    const old = 'https://fed-b.test/ap/activity/follow-old';
+    await seedFollow(site, world.peers.lab, old, 'accepted');
+    expect(await joinAgainAs(adminPrincipal(avery.id), world.peers.lab.id)).toEqual({ ok: true });
+    const joined = async () => (await db().select().from(follows).where(eq(follows.followerId, site.id)))[0];
+    const now = (await joined())!;
+    expect(now).toMatchObject({ state: 'pending' });
+    expect(now.apId).not.toBe(old);
+
+    expect((await deliver(accept(old, lab, site.apId))).stored).toEqual({ state: 'skipped', error: 'target.not_found' });
+    expect((await deliver({ ...accept(old, lab, site.apId), type: 'Reject' })).stored).toEqual({
+      state: 'skipped',
+      error: `target.missing ${old}`,
+    });
+    expect(await joined()).toEqual(now);
+    expect((await deliver(accept(now.apId!, lab, site.apId))).stored).toEqual({ state: 'applied', error: null });
+    expect(await joined()).toMatchObject({ apId: now.apId, state: 'accepted' });
   });
 
   test('an Accept that names its Follow by IRI only cannot be matched to its follower and is skipped; a Reject by IRI is read', async () => {

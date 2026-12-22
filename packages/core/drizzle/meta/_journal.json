@@ -176,6 +176,13 @@
       "when": 1797650113578,
       "tag": "0024_signup_questions",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797952940420,
+      "tag": "0025_home_communities",
+      "breakpoints": true
     }
   ]
 }

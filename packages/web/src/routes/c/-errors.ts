@@ -27,5 +27,15 @@ const reasons = new Set([
   'target.not_found',
 ]);
 
+/**
+ * A refused removal or restoration's message, on the community's page or on the one in its place. The
+ * admin codes have words of their own here: errorKey's are about creating a community.
+ */
+export function removalErrorKey(reason: string): MessageKey<'communities'> {
+  if (reason === 'auth.admin_required' || reason === 'admin.two_factor_required') return 'remove.error.admin';
+  if (reason === 'community.already_removed' || reason === 'community.not_removed') return `remove.error.${reason}`;
+  return reason === 'community.invalid' ? 'error.generic' : errorKey(reason);
+}
+
 export const errorKey = (reason: string | undefined): MessageKey<'communities'> =>
   reason !== undefined && reasons.has(reason) ? (`error.${reason}` as MessageKey<'communities'>) : 'error.generic';

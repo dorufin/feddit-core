@@ -27,7 +27,7 @@ import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
-import { directoryPaths, feedPaths } from '../../../shell/paths.ts';
+import { adminPaths, directoryPaths, feedPaths } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
 import { recentKey, subscribeRecent } from '../../../shell/recent-posts.ts';
 import { Rail } from '../../../shell/rail.tsx';
@@ -80,13 +80,7 @@ export function FeedPage({
         <FeedHeader path={path} feed={data.feed} search={search} />
         {welcome}
         <NameCardsProvider>
-          <FeedCards
-            path={path}
-            data={data}
-            search={search}
-            empty={<Empty feed={data.feed} noLocalPosts={data.noLocalPosts} />}
-            more={more}
-          />
+          <FeedCards path={path} data={data} search={search} empty={<Empty {...data} />} more={more} />
         </NameCardsProvider>
       </main>
       <FeedRail feed={data.feed} />
@@ -649,7 +643,7 @@ function FeedPanel({ feed }: { feed: Exclude<FeedRoute, 'home'> }) {
  * Nothing to show: an empty Subscribed says how to fill it, an empty Local on a server with no posts of its own
  * yet points to Home, and the others say that it is quiet. The ways on are links drawn as buttons.
  */
-function Empty({ feed, noLocalPosts }: { feed: FeedRoute; noLocalPosts: boolean }) {
+function Empty({ feed, noLocalPosts, homeUnfilled, admin }: Pick<FeedData, 'feed' | 'noLocalPosts' | 'homeUnfilled' | 'admin'>) {
   const { t } = useTranslate();
   const home = (
     <ButtonLink href={feedPaths.home} variant="neutral" size="sm">
@@ -670,6 +664,19 @@ function Empty({ feed, noLocalPosts }: { feed: FeedRoute; noLocalPosts: boolean 
         }
       >
         {t('feeds', 'empty.subscribed.body')}
+      </EmptyState>
+    );
+  if (homeUnfilled)
+    return (
+      <EmptyState
+        title={t('feeds', 'empty.home.title')}
+        action={
+          <ButtonLink href={admin ? adminPaths.communities : directoryPaths.browse} size="sm">
+            {t('feeds', admin ? 'empty.home.admin' : 'empty.browse')}
+          </ButtonLink>
+        }
+      >
+        {t('feeds', admin ? 'empty.home.admin.body' : 'empty.home.body')}
       </EmptyState>
     );
   if (feed === 'local' && noLocalPosts)

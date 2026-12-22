@@ -42,12 +42,14 @@ export const Route = createFileRoute('/post/$id/comments/$commentId')({
     const { loaderData } = context;
     return {
       meta:
-        loaderData?.kind === 'gate'
-          ? [...headTitle(context, 'communities', gateTitle(loaderData)), { name: 'robots', content: 'noindex' }]
-          : [
-              ...ownTitle(context, loaderData?.postTitle && `${loaderData.postTitle} | !${loaderData.communityHandle}`),
-              ...communityRobots(loaderData?.rail.community),
-            ],
+        loaderData?.kind === 'removed'
+          ? [...headTitle(context, 'communities', 'removed.title'), { name: 'robots', content: 'noindex' }]
+          : loaderData?.kind === 'gate'
+            ? [...headTitle(context, 'communities', gateTitle(loaderData)), { name: 'robots', content: 'noindex' }]
+            : [
+                ...ownTitle(context, loaderData?.postTitle && `${loaderData.postTitle} | !${loaderData.communityHandle}`),
+                ...communityRobots(loaderData?.rail.community),
+              ],
       links: [
         { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: postCss },

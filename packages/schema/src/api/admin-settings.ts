@@ -56,6 +56,7 @@ const shapes = {
   'remote_nsfw.accepted': siteSettings['remote_nsfw.accepted'].schema,
   'site.brand': siteSettings['site.brand'].schema,
   'site.banner': ApiBanner,
+  'home.shows': siteSettings['home.shows'].schema,
   'api.enabled': siteSettings['api.enabled'].schema,
 } satisfies Record<SiteSettingKey, unknown>;
 

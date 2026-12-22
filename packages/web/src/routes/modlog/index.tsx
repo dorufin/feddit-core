@@ -332,24 +332,27 @@ function Entry({ line }: { line: LineView }) {
           <Text>{t('modlog', 'moderator.on', { host })}</Text>
         )}
         {line.relayed && <Marker> {t('modlog', 'marker.relayed')}</Marker>}
-        <Text className="modlog-reason">
-          {' · '}
-          {entry.reasonWithheld ? (
-            <>
-              <Marker>{t('modlog', 'marker.withheld')}</Marker> <Note>{t('modlog', 'withheld.why', { host })}</Note>
-            </>
-          ) : entry.reason ? (
-            entry.reason
-          ) : (
-            <Note>{t('modlog', 'reason.none')}</Note>
-          )}
-          {entry.details.removeContent && (
-            <Note>
-              {' · '}
-              {t('modlog', 'ban.removed', { posts: entry.details.removedPosts ?? 0, comments: entry.details.removedComments ?? 0 })}
-            </Note>
-          )}
-        </Text>
+        {/* A community's removal says nothing of a reason: one may have been given, for admins alone (core's communities/removal.ts). */}
+        {entry.action !== 'community.remove' && entry.action !== 'community.restore' && (
+          <Text className="modlog-reason">
+            {' · '}
+            {entry.reasonWithheld ? (
+              <>
+                <Marker>{t('modlog', 'marker.withheld')}</Marker> <Note>{t('modlog', 'withheld.why', { host })}</Note>
+              </>
+            ) : entry.reason ? (
+              entry.reason
+            ) : (
+              <Note>{t('modlog', 'reason.none')}</Note>
+            )}
+            {entry.details.removeContent && (
+              <Note>
+                {' · '}
+                {t('modlog', 'ban.removed', { posts: entry.details.removedPosts ?? 0, comments: entry.details.removedComments ?? 0 })}
+              </Note>
+            )}
+          </Text>
+        )}
       </div>
       {line.customCode?.changes && <CustomCodeChanges id={entry.id} changes={line.customCode.changes} />}
     </article>

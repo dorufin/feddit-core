@@ -2,7 +2,7 @@ import type { Queryable } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { actorPagePath } from '@feddit-core/schema/actor-urls';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { localActorForPath } from '../actors/serve.ts';
+import { localActorForPath, withheld } from '../actors/serve.ts';
 
 // WebFinger (RFC 7033) for the local actors: `acct:<name>@<host>` for a Person or community
 // (names are unique across both, so one name is one actor) and for the instance actor, whose
@@ -41,7 +41,7 @@ export async function webfingerFor(db: Queryable, origin: string, resource: stri
       : url?.origin === origin
         ? await localActorForPath(db, origin, url.pathname)
         : null;
-  if (!actor || actor.deletedAt) return null;
+  if (!actor || actor.deletedAt || (await withheld(db, actor))) return null;
   const { host } = new URL(origin);
   // The page of the instance actor is the home page; people and communities have /u/ and /c/.
   const profile =

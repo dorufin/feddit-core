@@ -523,10 +523,10 @@ test.describe('the community page', () => {
     const admin = await adminPage(browser);
     await admin.setViewportSize({ width: 1000, height: 900 });
     await gotoHydrated(admin, community(remote.handle));
-    await expect(await openMenu(admin)).toHaveText([...own, 'Reports', 'Modlog']);
+    await expect(await openMenu(admin)).toHaveText([...own, 'Reports', 'Modlog', 'Remove from this site']);
     await admin.keyboard.press('Escape');
     await gotoHydrated(admin, community(open.handle));
-    await expect(await openMenu(admin)).toHaveText([...own, 'Reports', 'Moderators', 'Edit community', 'Modlog']);
+    await expect(await openMenu(admin)).toHaveText([...own, 'Reports', 'Moderators', 'Edit community', 'Modlog', 'Remove from this site']);
     await admin.context().close();
   });
 
@@ -823,5 +823,104 @@ test.describe('the community form', () => {
     await expect(plain.getByRole('heading', { level: 1 })).toHaveText('Edited without script');
     await expect(plain.locator('.cm-rules > li')).toHaveText(['Plain rule']);
     await plain.context().close();
+  });
+});
+
+test.describe('a site admin removes a community', () => {
+  const reason = 'Scams, several an hour';
+  const removedHeading = (page: Page) => page.getByRole('heading', { level: 1, name: 'Community removed' });
+
+  test('the admin removes it and says why, a visitor is told and finds it nowhere, the admin restores it', async ({ page, browser }) => {
+    const { handle } = seed.communities.remote;
+    const post = `/post/${seed.posts.remote}`;
+    const title = `Remote post ${seed.suffix}`;
+    const search = `/communities?q=${encodeURIComponent(handle)}`;
+    const admin = await adminPage(browser);
+    const problems = recordConsole(admin);
+    await gotoHydrated(admin, community(handle));
+    await (await openMenu(admin)).filter({ hasText: 'Remove from this site' }).click();
+    const dialog = admin.getByRole('dialog', { name: /^Remove .+\?$/ });
+    await expect(dialog.getByRole('listitem')).toContainText([
+      'Its page, posts and comments close for everyone here.',
+      'No new posts come in.',
+      'Nothing is deleted. You can restore it, but members have to join again.',
+    ]);
+    await expectAccessible(admin);
+    await dialog.getByLabel('Reason (optional)').fill(reason);
+    await dialog.getByRole('button', { name: 'Remove from this site' }).click();
+    await expect(removedHeading(admin)).toBeVisible();
+    await expect(admin.getByText(`Reason: ${reason}`)).toBeVisible();
+    await expect(admin.getByText(`@${seed.admin.name} removed !${handle} on`)).toBeVisible();
+    await expect(admin.getByRole('button', { name: 'Restore' })).toBeFocused();
+    await expect(admin).toHaveTitle(/^Community removed/);
+    // Loaded afresh: for some seconds React Aria's announcer still names the pressed button, which is gone.
+    await gotoHydrated(admin, community(handle));
+    await expectAccessible(admin);
+
+    // The page, its post's and its comments' pages: the same words, no name, no way to it, and nothing for an index.
+    for (const path of [community(handle), post]) {
+      const { status, text, headers } = await html(page, path);
+      expect(status, path).toBe(410);
+      expect(headers['x-robots-tag'], path).toBe('noindex');
+      expect(text, path).toContain('name="robots" content="noindex"');
+      expect(text, path).toContain('A site admin removed this community.');
+      for (const secret of [reason, title, seed.admin.name, 'Restore']) expect(text, `${path} says ${secret}`).not.toContain(secret);
+      await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+      await expect(removedHeading(page)).toBeVisible();
+      await expect(page.locator(`a[href*="${handle}"]`)).toHaveCount(0);
+      await expectAccessible(page);
+    }
+    await gotoHydrated(page, search);
+    await expect(page.getByRole('link', { name: handle })).toHaveCount(0);
+    expect((await html(page, `${community(handle)}/feed.atom`)).status).toBe(404);
+    await gotoHydrated(page, '/?sort=new');
+    await expect(page.getByRole('link', { name: title })).toHaveCount(0);
+    // The public modlog names it and not why.
+    await gotoHydrated(page, `/modlog?community=${encodeURIComponent(handle)}`);
+    await expect(page.getByText('Removed community from this site')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(reason);
+    await expect(page.locator('#pb-main')).not.toContainText('none given');
+    // The way there from another page draws the same.
+    await page
+      .locator(`#pb-main a[href="${community(handle)}"]`)
+      .first()
+      .click();
+    await expect(removedHeading(page)).toBeVisible();
+
+    await admin.getByRole('button', { name: 'Restore' }).click();
+    await expect(admin.getByRole('heading', { level: 1, name: 'Community removed' })).toHaveCount(0);
+    await expect(admin.locator('.cm-hero')).toBeVisible();
+    await expect(admin.getByRole('button', { name: /^More actions for / }).first()).toBeFocused();
+    expect((await html(page, community(handle))).status).toBe(200);
+    expect((await html(page, post)).text).toContain(title);
+    expect(problems.hydrationProblems()).toEqual([]);
+    await admin.context().close();
+  });
+
+  test('without scripts the menu’s form is in place, and nobody but an admin has either', async ({ page, browser }) => {
+    const { handle } = seed.communities.empty;
+    const plain = await adminPage(browser, { javaScriptEnabled: false });
+    await plain.goto(community(handle));
+    await plain.getByRole('link', { name: 'Remove from this site' }).click();
+    await plain.getByLabel('Reason (optional)').fill(reason);
+    await plain.getByRole('button', { name: 'Remove from this site' }).click();
+    await expect(removedHeading(plain)).toBeVisible();
+    await expect(plain.getByText(`Reason: ${reason}`)).toBeVisible();
+    await plain.getByRole('button', { name: 'Restore' }).click();
+    await expect(plain.getByRole('heading', { level: 1, name: `Empty ${seed.suffix}` })).toBeVisible();
+    await plain.context().close();
+
+    await signedIn(page, seed.people.member);
+    await gotoHydrated(page, community(handle));
+    await expect((await openMenu(page)).filter({ hasText: 'Remove from this site' })).toHaveCount(0);
+    const answer = await page.evaluate(async (path) => {
+      const response = await fetch(path, {
+        method: 'POST',
+        body: new URLSearchParams({ intent: 'remove' }),
+        headers: { accept: 'application/json' },
+      });
+      return (await response.json()) as unknown;
+    }, community(handle));
+    expect(answer).toEqual({ error: 'auth.admin_required' });
   });
 });

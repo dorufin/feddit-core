@@ -52,6 +52,7 @@ test('on a phone, Admin and Settings open on their lists, and a tab links back u
     'Settings',
     'Pages',
     'Sidebar',
+    'Communities',
     'Reports',
     'Bans',
     'Peers',

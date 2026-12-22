@@ -48,12 +48,14 @@ export const Route = createFileRoute('/post/$id/')({
     const { loaderData } = context;
     return {
       meta:
-        loaderData?.kind === 'gate'
-          ? [...headTitle(context, 'communities', gateTitle(loaderData)), { name: 'robots', content: 'noindex' }]
-          : [
-              ...ownTitle(context, loaderData && `${loaderData.post.title} | !${loaderData.post.community.handle}`),
-              ...communityRobots(loaderData?.community),
-            ],
+        loaderData?.kind === 'removed'
+          ? [...headTitle(context, 'communities', 'removed.title'), { name: 'robots', content: 'noindex' }]
+          : loaderData?.kind === 'gate'
+            ? [...headTitle(context, 'communities', gateTitle(loaderData)), { name: 'robots', content: 'noindex' }]
+            : [
+                ...ownTitle(context, loaderData && `${loaderData.post.title} | !${loaderData.post.community.handle}`),
+                ...communityRobots(loaderData?.community),
+              ],
       links: [
         { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: postCss },

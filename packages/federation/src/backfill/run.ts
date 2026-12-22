@@ -1,5 +1,6 @@
 import { authorize } from '@feddit-core/core/authz/authorize';
 import { systemPrincipal } from '@feddit-core/core/authz/system';
+import { isRemoved } from '@feddit-core/core/communities/removal';
 import { db } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { posts as postRows } from '@feddit-core/core/db/tables/content';
@@ -92,6 +93,8 @@ export type BackfillOptions = {
  * peer's behaviour (down, slow, malformed): that is a retry, a failure or a note.
  */
 export async function runBackfill(claimed: ClaimedBackfill, options: BackfillOptions = {}): Promise<BackfillReport> {
+  // Nothing would be stored (post.create refuses), so nothing is asked for. Joining it again once it is restored queues another.
+  if (await isRemoved(claimed.communityId)) return { outcome: 'done', posts: 0, comments: 0, note: 'the community is removed here' };
   const limits = options.limits ?? backfillLimits;
   const base = options.fetch ?? safeFetch;
   const clock = options.now ?? (() => new Date());

@@ -5,7 +5,7 @@ import { mirrorModerators } from '@feddit-core/core/remote/moderators';
 import { eq, or } from 'drizzle-orm';
 import { importGrant } from '../../actors/grants.ts';
 import type { ResolvedActor } from '../../actors/resolve.ts';
-import { checkCommunity, claimFor, claimedCommunity, communityById, grantFor, storedContent } from '../authorize.ts';
+import { checkCommunity, checkNotRemoved, claimFor, claimedCommunity, communityById, grantFor, storedContent } from '../authorize.ts';
 import { prepared, type InboundContext, type Prepared } from '../handler.ts';
 import { fetchModerators } from '../moderators/refresh.ts';
 import { skip } from '../reasons.ts';
@@ -66,6 +66,7 @@ async function prepareModerators(ctx: InboundContext, targetApId: string): Promi
   }
   if (community.local) throw skip('moderators.local_collection', community.apId);
   checkCommunity(ctx, community, claimFor(ctx, community));
+  await checkNotRemoved(db(), community);
   const fetched = await fetchModerators(community.id, ctx.fetch);
   const grant = await importGrant('remote.moderators_mirror', { communityId: community.id });
   return prepared(ctx, async (t) => {

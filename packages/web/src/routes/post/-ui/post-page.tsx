@@ -33,6 +33,7 @@ import { PostHeader } from './post-header.tsx';
 import { PostMenu, PostMenuFallback } from './post-menu.tsx';
 import { GateRail, PostAside, PostInfo } from './post-rail.tsx';
 import { PostPills } from './post-pills.tsx';
+import { RemovedPost } from './removed-post.tsx';
 import { isWithheld } from '../-withheld.ts';
 
 // The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
@@ -45,6 +46,7 @@ import { isWithheld } from '../-withheld.ts';
 
 export function PostPage({ data, error }: { data: PostPageData; error?: string | undefined }) {
   useRouteHydrated();
+  if (data.kind === 'removed') return <RemovedPost data={data} error={error} />;
   return data.kind === 'gate' ? (
     <>
       {/* A follower whose thread is gated since keeps its Unfollow: a plain form, so it works without scripts. */}

@@ -1,0 +1,90 @@
+/* The admins' Communities tab: its search and Add on one line, the lines of its dialogs, and what became of each
+   address. Layout only; the rows are the staff lists' (-admin.css) and the containers the settings' (page-section.css). */
+@layer app {
+  .ac-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .ac-search {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+  }
+
+  .ac-filters {
+    max-inline-size: 100%;
+  }
+
+  .ac-avatar {
+    flex: none;
+  }
+
+  .ac-stack,
+  .ac-lines,
+  .ac-outcomes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ac-stack {
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .ac-stack .muxui-text {
+    margin: 0;
+  }
+
+  .ac-lines,
+  .ac-outcomes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ac-lines {
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  /* A long list scrolls in its place, by keyboard too. */
+  .ac-outcomes {
+    max-block-size: min(22rem, 45dvh);
+    overflow: auto;
+    border-block: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .ac-outcomes:focus-visible {
+    outline: 2px solid var(--muxui-semantic-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ac-outcomes > li {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--muxui-semantic-layout-group-gap);
+    padding-block: var(--muxui-semantic-layout-tight-gap);
+    border-block-end: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .ac-outcomes > li:last-child {
+    border-block-end: 0;
+  }
+
+  .ac-outcomes .pb-badge {
+    flex: none;
+  }
+
+  .ac-outcomes__what {
+    display: grid;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* A narrow column has no room for the filters' counts. */
+  @container page (width < 40rem) {
+    .ac-filters .pb-badge {
+      display: none;
+    }
+  }
+}
