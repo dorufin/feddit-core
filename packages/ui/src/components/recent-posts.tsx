@@ -1,5 +1,6 @@
 import type { ActorRef } from '@feddit-core/schema/views';
 import { useId, useState } from 'react';
+import { avatarKey } from './avatar.tsx';
 import { Badge } from './badge.tsx';
 import { Button } from './button.tsx';
 import { BidiText, CommunityName, neutraliseBidi } from './handle.tsx';
@@ -101,7 +102,7 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
       <Text id={meta} size="xs" color="muted" className="pb-recent__meta">
         <span className="pb-meta-line">
           <span className="pb-meta-part pb-recent__community">
-            <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} />
+            <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} colourKey={avatarKey('!', post.community.handle)} />
             <CommunityName community={post.community} />
           </span>
           <span className="pb-meta-part">

@@ -121,7 +121,7 @@ function Side({ folded }: { folded: boolean }) {
   const [collapsed, setCollapsed] = useState(folded);
   const state = folded ? 'folded' : 'open';
   return (
-    <Sidebar.Provider collapsed={collapsed} onCollapsedChange={setCollapsed}>
+    <Sidebar.Provider collapsed={collapsed} onCollapsedChange={setCollapsed} pictures>
       <Sidebar.Root aria-label={`Sample sidebar with a pin, ${state}`}>
         <Sidebar.NavList navLabel={`Sample navigation, ${state}`}>
           <Sidebar.NavItem href="/local" icon={MapPinIcon}>

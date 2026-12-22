@@ -5,6 +5,7 @@ import { closePools } from '../../packages/core/src/db/pools.ts';
 import { readSetting } from '../../packages/core/src/settings/read.ts';
 import { seedSetting } from '../../packages/core/src/testing/seed-a.ts';
 import { defaultBanner, type SiteBanner } from '../../packages/schema/src/banner.ts';
+import { asidePanel } from '../support/aside-panel.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The site banner's slot and the frame's widths (shell.tsx, banner.tsx, shell.css), the banner set straight in the
@@ -103,6 +104,15 @@ test('an About tab with the banner up: the page’s head, its tabs, then the asi
         expect(box.y, `${path} at ${width}, part ${index + 1}`).toBeGreaterThanOrEqual(boxes[index]!.y + boxes[index]!.height);
       expect(boxes[3]!.y - (boxes[2]!.y + boxes[2]!.height), `${path} at ${width}`).toBeLessThan(80);
     }
+});
+
+test('the aside touches the banner where there is one, as it does the header', async ({ page }) => {
+  await gotoHydrated(page, '/communities');
+  for (const width of [1440, 1289]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('.pb-app__banner').filter({ visible: true })).toHaveCount(1);
+    expect((await asidePanel(page)).gap, `${width}`).toBeCloseTo(0, 1);
+  }
 });
 
 test('a banner that is off sends nothing of itself to any page, signed out included', async ({ request }) => {
@@ -208,7 +218,7 @@ async function frame(browser: Browser, baseURL: string, path: string, width: num
   await gotoHydrated(view, path);
   const measured = await view.evaluate(() => {
     const width = (selector: string) => Math.round(document.querySelector(selector)?.getBoundingClientRect().width ?? 0);
-    return { frame: width('#pb-main'), centre: width('#pb-main > :not(.pb-rail)'), rail: width('.pb-rail'), prose: width('.pb-prose') };
+    return { frame: width('#pb-main'), centre: width('#pb-main > :not(.pb-rail)'), rail: width('.pb-rail'), prose: width('.post-text') };
   });
   await context.close();
   return measured;
@@ -219,11 +229,11 @@ test('the centre and the rail together are at most 1280px; narrower, the centre 
   baseURL,
   request,
 }) => {
-  // A post on the lane database whose page has body text.
+  // A post on the lane database that has body text of its own (its community's rules in the aside are not that).
   const html = await (await request.get('/')).text();
   let withProse = '';
   for (const [, path] of html.matchAll(/href="(\/post\/[^"/]+)"/g))
-    if ((await (await request.get(path!)).text()).includes('pb-prose')) {
+    if ((await (await request.get(path!)).text()).includes('pb-prose post-text')) {
       withProse = path!;
       break;
     }
@@ -232,13 +242,13 @@ test('the centre and the rail together are at most 1280px; narrower, the centre 
   // page room for the full 968px centre and 312px rail at 1440. The rail gives way below the open sidebar's width
   // (1289px, side-state.ts WIDE_AT) even with the sidebar folded, so at 1100 the frame is the centre alone.
   const folded = [];
-  for (const window of [1440, 1100, 390]) folded.push(await frame(browser, baseURL!, '/', window));
+  for (const window of [1440, 1100, 390]) folded.push(await frame(browser, baseURL!, '/local', window));
   expect(folded.map(({ frame }) => frame)).toEqual([1280, 968, 390]);
   expect(folded.map(({ rail }) => rail)).toEqual([312, 0, 0]);
   // Beside the open sidebar the centre gives way and the rail keeps its width: the page is 1440 - 257 - 2 x 19.8 wide
   // at 1440, and 992px (62rem) at 1289, the narrowest that keeps the rail.
   const open = [];
-  for (const window of [1440, 1289]) open.push(await frame(browser, baseURL!, '/', window, 'open'));
+  for (const window of [1440, 1289]) open.push(await frame(browser, baseURL!, '/local', window, 'open'));
   expect(open.map(({ centre, rail }) => [centre, rail])).toEqual([
     [831, 312],
     [680, 312],

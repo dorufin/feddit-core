@@ -17,7 +17,7 @@ test('the info button shows exactly where the rail does not, at the same width w
   for (const side of ['open', 'rail']) {
     await context.addCookies([{ name: 'feddit_core_side', value: side, url: baseURL! }]);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await gotoHydrated(page, '/');
+    await gotoHydrated(page, '/local');
     // The rail shows from 1289px (WIDE_AT, side-state.ts), where the open sidebar leaves the page 62rem; folding
     // the sidebar below it gives the page room but does not bring the rail back. A phone's 600px has none.
     for (const width of [1440, 1295, 1289, 1288, 1280, 1100, 1000, 600]) {
@@ -30,12 +30,12 @@ test('the info button shows exactly where the rail does not, at the same width w
 
 test('where the rail gives way, the info button opens the rail’s panel in a popover and gives focus back', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 800 });
-  await gotoHydrated(page, '/');
+  await gotoHydrated(page, '/local');
   await expect(page.locator('.pb-rail')).toBeHidden();
   const button = page.getByRole('button', info('About this feed'));
   await button.click();
   const popover = page.getByRole('dialog', info('About this feed'));
-  await expect(popover.getByRole('heading', { name: 'Home' })).toBeVisible();
+  await expect(popover.getByRole('heading', { name: 'Local' })).toBeVisible();
   await expect(popover.getByRole('link', { name: 'Browse communities' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(popover).toBeHidden();
@@ -82,7 +82,7 @@ test.describe('without scripts', () => {
   test.use({ javaScriptEnabled: false, viewport: { width: 1000, height: 800 } });
 
   test('the info button is not drawn, so none is left that does nothing', async ({ page }) => {
-    for (const path of ['/', '/communities']) {
+    for (const path of ['/local', '/communities']) {
       await page.goto(path);
       await expect(page.locator('.pb-rail-info button'), path).toBeHidden();
     }

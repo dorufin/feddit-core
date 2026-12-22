@@ -332,5 +332,5 @@ test("in every density the community's avatar leads its name inside the communit
   // Without an icon it shows the initial and loads nothing.
   const { community } = metaOf('compact');
   expect(community).not.toContain('<img');
-  expect(community).toMatch(/<span class="muxui-avatar__fallback">N<\/span>/);
+  expect(community).toMatch(/<span class="muxui-avatar__fallback"[^>]*>N<\/span>/);
 });

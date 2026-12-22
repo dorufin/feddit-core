@@ -131,6 +131,7 @@ export function DirectoryPage({
       href: communityPath(actor),
       linkId,
       title: <BidiText text={actor.displayName ?? actor.name} />,
+      handle: actor.handle,
       initial: row.initial,
       iconSrc: row.iconSrc,
       meta: (
@@ -333,7 +334,7 @@ function DirectoryPanel({ counts }: { counts: { local: number; all: number } }) 
           { key: 'remote', label: t('directory', 'directory.rail.remote'), value: number.format(counts.all - counts.local) },
         ]}
       />
-      <Text as="p" size="sm" color="muted" className="dir-rail-note">
+      <Text as="p" size="sm" color="muted">
         {t('directory', 'directory.rail.note')} <Link href={directoryPaths.find}>{t('directory', 'directory.rail.find')}</Link>
       </Text>
     </RailPanel>

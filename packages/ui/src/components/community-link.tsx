@@ -1,4 +1,5 @@
 import type { ActorRef } from '@feddit-core/schema/views';
+import { avatarKey } from './avatar.tsx';
 import { CommunityName, Handle } from './handle.tsx';
 import { Link } from './link.tsx';
 import { NameCard } from './name-card.tsx';
@@ -26,7 +27,7 @@ export function CommunityLink({
   return (
     <NameCard target={{ kind: 'community', handle: community.handle }}>
       <Link className="pb-post__community pb-link-quiet" href={href}>
-        <RowAvatar src={avatarSrc} initial={initial} />
+        <RowAvatar src={avatarSrc} initial={initial} colourKey={avatarKey('!', community.handle)} />
         {address ? <Handle prefix="!" handle={community.handle} /> : <CommunityName community={community} />}
       </Link>
     </NameCard>

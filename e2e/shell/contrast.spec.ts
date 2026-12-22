@@ -27,6 +27,10 @@ async function choose(page: Page, scheme: 'Light' | 'Dark') {
     const choice = page.getByRole('main').getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio', { name: scheme });
     await choice.click();
     await expect(choice).toBeChecked();
+    // The page shows the choice at once and saves it after: left sooner, the save is lost with the page.
+    await expect
+      .poll(async () => (await page.context().cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value)
+      .toContain(`scheme=${scheme.toLowerCase()}`);
     await gotoHydrated(page, back);
   }
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', scheme.toLowerCase());
@@ -95,8 +99,8 @@ for (const scheme of ['Light', 'Dark'] as const) {
     await measure(signedIn, `${scheme} signed in`, {
       'header Create post': bar.getByRole('link', { name: 'Create post' }),
       'header Inbox': bar.getByRole('link', { name: /^Inbox/ }),
-      // The menu's button, the viewer's initial; the no-script link beside it is not displayed with scripts on.
-      'header account initial': bar.locator('button.pb-account__trigger .muxui-avatar'),
+      // The menu's button, the viewer's initial on its colour; the no-script link beside it is not displayed with scripts on.
+      'header account initial': bar.locator('button.pb-account__trigger .muxui-avatar__fallback'),
     });
     await signedIn.context().close();
   });

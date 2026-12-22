@@ -45,11 +45,14 @@ export function subscribeFailedAvatars(listener: () => void) {
 export function RowAvatar({
   src,
   initial,
+  colourKey,
   className = 'pb-post__avatar',
   size = 'sm',
 }: {
   src: string | null;
   initial: string;
+  /** Whose avatar it is, from `avatarKey()`: the colour behind the initial follows it. */
+  colourKey: string;
   className?: string;
   size?: AvatarSize;
 }) {
@@ -59,7 +62,7 @@ export function RowAvatar({
     () => false,
   );
   return (
-    <Avatar.Root size={size} className={className} aria-hidden="true">
+    <Avatar.Root size={size} className={className} aria-hidden="true" colorKey={colourKey}>
       {src && !gone && <Avatar.Image src={src} alt="" loading="lazy" decoding="async" onError={() => recordFailedAvatar(src)} />}
       <Avatar.Fallback>{initial}</Avatar.Fallback>
     </Avatar.Root>

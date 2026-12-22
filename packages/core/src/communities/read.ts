@@ -1,6 +1,6 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef, CommunityView } from '@feddit-core/schema/views';
-import { and, asc, eq, inArray, isNull, not, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, not, or, sql, type SQL } from 'drizzle-orm';
 import { freshModerator } from '../authz/roles.ts';
 import { communityBlockedBy } from '../blocks/predicate.ts';
 import { db as readDb, type Queryable } from '../db/read.ts';
@@ -58,10 +58,13 @@ export type CommunityListItem = Pick<CommunityView, 'actor' | 'sensitive' | 'pos
 export type CommunityModerator = { actor: ActorRef; role: 'owner' | 'moderator' };
 
 /** A follower whose Follow was accepted counts as a subscriber, local or remote. */
-const subscriberCount = sql<number>`(select count(*)::int from ${follows} where ${follows.followeeId} = ${actors.id} and ${follows.state} = 'accepted')`;
+export const subscriberCount = sql<number>`(select count(*)::int from ${follows} where ${follows.followeeId} = ${actors.id} and ${follows.state} = 'accepted')`;
 const notRemoved = sql`not exists (select 1 from ${communityRemovals} where ${communityRemovals.communityId} = ${actors.id})`;
+/** A live community, by `which` names it: a Group, not deleted and not removed by an admin. */
+export const liveCommunity = (which: SQL | undefined) => and(eq(actors.kind, 'Group'), isNull(actors.deletedAt), notRemoved, which);
 
-const refColumns = {
+/** What actorRef takes, from `actors` joined to `instances`. */
+export const refColumns = {
   id: actors.id,
   apId: actors.apId,
   kind: actors.kind,
@@ -72,7 +75,7 @@ const refColumns = {
 };
 
 /** name for a local actor, name@host for a remote one (views.ts: ActorRef.handle). */
-function actorRef(row: {
+export function actorRef(row: {
   id: Uuid;
   apId: string;
   kind: ActorRef['kind'];
@@ -103,6 +106,19 @@ function remoteSummary(html: string | null, apId: string, hooks: SanitizeHooks):
   return sanitizeRemoteHtml(html, { baseUrl: apId, images: hooks.rewriteImageUrl ? 'inline' : 'link', ...hooks }).html;
 }
 
+/** A community's rules, in their order. */
+export const communityRulesOf = (communityId: Uuid, q: Queryable): Promise<CommunityRule[]> =>
+  q
+    .select({
+      position: communityRules.position,
+      title: communityRules.title,
+      bodyMd: communityRules.bodyMd,
+      bodyHtml: communityRules.bodyHtml,
+    })
+    .from(communityRules)
+    .where(eq(communityRules.communityId, communityId))
+    .orderBy(asc(communityRules.position));
+
 /**
  * A community by id (any Group, local or remote) or by local name (any case), or null. A local
  * community's `summaryHtml` is returned as stored; a remote one's is sanitised on read, with
@@ -131,10 +147,7 @@ export async function readCommunity(
     .from(actors)
     .innerJoin(instances, eq(instances.id, actors.instanceId))
     .where(
-      and(
-        eq(actors.kind, 'Group'),
-        isNull(actors.deletedAt),
-        notRemoved,
+      liveCommunity(
         'id' in key ? eq(actors.id, key.id) : and(eq(actors.local, true), sql`lower(${actors.name}) = ${key.name.toLowerCase()}`),
       ),
     );
@@ -145,16 +158,7 @@ export async function readCommunity(
       .from(communityLanguages)
       .where(eq(communityLanguages.communityId, row.id))
       .orderBy(asc(communityLanguages.language)),
-    q
-      .select({
-        position: communityRules.position,
-        title: communityRules.title,
-        bodyMd: communityRules.bodyMd,
-        bodyHtml: communityRules.bodyHtml,
-      })
-      .from(communityRules)
-      .where(eq(communityRules.communityId, row.id))
-      .orderBy(asc(communityRules.position)),
+    communityRulesOf(row.id, q),
   ]);
   return {
     actor: actorRef(row),
@@ -183,7 +187,7 @@ export async function readCommunityRef(id: Uuid, q: Queryable = readDb()): Promi
     .select({ ...refColumns, sensitive: actors.sensitive, nsfl: actors.nsfl })
     .from(actors)
     .innerJoin(instances, eq(instances.id, actors.instanceId))
-    .where(and(eq(actors.id, id), eq(actors.kind, 'Group'), isNull(actors.deletedAt), notRemoved));
+    .where(liveCommunity(eq(actors.id, id)));
   return row ? { actor: actorRef(row), flagged: row.sensitive || row.nsfl } : null;
 }
 

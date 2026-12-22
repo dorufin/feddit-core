@@ -20,6 +20,8 @@ const commentPage = () => `/post/${world.posts.author}/comments/${world.comments
 const more = (page: Page) => commentRow(page, world.comments.spam).getByRole('button', { name: 'More actions' }).first();
 const rail = (page: Page) => page.getByRole('complementary', { name: 'About this post' });
 const modTools = (page: Page) => page.getByRole('button', { name: 'Mod tools' });
+/** The aside's first heading: the community, by its short name where it has no other. */
+const place = () => world.community.handle;
 const banTitle = () => `Ban @${world.spammer.name} from !${world.community.handle}`;
 
 test('a thread row’s menu has Copy link, then Mod tools: Remove comment opens a dialog, removes, and the menu then offers Restore', async ({
@@ -99,7 +101,7 @@ test('a profile’s comment row has Reply, and in its menu Report, Block and the
   }
 });
 
-test('the comment page has the post’s aside for every reader; a moderator’s starts with the comment’s Moderation', async ({
+test('the comment page has the post’s aside for every reader; a moderator’s has the comment’s Moderation second', async ({
   page,
   browser,
 }) => {
@@ -107,14 +109,14 @@ test('the comment page has the post’s aside for every reader; a moderator’s 
   // A reader who is signed out.
   const reader = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await gotoHydrated(reader, commentPage());
-  await expect(rail(reader).getByRole('heading')).toHaveText(['Posted in', 'In this thread']);
+  await expect(rail(reader).getByRole('heading')).toHaveText([place(), 'In this thread', 'Moderators']);
   await expect(rail(reader)).toContainText('Started by');
   await expect(reader.getByRole('heading', { name: 'Moderation' })).toHaveCount(0);
   await reader.context().close();
 
   await signedIn(page, world, world.moderator.name);
   await gotoHydrated(page, commentPage());
-  await expect(rail(page).getByRole('heading')).toHaveText(['Moderation', 'Posted in', 'In this thread']);
+  await expect(rail(page).getByRole('heading')).toHaveText([place(), 'Moderation', 'In this thread', 'Moderators']);
   const moderation = rail(page).getByRole('region', { name: 'Moderation' });
   await expect(moderation.getByRole('button')).toHaveText(['Remove comment', 'Ban author']);
   await expect(modTools(page)).toBeHidden();

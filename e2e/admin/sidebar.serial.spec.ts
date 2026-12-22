@@ -118,7 +118,7 @@ test('an admin reorders, hides, renames and adds a link and a section; each read
   await options(admin, 'Home', 'Edit');
   const home = admin.getByRole('dialog', { name: 'Edit Home' });
   await home.getByRole('textbox', { name: 'Label' }).fill('Start');
-  await home.getByRole('radio', { name: 'No icon', exact: true }).click();
+  await home.getByRole('option', { name: 'No icon', exact: true }).click();
   await home.getByRole('button', { name: 'Done' }).click();
   await expect(row(admin, 'Start')).toBeVisible();
 
@@ -133,7 +133,7 @@ test('an admin reorders, hides, renames and adds a link and a section; each read
   await address.fill('https://wiki.example');
   await expect(link.getByText('External: opens wiki.example.')).toBeVisible();
   await link.getByRole('searchbox', { name: 'Search icons' }).fill('book');
-  await link.getByRole('radio', { name: 'book open', exact: true }).click();
+  await link.getByRole('option', { name: 'book open', exact: true }).click();
   await link.getByText('Open in a new tab').click();
   await link.getByText('Signed-in readers', { exact: true }).click();
   await expect(link.getByRole('radio', { name: 'Signed-in readers' })).toBeChecked();

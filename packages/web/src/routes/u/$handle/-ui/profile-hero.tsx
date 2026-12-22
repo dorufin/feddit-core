@@ -1,4 +1,4 @@
-import { Avatar } from '@feddit-core/ui/components/avatar';
+import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { Badge, type BadgeLabels } from '@feddit-core/ui/components/badge';
 import { BidiText, Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { Text } from '@feddit-core/ui/components/text';
@@ -6,15 +6,12 @@ import type { ReactNode } from 'react';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import type { ProfileData } from '../-load.ts';
 
-/**
- * The person's picture, or their initial. The design is 96px wide, 56px on a phone, which Mux's Avatar cannot draw
- * yet: its largest size stands in until a release takes any size, and this is the one place that says it.
- */
+/** The person's picture, or their initial, at the header's own size (profile.css: 96px, 56px on a phone). */
 function Picture({ data, name }: { data: ProfileData; name: string }) {
   const { t } = useTranslate();
   return (
     // Without a picture the initial is decorative: the heading names the person.
-    <Avatar.Root size="lg" aria-hidden={data.avatarSrc ? undefined : 'true'}>
+    <Avatar.Root size="var(--prof-avatar)" aria-hidden={data.avatarSrc ? undefined : 'true'} colorKey={avatarKey('@', data.person.handle)}>
       {data.avatarSrc && <Avatar.Image src={data.avatarSrc} alt={t('profiles', 'card.avatar', { name })} />}
       <Avatar.Fallback>{data.initial}</Avatar.Fallback>
     </Avatar.Root>

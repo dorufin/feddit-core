@@ -1,6 +1,6 @@
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
-import type { CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
+import type { CommentMenuItem, CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -286,11 +286,16 @@ export function useOwnComments({
   const sectionOf = useCallback(
     (comment: CommentView): CommentMenuSection | null => {
       if (!live(comment)) return null;
-      const items = [
+      const items: CommentMenuItem[] = [
         ...(own[comment.id] !== undefined
           ? [{ id: `edit-${comment.id}`, label: t('comments', 'own.edit'), onAction: () => actions.current.open(comment.id) }]
           : []),
-        { id: `delete-${comment.id}`, label: t('comments', 'own.delete'), onAction: () => actions.current.ask(comment.id) },
+        {
+          id: `delete-${comment.id}`,
+          label: t('comments', 'own.delete'),
+          onAction: () => actions.current.ask(comment.id),
+          variant: 'danger',
+        },
       ];
       return { id: 'own', title: t('comments', 'own.group'), items };
     },

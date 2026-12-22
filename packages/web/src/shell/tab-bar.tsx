@@ -1,6 +1,6 @@
 import { unreadCap } from '@feddit-core/core/notifications/view';
 import type { SessionView } from '@feddit-core/schema/session';
-import { Avatar } from '@feddit-core/ui/components/avatar';
+import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { BottomTabBar, type BottomTab } from '@feddit-core/ui/components/bottom-tab-bar';
 import { CountBadge } from '@feddit-core/ui/components/count-badge';
 import { CompassIcon, HouseIcon, InboxIcon, LogInIcon, SquarePenIcon } from '@feddit-core/ui/components/icons';
@@ -59,7 +59,7 @@ export function PhoneTabs({ session, shell, pathname }: { session: SessionView |
           href: youPath,
           label: t('shell', 'nav.you'),
           icon: (
-            <Avatar.Root size="sm" className="pb-app__tab-avatar">
+            <Avatar.Root size="sm" className="pb-app__tab-avatar" colorKey={avatarKey('@', session.name)}>
               <Avatar.Fallback>{shell.initial}</Avatar.Fallback>
             </Avatar.Root>
           ),

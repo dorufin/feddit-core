@@ -127,7 +127,7 @@ export function PersonSkeleton() {
   return (
     <Group className="pb-skeleton--person">
       <div className="pb-skel__row">
-        <SkelCircle size="lg" />
+        <SkelCircle width="var(--prof-avatar)" />
         <div className="pb-skel__lines">
           <SkelLine kind="heading" width={40} />
           <SkelLine kind="excerpt" width={30} />
@@ -154,7 +154,7 @@ export function CommunityHeadSkeleton() {
   );
 }
 
-/** The rail's blocks: what the place is (a heading, two lines, a fact), then a list of communities. */
+/** The rail's sections: what the place is (a heading, two lines, a fact), then a list of communities. */
 export function RailSkeleton({ label }: { label?: string }) {
   return (
     <Group label={label} className="pb-skeleton--rail">

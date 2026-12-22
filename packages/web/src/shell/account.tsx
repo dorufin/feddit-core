@@ -1,5 +1,5 @@
 import type { SessionView } from '@feddit-core/schema/session';
-import { Avatar } from '@feddit-core/ui/components/avatar';
+import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { LogInIcon, UserPlusIcon } from '@feddit-core/ui/components/icons';
@@ -46,10 +46,10 @@ export function accountPages(session: SessionView, t: Translate, { lists = false
  * The avatar, named "Account: <name>" for assistive technology, as the menu's button and the no-script link
  * show it. `initial` is the server's (ShellData.initial).
  */
-function AccountName({ name, initial, label }: { name: string; initial: string; label: string }) {
+function AccountName({ name, handle, initial, label }: { name: string; handle: string; initial: string; label: string }) {
   return (
     <>
-      <Avatar.Root size="sm" aria-hidden="true">
+      <Avatar.Root size="sm" aria-hidden="true" colorKey={avatarKey('@', handle)}>
         <Avatar.Fallback>{initial}</Avatar.Fallback>
       </Avatar.Root>
       <Text className="pb-sr">
@@ -96,7 +96,7 @@ export function Account({ session, initial }: { session: SessionView; initial: s
     <div className="pb-account">
       <Menu.Root>
         <Menu.Trigger iconOnly aria-label={`${label}: ${name}`} className="pb-account__trigger">
-          <AccountName name={name} initial={initial} label={label} />
+          <AccountName name={name} handle={session.name} initial={initial} label={label} />
         </Menu.Trigger>
         <Menu.Popup placement="bottom-end">
           <Menu.List aria-label={label}>
@@ -133,7 +133,7 @@ export function Account({ session, initial }: { session: SessionView; initial: s
         </Menu.Popup>
       </Menu.Root>
       <Link className="pb-account__trigger pb-account__no-script pb-link-quiet" href={`#${accountLinksId}`}>
-        <AccountName name={name} initial={initial} label={label} />
+        <AccountName name={name} handle={session.name} initial={initial} label={label} />
       </Link>
     </div>
   );

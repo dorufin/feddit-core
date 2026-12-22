@@ -362,7 +362,7 @@ export function Composer({ data, error: initialError, minutes: initialMinutes, o
   const loadingPanel = form.community !== null && panel === null;
   const rules = page && <CommunityRules panel={panel} loading={loadingPanel} />;
   const inlineRules = rules && (
-    <aside className="cmp-page__rules" aria-label={t('composer', 'panel.label')} aria-busy={loadingPanel}>
+    <aside className="cmp-page__rules pb-panels" aria-label={t('composer', 'panel.label')} aria-busy={loadingPanel}>
       {rules}
     </aside>
   );

@@ -546,6 +546,7 @@ export function NoticeRow({
       kind={item.kind}
       mark={markOf(item.kind)}
       initial={item.initial}
+      handle={item.actor?.handle}
       headline={
         <>
           {!item.read && (

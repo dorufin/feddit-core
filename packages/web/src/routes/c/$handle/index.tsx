@@ -13,6 +13,7 @@ import feedCss from '../../index/-feed/feed.css?url';
 import { loadCommunityPage } from '../-load.ts';
 import { communityPost } from '../-intents.ts';
 import communityCss from '../-ui/community.css?url';
+import detailsCss from '../-ui/details.css?url';
 import { gateTitle } from '../-ui/gate.tsx';
 import gateCss from '../-ui/gate.css?url';
 
@@ -62,6 +63,7 @@ export const Route = createFileRoute('/c/$handle/')({
       links: [
         { rel: 'stylesheet', href: feedCss },
         { rel: 'stylesheet', href: communityCss },
+        { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: gateCss },
         ...atom,
       ],

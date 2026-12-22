@@ -1,4 +1,4 @@
-import { Avatar } from '@feddit-core/ui/components/avatar';
+import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { Handle } from '@feddit-core/ui/components/handle';
 import type { IconProps } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
@@ -13,7 +13,7 @@ export function YouIdentity({ name, initial, handle }: { name: string; initial: 
   return (
     <div className="you-id">
       {/* Decorative: the heading names the person. */}
-      <Avatar.Root size="lg" aria-hidden="true">
+      <Avatar.Root size="lg" aria-hidden="true" colorKey={avatarKey('@', handle)}>
         <Avatar.Fallback>{initial}</Avatar.Fallback>
       </Avatar.Root>
       <div className="you-id__text">

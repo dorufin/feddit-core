@@ -286,6 +286,7 @@ export function PinnedGroup({
       href: communityPath(community),
       linkId,
       title: <BidiText text={communityName(community)} />,
+      handle: community.handle,
       initial: community.initial,
       iconSrc: community.iconSrc,
       meta: <Handle prefix="!" handle={community.handle} />,

@@ -77,7 +77,7 @@ export function FeedPage({
   );
   return (
     <>
-      <main className="pb-page feed" data-feed={data.feed}>
+      <main className="pb-page feed" data-feed={data.feed} data-rail={data.feed === 'home' ? 'room' : undefined}>
         <FeedHeader path={path} feed={data.feed} search={search} />
         {welcome}
         <NameCardsProvider>
@@ -131,10 +131,14 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
               iconOnly
               className="feed-menus__narrow"
             />
-            <RailInfo label={t('feeds', 'rail.label')}>
-              <FeedPanel feed={feed} />
-              <RecentPostsTile />
-            </RailInfo>
+            {feed === 'home' ? (
+              <RecentPostsTile around={(tile) => <RailInfo label={t('feeds', 'rail.label')}>{tile}</RailInfo>} />
+            ) : (
+              <RailInfo label={t('feeds', 'rail.label')}>
+                <FeedPanel feed={feed} />
+                <RecentPostsTile />
+              </RailInfo>
+            )}
           </span>
         }
       />
@@ -574,9 +578,14 @@ export function FeedCards({
   );
 }
 
-/** The feed's rail (FeedPanel, then Recent posts); where it has given way, the view header's info button opens the same panels. */
+/**
+ * The feed's rail (FeedPanel, then Recent posts); where it has given way, the view header's info button opens the same
+ * panels. Home's holds Recent posts alone, so without any there is neither a rail nor a button; its <main> says
+ * `data-rail="room"`, which keeps the rail's room (shell.css), so the posts stay where they are as it comes and goes.
+ */
 function FeedRail({ feed }: { feed: FeedRoute }) {
   const { t } = useTranslate();
+  if (feed === 'home') return <RecentPostsTile reads around={(tile) => <Rail label={t('feeds', 'rail.label')}>{tile}</Rail>} />;
   return (
     <Rail label={t('feeds', 'rail.label')}>
       <FeedPanel feed={feed} />
@@ -590,9 +599,10 @@ const RecentPostsPanel = lazy(() => import('./recent-tile.tsx'));
 /**
  * The posts this browser opened lately (shell/recent-posts.ts), once it holds any for the viewer: only then does
  * the tile's code load, so a first visit loads none of it. Never drawn on the server, on the first render in the
- * browser or without scripts. `reads`: the copy that reads the rows (the rail's; see recent-tile.tsx).
+ * browser or without scripts. `reads`: the copy that reads the rows (the rail's); `around`: what holds the tile
+ * alone, drawn only with it (both in recent-tile.tsx).
  */
-function RecentPostsTile({ reads = false }: { reads?: boolean }) {
+function RecentPostsTile({ reads = false, around }: { reads?: boolean; around?: (tile: ReactNode) => ReactNode }) {
   const viewer = root.useLoaderData().session?.actorId ?? '';
   const held = useSyncExternalStore(
     subscribeRecent,
@@ -602,7 +612,7 @@ function RecentPostsTile({ reads = false }: { reads?: boolean }) {
   return (
     held && (
       <Suspense fallback={null}>
-        <RecentPostsPanel viewer={viewer} reads={reads} />
+        <RecentPostsPanel viewer={viewer} reads={reads} around={around} />
       </Suspense>
     )
   );
@@ -612,13 +622,12 @@ function RecentPostsTile({ reads = false }: { reads?: boolean }) {
  * What the feed holds, in words that are true of this server, and from the sidebar's own data how many
  * communities the viewer follows or moderates, with the way to the directory.
  */
-function FeedPanel({ feed }: { feed: FeedRoute }) {
+function FeedPanel({ feed }: { feed: Exclude<FeedRoute, 'home'> }) {
   const { t, locale } = useTranslate();
   const { shell, session } = root.useLoaderData();
   const site = shell.siteName;
   const count = (value: number) => new Intl.NumberFormat(locale).format(value);
   const text = {
-    home: t('feeds', 'rail.home', { site }),
     subscribed: t('feeds', 'rail.subscribed'),
     local: t('feeds', 'rail.local', { site }),
     moderating: t('feeds', 'rail.moderating'),

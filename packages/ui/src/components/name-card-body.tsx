@@ -1,7 +1,7 @@
 import type { CommunityCard, PersonCard } from '@feddit-core/schema/cards';
 import type { ReactNode } from 'react';
 import { useFadeOut } from '../motion/arrive.ts';
-import { Avatar } from './avatar.tsx';
+import { Avatar, avatarKey } from './avatar.tsx';
 import { Badge } from './badge.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { FactList, type Fact } from './fact-list.tsx';
@@ -19,7 +19,7 @@ import { Tooltip } from './tooltip.tsx';
 // picture links to their profile. Presentational: the page passes
 // the summary, the words and the controls, and loads this module when a card first opens.
 
-/** The quiet "…" and its menu: Copy link, Report and Block, and under Mod tools Ban (a person, for a moderator of the row's community). */
+/** The quiet "…" and its menu: Copy link, Report and, apart, Block, and under Mod tools Ban (a person, for a moderator of the row's community). */
 export interface NameCardMenuProps {
   labels: { more: string; list: string; copy: string; report: string; block: string; modTools: string };
   onCopy: () => void;
@@ -31,15 +31,6 @@ export interface NameCardMenuProps {
   kind: 'community' | 'person';
 }
 
-function Choice({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <span className="pb-feed-menu__choice">
-      {icon}
-      <span className="pb-feed-menu__choice-label">{label}</span>
-    </span>
-  );
-}
-
 export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind }: NameCardMenuProps) {
   return (
     <Menu.Root>
@@ -48,34 +39,37 @@ export function NameCardMenu({ labels, onCopy, onReport, onBlock, ban, kind }: N
       </Menu.Trigger>
       <Menu.Popup placement="bottom-end">
         <Menu.List aria-label={labels.list}>
-          <Menu.Item id="copy" textValue={labels.copy} onAction={onCopy}>
-            <Choice icon={<CopyLinkIcon className="pb-feed-menu__choice-icon" />} label={labels.copy} />
+          <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={labels.copy} onAction={onCopy}>
+            {labels.copy}
           </Menu.Item>
           {onReport && (
-            <Menu.Item id="report" textValue={labels.report} onAction={onReport}>
-              <Choice icon={<FlagIcon className="pb-feed-menu__choice-icon" />} label={labels.report} />
+            <Menu.Item id="report" icon={<FlagIcon />} textValue={labels.report} onAction={onReport}>
+              {labels.report}
             </Menu.Item>
           )}
           {onBlock && (
-            <Menu.Item id="block" textValue={labels.block} onAction={onBlock}>
-              <Choice
-                icon={
-                  kind === 'person' ? (
-                    <UserXIcon className="pb-feed-menu__choice-icon" />
-                  ) : (
-                    <BanIcon className="pb-feed-menu__choice-icon" />
-                  )
-                }
-                label={labels.block}
-              />
-            </Menu.Item>
+            <>
+              <Menu.Separator />
+              <Menu.Item
+                id="block"
+                icon={kind === 'person' ? <UserXIcon /> : <BanIcon />}
+                textValue={labels.block}
+                variant="danger"
+                onAction={onBlock}
+              >
+                {labels.block}
+              </Menu.Item>
+            </>
           )}
           {ban && (
-            <Menu.Section title={labels.modTools}>
-              <Menu.Item id="ban" textValue={ban.label} onAction={ban.onBan}>
-                <Choice icon={<ShieldBanIcon className="pb-feed-menu__choice-icon" />} label={ban.label} />
-              </Menu.Item>
-            </Menu.Section>
+            <>
+              <Menu.Separator />
+              <Menu.Section title={labels.modTools}>
+                <Menu.Item id="ban" icon={<ShieldBanIcon />} textValue={ban.label} onAction={ban.onBan}>
+                  {ban.label}
+                </Menu.Item>
+              </Menu.Section>
+            </>
           )}
         </Menu.List>
       </Menu.Popup>
@@ -93,6 +87,7 @@ function Head({
   label,
   src,
   initial,
+  colourKey,
   actions,
   name,
   handle,
@@ -101,6 +96,7 @@ function Head({
   label: string;
   src: string | null;
   initial: string;
+  colourKey: string;
   actions: ReactNode;
   name: ReactNode;
   handle: ReactNode;
@@ -108,7 +104,7 @@ function Head({
   return (
     <div className="pb-name-card__head">
       <Link href={href} aria-label={label} className="pb-name-card__self pb-link-quiet">
-        <Avatar.Root size="lg" className="pb-name-card__avatar" aria-hidden="true">
+        <Avatar.Root size="lg" className="pb-name-card__avatar" aria-hidden="true" colorKey={colourKey}>
           {src && <Avatar.Image src={src} alt="" decoding="async" />}
           <Avatar.Fallback>{initial}</Avatar.Fallback>
         </Avatar.Root>
@@ -209,6 +205,8 @@ export function CommunityCardBody({
         label={`${neutraliseBidi(card.title, '')} !${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
+        // The card's handle has the host even for a local community; its rows and its page key on the plain name.
+        colourKey={avatarKey('!', card.local ? card.handle.replace(/@.*/, '') : card.handle)}
         actions={menu}
         name={
           <Text variant="label" size="md" className="pb-name-card__name">
@@ -234,7 +232,7 @@ export function CommunityCardBody({
                   content={handle}
                   trigger={
                     <Link href={moderator.href} aria-label={handle} className="pb-name-card__mod pb-link-quiet">
-                      <Avatar.Root size="sm" aria-hidden="true">
+                      <Avatar.Root size="sm" aria-hidden="true" colorKey={avatarKey('@', moderator.handle)}>
                         <Avatar.Fallback>{moderator.initial}</Avatar.Fallback>
                       </Avatar.Root>
                     </Link>
@@ -296,6 +294,7 @@ export function PersonCardBody({
         label={`${neutraliseBidi(card.displayName, '')} @${neutraliseBidi(card.handle)}`}
         src={card.iconSrc}
         initial={card.initial}
+        colourKey={avatarKey('@', card.handle)}
         actions={menu}
         name={
           <span className="pb-name-card__title">

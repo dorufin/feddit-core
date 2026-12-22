@@ -10,14 +10,15 @@ import { sidebarHrefKind, sidebarLabelMax, sidebarHrefMax } from '@feddit-core/s
 import { isSidebarIconName, sidebarIconNames, type SidebarIconName } from '@feddit-core/schema/sidebar-icons';
 import { Button } from '@feddit-core/ui/components/button';
 import { Dialog } from '@feddit-core/ui/components/dialog';
+import { BanIcon } from '@feddit-core/ui/components/icons';
 import { sidebarIcons } from '@feddit-core/ui/components/icons-sidebar';
+import { ListBox } from '@feddit-core/ui/components/list-box';
 import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { SearchField } from '@feddit-core/ui/components/search-field';
 import { Select } from '@feddit-core/ui/components/select';
 import { Switch } from '@feddit-core/ui/components/switch';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
-import { ToggleButton, ToggleButtonGroup } from '@feddit-core/ui/components/toggle-button-group';
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { builtinRow } from '../sidebar-builtins.ts';
@@ -38,6 +39,13 @@ function IconPicker({ value, onChange }: { value: SidebarIconName | null; onChan
   const words = query.trim().toLowerCase();
   const shown = sidebarIconNames.filter((name) => spoken(name).includes(words) || name.includes(words));
   const Chosen = value ? sidebarIcons[value] : null;
+  const items = [
+    { id: 'none', label: t('sidebar', 'icon.none'), icon: <BanIcon /> },
+    ...shown.map((name) => {
+      const Icon = sidebarIcons[name];
+      return { id: name, label: spoken(name), icon: <Icon /> };
+    }),
+  ];
   return (
     <div className="se-picker">
       <div className="se-picker__head">
@@ -62,30 +70,19 @@ function IconPicker({ value, onChange }: { value: SidebarIconName | null; onChan
         onChange={setQuery}
         size="sm"
       />
-      <div className="se-picker__scroll">
-        <ToggleButtonGroup
-          aria-labelledby={labelId}
-          size="sm"
-          selectionMode="single"
-          disallowEmptySelection
-          selectedIds={[value ?? 'none']}
-          onSelectionChange={(ids) => {
-            const [id] = ids;
-            if (id !== undefined) onChange(isSidebarIconName(id) ? id : null);
-          }}
-          className="se-picker__grid"
-        >
-          <ToggleButton id="none">{t('sidebar', 'icon.none')}</ToggleButton>
-          {shown.map((name) => {
-            const Icon = sidebarIcons[name];
-            return (
-              <ToggleButton key={name} id={name} aria-label={spoken(name)}>
-                <Icon />
-              </ToggleButton>
-            );
-          })}
-        </ToggleButtonGroup>
-      </div>
+      <ListBox
+        aria-labelledby={labelId}
+        layout="grid"
+        iconOnly
+        disallowEmptySelection
+        items={items}
+        selectedIds={[value ?? 'none']}
+        onSelectionChange={(ids) => {
+          const [id] = ids;
+          if (id !== undefined) onChange(isSidebarIconName(id) ? id : null);
+        }}
+        style={{ maxHeight: '12rem' }}
+      />
       {shown.length === 0 && (
         <Text size="sm" color="muted">
           {t('sidebar', 'icon.empty')}

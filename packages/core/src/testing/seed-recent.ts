@@ -71,7 +71,7 @@ if (import.meta.main) {
       const names = [
         `Words ${suffix} `.padEnd(100, 'a community of people ').trimEnd(),
         `Word${suffix}`.padEnd(100, 'unbroken'),
-        `Quiet corner of town ${suffix}`,
+        `The quiet corner of our old towns ${suffix}`,
       ];
       const far = [
         await seedPost(

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CommentMenuSection } from './comment-thread.tsx';
 import { IconButton } from './icon-button.tsx';
 import { BanIcon, BookmarkIcon, CopyLinkIcon, EllipsisIcon, FlagIcon, SettingsIcon, ShareIcon, UserXIcon } from './icons.tsx';
@@ -41,15 +41,6 @@ export interface FeedRowChoice {
   run: () => void;
 }
 
-function Choice({ icon, label }: { icon: ReactNode; label: string }) {
-  return (
-    <span className="pb-feed-menu__choice">
-      {icon}
-      <span className="pb-feed-menu__choice-label">{label}</span>
-    </span>
-  );
-}
-
 /** The trigger's ellipsis, or the bookmark for a moment after a save (filled once saved). */
 export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
   return mark ? <BookmarkIcon fill={mark.saved ? 'currentColor' : 'none'} /> : <EllipsisIcon />;
@@ -58,7 +49,7 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
 /**
  * A row's menu of more actions (PostRow's and CommentRow's `corner`), and a profile's or a community's (`size` md), in the post page's
  * More menu's order and look: Save (when `save` is given), Copy link, Share (when given: Compact on a phone, whose row
- * has none), Settings (one's own profile), Report and Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
+ * has none), Settings (one's own profile), Report and, apart, Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
  * the page's `sections`, each apart under its title (a moderator's tools). Choosing an item closes the menu, gives
  * focus back to the trigger, and only then runs the item, so a dialog it opens gives focus back to the trigger too. `busy` (a report dialog on its way, a block in flight) makes
  * the trigger busy as a save does. What Share or Copy link did is the page's to say (a toast). Beside the menu is
@@ -81,6 +72,7 @@ export function FeedRowActions({
   sections = [],
   busy,
   size = 'sm',
+  variant,
   onOpen,
   triggerRef,
 }: {
@@ -96,6 +88,8 @@ export function FeedRowActions({
   sections?: readonly CommentMenuSection[];
   busy?: boolean;
   size?: 'sm' | 'md';
+  /** The trigger's edge, in a page's header beside its other buttons; a row's has none. */
+  variant?: 'outline';
   /** As the menu opens, before its items are drawn. */
   onOpen?: () => void;
   /** The trigger, for a page that moves focus to it. */
@@ -142,6 +136,7 @@ export function FeedRowActions({
           ref={trigger}
           iconOnly
           size={size}
+          variant={variant}
           aria-label={labels.more}
           disabled={disabled}
           pending={pending}
@@ -156,48 +151,47 @@ export function FeedRowActions({
             {save && (
               <Menu.Item
                 id="save"
+                icon={<BookmarkIcon fill={save.saved ? 'currentColor' : 'none'} />}
                 textValue={save.label}
                 aria-label={save.saved ? save.name : undefined}
                 onAction={choose(save.onSave)}
                 disabled={save.pending}
               >
-                <Choice
-                  icon={<BookmarkIcon className="pb-feed-menu__choice-icon" fill={save.saved ? 'currentColor' : 'none'} />}
-                  label={save.label}
-                />
+                {save.label}
               </Menu.Item>
             )}
-            <Menu.Item id="copy" textValue={labels.copy} onAction={choose(onCopy)}>
-              <Choice icon={<CopyLinkIcon className="pb-feed-menu__choice-icon" />} label={labels.copy} />
+            <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={labels.copy} onAction={choose(onCopy)}>
+              {labels.copy}
             </Menu.Item>
             {share && (
-              <Menu.Item id="share" textValue={share.label} onAction={choose(share.run)}>
-                <Choice icon={<ShareIcon className="pb-feed-menu__choice-icon" />} label={share.label} />
+              <Menu.Item id="share" icon={<ShareIcon />} textValue={share.label} onAction={choose(share.run)}>
+                {share.label}
               </Menu.Item>
             )}
             {settings && (
-              <Menu.Item id="settings" textValue={settings.label} onAction={choose(settings.run)}>
-                <Choice icon={<SettingsIcon className="pb-feed-menu__choice-icon" />} label={settings.label} />
+              <Menu.Item id="settings" icon={<SettingsIcon />} textValue={settings.label} onAction={choose(settings.run)}>
+                {settings.label}
               </Menu.Item>
             )}
             {report && (
-              <Menu.Item id="report" textValue={report.label} onAction={choose(report.run)}>
-                <Choice icon={<FlagIcon className="pb-feed-menu__choice-icon" />} label={report.label} />
+              <Menu.Item id="report" icon={<FlagIcon />} textValue={report.label} onAction={choose(report.run)}>
+                {report.label}
               </Menu.Item>
             )}
             {block && (
-              <Menu.Item id="block" textValue={block.label} disabled={busy} onAction={choose(block.run)}>
-                <Choice
-                  icon={
-                    blocks === 'person' ? (
-                      <UserXIcon className="pb-feed-menu__choice-icon" />
-                    ) : (
-                      <BanIcon className="pb-feed-menu__choice-icon" />
-                    )
-                  }
-                  label={block.label}
-                />
-              </Menu.Item>
+              <>
+                <Menu.Separator />
+                <Menu.Item
+                  id="block"
+                  icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
+                  textValue={block.label}
+                  variant="danger"
+                  disabled={busy}
+                  onAction={choose(block.run)}
+                >
+                  {block.label}
+                </Menu.Item>
+              </>
             )}
             {sections
               .filter((section) => section.items.length > 0)
@@ -206,7 +200,7 @@ export function FeedRowActions({
                   <Menu.Separator />
                   <Menu.Section title={section.title}>
                     {section.items.map((item) => (
-                      <Menu.Item key={item.id} id={item.id} onAction={choose(item.onAction)}>
+                      <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={choose(item.onAction)}>
                         {item.label}
                       </Menu.Item>
                     ))}

@@ -65,6 +65,7 @@ export function PageMenu({
     <>
       <FeedRowActions
         size="md"
+        variant="outline"
         labels={{
           more: t('feeds', 'row.more', { title: neutraliseBidi(actor.displayName || actor.name, '') }),
           list,

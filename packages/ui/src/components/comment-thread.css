@@ -197,11 +197,6 @@
     user-select: all;
   }
 
-  .pb-comment__menu-icon {
-    flex: none;
-    margin-inline-end: var(--muxui-semantic-layout-tight-gap);
-  }
-
   /* The levels under a comment sit in a column with the spine down its start edge, under the fold button. */
   .pb-comment__kids {
     margin-block-start: var(--muxui-semantic-layout-tight-gap);

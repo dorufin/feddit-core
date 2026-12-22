@@ -1,4 +1,5 @@
 import type { PostView } from '@feddit-core/schema/views';
+import { avatarKey } from './avatar.tsx';
 import { Badge as MuxBadge } from '@muxui/react';
 import { useId, useState, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import type { PictureViewerLabels, PictureViewerProps } from '../picture-viewer/picture-viewer.tsx';
@@ -201,7 +202,7 @@ export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, comm
               }}
             >
               <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
-                <RowAvatar src={author.src} initial={author.initial} />
+                <RowAvatar src={author.src} initial={author.initial} colourKey={avatarKey('@', post.author.handle)} />
                 <Handle prefix="@" handle={post.author.handle} />
               </Link>
             </NameCard>
@@ -361,10 +362,9 @@ export function PostRow({
    */
   function tile() {
     // Beside the picture's link rather than in it, so it keeps Mux's own colours (forced colours too); hidden from
-    // assistive technology with the tile, as the title names the domain. Soft, not the mock's solid, until Mux's fix
-    // ships: a solid Badge keeps its own text colour under forced colours.
+    // assistive technology with the tile, as the title names the domain.
     const badge = kind === 'link' && domain && !(sensitive && picture && !revealed) && (
-      <MuxBadge variant="soft" tone="neutral" icon={<ExternalLinkIcon />} className="pb-post__tile-domain" aria-hidden="true">
+      <MuxBadge variant="solid" tone="neutral" icon={<ExternalLinkIcon />} className="pb-post__tile-domain" aria-hidden="true">
         <bdi dir="ltr">{neutraliseBidi(domain)}</bdi>
       </MuxBadge>
     );

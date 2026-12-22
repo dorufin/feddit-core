@@ -1,6 +1,6 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 import { freshModerator } from '../authz/roles.ts';
 import { blockOf } from '../blocks/predicate.ts';
 import { db as readDb, type Queryable } from '../db/read.ts';
@@ -8,14 +8,14 @@ import { actors } from '../db/tables/actors.ts';
 import { posts } from '../db/tables/content.ts';
 import { communityModerators } from '../db/tables/moderation.ts';
 import { instances } from '../db/tables/instances.ts';
-import { visible } from '../feeds/read.ts';
+import { shownTo } from '../feeds/read.ts';
 import { followState, type FollowState } from '../follows/read.ts';
 import { ageDeclarations } from '../identity/tables.ts';
 import type { SanitizeHooks } from '../markdown/sanitize.ts';
 import { communityBans, communityRemovals } from '../moderation/tables.ts';
 import type { Viewer } from '../posts/read.ts';
 import { gateOf, shows, type Gate, type NsfwChoice } from './gate.ts';
-import { readCommunity, type CommunityDetail } from './read.ts';
+import { actorRef, readCommunity, refColumns, type CommunityDetail } from './read.ts';
 
 // What the community page needs beyond the shared detail (lane COMM): the local counts, where the
 // community lives, when this copy was last refreshed, every moderator row with how far to trust
@@ -40,9 +40,8 @@ export type PageModerator = {
 
 export type CommunityPage = CommunityDetail & {
   /**
-   * The posts held on this instance that the community's feed lists for this viewer (its own
-   * conditions, `visible`: live, the age gate, the viewer's blocks, peer controls): a remote
-   * community's peer total is not stored.
+   * The posts held on this instance that the community's feed lists for this viewer (live, the
+   * age gate, the viewer's blocks, peer controls): a remote community's peer total is not stored.
    */
   postCount: number;
   createdAt: string;
@@ -70,6 +69,70 @@ function stateOf(row: { source: 'local' | 'remote'; verifiedAt: Date | null; exp
 }
 
 /**
+ * What this server holds of a live community: its dates and `postCount`, over the posts its feed lists
+ * for this viewer. The feed's own open-community checks (feeds/read.ts, `visible`) are left out, as in the
+ * directory's figures: the caller's row is a live community, and they would cost a lookup per post.
+ */
+export const held = (communityId: Uuid, viewer: Viewer) => ({
+  fetchedAt: actors.fetchedAt,
+  publishedAt: actors.publishedAt,
+  createdAt: actors.createdAt,
+  postCount: sql<number>`(select count(*)::int from ${posts} where ${and(
+    eq(posts.communityId, communityId),
+    isNull(posts.deletedAt),
+    isNull(posts.removedAt),
+    lte(posts.publishedAt, new Date()),
+    ...shownTo(viewer),
+  )})`,
+});
+
+/** Its dates as a page takes them: when it was created at its home, and when this copy of a remote one was last fetched. */
+export const heldDates = (row: { fetchedAt: Date | null; publishedAt: Date | null; createdAt: Date }) => ({
+  createdAt: (row.publishedAt ?? row.createdAt).toISOString(),
+  fetchedAt: row.fetchedAt?.toISOString() ?? null,
+});
+
+/** Every moderator row of a community, owners first, then in the order listed, with how far to trust each. */
+export async function pageModerators(communityId: Uuid, q: Queryable): Promise<PageModerator[]> {
+  const rows = await q
+    .select({
+      ...refColumns,
+      role: communityModerators.role,
+      source: communityModerators.source,
+      verifiedAt: communityModerators.verifiedAt,
+      expiresAt: communityModerators.expiresAt,
+      since: communityModerators.createdAt,
+    })
+    .from(communityModerators)
+    .innerJoin(actors, eq(actors.id, communityModerators.moderatorId))
+    .innerJoin(instances, eq(instances.id, actors.instanceId))
+    .where(and(eq(communityModerators.communityId, communityId), isNull(actors.deletedAt)))
+    .orderBy(sql`${communityModerators.role} = 'owner' desc`, asc(communityModerators.createdAt), asc(actors.id));
+  return rows.map((row) => ({
+    actor: actorRef(row),
+    role: row.role,
+    state: stateOf(row),
+    verifiedAt: row.verifiedAt?.toISOString() ?? null,
+    since: row.since.toISOString(),
+  }));
+}
+
+/** Whether the person is banned from the community now. */
+export async function bannedFrom(communityId: Uuid, actorId: Uuid, q: Queryable): Promise<boolean> {
+  const rows = await q
+    .select({ actorId: communityBans.actorId })
+    .from(communityBans)
+    .where(
+      and(
+        eq(communityBans.communityId, communityId),
+        eq(communityBans.actorId, actorId),
+        sql`(${communityBans.expiresAt} is null or ${communityBans.expiresAt} > now())`,
+      ),
+    );
+  return rows.length > 0;
+}
+
+/**
  * One community for its page, or null when it is unknown, deleted or removed. `hooks` is
  * readCommunity's (remote summaries); the viewer's own state needs the viewer.
  */
@@ -82,83 +145,31 @@ export async function readCommunityPage(
   const detail = await readCommunity(key, q, hooks);
   if (!detail) return null;
   const id = detail.actor.id;
-  const [[extra], moderators, [own], [ban], follow, blocked] = await Promise.all([
+  const [[extra], moderators, [own], banned, follow, blocked] = await Promise.all([
     q
-      .select({
-        home: instances.domain,
-        fetchedAt: actors.fetchedAt,
-        publishedAt: actors.publishedAt,
-        createdAt: actors.createdAt,
-        postCount: sql<number>`(select count(*)::int from ${posts} where ${and(...visible('all', viewer, Date.now(), { communityId: id }))})`,
-      })
+      .select({ home: instances.domain, ...held(id, viewer) })
       .from(actors)
       .innerJoin(instances, eq(instances.id, actors.instanceId))
       .where(eq(actors.id, id)),
-    q
-      .select({
-        id: actors.id,
-        apId: actors.apId,
-        kind: actors.kind,
-        name: actors.name,
-        displayName: actors.displayName,
-        local: actors.local,
-        host: instances.domain,
-        role: communityModerators.role,
-        source: communityModerators.source,
-        verifiedAt: communityModerators.verifiedAt,
-        expiresAt: communityModerators.expiresAt,
-        since: communityModerators.createdAt,
-      })
-      .from(communityModerators)
-      .innerJoin(actors, eq(actors.id, communityModerators.moderatorId))
-      .innerJoin(instances, eq(instances.id, actors.instanceId))
-      .where(and(eq(communityModerators.communityId, id), isNull(actors.deletedAt)))
-      .orderBy(sql`${communityModerators.role} = 'owner' desc`, asc(communityModerators.createdAt), asc(actors.id)),
+    pageModerators(id, q),
     viewer
       ? q
           .select({ role: communityModerators.role })
           .from(communityModerators)
           .where(and(eq(communityModerators.communityId, id), eq(communityModerators.moderatorId, viewer.actorId), freshModerator))
       : [],
-    viewer
-      ? q
-          .select({ actorId: communityBans.actorId })
-          .from(communityBans)
-          .where(
-            and(
-              eq(communityBans.communityId, id),
-              eq(communityBans.actorId, viewer.actorId),
-              sql`(${communityBans.expiresAt} is null or ${communityBans.expiresAt} > now())`,
-            ),
-          )
-      : [],
+    viewer ? bannedFrom(id, viewer.actorId, q) : false,
     viewer ? followState(viewer.actorId, id) : ('none' as const),
     viewer ? blockOf(q, viewer.actorId, id) : null,
   ]);
   if (!extra) return null;
-  const banned = ban !== undefined;
   const canModerate = viewer?.siteRole === 'admin' || (own !== undefined && !banned);
   return {
     ...detail,
     postCount: extra.postCount,
-    createdAt: (extra.publishedAt ?? extra.createdAt).toISOString(),
-    fetchedAt: extra.fetchedAt?.toISOString() ?? null,
+    ...heldDates(extra),
     home: extra.home,
-    moderators: moderators.map((row) => ({
-      actor: {
-        id: row.id,
-        apId: row.apId,
-        kind: row.kind,
-        name: row.name,
-        displayName: row.displayName,
-        local: row.local,
-        handle: row.local ? row.name : `${row.name}@${row.host}`,
-      },
-      role: row.role,
-      state: stateOf(row),
-      verifiedAt: row.verifiedAt?.toISOString() ?? null,
-      since: row.since.toISOString(),
-    })),
+    moderators,
     followState: follow,
     blocked,
     banned,
