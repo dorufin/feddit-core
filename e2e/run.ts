@@ -9,10 +9,9 @@ import { parseShard, reportFlaky, type FlakyTest, type ShardCounts } from '../sc
 // status is the parallel run's when it failed, else the serial run's, and both are printed.
 // Arguments go to both runs; arguments that name a --project make one run, as given.
 //
-// E2E_SHARD=<i>/<n> (CI, one runner each) runs part i of n of the parallel project by Playwright's
-// --shard, which never splits a spec file, so the payload budget runs whole on one shard. Only
-// the last shard runs the serial project: a file that straddles the cut goes to the earlier
-// shard, so the last one has the smallest part. Each shard writes its counts to
+// E2E_SHARD=<i>/<n> (CI, one runner each) runs one part of the suite. The last shard runs the serial
+// project alone; the others share the parallel project by Playwright's --shard, which never splits a
+// spec file, so the payload budget runs whole on one shard. Each shard writes its counts to
 // artifacts/counts/shard-<i>.json, and scripts/e2e-shards.ts checks they add up to the suite.
 // A shard also lists its flaky tests (failed, then passed on CI's retry) in the log and the job
 // summary, and writes them to artifacts/results/flaky.txt, which tells CI to upload the artifacts.
@@ -88,8 +87,11 @@ if (args.some((arg) => arg === '--project' || arg.startsWith('--project='))) {
   // A results file from an earlier local run would count for a run this shard skips.
   rmSync(join(artifacts, 'results'), { recursive: true, force: true });
   // No --pass-with-no-tests: the shard runs its part of the whole suite, never nothing.
-  const parallel = playwright('parallel', ['--project=chromium', `--shard=${shard.current}/${shard.total}`]);
   const last = shard.current === shard.total;
+  // One shard alone runs both projects.
+  const alone = shard.total === 1;
+  const parallel =
+    last && !alone ? 0 : playwright('parallel', ['--project=chromium', `--shard=${shard.current}/${alone ? 1 : shard.total - 1}`]);
   const serial = last ? playwright('serial', ['--project=serial']) : 0;
   const runs = { parallel: results('parallel'), serial: results('serial') };
   const counts: ShardCounts = {
@@ -101,10 +103,13 @@ if (args.some((arg) => arg === '--project' || arg.startsWith('--project='))) {
   mkdirSync(join(artifacts, 'counts'), { recursive: true });
   writeFileSync(join(artifacts, 'counts', `shard-${shard.current}.json`), `${JSON.stringify(counts, null, 2)}\n`);
   console.log(
-    `e2e shard ${counts.shard}: parallel run exited ${parallel} after ${counts.ran.parallel} of ${counts.suite.parallel} tests, ` +
-      (last
-        ? `serial run exited ${serial} after ${counts.ran.serial} of ${counts.suite.serial}`
-        : 'the serial project runs on the last shard'),
+    `e2e shard ${counts.shard}: ` +
+      [
+        (!last || alone) && `parallel run exited ${parallel} after ${counts.ran.parallel} of ${counts.suite.parallel} tests`,
+        last && `serial run exited ${serial} after ${counts.ran.serial} of ${counts.suite.serial} tests`,
+      ]
+        .filter(Boolean)
+        .join(', '),
   );
   reportFlaky(`Flaky in shard ${counts.shard}`, counts.flaky);
   // CI uploads the artifacts (the failed attempts' traces) when this file exists, as when a run failed.
@@ -113,7 +118,7 @@ if (args.some((arg) => arg === '--project' || arg.startsWith('--project='))) {
       join(artifacts, 'results', 'flaky.txt'),
       counts.flaky.map(({ file, line, title }) => `${file}:${line} ${title}\n`).join(''),
     );
-  const empty = counts.ran.parallel === 0 || (last && counts.ran.serial === 0);
+  const empty = ((!last || alone) && counts.ran.parallel === 0) || (last && counts.ran.serial === 0);
   if (empty) console.error(`e2e shard ${counts.shard}: a run had no tests`);
   process.exitCode = parallel !== 0 ? parallel : serial !== 0 ? serial : empty ? 1 : 0;
 } else {

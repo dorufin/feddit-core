@@ -88,7 +88,7 @@ pnpm test                          # Vitest; database tests use the environment'
 pnpm e2e                           # Playwright against the build, on $PORT; BASE_URL=<url> pnpm e2e targets a running server instead
 ```
 
-`*.serial.spec.ts` (specs that save a shared site setting) run one at a time after the rest (`e2e/run.ts`). `E2E_SHARD=1/4 pnpm e2e` runs one of CI's four parts.
+`*.serial.spec.ts` (specs that save a shared site setting) run one at a time after the rest (`e2e/run.ts`). `E2E_SHARD=1/5 pnpm e2e` runs one of CI's five parts; the last is the serial specs.
 
 The payload budget (`e2e/payload`, part of `pnpm e2e`) fails a page whose React and Mux UI script outgrows its own budget: each page's entry in `e2e/payload/routes.ts` stores it as a number, set on 2026-11-12 at what the page measured (three identical runs on a fresh build and database) plus 5%, rounded up to 0.1 kB. Fonts are enforced too; Mux UI's CSS is report-only. To re-measure, run `pnpm build`, recreate the database, then `pnpm e2e e2e/payload e2e/composer/payload.spec.ts 2>&1 | grep '^payload '` three times; raise a page's budget only for intended growth, in the same pull request, with the reason.
 
