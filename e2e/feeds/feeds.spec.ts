@@ -203,7 +203,7 @@ test.describe('anyone', () => {
   });
 
   /**
-   * Every line box of the community's name, the age and the domain, with the box of the element that would clip
+   * Every line box of the community's name and site, the age and the domain, with the box of the element that would clip
    * it: the nearest ancestor that hides overflow, or the post when none does.
    */
   const identityLayout = (card: ReturnType<Page['locator']>) =>
@@ -242,7 +242,7 @@ test.describe('anyone', () => {
       };
     });
 
-  test('a row names the community by its own name, however long, and gives the age: no address, and nobody who posted', async ({
+  test('a row names the community by its own name and its site, however long, and gives the age: no address, and nobody who posted', async ({
     page,
     context,
     baseURL,
@@ -261,6 +261,7 @@ test.describe('anyone', () => {
         for (const post of [long, title, hostile]) {
           const row = rowOf(post.id);
           await expect(row.locator('.pb-post__community'), label).toHaveAccessibleName(post.named);
+          await expect(row.locator('.pb-post__community .pb-name'), label).toHaveText(post.named);
           await expect(row.locator('.pb-post__meta time > span').first(), label).toHaveText(/^\d+\sminutes?\sago$/);
           await expect(row.locator('.pb-post__meta .pb-handle, .pb-post__author'), label).toHaveCount(0);
           expect(await identityLayout(row), label).toEqual({ pageScrolls: false, cardOverflows: false, outside: [], underMenu: false });
@@ -317,12 +318,11 @@ test.describe('anyone', () => {
   test('a directional override in a remote username cannot move or reverse the host', async ({ page }) => {
     const { hostile } = names;
     await gotoHydrated(page, `/post/${hostile.id}`);
-    const handle = page.locator('.post .pb-post__by .pb-handle');
-    const host = handle.locator('.pb-handle__host');
-    await expect(host).toHaveText(`@${hostile.host}`);
-    const drawn = await handle.evaluate((element) => {
-      const name = element.querySelector('.pb-handle__name')!;
-      const host = element.querySelector('.pb-handle__host')!;
+    const author = page.locator('.post .pb-post__by .pb-name');
+    await expect(author.locator('.pb-name__host')).toHaveText(`(${hostile.host})`);
+    const drawn = await author.evaluate((element) => {
+      const name = element.querySelector('.pb-name__own')!;
+      const host = element.querySelector('.pb-name__host')!;
       const text = host.firstChild!;
       const char = (index: number) => {
         const range = document.createRange();
@@ -332,7 +332,7 @@ test.describe('anyone', () => {
       };
       const last = text.textContent!.length - 1;
       return {
-        // The name's text shows no control character: each is a replacement mark.
+        // The name's text shows no control character.
         nameHasControls: /[\u202a-\u202e\u2066-\u2069\u200e\u200f\u061c]/.test(name.textContent!),
         // The host starts where the name ends, on the same line, and reads left to right.
         hostAfterName: host.getBoundingClientRect().left >= name.getBoundingClientRect().right - 0.5,

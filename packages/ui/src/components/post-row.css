@@ -88,7 +88,7 @@
     block-size: 1em;
   }
 
-  /* The meta line's links are 24px targets (WCAG 2.2, 2.5.8); a long handle still wraps inside its link. */
+  /* The meta line's links are 24px targets (WCAG 2.2, 2.5.8); a long name still wraps inside its link. */
   .pb-post__meta .muxui-link {
     display: inline-flex;
     align-items: center;
@@ -98,30 +98,41 @@
     line-height: inherit;
   }
 
-  .pb-post__community {
-    font-weight: var(--muxui-semantic-typography-strong-font-weight);
-  }
-
   /* The community's and the author's avatars lead their names inside one link each, so a wrapping meta line keeps them together. */
   .pb-post__community,
   .pb-post__author {
     gap: var(--muxui-semantic-layout-dense-gap);
   }
 
-  .pb-name,
-  :is(.pb-post__community, .pb-post__author) .pb-handle {
+  /* A community or a person by name, then their site in parentheses (ActorName): wherever it stands, in a muted line
+     or link too, the name is strong and in the ordinary text colour, and the site faint. */
+  .pb-name {
     min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
-  /* On hover only the name is underlined, never the avatar's initial, as a name card's and a community page's
-     moderator links do. */
-  .pb-post__community.pb-link-quiet:is(:hover, [data-muxui-state-hovered]),
-  .pb-post__author:is(:hover, [data-muxui-state-hovered]) {
+  .pb-name__own {
+    color: var(--muxui-semantic-content-default);
+    font-weight: var(--muxui-semantic-typography-strong-font-weight);
+  }
+
+  /* One box, so a line too short for both breaks before the parenthesis, never at a hyphen in the host; only a host
+     longer than a whole line breaks inside itself. */
+  .pb-name__host {
+    display: inline-block;
+    /* The faintest content token that keeps 4.5:1 on the page and on the hover fill in every theme: in light, faint and
+       secondary fall under it on Mux's own hover fill. */
+    color: var(--muxui-semantic-content-muted-dim);
+    font-weight: var(--muxui-semantic-typography-text-font-weight);
+  }
+
+  /* On hover only the name is underlined, never the site or the avatar's initial, as a name card's and a community
+     page's moderator links do. */
+  .muxui-link:has(.pb-name):is(:hover, [data-muxui-state-hovered]) {
     text-decoration: none;
   }
 
-  .pb-post__community:is(:hover, [data-muxui-state-hovered]) :is(.pb-name, .pb-handle),
-  .pb-post__author:is(:hover, [data-muxui-state-hovered]) .pb-handle {
+  .muxui-link:is(:hover, [data-muxui-state-hovered]) .pb-name__own {
     text-decoration: underline;
   }
 

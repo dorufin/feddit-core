@@ -44,9 +44,9 @@ try {
   console.log(
     JSON.stringify({
       suffix,
-      long: { id: long.id, title: longTitle, host: far.domain, named: word },
-      title: { id: titled.id, named: words, domain: `news-${suffix}.example` },
-      hostile: { id: hostile.id, title: hostileTitle, host: honest.domain, named: hostileCommunity.name },
+      long: { id: long.id, title: longTitle, host: far.domain, named: `${word} (${far.domain})` },
+      title: { id: titled.id, named: `${words} (${far.domain})`, domain: `news-${suffix}.example` },
+      hostile: { id: hostile.id, title: hostileTitle, host: honest.domain, named: `${hostileCommunity.name} (${honest.domain})` },
     }),
   );
 } finally {

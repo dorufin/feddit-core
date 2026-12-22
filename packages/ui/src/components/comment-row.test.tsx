@@ -51,10 +51,23 @@ test('names who the comment answers, or says Commented and names nobody', () => 
     hrefs: { comment: '/post/1/comments/c1', post: '/post/1', community: '/c/news', replyTo: '/u/jun' },
   });
   expect(reply).toContain('Replied to');
-  expect(reply).toMatch(/<a [^>]*href="\/u\/jun"/);
+  expect(reply).toMatch(/<a [^>]*href="\/u\/jun"[^>]*><span class="pb-name"><bdi class="pb-name__own">jun<\/bdi><\/span><\/a>/);
   expect(reply).not.toContain('Commented');
   expect(row()).toContain('Commented');
   expect(row()).not.toMatch(/Replied to|\/u\//);
+});
+
+test('the community and who the comment answers are named with their sites', () => {
+  const named = (own: string, host: string) =>
+    `<bdi class="pb-name__own">${own}</bdi> <bdi class="pb-name__host" dir="ltr">(${host})</bdi>`;
+  const html = row({
+    community: { ...actor('Group', 'news'), displayName: 'Global News', handle: 'news@lemmy.world' },
+    replyTo: { ...actor('Person', 'jun'), displayName: 'Jun Sample', handle: 'jun@fedia.io' },
+    hrefs: { comment: '/post/1/comments/c1', post: '/post/1', community: '/c/news', replyTo: '/u/jun' },
+  });
+  expect(html).toContain(named('Global News', 'lemmy.world'));
+  expect(html).toContain(named('Jun Sample', 'fedia.io'));
+  expect(html).not.toContain('@');
 });
 
 test('marks OP only when the person wrote the post too', () => {

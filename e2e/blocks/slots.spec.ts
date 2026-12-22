@@ -151,10 +151,7 @@ test('a block answered after the visitor moved on does not throw or pull them ba
   await blockPost(page);
 
   // Away to the community by an in-app link while the block waits.
-  await page
-    .getByRole('link', { name: `!${seed.community.name}`, exact: true })
-    .first()
-    .click();
+  await page.locator('.post').getByRole('link', { name: seed.community.name, exact: true }).click();
   await page.waitForURL(`/c/${seed.community.name}`);
   await expect(page.locator('.cm-hero').getByRole('button', { name: /^More actions for / })).toBeEnabled();
   release();

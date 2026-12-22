@@ -1,9 +1,9 @@
 import type { ActorRef } from '@feddit-core/schema/views';
-import { communityName } from '@feddit-core/ui/components/handle';
+import { actorName } from '@feddit-core/ui/components/handle';
 
 /**
  * A community's name in the sidebar: its display name, else its name, without its directional controls; the
  * row isolates it (<bdi>), as display names from other servers are shown everywhere (BidiText). The shell's
  * data takes the row's initial from it on the server (data.ts).
  */
-export const communityLabel = (community: ActorRef) => communityName(community);
+export const communityLabel = (community: ActorRef) => actorName(community);

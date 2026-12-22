@@ -46,7 +46,6 @@
   .pb-recent__community {
     flex-wrap: nowrap;
     gap: var(--muxui-semantic-layout-dense-gap);
-    font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
   .pb-recent__title {

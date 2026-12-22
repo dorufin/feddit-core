@@ -2,7 +2,7 @@ import type { ActorRef } from '@feddit-core/schema/views';
 import { useId } from 'react';
 import { avatarKey } from './avatar.tsx';
 import { Badge } from './badge.tsx';
-import { BidiText, CommunityName, neutraliseBidi } from './handle.tsx';
+import { ActorName, BidiText, neutraliseBidi } from './handle.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { NsfwCoverMark } from './nsfw-cover.tsx';
@@ -15,7 +15,7 @@ export interface RecentPostItem {
   id: string;
   href: string;
   title: string;
-  /** The row shows the community's name; its address is the link's tooltip. */
+  /** The row shows the community's name and its site; its address is the link's tooltip. */
   community: Pick<ActorRef, 'name' | 'displayName' | 'handle'>;
   communityAvatarSrc: string | null;
   communityInitial: string;
@@ -43,11 +43,11 @@ export interface RecentPostsLabels {
  * The posts a reader opened lately, for a rail panel: all of them, ten at most (the browser keeps no more). Each
  * row opens its post through one link, its title, which stretches over the whole row (recent-posts.css), so the
  * link's name is the title it shows; its meta line and counts describe it.
- * The row: the community's avatar and handle, the age and the flags, as a feed row's meta line has them; the
- * title on at most two lines; the score and comments; and the post's picture at the end, or for a sensitive
- * post the cover's glyph (a feed row never blurs, and this row has no Show). A handle too wide for the tile is
- * cut (recent-posts.css), so the link's `title` gives it whole on a hover anywhere on the row; read out, the
- * handle comes once, whole, from the meta line its description points to (the description wins over `title`).
+ * The row: the community's avatar and name with its site, the age and the flags, as a feed row's meta line has
+ * them; the title on at most two lines; the score and comments; and the post's picture at the end, or for a
+ * sensitive post the cover's glyph (a feed row never blurs, and this row has no Show). The link's `title` gives
+ * the community's address on a hover anywhere on the row; read out, the community comes once, by its name, from
+ * the meta line its description points to (the description wins over `title`).
  */
 export function RecentPosts({
   posts,
@@ -80,7 +80,7 @@ function RecentPostRow({ post, labels, locale, now }: { post: RecentPostItem; la
         <span className="pb-meta-line">
           <span className="pb-meta-part pb-recent__community">
             <RowAvatar src={post.communityAvatarSrc} initial={post.communityInitial} colourKey={avatarKey('!', post.community.handle)} />
-            <CommunityName community={post.community} />
+            <ActorName actor={post.community} />
           </span>
           <span className="pb-meta-part">
             <Time iso={post.publishedAt} locale={locale} now={now} />
