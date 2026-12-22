@@ -74,6 +74,9 @@ function Trigger({
   );
 }
 
+/** Which edge of its button a menu lines up with: its end, as in a bar's end, or its start. */
+export type FeedMenuPlacement = 'bottom-start' | 'bottom-end';
+
 /** The view's choices, as a section of the sort menu where the bar has no room for a View menu of its own. */
 export interface ViewSection<View extends string> {
   title: string;
@@ -104,6 +107,8 @@ export interface SortMenuProps<Sort extends string, Period extends string, View 
   viewSection?: ViewSection<View>;
   /** The trigger is the sort's glyph alone, where the bar has no room for its name. */
   iconOnly?: boolean;
+  /** Default `bottom-end`. */
+  placement?: FeedMenuPlacement | undefined;
   className?: string;
 }
 
@@ -120,6 +125,7 @@ export function SortMenu<Sort extends string, Period extends string, View extend
   disabled,
   viewSection,
   iconOnly,
+  placement = 'bottom-end',
   className,
 }: SortMenuProps<Sort, Period, View>) {
   const current = sorts.find((choice) => choice.id === sort);
@@ -130,7 +136,7 @@ export function SortMenu<Sort extends string, Period extends string, View extend
         {current?.label}
         {currentPeriod && ` ${currentPeriod.label}`}
       </Trigger>
-      <Menu.Popup placement="bottom-end">
+      <Menu.Popup placement={placement}>
         <Menu.List aria-label={labels.group}>
           {sorts.map((choice) =>
             choice.id === periods?.sort ? (
@@ -196,16 +202,26 @@ export interface ViewMenuProps<View extends string> {
   labels: FeedMenuLabels;
   onChange: (view: View) => void;
   disabled?: boolean;
+  /** Default `bottom-end`. */
+  placement?: FeedMenuPlacement | undefined;
   className?: string;
 }
 
 /** A list's view (Card or Compact, List or Cards) as Commons' header menu: the trigger is the view's glyph alone. */
-export function ViewMenu<View extends string>({ views, view, labels, onChange, disabled, className }: ViewMenuProps<View>) {
+export function ViewMenu<View extends string>({
+  views,
+  view,
+  labels,
+  onChange,
+  disabled,
+  placement = 'bottom-end',
+  className,
+}: ViewMenuProps<View>) {
   const current = views.find((choice) => choice.id === view);
   return (
     <Menu.Root className={className}>
       <Trigger icon={current?.icon} labels={labels} disabled={disabled} iconOnly />
-      <Menu.Popup placement="bottom-end">
+      <Menu.Popup placement={placement}>
         <Menu.List aria-label={labels.group}>
           {views.map((choice) => (
             <Menu.Item
