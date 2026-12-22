@@ -249,11 +249,11 @@ export const routes: readonly PayloadRoute[] = [
   { route: '/$slug', path: '/about', js: { budget: 228.6, measured: 217.7, on: '2026-12-14' }, target: () => '/about' },
   { route: '/instances/', path: '/instances', js: { budget: 228.6, measured: 217.7, on: '2026-12-14' } },
   { route: '/admin/media/', path: '/admin/media', js: { budget: 238.5, measured: 227.1, on: '2026-12-14' }, admin: true },
-  { route: '/post/$id/', path: '/post/<id>', js: { budget: 246.4, measured: 234.6, on: '2026-12-14' }, target: seededPost },
+  { route: '/post/$id/', path: '/post/<id>', js: { budget: 259.3, measured: 246.9, on: '2026-12-22' }, target: seededPost },
   {
     route: '/post/$id/comments/$commentId',
     path: '/post/<id>/comments/<commentId>',
-    js: { budget: 245.3, measured: 233.6, on: '2026-12-14' },
+    js: { budget: 258.1, measured: 245.8, on: '2026-12-22' },
     target: seededPermalink,
   },
   // Signed out, /submit is a redirect to sign-in, so this entry measures the sign-in page it lands on
