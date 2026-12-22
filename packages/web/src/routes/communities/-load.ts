@@ -9,6 +9,7 @@ import { getRequestHeader } from '@tanstack/react-start/server';
 import { type } from 'arktype';
 import { pageSession } from '../../server/auth.ts';
 import { input } from '../../server/input.ts';
+import { createMarkdownRenderer } from '../../server/markdown.ts';
 import { parseViewCookie } from './-view.ts';
 
 /**
@@ -37,11 +38,19 @@ export const loadDirectory = createServerFn({ method: 'GET' })
     const [directory, listed] = await Promise.all([listCommunities(data, viewer), listedPins(data, viewer)]);
     // Pin is offered only on rows the viewer follows or asked to join, so only those are looked up.
     const followed = directory.rows.filter((row) => row.follow !== 'none').map((row) => row.actor.id);
-    const pins = await pinsAmong(viewer?.actorId ?? null, followed);
+    const [pins, renderer] = await Promise.all([
+      pinsAmong(viewer?.actorId ?? null, followed),
+      directory.rows.some((row) => row.iconUrl) ? createMarkdownRenderer() : null,
+    ]);
     return {
       ...directory,
-      // Each card's initial is made here, never in the browser (avatar-initial.ts).
-      rows: directory.rows.map((row) => ({ ...row, initial: avatarInitial(row.actor.displayName ?? row.actor.name, '?') })),
+      // Each card's initial is made here, never in the browser (avatar-initial.ts), and its picture's address is this
+      // instance's own or the signed media proxy's, never the stored one (shell/data.ts does the same for the sidebar).
+      rows: directory.rows.map(({ iconUrl, ...row }) => ({
+        ...row,
+        initial: avatarInitial(row.actor.displayName ?? row.actor.name, '?'),
+        iconSrc: renderer?.image(iconUrl, { kind: 'actor', id: row.actor.id, apId: row.actor.apId }, { avatar: true }) ?? null,
+      })),
       /** The query as it was applied: a viewer who has not declared 16+ always gets Hide. */
       query: { ...data, nsfw: effectiveNsfw(data, viewer) },
       signedIn: viewer !== null,

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Avatar } from './avatar.tsx';
 import { Card } from './card.tsx';
 import { Link } from './link.tsx';
+import { RowAvatar } from './row-avatar.tsx';
 import { Text } from './text.tsx';
 import { SkelCircle, SkelLine, SkelPill, type Width } from '../skeleton/shape.tsx';
 
@@ -19,6 +19,8 @@ export interface CommunityListItem {
   meta: ReactNode;
   /** The letter an icon without a picture shows. */
   initial: string;
+  /** Where its picture loads from (this instance or the signed media proxy), null or absent for none. */
+  iconSrc?: string | null;
   /** Beside the title: NSFW and the like. */
   badges?: ReactNode;
   /** A line about the community: in a row under the meta, in a card clamped to three lines. */
@@ -35,9 +37,7 @@ export interface CommunityListItem {
 function Identity({ item }: { item: CommunityListItem }) {
   return (
     <Link href={item.href} id={item.linkId} className="pb-clist__link pb-link-quiet">
-      <Avatar.Root size="md" className="pb-clist__icon" aria-hidden="true">
-        <Avatar.Fallback>{item.initial}</Avatar.Fallback>
-      </Avatar.Root>
+      <RowAvatar size="md" className="pb-clist__icon" src={item.iconSrc ?? null} initial={item.initial} />
       <span className="pb-clist__text">
         <Text variant="label" className="pb-clist__title">
           {item.title}

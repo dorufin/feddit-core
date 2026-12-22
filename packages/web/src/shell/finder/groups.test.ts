@@ -16,6 +16,13 @@ const tea = actor('tea', null, 'Tea Rooms');
 const kettles = actor('kettles', 'brew.example', 'Kettles');
 const teapots = actor('teapots', 'brew.example');
 const cups = actor('cups', null);
+/** As the server answers (load.ts): the initial and the signed picture made, the stored address left behind. */
+const found = <F extends 'none' | 'pending' | 'accepted'>(community: ActorRef, follow: F, iconSrc: string | null = null) => ({
+  actor: community,
+  follow,
+  initial: community.name[0]!.toUpperCase(),
+  iconSrc,
+});
 
 test('a community answers by name, display name or handle with its host, in any case, accents and a "!" aside', () => {
   expect(matches(tea, 'ROOMS')).toBe(true);
@@ -28,15 +35,8 @@ test('a community answers by name, display name or handle with its host, in any 
 
 test('Joined holds the viewer’s own communities the server listed, by name; the rest keep the directory’s order', () => {
   const groups = finderGroups({
-    followed: [
-      { actor: tea, follow: 'accepted' },
-      { actor: kettles, follow: 'pending' },
-    ],
-    found: [
-      { actor: teapots, follow: 'none' },
-      { actor: kettles, follow: 'pending' },
-      { actor: cups, follow: 'none' },
-    ],
+    followed: [found(tea, 'accepted', '/media/proxy/tea'), found(kettles, 'pending')],
+    found: [found(teapots, 'none', '/media/proxy/teapots'), found(kettles, 'pending'), found(cups, 'none')],
     query: '',
   });
   expect(groups.joined.map(({ actor: { name }, pending }) => [name, pending])).toEqual([
@@ -44,16 +44,20 @@ test('Joined holds the viewer’s own communities the server listed, by name; th
     ['tea', false],
   ]);
   expect(groups.others.map(({ actor: { name } }) => name)).toEqual(['teapots', 'cups']);
+  // Each row keeps its picture and initial.
+  expect([...groups.joined, ...groups.others].map(({ initial, iconSrc }) => [initial, iconSrc])).toEqual([
+    ['K', null],
+    ['T', '/media/proxy/tea'],
+    ['T', '/media/proxy/teapots'],
+    ['C', null],
+  ]);
 });
 
 test('one of the viewer’s own that the server left out of their list is not drawn from the directory’s answer either', () => {
   // The directory still lists a community the viewer blocked, with their follow (its reader leaves personal blocks to its callers).
   const groups = finderGroups({
     followed: [],
-    found: [
-      { actor: tea, follow: 'accepted' },
-      { actor: cups, follow: 'none' },
-    ],
+    found: [found(tea, 'accepted'), found(cups, 'none')],
     query: '',
   });
   expect(groups.joined).toEqual([]);
@@ -62,11 +66,8 @@ test('one of the viewer’s own that the server left out of their list is not dr
 
 test('one of the viewer’s own the text does not match is left out, and none shows twice', () => {
   const groups = finderGroups({
-    followed: [
-      { actor: tea, follow: 'accepted' },
-      { actor: kettles, follow: 'accepted' },
-    ],
-    found: [{ actor: kettles, follow: 'accepted' }],
+    followed: [found(tea, 'accepted'), found(kettles, 'accepted')],
+    found: [found(kettles, 'accepted')],
     query: 'kett',
   });
   expect(groups.joined.map(({ actor: { name } }) => name)).toEqual(['kettles']);

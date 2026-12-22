@@ -12,7 +12,8 @@ import { actorRef } from './ref.ts';
 /** The most of a viewer's own communities one search returns, by name. */
 const followedLimit = 100;
 
-export type FollowedCommunity = { actor: ActorRef; follow: 'pending' | 'accepted' };
+/** `iconUrl` is the community's raw icon URL, null for none: pages pass it through the renderer's `image()`. */
+export type FollowedCommunity = { actor: ActorRef; iconUrl: string | null; follow: 'pending' | 'accepted' };
 
 /**
  * The viewer's own communities, joined or asked to join, that the directory lists them under `query` (its
@@ -34,6 +35,7 @@ export async function followedListed(
       displayName: actors.displayName,
       local: actors.local,
       host: instances.domain,
+      iconUrl: actors.iconUrl,
       follow: follows.state,
     })
     .from(follows)
@@ -47,5 +49,5 @@ export async function followedListed(
     viewer.actorId,
     rows.map(({ id }) => id),
   );
-  return rows.filter(({ id }) => !blocked.has(id)).map(({ follow, ...row }) => ({ actor: actorRef(row), follow }));
+  return rows.filter(({ id }) => !blocked.has(id)).map(({ follow, iconUrl, ...row }) => ({ actor: actorRef(row), iconUrl, follow }));
 }

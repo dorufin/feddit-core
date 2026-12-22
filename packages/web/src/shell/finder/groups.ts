@@ -9,6 +9,9 @@ export interface FinderEntry {
   actor: ActorRef;
   /** A join still waiting for the community's answer (the directory says so; the sidebar does not). */
   pending: boolean;
+  /** The avatar's initial and picture, as the server made them (load.ts). */
+  initial: string;
+  iconSrc: string | null;
 }
 
 /** Lowercase, accents and a leading "!" dropped: how a query and a name compare. */
@@ -47,11 +50,11 @@ export function finderGroups({
 } {
   const joined = followed
     .filter(({ actor }) => matches(actor, query))
-    .map(({ actor, follow }) => ({ actor, pending: follow === 'pending' }))
+    .map(({ actor, follow, initial, iconSrc }) => ({ actor, pending: follow === 'pending', initial, iconSrc }))
     .sort(byName);
   const mine = new Set(followed.map(({ actor }) => actor.id));
   const others = found
     .filter((row) => row.follow === 'none' && !mine.has(row.actor.id))
-    .map((row) => ({ actor: row.actor, pending: false }));
+    .map(({ actor, initial, iconSrc }) => ({ actor, pending: false, initial, iconSrc }));
   return { joined, others };
 }

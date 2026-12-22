@@ -114,6 +114,20 @@ describe('what a row says', () => {
     expect(await active(declared())).toBe(1);
   });
 
+  test('gives the stored picture address, null for none, and still never lists a removed or blocked community for having one', async () => {
+    const { art, technology, gone, deleted } = world.communities;
+    const picture = (name: string) => `https://pictures.test/${name}.png`;
+    for (const { id, name } of [art, technology, gone, deleted])
+      await writer()
+        .update(actors)
+        .set({ iconUrl: picture(name) })
+        .where(inArray(actors.id, [id]));
+    await seedBlock(world.people.viewer, technology);
+    const pictures = Object.fromEntries((await list({ sort: 'name' }, declared())).rows.map((row) => [row.actor.handle, row.iconUrl]));
+    expect(pictures).toEqual({ News: null, art: picture('art'), 'quiet@piefed.test': null });
+    expect((await list({})).rows.find((row) => row.actor.handle === 'technology@lemmy.test')?.iconUrl).toBe(picture('technology'));
+  });
+
   test('prints an excerpt of the summary as plain text, with no markup or remote picture', async () => {
     const { rows } = await list({});
     expect(rows.find((row) => row.actor.handle === 'technology@lemmy.test')?.excerpt).toBe('Gadgets & code');

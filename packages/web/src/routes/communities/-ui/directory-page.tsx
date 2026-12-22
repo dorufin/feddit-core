@@ -8,7 +8,6 @@ import {
   type DirectoryQuery,
   type DirectorySearch,
 } from '@feddit-core/core/directory/input';
-import type { DirectoryRow } from '@feddit-core/core/directory/read';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
@@ -42,6 +41,8 @@ import { storeView } from '../-view.ts';
 import { asDirectoryError, errorKey, type DirectoryError } from './errors.ts';
 import { FollowForm } from './follow-form.tsx';
 import { PinnedGroup, PinToggle, rowPinId, useShellPins } from './pin-controls.tsx';
+
+type DirectoryRow = DirectoryData['rows'][number];
 
 // The community directory (Commons, the mock's CommunitiesView): its name in the view header, the
 // scope, sort and NSFW choices as link tabs with the View menu (List or Cards), one GET search form
@@ -131,6 +132,7 @@ export function DirectoryPage({
       linkId,
       title: <BidiText text={actor.displayName ?? actor.name} />,
       initial: row.initial,
+      iconSrc: row.iconSrc,
       meta: (
         <>
           <Handle prefix="!" handle={actor.handle} />
