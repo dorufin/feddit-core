@@ -26,8 +26,8 @@ const useOsDark = () =>
  * drawer (shell.tsx): a Mux IconButton drawing Lucide's Sun or Moon for the scheme shown, its glyph a nav
  * icon (shell.css), pressed when dark. The display cookie (usePrefs) stays the one source of the scheme,
  * and PrefsProvider writes it to <html>. For a stored 'system' it shows the operating system's scheme,
- * which the server cannot know, so the server and the hydrating render show light and the browser settles
- * it after. A press stores light or dark. It needs scripts: without them it is hidden and the stored
+ * which the server cannot know: the server and the hydrating render draw both glyphs, shell.css shows the one for
+ * the scheme <html> has from the first paint, and the pressed state settles after. A press stores light or dark. It needs scripts: without them it is hidden and the stored
  * scheme still renders (shell.css). A signed-in person chooses on the Account settings tab.
  */
 export function ThemeToggle() {
@@ -37,7 +37,7 @@ export function ThemeToggle() {
   const osDark = useOsDark();
   const hydrated = useHydrated();
   const dark = scheme === 'system' ? hydrated && osDark : scheme === 'dark';
-  const Glyph = dark ? MoonIcon : SunIcon;
+  const unknown = scheme === 'system' && !hydrated;
   return (
     <IconButton
       className="pb-theme"
@@ -47,7 +47,8 @@ export function ThemeToggle() {
       onActivate={() => setPrefs({ scheme: dark ? 'light' : 'dark' })}
     >
       {/* Mux's nav icon class: the sidebar's own icon size and rest colour, in either scheme. */}
-      <Glyph className="muxui-sidebar__nav-icon" />
+      {(unknown || !dark) && <SunIcon className={unknown ? 'muxui-sidebar__nav-icon pb-theme__light' : 'muxui-sidebar__nav-icon'} />}
+      {(unknown || dark) && <MoonIcon className={unknown ? 'muxui-sidebar__nav-icon pb-theme__dark' : 'muxui-sidebar__nav-icon'} />}
     </IconButton>
   );
 }

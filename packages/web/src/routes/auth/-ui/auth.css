@@ -195,12 +195,17 @@
   }
   /* Sign up while a bot check is on (bot-check.tsx): the email form needs JavaScript, so without it the
      notice takes the form's place; Continue with Google stays. */
-  .auth-nojs {
+  .auth-nojs,
+  .auth-question__no-script {
     display: none;
   }
   @media (scripting: none) {
     .auth-nojs {
       display: flex;
+    }
+    /* A question's "where?" (questions.tsx). */
+    .auth-question__no-script {
+      display: block;
     }
     .auth-needs-js {
       display: none;

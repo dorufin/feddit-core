@@ -325,6 +325,13 @@
     min-inline-size: 0;
     overflow-wrap: anywhere;
   }
+
+  @media (scripting: none) {
+    .adm-uri__copy {
+      display: none;
+    }
+  }
+
   /* Custom code (custom-code/index.tsx): the three fields stacked across the column, each monospace, not wrapping,
      scrolling both ways. */
   .adm-code {
@@ -376,5 +383,18 @@
   .adm-words > li {
     padding-block: var(--muxui-semantic-layout-tight-gap);
     border-block-end: 1px solid var(--muxui-semantic-border-faint);
+  }
+  /* A text question's fields for a choice (registration/questions/$id.tsx): the page shows them once the kind is
+     changed, so they are there from the start only without scripts. */
+  .adm-no-script {
+    display: none;
+  }
+  @media (scripting: none) {
+    .adm-no-script {
+      display: revert-layer;
+    }
+    .adm-options.adm-no-script {
+      display: grid;
+    }
   }
 }

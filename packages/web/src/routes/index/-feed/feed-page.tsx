@@ -222,8 +222,8 @@ const focusable =
  * within a screen (an IntersectionObserver on a sentinel after the rows): skeleton rows in the current
  * density while it loads, a Retry row (beside the real next-page link) when it fails, and the end line
  * when there is no more. One polite status per list says what each batch did. Skip past the posts, at
- * the list's start, moves focus to what follows the list. Before hydration, without scripts or without
- * IntersectionObserver the next page stays a plain link. The page draws what its loader answered, then
+ * the list's start, moves focus to what follows the list. Without scripts or without IntersectionObserver
+ * the next page is a plain link, which the server always sends and feed.css hides while scripts start. The page draws what its loader answered, then
  * the batches it loads after it; after each, the list writes how many rows it has read into its own
  * history entry's address (`n`, search.ts), so Back, Forward or a reload reads them fresh, in one answer;
  * the row the reader opened a post from goes back where it stood (places.ts), else the scroll position does.
@@ -561,6 +561,7 @@ export function FeedCards({
       {!data.signIn && !reading && (
         <Pager
           aria-label={t('feeds', 'pages.label')}
+          className={more && !hydrated ? 'feed-pages--starting' : undefined}
           first={firstHref ? { href: firstHref, label: t('feeds', 'first') } : undefined}
           next={nextHref && !auto ? { href: nextHref, label: t('feeds', 'next') } : undefined}
         />

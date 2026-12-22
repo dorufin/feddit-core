@@ -467,3 +467,50 @@ test('with scripts off, a feed row’s Save is a plain form that comes back to t
   ]);
   await live.close();
 });
+
+test('a feed row’s corner is the same before and after the page hydrates, and a press on it before does nothing', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page } = await contextFor(browser, baseURL!, seed.owner);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'script') await gate;
+    await route.continue();
+  });
+  const saves: string[] = [];
+  page.on('request', (request) => request.method() === 'POST' && request.url().endsWith('/saved') && saves.push(request.url()));
+
+  await page.goto('/subscribed?sort=new', { waitUntil: 'commit' });
+  const row = page.locator('.feed-list > li').filter({ hasText: title(25) });
+  const more = row.getByRole('button', { name: `More actions for ${title(25)}`, exact: true });
+  /** What the row's corner shows: its controls' names, boxes and glyphs. */
+  const corner = () =>
+    row.locator('.pb-post__corner :is(button, a)').evaluateAll((controls) =>
+      controls
+        .filter((control) => control.checkVisibility())
+        .map((control) => {
+          const { x, y, width, height } = control.getBoundingClientRect();
+          return { name: control.getAttribute('aria-label'), box: [x, y, width, height], glyph: control.querySelector('svg')?.innerHTML };
+        }),
+    );
+  await expect(more).toBeDisabled();
+  // The Save form is for no scripts: neither drawn nor in the accessibility tree here.
+  await expect(row.getByRole('button', { name: /^(Save|Unsave) / })).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const starting = await corner();
+  expect(starting.map(({ name }) => name)).toEqual([`More actions for ${title(25)}`]);
+  const { x, y, width, height } = (await more.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  expect(await page.evaluate(() => document.documentElement.dataset.hydrated)).toBeUndefined();
+
+  release();
+  await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+  await expect(more).toBeEnabled();
+  expect(await corner()).toEqual(starting);
+  await expect(page).toHaveURL('/subscribed?sort=new');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(saves).toEqual([]);
+  await context.close();
+});

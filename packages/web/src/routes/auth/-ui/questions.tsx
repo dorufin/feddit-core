@@ -77,13 +77,16 @@ export function SignupQuestions({ questions }: { questions: readonly SignupQuest
               invalid={invalid}
               errorMessage={invalid ? t('auth', 'questions.choiceMissing') : undefined}
             />
+            {/* Without scripts it cannot follow the choice, so it is always there (auth.css). */}
             {question.other && (!hydrated || values[question.id] === SIGNUP_OTHER) && (
-              <Field
-                label={t('auth', hydrated ? 'questions.where' : 'questions.whereNoScript')}
-                name={otherName(question.id)}
-                maxLength={SIGNUP_OTHER_MAX}
-                hint={t('auth', 'questions.whereHint', { max: SIGNUP_OTHER_MAX })}
-              />
+              <div className={values[question.id] === SIGNUP_OTHER ? undefined : 'auth-question__no-script'}>
+                <Field
+                  label={t('auth', values[question.id] === SIGNUP_OTHER ? 'questions.where' : 'questions.whereNoScript')}
+                  name={otherName(question.id)}
+                  maxLength={SIGNUP_OTHER_MAX}
+                  hint={t('auth', 'questions.whereHint', { max: SIGNUP_OTHER_MAX })}
+                />
+              </div>
             )}
           </>
         ) : (

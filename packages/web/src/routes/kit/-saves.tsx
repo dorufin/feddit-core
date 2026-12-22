@@ -8,7 +8,7 @@ import type { Composition } from './-states.tsx';
 
 // The saves lane's state pages (/kit/<key>), registered in -states.tsx: the post page's Save and Saved
 // with its status and a failure (its form without scripts), a Saved row's Unsave, the feed row menu with Save
-// or Saved and busy (and its plain form before hydration), and the Saved page's empty state and its page links. The words come from the saves
+// or Saved and busy (and before hydration), and the Saved page's empty state and its page links. The words come from the saves
 // and feeds catalogues.
 
 const sample = {
@@ -59,8 +59,8 @@ function RowMenu({ saved = false, pending }: { saved?: boolean; pending?: boolea
   );
 }
 
-/** The same row before the page has hydrated, or without scripts: the trigger's place is a one-button Save form. */
-function RowForm({ saved = false }: { saved?: boolean }) {
+/** The same row before the page has hydrated: the trigger, disabled. Without scripts its place is a one-button Save form. */
+function RowStarting() {
   const { t } = useTranslate();
   return (
     <span className="pb-post__actions">
@@ -69,13 +69,13 @@ function RowForm({ saved = false }: { saved?: boolean }) {
         onCopy={() => undefined}
         disabled
         save={{
-          label: t('saves', saved ? 'action.saved' : 'action.save'),
-          saved,
+          label: t('saves', 'action.save'),
+          saved: false,
           onSave: () => undefined,
           form: {
             action: '/saved',
-            fields: { intent: saved ? 'unsave' : 'save', postId: sample.postId, back: '/kit/feed-row-save-form' },
-            label: t('saves', saved ? 'action.unsaveOn' : 'action.saveOn', { title: sample.title }),
+            fields: { intent: 'save', postId: sample.postId, back: '/kit/feed-row-starting' },
+            label: t('saves', 'action.saveOn', { title: sample.title }),
           },
         }}
       />
@@ -132,10 +132,7 @@ export const savesPieces: Readonly<Record<string, Composition>> = {
       pending: () => <RowMenu pending />,
     },
   },
-  'feed-row-save-form': {
-    name: 'Feed row Save before hydration',
-    states: { rest: () => <RowForm />, selected: () => <RowForm saved /> },
-  },
+  'feed-row-starting': { name: 'Feed row menu before hydration', states: { disabled: RowStarting } },
   'saved-empty': { name: 'Saved, nothing saved', states: { rest: Empty } },
   'saved-pages': { name: 'Saved, page links', states: { rest: () => <Pages />, selected: () => <Pages later /> } },
 };

@@ -31,8 +31,7 @@ export function shownSaved(mine: RowAnswer | null, now: Omit<RowAnswer, 'saved'>
  * too). While a request is out the item is disabled, the trigger is busy (a second at least, so a quick
  * answer does not flicker) and a second choice does nothing; then the trigger shows the bookmark for a moment
  * (`mark`) and a polite status says what changed, or a refusal comes in a toast and leaves the state as it
- * was. Until the page has hydrated, and with scripts off, the menu cannot open: `form` is
- * then a plain POST /saved that comes back to this address (-post.ts, through safeRedirect). Known gap:
+ * was. With scripts off the menu cannot open: `form` is then a plain POST /saved that comes back to this address (-post.ts, through safeRedirect). Known gap:
  * the feed's kept place (Back) still holds the state the batch loaded with, until the page's data
  * comes again; writing it there belongs to the feed's own reconciliation.
  */

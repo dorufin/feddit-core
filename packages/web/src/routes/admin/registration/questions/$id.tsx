@@ -230,8 +230,9 @@ function QuestionForm({
       if (row) next.splice(index + by, 0, row);
       return next;
     });
-  // Without scripts both kinds' fields show; the server keeps the options only for a choice.
+  // Without scripts both kinds' fields show (-admin.css); the server keeps the options only for a choice.
   const choice = !hydrated || kind === 'choice';
+  const noScript = kind === 'choice' ? undefined : 'adm-no-script';
   return (
     <>
       <form className="adm-form" method="post" action={path} aria-label={t('admin', 'questions.page')}>
@@ -266,7 +267,7 @@ function QuestionForm({
           )}
         </div>
         {choice && (
-          <div className="adm-options" role="group" aria-labelledby="question-options">
+          <div className={noScript ? `adm-options ${noScript}` : 'adm-options'} role="group" aria-labelledby="question-options">
             <Text as="p" variant="label" size="md" id="question-options">
               {t('admin', 'questions.options')}
             </Text>
@@ -334,6 +335,7 @@ function QuestionForm({
         )}
         {choice && (
           <Switch
+            className={noScript}
             label={t('admin', 'questions.other')}
             description={t('admin', 'questions.other.hint', { max: SIGNUP_OTHER_MAX })}
             name="other"

@@ -387,6 +387,13 @@
     border-radius: var(--muxui-semantic-shape-navigation-radius);
   }
 
+  /* Before hydration a 'system' choice is drawn with both glyphs, as the server cannot know the system's scheme: the one
+     for the scheme <html> has shows. */
+  :root[data-muxui-color-scheme='dark'] .pb-theme__light,
+  :root[data-muxui-color-scheme='light'] .pb-theme__dark {
+    display: none;
+  }
+
   .pb-theme:hover {
     background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
   }
