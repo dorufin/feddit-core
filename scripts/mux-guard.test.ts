@@ -867,10 +867,10 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
 
 test("the feddit theme sheet is Mux UI's output for its theme.json at the installed release", () => {
   const build = muxBuild();
-  // 0.0.8 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
+  // 0.0.9 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
   expect(build).toEqual({
     tokenSource: '59f39d7742eee7b9a9177aa2e66215f8c0e26ea5e4a544e53e592cc4a281ff48',
-    commit: '2512710327611b4ffe6cfc88b0da69e8e1aa12f5',
+    commit: '8d04fd82e9b11f5d5d67a2507da58783e0aebb06',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');

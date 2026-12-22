@@ -98,7 +98,7 @@ describe('rewriteSubstrateImports', () => {
 // relatedPreviews, coolPreviews, PreviewAncestorsContext, usePreviewTriggerState, INSTANT_TRANSITION), and scroll
 // containment and tab stops for overlay content (canScroll, containWheel, useScrollTabStop and their helpers).
 // 0.0.6 changes neither file's count. 0.0.7 adds three to overlays.js, none exported: the Toast's status icons and its
-// time-left ring (TOAST_ICONS, ToastTime, toastTimeStyle). 0.0.8 changes neither.
+// time-left ring (TOAST_ICONS, ToastTime, toastTimeStyle). 0.0.8 and 0.0.9 change neither.
 describe('the installed Mux UI files', () => {
   const generated = join(import.meta.dirname, '../../ui/node_modules/@muxui/react/generated');
   test('substrate.js splits into 81 wrappers', () => expect(splitSubstrate(join(generated, 'substrate.js')).wrappers.size).toBe(81));
