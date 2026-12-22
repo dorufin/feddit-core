@@ -45,7 +45,7 @@ import { HideNsfwForm } from './gate.tsx';
 const noDialog = () => {};
 
 /** The look of the header's Create a post, beside Join's. */
-const createPostVariant: ButtonLinkVariant = 'neutral';
+const createPostVariant: ButtonLinkVariant = 'outline';
 
 export type CommunityTab = 'posts' | 'about';
 

@@ -72,6 +72,7 @@ export function FeedRowActions({
   sections = [],
   busy,
   size = 'sm',
+  variant,
   onOpen,
   triggerRef,
 }: {
@@ -87,6 +88,8 @@ export function FeedRowActions({
   sections?: readonly CommentMenuSection[];
   busy?: boolean;
   size?: 'sm' | 'md';
+  /** The trigger's edge, in a page's header beside its other buttons; a row's has none. */
+  variant?: 'outline';
   /** As the menu opens, before its items are drawn. */
   onOpen?: () => void;
   /** The trigger, for a page that moves focus to it. */
@@ -133,6 +136,7 @@ export function FeedRowActions({
           ref={trigger}
           iconOnly
           size={size}
+          variant={variant}
           aria-label={labels.more}
           disabled={disabled}
           pending={pending}
