@@ -9,8 +9,18 @@ export const events = {
   'actor.updated': type({ type: "'actor.updated'", ...base }),
   /** A soft delete: the actor row and its ap_id stay, the profile is scrubbed (FED-B federates the Delete). */
   'actor.deleted': type({ type: "'actor.deleted'", ...base }),
-  /** A local account was created; inviteId is null only for the admin bootstrap. */
-  'account.registered': type({ type: "'account.registered'", v: '1', actorId: Uuid, userId: Uuid, inviteId: Uuid.or('null') }),
+  /**
+   * A local account was created. inviteId is null when no invite was used: the first admin, made
+   * from the command line, and an account a site admin made, whose adminId names that admin.
+   */
+  'account.registered': type({
+    type: "'account.registered'",
+    v: '1',
+    actorId: Uuid,
+    userId: Uuid,
+    inviteId: Uuid.or('null'),
+    'adminId?': Uuid,
+  }),
   /** referrerId is the invite chain's parent (invites.created_by); adminId made the invite. */
   'invite.created': type({ type: "'invite.created'", v: '1', inviteId: Uuid, referrerId: Uuid, adminId: Uuid }),
   'invite.revoked': type({ type: "'invite.revoked'", v: '1', inviteId: Uuid, adminId: Uuid }),

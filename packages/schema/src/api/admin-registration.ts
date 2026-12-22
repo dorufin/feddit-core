@@ -1,8 +1,8 @@
 import { type } from 'arktype';
 import { Handle, Id, Page, Timestamp } from './wire.ts';
 
-// /api/v1/admin/registration and /api/v1/admin/invites. Only a code's hash is stored, so an
-// invite's code is in the answer that creates it and never again.
+// /api/v1/admin/registration, /api/v1/admin/invites and /api/v1/admin/accounts. Only a code's
+// hash is stored, so an invite's code is in the answer that creates it and never again.
 
 export const RegistrationOverview = type({
   /** The sign-up switch (registration.enabled). */
@@ -42,3 +42,12 @@ export const InviteCreateBody = type({
 export const CreatedInvite = type({ invite: Invite, code: 'string' });
 
 export const InviteParams = type({ '+': 'reject', id: Id });
+
+/** An account an admin makes for someone. Core judges the name and the address, each with its own code. */
+export const AccountCreateBody = type({
+  '+': 'reject',
+  username: 'string <= 300',
+  /** Never in an answer. The person signs in with a code sent here. */
+  email: 'string <= 320',
+  ageConfirmed: type('true').describe('true: you confirm this person is 16 or older'),
+});

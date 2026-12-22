@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, test } from 'vitest';
 import { db } from '../db/read.ts';
-import { authUser } from '../db/tables/auth.ts';
+import { authAccount, authUser } from '../db/tables/auth.ts';
 import { writer } from '../db/write.ts';
 import { truncateAll } from '../testing/db.ts';
 import { seedAccount, seedLocalInstance, seedTwoFactor } from '../testing/seed-a.ts';
@@ -63,6 +63,24 @@ test('the last usable admin is never claimed (a guarded no-op), and a verified a
   const verified = await seedAccount('verified', { role: 'admin' });
   expect(await claim(verified.userId)).toBe(false);
   expect(await login(verified.userId)).toEqual({ role: 'admin', verified: true, twoFactor: false });
+});
+
+test('a claim says it took something when there was a password or a token, and not when there was no way in at all', async () => {
+  const withPassword = await seedAccount('password', { emailVerified: false });
+  expect(await claim(withPassword.userId)).toBe(true);
+
+  const bare = async (name: string) => {
+    const account = await seedAccount(name, { emailVerified: false });
+    await writer().delete(authAccount).where(eq(authAccount.userId, account.userId));
+    return account;
+  };
+  const withToken = await bare('token');
+  await elevatedToken(withToken);
+  expect(await claim(withToken.userId)).toBe(true);
+
+  const untouched = await bare('untouched');
+  expect(await claim(untouched.userId)).toBe(false);
+  expect(await login(untouched.userId)).toEqual({ role: 'user', verified: true, twoFactor: false });
 });
 
 test('a verified admin signing in takes no admins lock; an unverified one behind a busy lock is refused as busy', async () => {

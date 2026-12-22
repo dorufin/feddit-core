@@ -1,13 +1,22 @@
 import type { InviteRow } from '@feddit-core/schema/invite';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { callOperation } from '../testing.ts';
-import { adminCaller, expectScopes, memberCaller, refusal, refusedUnlessAdmin } from './_admin-testing.ts';
+import { adminCaller, expectScopes, localHandlesStub, memberCaller, refusal, refusedUnlessAdmin } from './_admin-testing.ts';
+import { operation as createAccount } from './admin-create-account.ts';
 import { operation as createInvite } from './admin-create-invite.ts';
 import { operation as getRegistration } from './admin-get-registration.ts';
 import { operation as listInvites } from './admin-list-invites.ts';
 import { operation as revokeInvite } from './admin-revoke-invite.ts';
 
-const core = vi.hoisted(() => ({ overview: vi.fn(), list: vi.fn(), read: vi.fn(), create: vi.fn(), revoke: vi.fn(), person: vi.fn() }));
+const core = vi.hoisted(() => ({
+  overview: vi.fn(),
+  list: vi.fn(),
+  read: vi.fn(),
+  create: vi.fn(),
+  revoke: vi.fn(),
+  person: vi.fn(),
+  account: vi.fn(),
+}));
 vi.mock('@feddit-core/core/registration/settings', () => ({ adminRegistrationOverview: core.overview }));
 vi.mock('@feddit-core/core/registration/invites', () => ({
   pageInvites: core.list,
@@ -15,7 +24,8 @@ vi.mock('@feddit-core/core/registration/invites', () => ({
   createInviteAs: core.create,
   revokeInviteAs: core.revoke,
 }));
-vi.mock('@feddit-core/core/identity/handles', () => ({ findLocalPerson: core.person }));
+vi.mock('@feddit-core/core/identity/create', () => ({ createAccountAs: core.account }));
+vi.mock('@feddit-core/core/identity/handles', () => ({ findLocalPerson: core.person, localHandles: localHandlesStub }));
 
 const inviteId = '019a0000-0000-7000-8000-0000000000c6';
 const row: InviteRow = {
@@ -46,10 +56,11 @@ beforeEach(() => {
   core.create.mockImplementation(refusedUnlessAdmin({ id: inviteId, code: 'fresh-code' }));
   core.revoke.mockImplementation(refusedUnlessAdmin({}));
   core.person.mockResolvedValue({ id: '019a0000-0000-7000-8000-0000000000a2', name: 'mira' });
+  core.account.mockImplementation(refusedUnlessAdmin({ actorId: '019a0000-0000-7000-8000-0000000000a3' }));
 });
 
-test('the overview and invites need admin:read, create and revoke admin:registration', async () => {
-  await expectScopes([getRegistration, listInvites], [createInvite, revokeInvite], 'admin:registration');
+test('the overview and invites need admin:read, create, revoke and a new account admin:registration', async () => {
+  await expectScopes([getRegistration, listInvites], [createInvite, revokeInvite, createAccount], 'admin:registration');
 });
 
 test('the overview, and invites without their codes', async () => {
@@ -100,4 +111,32 @@ test('a new invite answers 201 with its code once, from the caller unless anothe
 test('a revoke answers 204', async () => {
   expect((await callOperation(revokeInvite, { caller: adminCaller(), params: { id: inviteId } })).status).toBe(204);
   expect(core.revoke).toHaveBeenCalledWith(expect.anything(), inviteId);
+});
+
+test('a new account answers 201 with who it is, never the address, and only once the age is confirmed', async () => {
+  const body = { username: 'admin', email: 'desk@example.test', ageConfirmed: true };
+  const made = await callOperation(createAccount, { caller: adminCaller(), body });
+  expect(made).toMatchObject({ status: 201 });
+  expect(made.body).toEqual({ id: '019a0000-0000-7000-8000-0000000000a3', handle: 'admin@feddit.test', local: true });
+  expect(core.account).toHaveBeenCalledWith(expect.objectContaining({ siteRole: 'admin' }), {
+    name: 'admin',
+    email: 'desk@example.test',
+    ageConfirmed: true,
+  });
+
+  core.account.mockClear();
+  const { ageConfirmed: _, ...unconfirmed } = body;
+  for (const bad of [unconfirmed, { ...body, ageConfirmed: false }, { ...body, role: 'admin' }])
+    expect(await callOperation(createAccount, { caller: adminCaller(), body: bad })).toMatchObject(refusal('form.invalid', 422));
+  expect(await callOperation(createAccount, { caller: memberCaller(), body })).toMatchObject(refusal('auth.admin_required', 403));
+  expect(core.account).not.toHaveBeenCalled();
+  for (const [reason, status] of [
+    ['name.taken', 409],
+    ['email.taken', 409],
+    ['name.invalid', 422],
+    ['email.invalid', 422],
+  ] as const) {
+    core.account.mockResolvedValue({ ok: false, reason });
+    expect(await callOperation(createAccount, { caller: adminCaller(), body })).toMatchObject(refusal(reason, status));
+  }
 });

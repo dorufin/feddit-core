@@ -68,7 +68,7 @@ function createAuth(origin: string) {
     },
     emailAndPassword: {
       enabled: true,
-      // Accounts are created by account.register (invite, cap, 16+ declaration) only.
+      // Accounts are created by our own mutations only: account.register (invite, cap, 16+ declaration), account.create, account.bootstrap_admin.
       disableSignUp: true,
       minPasswordLength: PASSWORD_MIN,
       maxPasswordLength: PASSWORD_MAX,

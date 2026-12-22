@@ -41,10 +41,15 @@ async function denyUnlessAdmin(principal: Frozen<ActingPrincipal>, db: Queryable
   return null;
 }
 
-/** Whether a new account may take `name` and `email`: valid, not reserved, not taken. */
-async function newAccountProblem(db: Queryable, name: string, email: string): Promise<RefusalReason | null> {
+/** Whether a new account may take `name` and `email`: valid, not reserved (unless `reservedAllowed`), not taken. */
+async function newAccountProblem(
+  db: Queryable,
+  name: string,
+  email: string,
+  { reservedAllowed = false }: { reservedAllowed?: boolean } = {},
+): Promise<RefusalReason | null> {
   if (!ACTOR_NAME.test(name)) return 'name.invalid';
-  if (RESERVED_NAMES.has(name.toLowerCase())) return 'name.reserved';
+  if (!reservedAllowed && RESERVED_NAMES.has(name.toLowerCase())) return 'name.reserved';
   if (!Email.allows(email)) return 'email.invalid';
   const [named] = await db
     .select({ id: actors.id })
@@ -101,6 +106,21 @@ export const policies = {
     const problem = await newAccountProblem(db, subject.name, subject.email);
     if (problem) return deny(problem);
     return allow({ kind: 'system', actorId: principal.actorId, job: 'registration', ref: null });
+  },
+
+  /**
+   * A site admin makes an ordinary account for someone else. The sign-up switch and the cap limit
+   * people signing up, so neither is read here, and an admin may give out a reserved name. The
+   * admin confirms the person is 16 or older, which stands for the declaration sign-up asks for.
+   */
+  'account.create': async ({ principal, subject, db, lock }: PolicyRequest<{ name: string; email: string; ageConfirmed: boolean }>) => {
+    const denied = await denyUnlessAdmin(principal, db, lock);
+    if (denied) return denied;
+    if (!subject.ageConfirmed) return deny('age.declaration_required');
+    if (lock) await db.execute(accountsLock);
+    const problem = await newAccountProblem(db, subject.name, subject.email, { reservedAllowed: true });
+    if (problem) return deny(problem);
+    return allow({ kind: 'site-admin', actorId: principal.actorId });
   },
 
   /**
