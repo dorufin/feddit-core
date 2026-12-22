@@ -393,6 +393,34 @@ test('the right rail a route puts beside its main sits beside the centre, and gi
   }
 });
 
+test('a right rail taller than the centre makes the page that tall and scrolls with it, with no scroll of its own', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoHydrated(page, '/communities');
+  await page.locator('#pb-main').evaluate((frame) => {
+    const rail = document.createElement('aside');
+    rail.className = 'pb-rail';
+    rail.setAttribute('aria-label', 'About this place');
+    // Taller than the centre, however many communities the directory lists.
+    const panel = document.createElement('div');
+    panel.style.blockSize = `${frame.getBoundingClientRect().height + 1000}px`;
+    rail.append(panel);
+    frame.append(rail);
+  });
+  const rail = page.getByRole('complementary', { name: 'About this place' });
+  const measured = await rail.evaluate((aside) => ({
+    ownScroll: aside.scrollHeight - aside.clientHeight,
+    end: aside.getBoundingClientRect().bottom + scrollY,
+    main: document.querySelector('#pb-main main > :last-child')!.getBoundingClientRect().bottom + scrollY,
+    page: document.documentElement.scrollHeight,
+  }));
+  expect(measured.ownScroll).toBe(0);
+  expect(measured.end).toBeGreaterThan(measured.main);
+  expect(measured.page).toBeGreaterThanOrEqual(Math.floor(measured.end));
+  const before = (await rail.boundingBox())!.y;
+  await page.evaluate(() => scrollTo(0, 600));
+  await expect.poll(async () => Math.round(before - (await rail.boundingBox())!.y)).toBe(600);
+});
+
 test("the view header shows Back once the tab can go back, and the page's name once its heading has scrolled under", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const path = await headedPage(page.request);
