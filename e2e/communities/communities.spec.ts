@@ -654,7 +654,7 @@ test.describe('the community page', () => {
     await gotoHydrated(page, community(seed.communities.open.handle));
     const controls = [
       page.locator('.cm-join').getByRole('button').first(),
-      page.getByRole('link', { name: 'Create a post', exact: true }),
+      page.locator('.cm-hero').getByRole('link', { name: 'Create a post', exact: true }),
       page.getByRole('navigation', { name: 'Posts and about' }).getByRole('link', { name: 'About' }),
     ];
     for (const control of controls) {
