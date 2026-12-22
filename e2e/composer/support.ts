@@ -69,6 +69,26 @@ export const community = (within: Page | Locator, handle: string) =>
     .getByRole('listbox')
     .getByRole('option', { name: new RegExp(`^!${literally(handle)}(,| |$)`) });
 
+/**
+ * Waits until the field's list has finished opening and nothing in it moves: Mux UI fades the list in by script, through
+ * an opacity on its popover that it removes once the list is in place, and a row's highlight eases in by transition.
+ * A colour read before then is not the one at rest, and a click on a row that is still moving fails Playwright's
+ * stability check: its later attempts scroll the row to the window's top (scrollIntoView with block 'start'), which
+ * scrolls the page, and the list, placed on the page, shuts (React Aria shuts it on a page scroll) or, under the
+ * sheet's fixed field, moves out from under the pointer.
+ */
+export const listSettled = (page: Page) =>
+  expect
+    .poll(() =>
+      page
+        .locator('.muxui-combo-box__popover')
+        .evaluate(
+          (popover: HTMLElement) =>
+            popover.style.opacity === '' && popover.getAnimations({ subtree: true }).every(({ playState }) => playState !== 'running'),
+        ),
+    )
+    .toBe(true);
+
 /** The community's radio in the list a browser without scripts gets. */
 export const communityRadio = (within: Pick<Locator, 'getByRole'>, handle: string) =>
   within.getByRole('radio', { name: new RegExp(`^!${literally(handle)}`) });
@@ -105,6 +125,7 @@ export async function choose(within: Page | Locator, handle: string) {
       }),
   );
   await field.fill(handle);
+  await listSettled(pageOf(within));
   await community(within, handle).click();
   await expect(field).toHaveValue(`!${handle}`);
 }

@@ -3,7 +3,18 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { expectAccessible } from '../auth/support.ts';
 import { contrast } from '../support/contrast.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { choose, community, communityField, communityRadio, openCommunities, radioLabel, seed, type Seed, signedIn } from './support.ts';
+import {
+  choose,
+  community,
+  communityField,
+  communityRadio,
+  listSettled,
+  openCommunities,
+  radioLabel,
+  seed,
+  type Seed,
+  signedIn,
+} from './support.ts';
 
 // Create post's community field (CommunityField on Mux ComboBox): the person's joined communities first, the rest,
 // then Browse; keyboard-complete; the chosen community posted under the same name and value as the radio list a
@@ -22,23 +33,6 @@ test.afterAll(() => poster.close());
 const group = (page: Page, name: string) => page.getByRole('listbox').getByRole('group', { name });
 const posted = (page: Page) => page.locator('form input[name="community"]');
 const rules = (page: Page) => page.getByRole('complementary', { name: 'Community rules' });
-
-/**
- * Waits until the field's list has finished opening and nothing in it moves, so colours are read at rest: Mux UI fades
- * the list in by script, through an opacity on its popover that it removes once the list is in place, and a row's
- * highlight eases in by transition. A fast server measures before either ends.
- */
-const listSettled = (page: Page) =>
-  expect
-    .poll(() =>
-      page
-        .locator('.muxui-combo-box__popover')
-        .evaluate(
-          (popover: HTMLElement) =>
-            popover.style.opacity === '' && popover.getAnimations({ subtree: true }).every(({ playState }) => playState !== 'running'),
-        ),
-    )
-    .toBe(true);
 
 test('the field lists joined communities first, then the rest, then Browse, each a named group', async () => {
   const page = await poster.newPage();
@@ -160,6 +154,7 @@ const toTop = (page: Page) =>
 async function browseAway(page: Page) {
   await toTop(page);
   await communityField(page).fill('zzzz no such community');
+  await listSettled(page);
   await page.getByRole('option', { name: 'Browse all communities' }).click();
 }
 
