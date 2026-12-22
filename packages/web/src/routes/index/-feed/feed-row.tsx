@@ -25,7 +25,7 @@ export type Row = FeedItem & { now: string };
  * (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast.
  */
 export function FeedRow({
-  row: { post, thumbnailSrc, communityAvatarSrc, communityInitial, now, standing },
+  row: { post, thumbnailSrc, pictureSrc, communityAvatarSrc, communityInitial, now, standing },
   density,
   signedIn,
   actions,
@@ -66,6 +66,7 @@ export function FeedRow({
       voteDisabled={!signedIn || post.deleted}
       now={new Date(now)}
       thumbnailSrc={thumbnailSrc}
+      pictureSrc={pictureSrc}
       communityAvatarSrc={communityAvatarSrc}
       communityInitial={communityInitial}
       savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}

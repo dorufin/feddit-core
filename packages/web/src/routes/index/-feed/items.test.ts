@@ -56,6 +56,15 @@ test('an image post sends the resolved source and only the origin of its picture
   expect(JSON.stringify(item.post)).not.toContain('b.png');
 });
 
+test('an image post with a smaller copy sends its own picture too, resolved, and never the same one twice', () => {
+  const url = 'https://images.example.test/a.png';
+  const image = (thumbnailUrl: string | null) => feedItem(post({ url, urlContentType: 'image/png', thumbnailUrl }), proxy);
+  expect(image('https://images.example.test/small.webp').pictureSrc).toBe('/media/proxy?u=https%3A%2F%2Fimages.example.test%2Fa.png');
+  expect(image(url)).not.toHaveProperty('pictureSrc');
+  expect(image(null)).not.toHaveProperty('pictureSrc');
+  expect(feedItem(post({ url, thumbnailUrl: 'https://images.example.test/t.jpg' }), proxy)).not.toHaveProperty('pictureSrc');
+});
+
 test('a thumbnail is resolved and its own address left out; a link keeps its address', () => {
   const link = feedItem(post({ url: 'https://example.test/article', thumbnailUrl: 'https://images.example.test/t.jpg' }), proxy);
   expect(link.thumbnailSrc).toBe('/media/proxy?u=https%3A%2F%2Fimages.example.test%2Ft.jpg');

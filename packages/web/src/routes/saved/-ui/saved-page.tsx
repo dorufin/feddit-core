@@ -165,7 +165,7 @@ function SavedRow({
   const { t, locale } = useTranslate();
   const { prefs } = usePrefs();
   const toast = useToast();
-  const { post, thumbnailSrc, communityAvatarSrc, communityInitial, standing } = item;
+  const { post, thumbnailSrc, pictureSrc, communityAvatarSrc, communityInitial, standing } = item;
   return (
     <PostRow
       post={post}
@@ -174,6 +174,7 @@ function SavedRow({
       labels={usePostCardLabels()}
       locale={locale}
       thumbnailSrc={thumbnailSrc}
+      pictureSrc={pictureSrc}
       communityAvatarSrc={communityAvatarSrc}
       communityInitial={communityInitial}
       now={new Date(now)}

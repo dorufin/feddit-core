@@ -64,6 +64,7 @@ const labels: PostRowLabels = {
     hideText: 'Hide text',
     none: 'Nothing to show here',
   },
+  picture: { view: (title) => `View picture: ${title}`, open: 'Open post', close: 'Close' },
 };
 
 const render = (thumbnailSrc: string | null, extra: Partial<PostView> = {}) =>

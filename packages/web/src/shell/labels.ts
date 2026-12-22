@@ -47,6 +47,11 @@ export function usePostCardLabels(): PostCardLabels {
       hideText: t('ui', 'post.expand.hideText'),
       none: t('ui', 'post.expand.none'),
     },
+    picture: {
+      view: (title) => t('ui', 'post.picture.view', { title }),
+      open: t('ui', 'post.picture.open'),
+      close: t('ui', 'post.picture.close'),
+    },
   };
 }
 

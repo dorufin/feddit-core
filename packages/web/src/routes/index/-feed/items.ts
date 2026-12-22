@@ -13,6 +13,8 @@ import { communityName } from '@feddit-core/ui/components/handle';
 export type FeedItem = {
   post: PostView;
   thumbnailSrc: string | null;
+  /** An image post's own picture, where `thumbnailSrc` is another address (a smaller copy). */
+  pictureSrc?: string;
   communityAvatarSrc: string | null;
   communityInitial: string;
   /** The viewer's standing with the post's community, for the row's Join (standings.ts); absent signed out. */
@@ -44,13 +46,16 @@ export const communityPicture = (community: ActorRef, iconUrl: string | null, im
  * remote path and query stay on the server. The initial is worked out here, on the server, from
  * the name the row shows (avatar-initial.ts says why not in the browser). The avatar is
  * asked for with the avatar mark, so the proxy serves a small copy or refuses a large picture
- * (the row then shows the initial); the thumbnail never is.
+ * (the row then shows the initial); the thumbnail never is. An image post whose thumbnail is another address sends its
+ * own picture's as well (`pictureSrc`), for the viewer: the proxy has no sizes to offer, so that is the original.
  *
  * `pinned` is whether the row shows Pinned, as `featured` in the page's copy: where the list itself pins (Home and
  * Local a site pin). Left out, it is the post's pin in its community, as a community page and every other list show.
  */
 export function feedItem(post: PostView, image: ImageOf, pinned = post.featured): FeedItem {
   const isImage = isImageContentType(post.urlContentType);
+  const content: ImageContent = { kind: 'post', id: post.id, apId: post.apId };
+  const pictureSrc = isImage && post.thumbnailUrl && post.thumbnailUrl !== post.url ? image(post.url, content) : null;
   return {
     post: {
       ...post,
@@ -60,7 +65,8 @@ export function feedItem(post: PostView, image: ImageOf, pinned = post.featured)
       url: isImage && post.url ? originOf(post.url) : post.url,
       featured: pinned,
     },
-    thumbnailSrc: image(post.thumbnailUrl ?? (isImage ? post.url : null), { kind: 'post', id: post.id, apId: post.apId }),
+    thumbnailSrc: image(post.thumbnailUrl ?? (isImage ? post.url : null), content),
+    ...(pictureSrc && { pictureSrc }),
     ...communityPicture(post.community, post.communityIconUrl, image),
   };
 }
