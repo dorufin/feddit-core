@@ -12,7 +12,8 @@ import { seedLocalInstance } from '../../packages/core/src/testing/seed-fed-a.ts
 import { homeIds, seedOnHome, seedSiteAccount } from '../../packages/core/src/testing/seed-home.ts';
 import { localUser, seedActor, seedInstance } from '../../packages/core/src/testing/seed.ts';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Show } from '../../packages/web/src/routes/admin/communities/-shared.ts';
+import { parseSeen } from '../../packages/web/src/routes/admin/communities/-seen.ts';
+import { Search, viewOf, type Show } from '../../packages/web/src/routes/admin/communities/-shared.ts';
 
 // The admins' Communities tab (packages/web routes/admin/communities): its reads and posts against the database. Here
 // because web itself never imports the database, in its tests either (.dependency-cruiser.cjs, web-no-database).
@@ -66,6 +67,13 @@ const location = async (fields: Record<string, string>) => {
 beforeEach(async () => {
   await truncateAll();
   flash.putFlash.mockReset();
+});
+
+test('an address holds text whatever it reads as, with no NUL', () => {
+  const read = Search({ q: true, after: null, add: 12, error: 'a\u0000b' });
+  expect(read).toEqual({ q: 'true', after: 'null', add: '12', error: 'ab' });
+  expect(viewOf(Search.assert({ q: null }))).toMatchObject({ show: 'all', q: 'null' });
+  expect(Search.allows({ q: ['a'] })).toBe(false);
 });
 
 describe('reading', () => {
@@ -185,13 +193,25 @@ describe('posting', () => {
     });
     // The next list needs no name. An address that names no list shows the newest unfinished one, to any admin.
     const next = new URL((await answer({ intent: 'add', addresses: 'bread@lemmy.test' })).redirect!, origin).searchParams.get('job');
-    const shown = async (id?: string) => (await readTab(w.as, { show: 'all', q: '' }, id))?.add?.id;
+    const shown = async (id?: string, seen?: string, as = w.as) => (await readTab(as, { show: 'all', q: '' }, id, seen))?.add?.id;
+    const other = admin((await seedAdmin(w.local, 'other')).id);
+    expect(await shown(undefined, undefined, other)).toBe(next);
     expect(await shown()).toBe(next);
     expect(await shown(job)).toBe(job);
     await writer().execute(`update home_adds set finished_at = now() where id = '${next}'`);
     expect(await shown()).toBe(job);
     expect(await shown(next!)).toBe(next);
+    // With none running, who asked is shown their newest for a day, until this browser says it has been seen.
     await writer().execute('update home_adds set finished_at = now()');
+    expect(await shown()).toBe(next);
+    expect(await shown(undefined, undefined, other)).toBeUndefined();
+    const done = await post({ intent: 'seen', list: next! }, false);
+    expect(done.headers.get('location')).toBe(path);
+    const seen = parseSeen(done.headers.get('set-cookie')!.split(';')[0]);
+    expect(seen).toBe(next);
+    expect(await shown(undefined, seen)).toBeUndefined();
+    expect(await shown(next!, seen)).toBe(next);
+    await writer().execute(`update home_adds set finished_at = now() - interval '25 hours'`);
     expect(await shown()).toBeUndefined();
   });
 

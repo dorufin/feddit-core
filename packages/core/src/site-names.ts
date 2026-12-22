@@ -50,6 +50,7 @@ export function browserNames(prefix: string) {
     side: `${under}_side`,
     banner: `${under}_banner`,
     directoryView: `${under}_dir_view`,
+    addSeen: `${under}_add_seen`,
     /** localStorage: the sidebar's folded sections. */
     sideSections: `${under}_side_closed`,
     /** localStorage: a draft's key starts with this. */

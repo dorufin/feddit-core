@@ -41,19 +41,29 @@ export function CommunitiesPage({
   const router = useRouter();
   const toast = useToast();
   const hydrated = useHydrated();
-  const { homeShows, account, host, counts, totals, next } = data;
+  const { homeShows, account, host, counts, totals } = data;
   const view = viewOf(search);
   const here = hrefOf(view);
   const number = new Intl.NumberFormat(locale);
 
-  // The rows as they were drawn, each as its last change left it. Set aside with the view it was made on.
-  const [changed, setChanged] = useState<{ at: string; rows: CommunityRow[] }>();
-  const rows = changed?.at === here ? changed.rows : data.rows;
+  // Each time a view is opened: what was changed there is kept for that visit alone.
+  const [visit, setVisit] = useState({ at: here });
+  if (visit.at !== here) setVisit({ at: here });
+  // The page as it was drawn, each row as its last change left it. Where the next page starts is kept with the rows:
+  // on a filter a change moves others up behind it, and a later start would pass over them.
+  const [changed, setChanged] = useState<Pick<Tab, 'rows' | 'next'> & { visit: object }>();
+  const { rows, next } = changed?.visit === visit ? changed : data;
+  /** Never fails: a row that cannot be read again is drawn afresh with the rest of the page. */
   const readAgain = async (id: string) => {
-    const row = await loadRow({ data: { id } });
-    setChanged((now) => ({ at: here, rows: (now?.at === here ? now.rows : data.rows).map((old) => (old.id === id ? (row ?? old) : old)) }));
+    const row = await loadRow({ data: { id } }).catch(() => undefined);
+    if (row === undefined) setChanged(undefined);
+    else
+      setChanged((now) => {
+        const drawn = now?.visit === visit ? now : { visit, rows: data.rows, next: data.next };
+        return { ...drawn, rows: drawn.rows.map((old) => (old.id === id ? (row ?? old) : old)) };
+      });
     // The counts, and what the other pages show.
-    await router.invalidate();
+    await router.invalidate().catch(() => undefined);
   };
 
   const [adding, setAdding] = useState(search.add !== undefined);
@@ -66,7 +76,7 @@ export function CommunitiesPage({
     setListed(false);
     setAdding(true);
   };
-  const [add, setAdd] = useAdding(data.add, () => {
+  const { add, setAdd, dismiss } = useAdding(data.add, () => {
     setChanged(undefined);
     void router.invalidate();
   });
@@ -148,6 +158,7 @@ export function CommunitiesPage({
           aria-label={t('home', 'filters')}
           variant="segment"
           size="sm"
+          phoneOverflow
           className="ac-filters"
           items={filters.map((show) => ({
             to: hrefOf({ show, q: view.q }),
@@ -207,7 +218,7 @@ export function CommunitiesPage({
           setAdding(false);
           // Its outcome has been seen: the page lets it go.
           if (listed && add?.finishedAt) {
-            setAdd(null);
+            dismiss(add.id);
             void go(here);
           } else if (search.add) void go(hrefOf(view, { job: search.job }));
         }}

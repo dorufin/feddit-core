@@ -66,3 +66,9 @@ test('align="center" marks both rows for centring (link-tabs.css); the default l
   for (const nav of navs(renderToStaticMarkup(<LinkTabs aria-label="Filter" items={items} />)))
     expect(nav).not.toContain('pb-link-tabs--center');
 });
+
+test('a segment row is an overflow nav on a phone only where it asks for one', () => {
+  const html = renderToStaticMarkup(<LinkTabs aria-label="Shown" variant="segment" phoneOverflow items={items} />);
+  const navs = html.match(/<nav [^>]*>/g) ?? [];
+  expect(navs.map((nav) => /data-muxui-variant="(\w+)"/.exec(nav)?.[1])).toEqual(['segment', 'overflow']);
+});

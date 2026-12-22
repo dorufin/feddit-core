@@ -290,8 +290,9 @@ worst the receiver gets the activity twice.
 Withheld content (`delivery/recheck.ts`): a Create, Update or Announce (through a nested Announce
 to its real object) whose content is deleted or removed, sits under a gone post or in a deleted or
 removed community, or shows an upload of ours that is quarantined, blocked or deleted, settles as
-skipped with the reason in `last_error`. Delete, Undo, votes, follows and actor Updates go as
-queued.
+skipped with the reason in `last_error`. So does an `Undo(Follow)` whose sender follows that
+community again by then: arriving after the new Follow it could end that one. Delete, any other
+Undo, votes, follows and actor Updates go as queued.
 
 Retries wait 10 s, 30 s, 90 s, 270 s, 810 s, 2,430 s, 7,290 s, then 6 hours twice (the
 spike's schedule, in `delivery/policy.ts`): ten attempts over 54,130 seconds, about 15

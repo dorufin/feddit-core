@@ -1,7 +1,7 @@
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
-import { and, asc, desc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { adminReader } from '../authz/admin-read.ts';
 import { authorize } from '../authz/authorize.ts';
 import { db, type Queryable } from '../db/read.ts';
@@ -22,6 +22,8 @@ import { siteAccount, homeAddLines, homeAdds, type AddOutcome } from './tables.t
 
 /** How long a finished list can be read. */
 export const keepAddsMs = 7 * 24 * 60 * 60 * 1000;
+/** How long a finished list is shown to the admin who asked for it, without their asking for it by its id. */
+const showAddsMs = 24 * 60 * 60 * 1000;
 /** A worker has a claimed line this long: far more than one lookup may take (federation resolve/limit.ts). */
 export const lineLeaseMs = 2 * 60 * 1000;
 /** A server that does not answer is asked again after each of these waits, then the line fails. */
@@ -146,17 +148,27 @@ export const lineStates = ['queued', 'looking', 'joined', 'waiting', 'already', 
 export type AddLine = { address: string; state: (typeof lineStates)[number]; reason: string | null; community: ActorRef | null };
 export type AddList = { id: Uuid; createdAt: string; finishedAt: string | null; lines: AddLine[] };
 
-/** The newest list still worked on, whoever asked for it, by its id; null when none is. For an admin only (adminReader). */
-export async function unfinishedAdd(viewer: ActingPrincipal | null, q: Queryable = db()): Promise<Result<{ addId: Uuid | null }>> {
+/**
+ * The list to show an admin who names none, by its id: the newest still worked on, whoever asked for it, else their
+ * own newest if it ended within a day. For an admin only (adminReader).
+ */
+export async function shownAdd(viewer: ActingPrincipal | null, q: Queryable = db()): Promise<Result<{ addId: Uuid | null }>> {
   const allowed = await adminReader(viewer, q);
   if (!allowed.ok) return allowed;
-  const [add] = await q
-    .select({ id: homeAdds.id })
-    .from(homeAdds)
-    .where(isNull(homeAdds.finishedAt))
-    .orderBy(desc(homeAdds.createdAt), desc(homeAdds.id))
-    .limit(1);
-  return { ok: true, addId: add?.id ?? null };
+  const newest = async (where: SQL) => {
+    const [add] = await q
+      .select({ id: homeAdds.id, finishedAt: homeAdds.finishedAt })
+      .from(homeAdds)
+      .where(where)
+      .orderBy(desc(homeAdds.createdAt), desc(homeAdds.id))
+      .limit(1);
+    return add;
+  };
+  const running = await newest(isNull(homeAdds.finishedAt));
+  if (running || !viewer) return { ok: true, addId: running?.id ?? null };
+  const own = await newest(eq(homeAdds.requestedBy, viewer.actorId));
+  const recent = own?.finishedAt && own.finishedAt.getTime() > Date.now() - showAddsMs;
+  return { ok: true, addId: recent ? own.id : null };
 }
 
 /** A list and how each line stands now, null when there is none by this id or it ended over a week ago; for an admin only (adminReader). */

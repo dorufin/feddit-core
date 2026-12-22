@@ -91,13 +91,16 @@ export function Row({
   const send = async (post: () => ReturnType<typeof postForm>, done: string, then?: () => void) => {
     if (busy) return;
     setBusy(true);
-    const answer = await post();
-    if (answer.ok) {
-      await onChanged();
-      toast.add(done, { variant: 'success' });
-      then?.();
-    } else toast.add(refusal(t, answer.error), { variant: 'danger' });
-    setBusy(false);
+    try {
+      const answer = await post();
+      if (answer.ok) {
+        await onChanged();
+        toast.add(done, { variant: 'success' });
+        then?.();
+      } else toast.add(refusal(t, answer.error), { variant: 'danger' });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const submit = (event: FormEvent<HTMLFormElement>, done: string, then?: () => void) => {
@@ -126,6 +129,8 @@ export function Row({
         ) : (
           <>
             {row.joinedBySite === 'waiting' && <Badge tone="warning">{t('home', 'line.waiting')}</Badge>}
+            {/* Its posts hang on a member, or do not come: Ask to join again mends it. */}
+            {onHome && !row.local && row.joinedBySite === 'no' && <Badge tone="warning">{t('home', 'row.notJoined')}</Badge>}
             {row.quiet && <Badge tone="neutral">{t('home', 'row.quiet')}</Badge>}
             {onHome && <Badge tone={shows === 'chosen' ? 'success' : 'neutral'}>{t('home', `filter.home.${shows}`)}</Badge>}
           </>

@@ -2,6 +2,7 @@ import { createSiteAccountAs, readSiteAccount } from '@feddit-core/core/home/acc
 import { requestAddAs } from '@feddit-core/core/home/adds';
 import { maxLines, parseList } from '@feddit-core/core/home/list';
 import { joinAgainAs, putOnHomeAs, takeOffHomeAs } from '@feddit-core/core/home/service';
+import { localHandles } from '@feddit-core/core/identity/handles';
 import { putFlash } from '@feddit-core/core/identity/flash';
 import type { Result } from '@feddit-core/core/identity/result';
 import { updateSettingsAs } from '@feddit-core/core/settings/write';
@@ -11,6 +12,7 @@ import { type } from 'arktype';
 import { forbidden, formSession, principalOf, readForm, safeRedirect, sameOrigin } from '../../../server/auth.ts';
 import { adminPaths } from '../../../shell/paths.ts';
 import { reply, wantsJson } from '../../c/-reply.ts';
+import { seenCookie } from './-seen.ts';
 import { hrefOf, Search, viewOf } from './-shared.ts';
 
 // POST /admin/communities: what Home shows, one community on or off it or asked to join again, and a list to add. (Remove and Restore post
@@ -19,6 +21,7 @@ import { hrefOf, Search, viewOf } from './-shared.ts';
 
 const Body = type({ intent: "'shows'", shows: "'everything' | 'chosen'" })
   .or({ intent: "'put' | 'off' | 'join'", community: Uuid })
+  .or({ intent: "'seen'", list: Uuid })
   .or({ intent: "'add'", addresses: 'string <= 200000', 'account?': 'string <= 300' });
 
 const acts = { put: putOnHomeAs, off: takeOffHomeAs, join: joinAgainAs } as const;
@@ -63,6 +66,11 @@ export async function handleCommunitiesPost(request: Request): Promise<Response>
   const body = Body(form);
   if (body instanceof type.errors) return reply(request, cookies, { ok: false, reason: 'target.not_found' }, back);
   if (body.intent === 'shows') return reply(request, cookies, await updateSettingsAs(principal, { 'home.shows': body.shows }), back);
+  if (body.intent === 'seen') {
+    // Done without scripts; with them the page keeps it itself.
+    const secure = (await localHandles()).origin.startsWith('https:');
+    return reply(request, [...cookies, seenCookie(body.list, secure)], { ok: true }, back);
+  }
   if (body.intent !== 'add') return reply(request, cookies, await acts[body.intent](principal, body.community), back);
   const { addresses, account = '' } = body;
   const added = await add(principal, addresses, account);

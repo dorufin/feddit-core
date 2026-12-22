@@ -2,13 +2,14 @@ import { takeFlash } from '@feddit-core/core/identity/flash';
 import { Uuid } from '@feddit-core/schema/ids';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { setResponseStatus } from '@tanstack/react-start/server';
+import { getRequestHeader, setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
 import { pageSession, principalOf } from '../../../server/auth.ts';
 import { input } from '../../../server/input.ts';
 import { accessOf } from '../settings/-access.ts';
 import { TYPED, Typed } from './-post.ts';
 import { readAdding, readRow, readTab } from './-read.ts';
+import { parseSeen } from './-seen.ts';
 import { hrefOf, Search, viewOf } from './-shared.ts';
 
 export const loadCommunities = createServerFn({ method: 'GET' })
@@ -23,7 +24,7 @@ export const loadCommunities = createServerFn({ method: 'GET' })
       setResponseStatus(403);
       return { access } as const;
     }
-    const tab = await readTab(principalOf(session.view), view, data.job);
+    const tab = await readTab(principalOf(session.view), view, data.job, parseSeen(getRequestHeader('cookie')));
     // Core checks admin standing again; a refusal here (two-factor turned off since) is the same denial.
     if (!tab) {
       setResponseStatus(403);

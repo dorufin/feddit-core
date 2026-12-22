@@ -178,12 +178,78 @@ test('an admin chooses what Home shows, adds two communities, takes one off, and
   await page.context().close();
 });
 
+test('on a filter, communities put on Home hide none on the next page; one that cannot be read again is freed', async ({ browser }) => {
+  await seedHomeShows('chosen');
+  const crowd = await seedInstance(`crowd-${suffix}.example`, false);
+  const names = Array.from({ length: 27 }, (_, n) => `n${String(n).padStart(2, '0')}`);
+  for (const name of names) await seedActor(crowd, 'Group', name, { displayName: `${name} ${suffix}` });
+  const page = await adminPage(browser);
+  const off = `${tab}?show=off&q=${crowd.domain}`;
+  await gotoHydrated(page, off);
+  const shown = async () =>
+    (
+      await page
+        .getByRole('list', { name: 'Communities' })
+        .getByRole('link', { name: new RegExp(`^n\\d\\d ${suffix}$`) })
+        .allTextContents()
+    ).map((text) => text.slice(0, 3));
+  const put = (name: string) => row(page, name).getByRole('button', { name: /^Put on Home/ });
+  const taken = (name: string) => row(page, name).getByRole('button', { name: /^Take off Home/ });
+  const first = names.slice(0, 20);
+  expect(await shown()).toEqual(first);
+  for (const name of ['n00', 'n05', 'n19']) {
+    await put(name).click();
+    await expect(taken(name)).toBeFocused();
+  }
+  expect(await shown()).toEqual(first);
+  await page.getByRole('link', { name: 'Next' }).click();
+  await expect(row(page, 'n20')).toBeVisible();
+  expect(await shown()).toEqual(names.slice(20));
+
+  // Back on the filter it is drawn afresh.
+  await page.getByRole('link', { name: 'First page' }).click();
+  await expect(row(page, 'n01')).toBeVisible();
+  expect(await shown()).toEqual(names.filter((name) => !['n00', 'n05', 'n19'].includes(name)).slice(0, 20));
+
+  // The reading of the changed row fails once.
+  let failed = false;
+  await page.route(/_serverFn/, (route) => {
+    if (failed) return route.continue();
+    failed = true;
+    return route.abort();
+  });
+  await put('n01').click();
+  await expect(row(page, 'n01')).toHaveCount(0);
+  expect(failed).toBe(true);
+  await expect(put('n02')).toBeEnabled();
+
+  // On Home with no join of the site's, as an import would leave it.
+  await seedOnHome({ id: (await findCommunityId(`n03@${crowd.domain}`))! });
+  await gotoHydrated(page, `${tab}?show=home&q=${crowd.domain}`);
+  await expect(row(page, 'n03')).toContainText('Not joined');
+  await row(page, 'n03')
+    .getByRole('button', { name: /^More actions/ })
+    .click();
+  await page.getByRole('menuitem', { name: 'Ask to join again' }).click();
+  await expect(row(page, 'n03')).toContainText('Waiting for its server');
+  await expect(row(page, 'n03')).not.toContainText('Not joined');
+  // A search that reads as a value is a search.
+  await gotoHydrated(page, `${tab}?q=true`);
+  await expect(page.getByRole('searchbox', { name: 'Search communities' })).toHaveValue('true');
+  await page.context().close();
+});
+
 for (const width of [1280, 390])
   test(`the tab has no accessibility problem and nothing past its edge at ${width}`, async ({ browser }) => {
     const page = await adminPage(browser, { viewport: { width, height: 900 } });
     await gotoHydrated(page, tab);
     await expect(page.getByRole('heading', { name: 'Home shows' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // The four filters are one line, a phone's too.
+    const filters = page.getByRole('navigation', { name: 'Communities shown' }).getByRole('link');
+    await expect(filters).toHaveCount(4);
+    const tops = await filters.evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
     await (width < 600 ? expectAccessibleOnPhone : expectAccessible)(page);
     await page.context().close();
   });
@@ -249,7 +315,9 @@ test('without scripts the same is done by plain forms, and a reload says how a l
   await work();
   await reload.click();
   await expect(page.getByText('1 of 1 looked up').filter({ visible: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page).toHaveURL(tab);
+  await expect(page.getByText('1 of 1 looked up')).toHaveCount(0);
   await page.goto(`${tab}?q=moss@${host}`);
   await expect(row(page, 'moss')).toContainText('On Home');
   await page.context().close();

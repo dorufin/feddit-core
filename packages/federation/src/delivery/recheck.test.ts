@@ -9,7 +9,8 @@ import { deliveries } from '@feddit-core/core/delivery/tables';
 import { tx } from '@feddit-core/core/tx/tx';
 import { truncateAll } from '@feddit-core/core/testing/db';
 import { seedCommunityRemoval, seedComment, seedPost } from '@feddit-core/core/testing/seed-az';
-import { seedActor } from '@feddit-core/core/testing/seed';
+import { seedFollow } from '@feddit-core/core/testing/seed-c1';
+import { seedActor, seedInstance } from '@feddit-core/core/testing/seed';
 import { seedLocalInstance, seedSigningKey, stubFetch } from '@feddit-core/core/testing/seed-fed-a';
 import { enqueueDeliveries } from './queue.ts';
 import { sentContent, withheldReason } from './recheck.ts';
@@ -174,4 +175,26 @@ test('what an activity carries: the object of a Create or Update, an Announce un
     { type: 'Create' },
   ])
     expect(of(activity), JSON.stringify(activity)).toBeNull();
+});
+
+test('a queued Undo of a Follow goes while its sender stays away, and is skipped once they follow that community again', async () => {
+  const w = await world();
+  const lemmy = await seedInstance('lemmy.test', false);
+  const [tech, other] = [await seedActor(lemmy, 'Group', 'tech'), await seedActor(lemmy, 'Group', 'other')];
+  const undo = () =>
+    w.queueAndFailOnce(w.author, {
+      type: 'Undo',
+      actor: w.author.apId,
+      object: { type: 'Follow', id: 'https://fed-a.test/activities/old', actor: w.author.apId, object: tech.apId },
+    });
+  // Someone else's follow of it, and their own of another, are no return.
+  await seedFollow(w.author, other);
+  await seedFollow(await seedActor(w.instance, 'Person', 'kim'), tech);
+  await undo();
+  expect(await w.retry()).toMatchObject({ counts: { delivered: 1, skipped: 0 }, sent: [expect.stringContaining('"Undo"')] });
+
+  const late = await undo();
+  await seedFollow(w.author, tech, 'pending');
+  expect(await w.retry()).toMatchObject({ counts: { delivered: 0, skipped: 1 }, sent: [] });
+  expect(await w.row(late)).toMatchObject({ state: 'skipped', lastError: 'the sender follows the community again' });
 });

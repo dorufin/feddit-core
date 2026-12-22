@@ -1,7 +1,6 @@
 import type { AdminCommunity, HomeAdd } from '@feddit-core/schema/api/admin-home';
 import { type } from 'arktype';
 import { adminPaths, communityPath } from '../../../shell/paths.ts';
-import { SearchText } from '../../auth/-route.ts';
 
 // What the Communities tab's page, its loader (-load.ts) and its POST (-post.ts) share, with nothing of the
 // server's, so the browser bundle never pulls that in.
@@ -13,13 +12,16 @@ const Show = type.enumerated(...shows);
 /** Which communities the list has: a filter, a search and the last row of the page before (`<members>.<id>`). */
 export type View = { show: Show; q: string; after?: string | undefined };
 
+/** An address's value as the text it was: the router reads `true`, `null` and numbers as such, and the database takes no NUL. */
+const SearchText = type('string | number | boolean | null').pipe((value) => String(value).replaceAll('\0', ''));
+
 export const Search = type({
   'show?': SearchText,
   'q?': SearchText,
   'after?': SearchText,
   /** Add communities is open: `1`, or the address it starts with. */
   'add?': SearchText,
-  /** A list being added, by its id; without it the newest unfinished one is shown. */
+  /** A list being added, by its id; without it the page picks one (-read.ts). */
   'job?': SearchText,
   /** The community whose removal is asked about, in its row, for a browser without scripts. */
   'remove?': SearchText,

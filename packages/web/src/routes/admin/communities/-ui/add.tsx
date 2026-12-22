@@ -15,6 +15,7 @@ import { AreaField } from '../../settings/-ui.tsx';
 import { loadAdding } from '../-load.ts';
 import type { Tab } from '../-read.ts';
 import type { Add } from '../-shared.ts';
+import { storeSeen } from '../-seen.ts';
 import { refusal, refusedField } from './errors.ts';
 
 // Adding communities: one box for one address or a whole list, then what became of each. The worker adds them, so
@@ -47,10 +48,12 @@ const ASK_SLOWLY_MS = 15_000;
 export function useAdding(loaded: Add | null, onDone: () => void) {
   const [from, setFrom] = useState(loaded);
   const [add, setAdd] = useState(loaded);
+  const [seen, setSeen] = useState<string>();
   // The page's data came again: the list as it is in there.
   if (loaded !== from) {
     setFrom(loaded);
-    if (loaded) setAdd(loaded);
+    // Not the one just dismissed, from an answer that was on its way.
+    if (loaded && loaded.id !== seen) setAdd(loaded);
   }
   const done = useRef(onDone);
   useEffect(() => void (done.current = onDone));
@@ -79,7 +82,13 @@ export function useAdding(loaded: Add | null, onDone: () => void) {
       document.removeEventListener('visibilitychange', seen);
     };
   }, [add]);
-  return [add, setAdd] as const;
+  /** Its outcome has been seen: this browser shows it no more. */
+  const dismiss = (id: string) => {
+    storeSeen(id);
+    setSeen(id);
+    setAdd(null);
+  };
+  return { add, setAdd, dismiss };
 }
 
 /** The server an address names: after a handle's last @, or a link's. */
@@ -314,12 +323,22 @@ export function AddInPlace({ add, again, ...fields }: Omit<FieldsProps, 'onCorre
         <>
           <Outcomes add={add} />
           {!add.finishedAt && <Text as="p">{t('home', 'add.reload')}</Text>}
-          <div>
-            {/* The list by its id, so its outcome is there after its last line has ended too. */}
-            <ButtonLink href={add.finishedAt ? fields.back : again} variant="neutral">
-              {t('home', add.finishedAt ? 'add.done' : 'add.reload.action')}
-            </ButtonLink>
-          </div>
+          {add.finishedAt ? (
+            <form method="post" action={adminPaths.communities}>
+              <input type="hidden" name="intent" value="seen" />
+              <input type="hidden" name="list" value={add.id} />
+              <input type="hidden" name="back" value={fields.back} />
+              <Button type="submit" variant="neutral">
+                {t('home', 'add.done')}
+              </Button>
+            </form>
+          ) : (
+            <div>
+              <ButtonLink href={again} variant="neutral">
+                {t('home', 'add.reload.action')}
+              </ButtonLink>
+            </div>
+          )}
         </>
       ) : (
         <form method="post" action={adminPaths.communities} className="ac-stack">

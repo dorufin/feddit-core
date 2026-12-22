@@ -43,6 +43,7 @@ test('the default prefix keeps every cookie and storage name as it is', () => {
     side: 'feddit_core_side',
     banner: 'feddit_core_banner',
     directoryView: 'feddit_core_dir_view',
+    addSeen: 'feddit_core_add_seen',
     sideSections: 'feddit_core_side_closed',
     draft: 'feddit-core.draft:',
     unscopedDraft: 'feddit-core.draft.',
@@ -59,13 +60,23 @@ test('a custom prefix names them all, the display cookies with underscores for i
     'example-site.draft:',
     'example-site.feed-places',
   ]);
-  expect([names.prefs, names.nsfwAlways, names.nsfwOnce, names.side, names.banner, names.directoryView, names.sideSections]).toEqual([
+  expect([
+    names.prefs,
+    names.nsfwAlways,
+    names.nsfwOnce,
+    names.side,
+    names.banner,
+    names.directoryView,
+    names.addSeen,
+    names.sideSections,
+  ]).toEqual([
     'example_site_prefs',
     'example_site_nsfw',
     'example_site_nsfw_once',
     'example_site_side',
     'example_site_banner',
     'example_site_dir_view',
+    'example_site_add_seen',
     'example_site_side_closed',
   ]);
   expect(browserNames('example').prefs).toBe('example_prefs');

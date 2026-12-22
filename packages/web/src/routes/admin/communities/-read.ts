@@ -1,4 +1,4 @@
-import { readAdd, unfinishedAdd } from '@feddit-core/core/home/adds';
+import { readAdd, shownAdd } from '@feddit-core/core/home/adds';
 import { readSiteAccount } from '@feddit-core/core/home/account';
 import {
   countAdminCommunities,
@@ -52,21 +52,21 @@ export async function readAdding(viewer: ActingPrincipal, id: string | undefined
   return read.ok && read.add ? homeAdd(read.add, host) : null;
 }
 
-/** The list the address names, or the newest one still being added, so an admin who comes back finds it. */
-async function readShownAdd(viewer: ActingPrincipal, job: string | undefined): Promise<Add | null> {
+/** The list the address names, or for an admin who comes back core's shownAdd, unless its outcome was `seen`. */
+async function readShownAdd(viewer: ActingPrincipal, job: string | undefined, seen: string | undefined): Promise<Add | null> {
   const named = await readAdding(viewer, job);
   if (named) return named;
-  const newest = await unfinishedAdd(viewer);
-  return newest.ok && newest.addId ? readAdding(viewer, newest.addId) : null;
+  const shown = await shownAdd(viewer);
+  return shown.ok && shown.addId && shown.addId !== seen ? readAdding(viewer, shown.addId) : null;
 }
 
 /** Everything the tab shows at a view; null for anyone but an admin with two-factor. */
-export async function readTab(viewer: ActingPrincipal, { show, q, after }: View, job?: string) {
+export async function readTab(viewer: ActingPrincipal, { show, q, after }: View, job?: string, seen?: string) {
   const [page, site, setting, add, { host }] = await Promise.all([
     pageAdminCommunities(viewer, { show, q, after: positionOf(after), limit: PER_PAGE }),
     readSiteAccount(viewer),
     readSetting('home.shows'),
-    readShownAdd(viewer, job),
+    readShownAdd(viewer, job, seen),
     localHandles(),
   ]);
   if (!page.ok || !site.ok) return null;

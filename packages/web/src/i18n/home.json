@@ -47,6 +47,7 @@
     "row.removedBy": "removed {time} by {admin}",
     "row.removed": "removed {time}",
     "row.quiet": "Quiet",
+    "row.notJoined": "Not joined",
     "row.put.chosen": "Put on Home",
     "row.put.everything": "Choose for Home",
     "row.off.chosen": "Take off Home",
