@@ -51,6 +51,7 @@ test('on a phone, Admin and Settings open on their lists, and a tab links back u
   await expect(adminTabs(page).getByRole('link')).toHaveText([
     'Settings',
     'Pages',
+    'Sidebar',
     'Reports',
     'Bans',
     'Peers',

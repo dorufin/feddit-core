@@ -1,0 +1,256 @@
+/* The sidebar editor (editor.tsx; mocks A, B and C): its list beside the preview, its rows, its dialogs' icon grid, and
+   the same list in the sidebar's place (inline.tsx). Layout only; colour, type and shape come from Mux components and
+   tokens. Linked by the admin Sidebar route and by the inline editor when it loads, so no other page carries it. */
+@layer app {
+  /* The list beside the preview; below 1100px, where the page beside the tabs is too narrow for both, the preview
+     goes under the list. */
+  .se-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--muxui-semantic-layout-section-gap);
+    align-items: start;
+  }
+
+  @media (max-width: 1099.98px) {
+    .se-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .se-split__list,
+  .se-split__preview,
+  .se-editor {
+    display: grid;
+    gap: var(--muxui-semantic-layout-group-gap);
+    min-inline-size: 0;
+  }
+
+  .se-split__preview {
+    justify-items: start;
+  }
+
+  .se-preview {
+    border: 1px solid var(--muxui-semantic-border-subtle);
+    border-radius: var(--muxui-semantic-shape-container-radius);
+    overflow: hidden;
+  }
+
+  /* The preview is the sidebar as drawn, at its own height rather than the window's. */
+  .se-preview > .se-preview__side {
+    block-size: auto;
+    min-block-size: 0;
+    position: static;
+  }
+
+  /* The list: one row a line, a section's rows indented under its heading. */
+  .se-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .se-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: var(--muxui-semantic-layout-tight-gap);
+    padding-block: var(--muxui-semantic-layout-dense-gap);
+    border-block-end: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .se-row[data-depth='1'] {
+    padding-inline-start: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .se-row[data-kind='section'] {
+    padding-block-start: var(--muxui-semantic-layout-group-gap);
+  }
+
+  /* Where the dragged row is, and lands. */
+  .se-row[data-dragged] {
+    background: var(--muxui-semantic-surface-hover);
+    border-radius: var(--muxui-semantic-shape-option-radius);
+  }
+
+  /* A touch on the handle drags; anywhere else on the list it scrolls. */
+  .se-row__grip {
+    touch-action: none;
+    cursor: grab;
+  }
+
+  /* The browser would scroll to keep a row in place as the dragged one passes it. */
+  .se-list[data-dragging] {
+    overflow-anchor: none;
+  }
+
+  .se-list[data-dragging],
+  .se-list[data-dragging] .se-row__grip {
+    cursor: grabbing;
+  }
+
+  .se-row__name {
+    display: flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-inset-tiny);
+    min-inline-size: 0;
+  }
+
+  .se-row__text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+  }
+
+  .se-row__icon,
+  .se-row__ext,
+  .se-row__moves,
+  .se-picker__glyph {
+    display: inline-flex;
+  }
+
+  .se-empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    padding-block: var(--muxui-semantic-layout-dense-gap);
+    /* In line with the names of a section's rows, past their handles. */
+    padding-inline-start: calc(
+      var(--muxui-semantic-layout-inset-large) + var(--muxui-semantic-control-size-sm) + var(--muxui-semantic-layout-tight-gap)
+    );
+    border-block-end: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .se-add {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .se-save__note {
+    margin-inline-end: auto;
+  }
+
+  /* The dialogs: a link's fields and its icon grid, Delete at the start of the actions. */
+  .se-dialog {
+    inline-size: min(100%, 32rem);
+  }
+
+  .se-form {
+    display: grid;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .se-dialog__delete {
+    margin-inline-end: auto;
+  }
+
+  .se-picker {
+    display: grid;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .se-picker__head,
+  .se-picker__chosen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  /* The icon grid wraps, and scrolls in a box of its own: Mux draws the chosen button's fill and text on layers placed
+     over the group, so the group keeps its full height and the text layer wraps as the buttons do. */
+  .se-picker__scroll {
+    max-block-size: 12rem;
+    overflow: auto;
+  }
+
+  .se-picker__grid,
+  .se-picker__grid > .muxui-toggle-button-group__motion-foreground {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--muxui-semantic-layout-dense-gap);
+  }
+
+  .se-picker__grid .muxui-toggle-button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* In the sidebar's place (inline.tsx): a heading, the list in its narrow form, and its actions at the foot. */
+  .se-inline {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    min-block-size: 0;
+    block-size: 100%;
+  }
+
+  .se-inline__head,
+  .se-inline__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    padding: var(--muxui-semantic-layout-inset-small);
+  }
+
+  /* Clear of the fold toggle on the sidebar's edge beside it. */
+  .se-inline__head {
+    justify-content: space-between;
+    padding-inline-end: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .se-inline__body {
+    min-block-size: 0;
+    overflow: auto;
+    /* Room for a focused button's ring, which the scrolling box would cut off. */
+    padding: var(--muxui-semantic-layout-inset-tight);
+  }
+
+  /* The rows' buttons hold their icons in from their edges, so the rows reach further out than the text around them. */
+  .se-inline__body > :not(.se-editor),
+  .se-editor[data-narrow] > :not(.se-list) {
+    margin-inline: var(--muxui-semantic-layout-inset-tiny);
+  }
+
+  .se-inline__foot {
+    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
+  }
+
+  .se-inline__end {
+    display: flex;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    margin-inline-start: auto;
+  }
+
+  /* Narrow, a row is its handle, its name and Options; a section's rows keep a small indent. */
+  .se-editor[data-narrow] .se-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 0;
+    padding-block: 0;
+    border-block-end: 0;
+  }
+
+  /* A long name may run up to the Options icon, into the button's own inset: "Browse all communities" fits on one line. */
+  .se-editor[data-narrow] .se-row__name {
+    margin-inline-end: calc(-1 * var(--muxui-semantic-layout-inset-tiny));
+  }
+
+  .se-editor[data-narrow] .se-row[data-depth='1'] {
+    padding-inline-start: var(--muxui-semantic-layout-inset-tiny);
+  }
+
+  .se-editor[data-narrow] .se-empty {
+    padding-inline-start: calc(var(--muxui-semantic-layout-inset-tiny) + var(--muxui-semantic-control-size-sm));
+  }
+
+  .se-editor[data-narrow] .se-list,
+  .se-editor[data-narrow] .se-empty {
+    border: 0;
+  }
+}

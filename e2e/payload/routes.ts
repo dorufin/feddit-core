@@ -238,6 +238,7 @@ export const routes: readonly PayloadRoute[] = [
   { route: '/admin/custom-code/', path: '/admin/custom-code', js: { budget: 318.4, measured: 303.2, on: '2026-12-20' }, admin: true },
   { route: '/admin/admins/', path: '/admin/admins', js: { budget: 244.6, measured: 232.9, on: '2026-12-20' }, admin: true },
   { route: '/admin/pages/', path: '/admin/pages', js: { budget: 263.3, measured: 250.7, on: '2026-12-20' }, admin: true },
+  { route: '/admin/sidebar/', path: '/admin/sidebar', js: { budget: 323.7, measured: 308.2, on: '2026-12-21' }, admin: true },
   {
     route: '/admin/pages/$slug/$language',
     path: '/admin/pages/<slug>/<language>',
