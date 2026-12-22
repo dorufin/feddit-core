@@ -628,6 +628,15 @@ describe('community.create by members', () => {
       expect(await authorize('community.create', tess, { name, sessionId: session }), name).toEqual({ ok: false, reason });
   });
 
+  test('a member cannot give a community a name on the disallowed list; a site admin can, and one that has it stays', async () => {
+    const { admin, tess, session } = await members(true);
+    const { id } = await created(tess, { name: 'town_news' }, session);
+    await seedSetting('registration.disallowed_names', ['town*']);
+    expect(await createCommunityAs(tess, { name: 'Town_Hall' }, session)).toEqual({ ok: false, reason: 'name.reserved' });
+    expect(await authorize('community.update', tess, { communityId: id })).toMatchObject({ ok: true });
+    await created(admin, { name: 'town_hall' });
+  });
+
   test('turning the setting off stops new member creates only: their communities and ownership stay', async () => {
     const { tess, session } = await members(true);
     const community = await created(tess, { name: 'garden' }, session);

@@ -15,6 +15,7 @@ import { actors } from '../../db/tables/actors.ts';
 import { authUser } from '../../db/tables/auth.ts';
 import { communityModerators } from '../../db/tables/moderation.ts';
 import { sessionPassedTwoFactor } from '../../identity/second-factor.ts';
+import { isDisallowedName } from '../../settings/disallowed-names.ts';
 import type { Frozen } from '../frozen.ts';
 import { allow, deny, forNoKeyUpdate, forShare, type PolicyRequest, type PolicyResult } from '../policy.ts';
 import { emailUnverified, moderationAuthority } from '../roles.ts';
@@ -113,8 +114,9 @@ export const policies = {
   /**
    * A community under a name that is valid, not reserved and free among all local actors,
    * Persons included, in any case, by a site admin with two-factor or a member who passes
-   * createGate (with the request's `sessionId`). The insert's unique index settles a race
-   * between two creates of one name (the mutation refuses name.taken).
+   * createGate (with the request's `sessionId`). The admins' disallowed names
+   * (registration.disallowed_names) bind members, not site admins. The insert's unique index
+   * settles a race between two creates of one name (the mutation refuses name.taken).
    */
   'community.create': async (request: PolicyRequest<{ name: string } & CreateSession>) => {
     const { subject, db } = request;
@@ -122,6 +124,7 @@ export const policies = {
     if (!gate.ok) return gate;
     if (!ACTOR_NAME.test(subject.name)) return deny('name.invalid');
     if (RESERVED_NAMES.has(subject.name.toLowerCase())) return deny('name.reserved');
+    if (gate.authority.kind !== 'site-admin' && (await isDisallowedName(subject.name, db))) return deny('name.reserved');
     const [taken] = await db
       .select({ id: actors.id })
       .from(actors)

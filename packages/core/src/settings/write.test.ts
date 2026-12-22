@@ -128,6 +128,11 @@ describe('updateSettings', () => {
       ['a negative wait', { 'posting.wait_minutes': -1 }],
       ['a wait over an hour', { 'posting.wait_minutes': 61 }],
       ['a trusted domain with a path', { 'modlog.trusted_instances': ['lemmy.test/x'] }],
+      ['a disallowed name that covers every name', { 'registration.disallowed_names': ['mayor', '**'] }],
+      ['a disallowed name with a space', { 'registration.disallowed_names': ['town crier'] }],
+      ['a disallowed name no name could have', { 'registration.disallowed_names': ['town-crier'] }],
+      ['a disallowed name over 50 characters', { 'registration.disallowed_names': [`*${'x'.repeat(51)}*`] }],
+      ['more than 500 disallowed names', { 'registration.disallowed_names': Array.from({ length: 501 }, (_, index) => `name${index}`) }],
       ['a key the contract does not have', { 'no.such_key': true } as never],
       ['a name with a NUL, which the database cannot store', { 'site.name': 'Fed\u0000dit' }],
     ];
@@ -203,6 +208,13 @@ describe('updateSettings', () => {
       sql`select (select xmin::text from site_settings where key = 'site.name') = (select xmin::text from modlog) as same`,
     );
     expect(row?.same).toBe(true);
+  });
+
+  test('disallowed names are stored trimmed, in lower case, without repeats or empty lines', async () => {
+    const { admin } = await world();
+    const names = [' Mayor ', '', 'mayor', '*Staff*', '**staff*', 'm*r'];
+    expect(await updateSettingsAs(admin, { 'registration.disallowed_names': names })).toMatchObject({ ok: true });
+    expect(await readSetting('registration.disallowed_names')).toEqual(['mayor', '*staff*', 'm*r']);
   });
 
   test('a changed key whose row is missing is written from its default, and the log keeps the default as before', async () => {

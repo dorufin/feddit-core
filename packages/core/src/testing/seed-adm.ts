@@ -16,7 +16,13 @@ import { seedActor } from './seed.ts';
 // Test code only.
 
 /** The settings the Settings spec saves, and those the Pages spec fills: back to their contract defaults (a missing row is the default). */
-const savedBySettingsSpec = ['site.name', 'site.description', 'modlog.trusted_instances', 'remote_nsfw.accepted'] as const;
+const savedBySettingsSpec = [
+  'site.name',
+  'site.description',
+  'registration.disallowed_names',
+  'modlog.trusted_instances',
+  'remote_nsfw.accepted',
+] as const;
 const filledByPagesSpec = [
   'operator.name',
   'operator.address',

@@ -54,6 +54,7 @@ export async function readSettingsChecked(q: Queryable = db()): Promise<{ values
     'inbox.enabled': read('inbox.enabled'),
     'uploads.enabled': read('uploads.enabled'),
     'registration.cap': read('registration.cap'),
+    'registration.disallowed_names': read('registration.disallowed_names'),
     'communities.member_create': read('communities.member_create'),
     'modlog.trusted_instances': read('modlog.trusted_instances'),
     'site.name': read('site.name'),

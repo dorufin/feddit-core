@@ -9,7 +9,7 @@ import { Input } from '@feddit-core/ui/components/input';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { createFileRoute, defaultStringifySearch, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -19,7 +19,8 @@ import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { SearchText } from '../../auth/-route.ts';
 import { accessOf } from './-access.ts';
 import { BannerSection } from './-banner.tsx';
-import { bannerPatch, savePatch, switchPatch } from './-form.ts';
+import { DisallowedNames } from './-disallowed-names.tsx';
+import { bannerPatch, namesProblems, savePatch, switchPatch } from './-form.ts';
 import { adminHead } from './-head.ts';
 import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
@@ -30,10 +31,14 @@ import { AccessNotice, AreaField, SectionTitle } from './-ui.tsx';
 // federation settings in one form, then the site banner in its own form (-banner.tsx), then one kill switch
 // per row with its own POST (an emergency needs no form edit). The switches sit below the
 // form because a form cannot hold another and Mux's fields take no `form` attribute. Plain
-// forms: 303 to ?saved=1, or back with ?error=settings.invalid&field=<key> naming the field to mark.
+// forms: 303 to ?saved=1, or back with ?error=settings.invalid&field=<key> naming the field to mark. For the
+// disallowed names ?names= brings back what was typed, so the page can name its wrong lines with scripts off.
 
-const Search = type({ 'saved?': SearchText, 'error?': SearchText, 'field?': SearchText });
+const Search = type({ 'saved?': SearchText, 'error?': SearchText, 'field?': SearchText, 'names?': SearchText });
 const path = '/admin/settings';
+const namesKey = 'registration.disallowed_names';
+/** The most of the typed names an address carries, encoded: a longer list comes back as it was saved, with a message for the field. */
+const NAMES_IN_ADDRESS = 4000;
 const Intent = type({ intent: "'save' | 'switch' | 'banner'" });
 
 /** Where each form's answer lands: its own section, so the admin stays where they were. */
@@ -96,7 +101,12 @@ export const Route = createFileRoute('/admin/settings/')({
           return reply({
             redirect: `${path}?saved=${intent.intent === 'save' || intent.intent === 'switch' ? '1' : intent.intent}${anchors[intent.intent]}`,
           });
-        return refused(result.reason === 'settings.invalid' ? invalidSetting(patch) : null, result.reason);
+        const field = result.reason === 'settings.invalid' ? invalidSetting(patch) : null;
+        const names = form[namesKey]?.replaceAll('\r\n', '\n');
+        if (field === namesKey && names && encodeURIComponent(names).length <= NAMES_IN_ADDRESS)
+          // The router's own writer: a list that reads as JSON, such as 123, comes back as the text it is.
+          return reply({ redirect: path + defaultStringifySearch({ error: result.reason, field, names }) });
+        return refused(field, result.reason);
       },
     },
   },
@@ -265,6 +275,13 @@ function Settings() {
             <Input.Description>{t('admin', 'settings.cap.used', { count: accounts, cap: values['registration.cap'] })}</Input.Description>
             {invalid === 'registration.cap' && <Input.Error>{t('admin', 'settings.invalid')}</Input.Error>}
           </Input.Root>
+          <DisallowedNames
+            name={namesKey}
+            saved={values[namesKey]}
+            refused={invalid === namesKey}
+            // Only a list with something wrong in it: a link to this page cannot put one in the box that Save would take.
+            typed={invalid === namesKey && search.names && namesProblems(search.names).length > 0 ? search.names : undefined}
+          />
           <Checkbox
             {...field('communities.member_create')}
             value="on"

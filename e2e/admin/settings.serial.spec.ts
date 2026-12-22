@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import type { Admin } from '../auth/support.ts';
-import { expectAccessible, landed, signIn } from '../auth/support.ts';
+import { toFinish } from '../auth/sign-up-support.ts';
+import { expectAccessible, landed, signIn, unique } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { postLimitBaseline } from '../composer/limit.ts';
 import { seedAdm, signInAdmin } from './support.ts';
@@ -96,6 +97,81 @@ test('the post limit saves as two numbers, and a number out of bounds saves noth
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForURL(/saved=/);
   await expect(wait).toHaveValue('0');
+});
+
+test('disallowed names save as a list, Try a name answers from the box, a wrong line is named, and sign-up refuses a listed name', async ({
+  browser,
+}) => {
+  await gotoHydrated(page, '/admin/settings');
+  const box = page.getByLabel('Disallowed names');
+  const tryName = page.getByLabel('Try a name');
+  const answer = page.locator('.adm-try').getByRole('status');
+  // Names only this run uses, so no other spec's sign-up meets the list.
+  const word = unique('listed');
+  await box.fill(`${word}_whole\n*${word}_part*\n${word}_start*\n*${word}_end\n${word}*x\n`);
+  for (const [name, says] of [
+    ['Support', 'Always reserved'],
+    [`${word}_whole`, 'On the list'],
+    [`my_${word}_PART_1`, `Contains ${word}_part`],
+    [`${word}_start_1`, `Starts with ${word}_start`],
+    [`my_${word}_end`, `Ends with ${word}_end`],
+    [`${word}_x`, `Matches ${word}*x`],
+    ['no spaces', 'Use letters, numbers and underscores, 50 at most.'],
+    [word, 'This name could be used.'],
+  ] as const) {
+    await tryName.fill(name);
+    await expect(answer, name).toHaveText(says);
+  }
+  // Enter in it does not save the form.
+  await tryName.press('Enter');
+  expect(new URL(page.url()).search).toBe('');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.waitForURL(/saved=/);
+  const saved = `${word}_whole\n*${word}_part*\n${word}_start*\n*${word}_end\n${word}*x`;
+  await expect(box).toHaveValue(saved);
+
+  // A wrong line stops the save where it is, so the rest of the form keeps what was typed.
+  await gotoHydrated(page, '/admin/settings');
+  await page.getByLabel('Description').fill('Not saved yet.');
+  await box.fill(`mayor\n\ntown crier\n*`);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAccessibleDescription(/Line 3 has a space\.\s*Line 4 covers every name\./);
+  await expect(page.getByLabel('Description')).toHaveValue('Not saved yet.');
+  await expectAccessible(page);
+  await box.fill('mayor');
+  await expect(box).not.toHaveAttribute('aria-invalid', 'true');
+
+  // With scripts off the server names it, the box keeps what was typed, and Try a name is not there.
+  const context = await asAdmin(browser, { javaScriptEnabled: false });
+  const plain = await context.newPage();
+  await plain.goto('/admin/settings');
+  await expect(plain.getByLabel('Try a name')).toBeHidden();
+  const plainBox = plain.getByLabel('Disallowed names');
+  await expect(plainBox).toHaveValue(saved);
+  await plainBox.fill('mayor\ntown crier');
+  await plain.getByRole('button', { name: 'Save changes' }).click();
+  await plain.waitForURL(/error=settings.invalid/);
+  await expect(plain.getByText('Line 2 has a space.')).toBeVisible();
+  await expect(plainBox).toHaveValue('mayor\ntown crier');
+  await context.close();
+
+  await gotoHydrated(page, '/admin/registration');
+  await page.getByRole('textbox', { name: 'Label' }).fill(word);
+  await page.getByRole('button', { name: 'Create' }).click();
+  const invite = (await page.getByTestId('invite-code').textContent()) ?? '';
+  const visitor = await (await browser.newContext()).newPage();
+  await toFinish(visitor, `${word}@example.test`, { invite });
+  await visitor.getByLabel('Username').fill(`my_${word}_part`);
+  await visitor.getByLabel('Day').fill('2');
+  await visitor.getByLabel('Month').selectOption({ label: 'June' });
+  await visitor.getByLabel('Year').fill('1990');
+  await visitor.getByRole('checkbox', { name: /^I agree to the Terms/ }).focus();
+  await visitor.keyboard.press('Space');
+  await visitor.getByRole('button', { name: 'Create account' }).click();
+  await expect(visitor.getByLabel('Username')).toHaveAccessibleDescription(/This name is reserved\. Choose another\./);
+  await visitor.context().close();
 });
 
 test('every kill switch is a row with its state, what pausing does and one button', async () => {

@@ -10,6 +10,7 @@ import { authUser } from '../../db/tables/auth.ts';
 import { invites } from '../../db/tables/site.ts';
 import { hashInviteCode, inviteRefusal, inviteStatus } from '../../registration/codes.ts';
 import { accountCount, registrationSettings } from '../../registration/settings.ts';
+import { isDisallowedName } from '../../settings/disallowed-names.ts';
 import type { Frozen } from '../frozen.ts';
 import { allow, deny, forNoKeyUpdate, forShare, type PolicyRequest, type PolicyResult } from '../policy.ts';
 
@@ -41,15 +42,19 @@ async function denyUnlessAdmin(principal: Frozen<ActingPrincipal>, db: Queryable
   return null;
 }
 
-/** Whether a new account may take `name` and `email`: valid, not reserved (unless `reservedAllowed`), not taken. */
+/**
+ * Whether a new account may take `name` and `email`: valid, not reserved (unless `reservedAllowed`), not
+ * on the admins' list when `listApplies` (someone signing up), not taken.
+ */
 async function newAccountProblem(
   db: Queryable,
   name: string,
   email: string,
-  { reservedAllowed = false }: { reservedAllowed?: boolean } = {},
+  { reservedAllowed = false, listApplies = false }: { reservedAllowed?: boolean; listApplies?: boolean } = {},
 ): Promise<RefusalReason | null> {
   if (!ACTOR_NAME.test(name)) return 'name.invalid';
   if (!reservedAllowed && RESERVED_NAMES.has(name.toLowerCase())) return 'name.reserved';
+  if (listApplies && (await isDisallowedName(name, db))) return 'name.reserved';
   if (!Email.allows(email)) return 'email.invalid';
   const [named] = await db
     .select({ id: actors.id })
@@ -92,7 +97,7 @@ export const policies = {
     if (!invite || status !== 'valid') return deny(inviteRefusal[status === 'valid' ? 'unknown' : status]);
     if (lock) await db.execute(accountsLock);
     if ((await accountCount(db)) >= settings.cap) return deny('registration.capped');
-    const problem = await newAccountProblem(db, subject.name, subject.email);
+    const problem = await newAccountProblem(db, subject.name, subject.email, { listApplies: true });
     if (problem) return deny(problem);
     return allow({ kind: 'system', actorId: principal.actorId, job: 'registration', ref: invite.id });
   },
@@ -110,8 +115,9 @@ export const policies = {
 
   /**
    * A site admin makes an ordinary account for someone else. The sign-up switch and the cap limit
-   * people signing up, so neither is read here, and an admin may give out a reserved name. The
-   * admin confirms the person is 16 or older, which stands for the declaration sign-up asks for.
+   * people signing up, so neither is read here, and an admin may give out a reserved name
+   * or one on the disallowed list. The admin confirms the person is 16 or older, which stands for the
+   * declaration sign-up asks for.
    */
   'account.create': async ({ principal, subject, db, lock }: PolicyRequest<{ name: string; email: string; ageConfirmed: boolean }>) => {
     const denied = await denyUnlessAdmin(principal, db, lock);

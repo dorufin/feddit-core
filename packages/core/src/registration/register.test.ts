@@ -1,11 +1,14 @@
 import { createPublicKey } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, test } from 'vitest';
+import { authorize } from '../authz/authorize.ts';
+import { systemPrincipal } from '../authz/system.ts';
 import { db } from '../db/read.ts';
 import { actorKeys, actors } from '../db/tables/actors.ts';
 import { authAccount, authUser } from '../db/tables/auth.ts';
 import { outbox } from '../db/tables/outbox.ts';
 import { inviteUses, invites } from '../db/tables/site.ts';
+import { writer } from '../db/write.ts';
 import { auth } from '../identity/auth.ts';
 import { ageDeclarations } from '../identity/tables.ts';
 import { truncateAll } from '../testing/db.ts';
@@ -79,6 +82,23 @@ test('sign-up refuses with the exact reason and writes nothing', async () => {
 
   expect(await db().select({ id: actors.id }).from(actors).where(eq(actors.kind, 'Person'))).toHaveLength(1);
   expect(await db().select().from(outbox)).toEqual([]);
+});
+
+test('a name on the disallowed list is refused as a reserved one is; an account that already has it, and the first-admin command, are not held by it', async () => {
+  const avery = await seedAccount('avery', { role: 'admin' });
+  const mayor = await seedAccount('mayor');
+  const { code } = await seedInvite(avery.actorId, { maxUses: 5 });
+  await seedSetting('registration.disallowed_names', ['mayor', '*staff*', 'avery*']);
+  expect(await signUp(code, { name: 'Our_Staff' })).toEqual({ ok: false, reason: 'name.reserved' });
+  expect(await db().select({ deletedAt: actors.deletedAt }).from(actors).where(eq(actors.id, mayor.actorId))).toEqual([
+    { deletedAt: null },
+  ]);
+  expect(await signUp(code, { name: 'mira' })).toMatchObject({ ok: true });
+
+  await writer().update(authUser).set({ role: 'user' }).where(eq(authUser.id, avery.userId));
+  const system = await systemPrincipal(db(), 'registration');
+  const first = { name: 'our_staff', email: 'first@example.test' };
+  expect(await authorize('account.bootstrap_admin', system, first)).toMatchObject({ ok: true });
 });
 
 test('two sign-ups racing for the last use of an invite: one account, the other refused', async () => {
