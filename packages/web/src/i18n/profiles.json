@@ -68,7 +68,7 @@
     "card.posts": "Beiträge",
     "card.comments": "Kommentare",
     "card.home": "Heimat",
-    "card.homeValue": "{host}, Kopie aktualisiert {age}",
+    "card.homeValue": "{host}, Kopie {age} aktualisiert",
     "card.homeNever": "{host}",
     "card.avatar": "Avatar von {name}",
     "badge.admin": "Admin",

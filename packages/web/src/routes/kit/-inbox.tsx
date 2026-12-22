@@ -190,7 +190,7 @@ function Replying({ state }: { state: 'rest' | 'selected' | 'pending' | 'invalid
             {t('notifications', 'verb.reply.post')}
           </>
         }
-        age="2h"
+        age="2 hours ago"
         context={
           <>
             <Link href="/post/kit-inbox">{base.postTitle}</Link> {t('notifications', 'in')} !art

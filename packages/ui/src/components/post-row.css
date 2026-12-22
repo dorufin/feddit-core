@@ -24,6 +24,51 @@
     min-inline-size: 0;
   }
 
+  /* A meta line in parts (a post's, a comment's, a recent post's): each part moves to the next line whole, and the dot
+     stands only between two parts on one line. Every part starts with room for a dot, the first without one, and the
+     line is pulled back by that room, so each line's text starts at the edge and its first dot falls outside, where
+     the clip takes it. The clip leaves the gap beside the text, all a link's focus ring needs (4px). A plain element
+     inside the line's Text, never the Text itself: several pages reset every Text's margin, which would undo the pull. */
+  .pb-meta-line {
+    --pb-meta-dot: 0.3em; /* as wide as the dot */
+    --pb-meta-pull: calc(var(--pb-meta-dot) + var(--muxui-semantic-layout-tight-gap));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+    margin-inline-start: calc(-1 * var(--pb-meta-pull)); /* layout */
+    clip-path: inset(-100vmax -100vmax -100vmax var(--pb-meta-dot));
+  }
+
+  .pb-post__meta > .pb-meta-line {
+    flex: 1;
+  }
+
+  .pb-meta-part {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+    padding-inline-start: var(--pb-meta-pull); /* layout */
+  }
+
+  .pb-meta-part:first-child {
+    min-block-size: 24px;
+  }
+
+  .pb-meta-part:not(:first-child)::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    display: grid;
+    align-items: center;
+    content: '·';
+    content: '·' / '';
+  }
+
   /* "Saved" after the age while the viewer has the post saved (saved-marker.tsx): the filled bookmark at the
      line's size, dropping in from a quarter line above after a save, as Save's bookmark did (confirm-motion.css). */
   .pb-saved-marker {
@@ -50,13 +95,6 @@
 
   .pb-post__community {
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
-  }
-
-  .pb-post__by {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
-    min-inline-size: 0;
   }
 
   /* The community's and the author's avatars lead their handles inside one link each, so a wrapping meta line keeps them together. */
@@ -253,6 +291,13 @@
     margin-inline-start: var(--muxui-semantic-layout-tight-gap);
   }
 
+  /* The meta line's first line is level with the corner, however many lines follow it: half of what the corner's
+     buttons are taller than a 24px line, above it. */
+  .pb-post:has(> .pb-post__corner) > .pb-post__meta {
+    align-self: start;
+    padding-block-start: calc((var(--muxui-semantic-control-size-sm) - 24px) / 2); /* layout */
+  }
+
   /* Card: the meta line with the corner at its end; the body and the action row across. A grid in place of the
      column, with the same gap. */
   .pb-post[data-density='card'] {
@@ -268,7 +313,6 @@
 
   .pb-post[data-density='card'] > .pb-post__meta {
     grid-area: meta;
-    align-self: center;
   }
 
   .pb-post[data-density='card'] > .pb-post__body {

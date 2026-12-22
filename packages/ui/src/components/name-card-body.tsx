@@ -179,7 +179,7 @@ export function CommunityCardBody({
   labels: CommunityCardLabels;
   /** The counts and the date as the page words them (a remote community's are what this server holds). */
   facts: { subscribers: string; posts: string; created: string };
-  /** A remote community's home and the copy's age: "shore.example · local copy refreshed 2 h ago". */
+  /** A remote community's home and the copy's age: "shore.example · local copy refreshed 2 hours ago". */
   note?: string | null | undefined;
   /** The Join control, for a signed-in viewer who is not banned: along the card's foot, at its width. */
   join?: ReactNode;
@@ -276,7 +276,7 @@ export function PersonCardBody({
   /** The Mod badge, as the row the card was opened from shows it. */
   moderator?: boolean | undefined;
   facts: { joined: string; posts: string; comments: string };
-  /** A remote person's home and the copy's age: "quay.example, copy refreshed 5 h". */
+  /** A remote person's home and the copy's age: "quay.example, copy refreshed 5 hours ago". */
   home?: string | null | undefined;
   /** Under a remote person's counts: "Counts are what this server holds." */
   note?: string | null | undefined;
