@@ -103,10 +103,6 @@
   .cm-start {
     margin-block-end: var(--muxui-semantic-layout-inset-medium);
   }
-  /* The posts' own heading leads the feed's toolbar. */
-  .cm-posts-title {
-    color: var(--muxui-semantic-content-strong);
-  }
   /* Posts and About: only where the rail has given way. */
   .cm-tabs {
     display: none;
@@ -192,15 +188,6 @@
     .cm-rail .mod-rail {
       display: none;
     }
-    /* The Posts tab names the list here; its heading stays for assistive technology. */
-    .cm-posts-title {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
   }
   /* The same below WIDE_AT (side-state.ts, 1289px), where shell.css drops the rail too: keep the two equal. */
   @media (width < 1289px) {
@@ -213,14 +200,6 @@
     }
     .cm-rail .mod-rail {
       display: none;
-    }
-    .cm-posts-title {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
   }
 

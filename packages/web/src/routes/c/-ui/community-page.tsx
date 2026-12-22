@@ -151,12 +151,8 @@ export function CommunityPage({
             { to: `${path}?tab=about`, label: t('communities', 'page.about'), active: tab === 'about' },
           ]}
         />
-        <section className="cm-posts" aria-labelledby="cm-posts-title">
-          <FeedToolbar path={path} search={search}>
-            <Text as="h2" id="cm-posts-title" variant="label" size="md" className="cm-posts-title">
-              {t('communities', 'page.posts')}
-            </Text>
-          </FeedToolbar>
+        <section className="cm-posts" aria-label={t('communities', 'page.posts')}>
+          <FeedToolbar path={path} search={search} />
           {loading ?? <FeedCards path={path} data={data.feed} search={search} empty={data.blocked ? null : empty} />}
         </section>
       </main>
