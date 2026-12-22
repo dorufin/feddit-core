@@ -8,10 +8,7 @@ import { skipWithoutKit } from '../support/kit.ts';
 // The gallery (the G0 demo's home since lane UI) server-renders in the request's locale and
 // hydrates without a mismatch; the first click after the route-content marker works. Every
 // route type that exists also sets the marker and hydrates cleanly.
-const cases = [
-  { locale: 'en-US', sample: '1,234.5', pressed: (count: number) => `Pressed ${count} times`, press: 'Press' },
-  { locale: 'de-DE', sample: '1.234,5', pressed: (count: number) => `${count}-mal gedrückt`, press: 'Drücken' },
-] as const;
+const cases = [{ locale: 'en-US', sample: '1,234.5', pressed: (count: number) => `Pressed ${count} times`, press: 'Press' }] as const;
 
 for (const { locale, sample, pressed, press } of cases) {
   test.describe(`gallery in ${locale}`, () => {
@@ -38,6 +35,24 @@ for (const { locale, sample, pressed, press } of cases) {
     });
   });
 }
+
+// A browser in a language the UI does not ship gets English from the server and keeps it: nothing the client draws may
+// follow the browser's own locale.
+test.describe('a German browser', () => {
+  test.use({ locale: 'de-DE', extraHTTPHeaders: { 'Accept-Language': 'de-DE,de;q=0.9' } });
+
+  for (const path of ['/', '/auth/sign-in', '/communities']) {
+    test(`${path} is in English and hydrates without a mismatch`, async ({ page, request }) => {
+      expect(await (await request.get(path)).text()).toMatch(/<html[^>]*\slang="en-US"/);
+      const log = recordConsole(page);
+      await gotoHydrated(page, path);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
+      await expect(page.getByRole('link', { name: 'Local', exact: true })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      expect(log.hydrationProblems()).toEqual([]);
+    });
+  }
+});
 
 // One of each route type that needs no sign-in: the home page, a form page and the 404 page.
 for (const path of ['/', '/auth/sign-in', '/auth/sign-up', '/no-such-page']) {

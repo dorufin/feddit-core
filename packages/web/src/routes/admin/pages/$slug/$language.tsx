@@ -167,16 +167,18 @@ function Editor() {
         aria-label={t('admin', 'pages.trail')}
         items={[{ label: t('admin', 'pages.back'), href: '/admin/pages' }, { label: title }]}
       />
-      <LinkTabs
-        aria-label={t('admin', 'pages.language.label')}
-        variant="segment"
-        size="sm"
-        items={pageLanguages.map((other) => ({
-          to: hereOf(slug, other),
-          label: t('admin', `pages.language.${other}`),
-          active: other === language,
-        }))}
-      />
+      {pageLanguages.length > 1 && (
+        <LinkTabs
+          aria-label={t('admin', 'pages.language.label')}
+          variant="segment"
+          size="sm"
+          items={pageLanguages.map((other) => ({
+            to: hereOf(slug, other),
+            label: t('admin', `pages.language.${other}`),
+            active: other === language,
+          }))}
+        />
+      )}
       <Text as="p">
         <Text variant="label" size="md">
           {t('admin', 'pages.state.label')}:

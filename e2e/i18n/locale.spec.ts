@@ -8,7 +8,7 @@ test.beforeEach(({ request }) => skipWithoutKit(request));
 
 for (const [header, lang, sample] of [
   ['zz-ZZ', 'en-US', '1,234.5'],
-  ['de-AT, en;q=0.5', 'de-DE', '1.234,5'],
+  ['de-AT, en;q=0.5', 'en-US', '1,234.5'],
   ['de;q=0, en-GB;q=0.1', 'en-US', '1,234.5'],
 ] as const) {
   test(`Accept-Language ${header} renders ${lang}`, async ({ request }) => {

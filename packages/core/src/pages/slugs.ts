@@ -13,8 +13,11 @@ export const pageSlugs = [
 ] as const;
 export type PageSlug = (typeof pageSlugs)[number];
 
-/** The languages a page can be written in; English is the one every page starts with and falls back to. */
-export const pageLanguages = ['en', 'de'] as const;
+/**
+ * The languages a page can be written in; English is the one every page starts with and falls back to. A language
+ * the UI gains joins here too (packages/web/src/i18n/negotiate.ts). A stored page in any other is kept, never listed or served.
+ */
+export const pageLanguages = ['en'] as const;
 export type PageLanguage = (typeof pageLanguages)[number];
 
 export const isPageSlug = (value: string): value is PageSlug => pageSlugs.some((slug) => slug === value);

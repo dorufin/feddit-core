@@ -7,7 +7,7 @@ import { nitro } from 'nitro/vite';
 import { defineConfig, parseSync, type Plugin, Visitor } from 'vite';
 
 /** The locales the UI ships (src/i18n/negotiate.ts); React Aria's translated strings for any other are dropped from the bundle. */
-const locales = ['en-US', 'de-DE'];
+const locales = ['en-US'];
 
 // Vendor chunks, named so the payload budget (e2e/payload) can count them exactly: React, Mux UI
 // with the React Aria, React Stately and internationalization code it pulls in, and the

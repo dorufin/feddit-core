@@ -308,18 +308,6 @@ test.describe('anyone', () => {
   });
 });
 
-test.describe('a German browser', () => {
-  test.use({ locale: 'de-DE' });
-
-  test('the thread speaks German, with no axe violations', async ({ page }) => {
-    await gotoHydrated(page, postUrl(seed.posts.thread));
-    await expect(page.getByRole('heading', { level: 2, name: 'Kommentare' })).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Kommentare sortieren nach' })).toBeVisible();
-    await expect(page.getByText('Melde dich an, um zu kommentieren.')).toBeVisible();
-    await expectAccessible(page);
-  });
-});
-
 test.describe('a 500-comment thread that reaches level 50', () => {
   test('is sent down to the depth the page draws, with the rest a "more" or a "continue" away', async ({ page }) => {
     const path = postUrl(seed.posts.big);

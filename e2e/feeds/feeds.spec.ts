@@ -343,30 +343,6 @@ test.describe('anyone', () => {
   });
 });
 
-test.describe('a German browser', () => {
-  test.use({ locale: 'de-DE' });
-
-  test('the header speaks German, with no axe violations', async ({ page }) => {
-    await gotoHydrated(page, '/?sort=top');
-    await page.getByRole('button', { name: 'Sortierung: Top, Tag' }).click();
-    await page.getByRole('menuitem', { name: 'Top', exact: true }).hover();
-    await expect(page.getByRole('menuitem', { name: 'Woche' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
-    // Mux UI's Motion 15 fades the menu out where document.getAnimations() does not see it: wait until it has gone.
-    await expect(page.getByRole('menu')).toHaveCount(0);
-    await expectAccessible(page);
-  });
-
-  test('each post and its vote group are named by the title, in German', async ({ page }) => {
-    await gotoHydrated(page, '/?sort=top');
-    const title = `Picture ${seed.suffix}`;
-    const card = page.getByRole('article', { name: title });
-    await expect(card.getByRole('group', { name: `Über „${title}“ abstimmen`, exact: true })).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Hochstimmen' })).toBeVisible();
-  });
-});
-
 test.describe('a viewer', () => {
   test('Subscribed is what they follow and nothing else, with their own lists in the sidebar', async ({ page }) => {
     await signedIn(page, seed.viewer.name);

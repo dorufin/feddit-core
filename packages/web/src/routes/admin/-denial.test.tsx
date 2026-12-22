@@ -54,7 +54,7 @@ test('only what is inside the alert counts: an empty alert beside the words read
   });
 });
 
-test.each(['en', 'de'])(
+test.each(['en'])(
   'an admin page tells an account with two-factor on, whose session skipped it, to sign in again with a code (%s)',
   (language) => {
     locale.current = language;
@@ -72,9 +72,3 @@ test.each(['en', 'de'])(
     expect(read(renderToStaticMarkup(<Denial access="not-admin" copy={copy} />))).toEqual({ alerts: 1, text: 'Admins only.', links: [] });
   },
 );
-
-test('the sentence exists in German, not as an English fallback', () => {
-  expect(translate('de', 'admin', 'access.signInWithTwoFactor')).toBe(
-    'Melde dich erneut mit einem Zwei-Faktor-Code an, um diese Seite zu nutzen.',
-  );
-});

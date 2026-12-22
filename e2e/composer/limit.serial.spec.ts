@@ -59,7 +59,7 @@ test('without scripts the refusal comes back to the form with its minutes', asyn
   await context.close();
 });
 
-test('past the number an hour the next post is refused until the hour is over, in German too', async ({ browser, baseURL }) => {
+test('past the number an hour the next post is refused until the hour is over', async ({ browser, baseURL }) => {
   setPostLimit({ perHour: 1, wait: 0 });
   const context = await signedIn(browser, baseURL!, world.people.moderator, world.password);
   const page = await context.newPage();
@@ -69,13 +69,8 @@ test('past the number an hour the next post is refused until the hour is over, i
   await expect(page.getByRole('alert')).toHaveText(
     /^You have made as many posts as you can in an hour\. You can post again in (60|59) minutes\.$/,
   );
-  // The same refusal as the way back without scripts brings it, for a German browser.
-  const german = await browser.newContext({ baseURL, locale: 'de-DE', storageState: await context.storageState() });
-  const de = await german.newPage();
-  await de.goto('/submit?error=post.hourly_limit&minutes=1');
-  await expect(de.getByRole('alert')).toHaveText(
-    'Du hast so viele Beiträge erstellt, wie in einer Stunde möglich sind. Du kannst in 1 Minute wieder posten.',
-  );
-  await german.close();
+  // The same refusal as the way back without scripts brings it, one minute from its end.
+  await page.goto('/submit?error=post.hourly_limit&minutes=1');
+  await expect(page.getByRole('alert')).toHaveText('You have made as many posts as you can in an hour. You can post again in 1 minute.');
   await context.close();
 });

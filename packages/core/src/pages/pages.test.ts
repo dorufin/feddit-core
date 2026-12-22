@@ -121,11 +121,11 @@ describe('page policies', () => {
 });
 
 describe('savePage', () => {
-  test('a draft is saved, created for a new language, and refused when empty or too long; nothing is logged', async () => {
+  test('a draft is saved, and refused when empty, too long or in an unknown language; nothing is logged', async () => {
     const { admin, people } = await world();
     expect(await savePageAs(admin, rules, draft)).toEqual({ ok: true, saved: true });
-    expect(await savePageAs(admin, { slug: 'rules', language: 'de' }, { title: 'Regeln', bodyMd: '' })).toEqual({ ok: true, saved: true });
-    expect(await draftOf(admin, 'rules', 'de')).toMatchObject({ title: 'Regeln', bodyMd: '' });
+    expect(await savePageAs(admin, { slug: 'rules', language: 'xx' }, draft)).toEqual({ ok: false, reason: 'target.not_found' });
+    expect(await draftOf(admin, 'rules', 'xx')).toBeNull();
     for (const bad of [
       { title: '', bodyMd: 'x' },
       { title: 'x'.repeat(121), bodyMd: 'x' },
@@ -137,7 +137,6 @@ describe('savePage', () => {
     expect(await db().select().from(modlog)).toEqual([]);
     expect(await outboxEvents()).toEqual([
       { type: 'page.changed', v: 1, slug: 'rules', language: 'en', change: 'saved', revisionId: null, actorId: people.admin.id },
-      { type: 'page.changed', v: 1, slug: 'rules', language: 'de', change: 'saved', revisionId: null, actorId: people.admin.id },
     ]);
   });
 
@@ -277,20 +276,30 @@ describe('unpublishPage', () => {
 });
 
 describe('what a reader gets', () => {
-  test("a reader's language first, else English, and nothing for a page that is not live", async () => {
-    const { admin } = await world();
+  test('the live English page whatever their language; a stored page in a language no longer offered is kept, not listed or served', async () => {
+    const { admin, people } = await world();
     await fill(admin);
     const en = { slug: 'terms', language: 'en' };
     await saved(admin, en, { title: 'Terms', bodyMd: 'English terms.' });
-    await saved(admin, { slug: 'terms', language: 'de' }, { title: 'Nutzungsbedingungen', bodyMd: 'Deutsche Bedingungen.' });
-    await saved(admin, { slug: 'about', language: 'de' }, { title: 'Über uns', bodyMd: 'Nur deutsch.' });
-    expect(await publishedPages('de')).toEqual([]);
+    // Written straight to the tables, as a version that offered the language left them: one beside a live English page, one alone.
+    for (const slug of ['terms', 'about']) {
+      const old = { slug, language: 'xx', title: 'Old', bodyMd: 'Old text.' };
+      const [revision] = await writer()
+        .insert(pageRevisions)
+        .values({ ...old, effectiveAt: new Date(), publishedBy: people.admin.id })
+        .returning({ id: pageRevisions.id });
+      await writer()
+        .insert(pages)
+        .values({ ...old, publishedRevision: revision!.id, updatedBy: people.admin.id });
+    }
+    expect(await publishedPages('xx')).toEqual([]);
     await publishPageAs(admin, en);
-    await publishPageAs(admin, { slug: 'terms', language: 'de' });
-    await publishPageAs(admin, { slug: 'about', language: 'de' });
-    expect((await publishedPages('de')).map(({ slug, language }) => `${slug}/${language}`)).toEqual(['terms/de', 'about/de']);
-    expect((await publishedPages('en')).map(({ slug, language }) => `${slug}/${language}`)).toEqual(['terms/en']);
-    expect((await publishedPages('fr')).map(({ slug, language }) => `${slug}/${language}`)).toEqual(['terms/en']);
+    for (const language of ['en', 'xx', 'fr'])
+      expect((await publishedPages(language)).map((page) => `${page.slug}/${page.language}`)).toEqual(['terms/en']);
+    const { pages: listed } = value(await listPages(admin));
+    expect(new Set(listed.map(({ language }) => language))).toEqual(new Set(['en']));
+    expect(listed.filter(({ status }) => status !== 'missing').map(({ slug }) => slug)).toEqual(['terms']);
+    expect(await db().select().from(pages).where(eq(pages.language, 'xx'))).toHaveLength(2);
     expect(await readPublishedPage('rules', 'en')).toBeNull();
   });
 });
@@ -394,6 +403,6 @@ describe('unresolvedTokens', () => {
     expect(await tokensOf(admin, 'rules', 'en')).toEqual(['{{OPERATOR_NAME}}', '{{DMCA_AGENT_NAME}}', '{{CONTACT_EMAIL}}']);
     await updateSettingsAs(admin, { 'operator.name': 'Op', 'contact.email': 'a@b.test' });
     expect(await tokensOf(admin, 'rules', 'en')).toEqual(['{{DMCA_AGENT_NAME}}']);
-    expect(await tokensOf(admin, 'rules', 'de')).toEqual([]);
+    expect(await tokensOf(admin, 'terms', 'en')).toEqual([]);
   });
 });

@@ -5,18 +5,16 @@ import { Time, absoluteTime, ageInWords } from './time.tsx';
 const now = new Date('2026-11-09T12:00:00Z');
 
 // The spaces are no-break ones, so an age wraps as a whole.
-const age = (iso: string, locale: string) => ageInWords(iso, now, locale).replaceAll('\u00a0', ' ');
+const age = (iso: string) => ageInWords(iso, now, 'en-US').replaceAll('\u00a0', ' ');
 
-test('ages are the largest whole unit in words, always with a number, at least a minute, in the locale', () => {
+test('ages are the largest whole unit in words, always with a number, at least a minute', () => {
   expect(ageInWords('2026-10-19T12:00:00Z', now, 'en-US')).toBe('3\u00a0weeks\u00a0ago');
-  expect(age('2026-11-02T12:00:00Z', 'en-US')).toBe('1 week ago');
-  expect(age('2026-10-19T12:00:00Z', 'de-DE')).toBe('vor 3 Wochen');
-  expect(age('2026-11-09T11:59:40Z', 'en-US')).toBe('1 minute ago');
-  expect(age('2026-11-09T09:00:00Z', 'en-US')).toBe('3 hours ago');
-  expect(age('2026-11-08T12:00:00Z', 'en-US')).toBe('1 day ago');
-  expect(age('2026-11-09T09:00:00Z', 'de-DE')).toBe('vor 3 Stunden');
+  expect(age('2026-11-02T12:00:00Z')).toBe('1 week ago');
+  expect(age('2026-11-09T11:59:40Z')).toBe('1 minute ago');
+  expect(age('2026-11-09T09:00:00Z')).toBe('3 hours ago');
+  expect(age('2026-11-08T12:00:00Z')).toBe('1 day ago');
   // A time in the future (clock skew) reads as the minimum, not a negative age.
-  expect(age('2026-11-09T12:05:00Z', 'en-US')).toBe('1 minute ago');
+  expect(age('2026-11-09T12:05:00Z')).toBe('1 minute ago');
 });
 
 // Browsers throw a TypeError when dateStyle or timeStyle meets timeZoneName, so the absolute time

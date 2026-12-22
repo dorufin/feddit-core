@@ -22,7 +22,7 @@ function ageFormat(locale: string) {
 }
 
 /**
- * "3 weeks ago", "vor 3 Wochen": the largest whole unit since `iso`, at least a minute. A whole phrase, so no
+ * "3 weeks ago": the largest whole unit since `iso`, at least a minute. A whole phrase, so no
  * sentence adds its own "ago". Its spaces do not break, so in a tight line it wraps whole.
  */
 export function ageInWords(iso: string, now: Date, locale: string): string {
