@@ -85,6 +85,7 @@
     align-self: center;
     inline-size: 3rem;
     block-size: 3rem;
+    border-radius: var(--muxui-semantic-shape-radius-xs); /* as a feed row's thumbnail (post-row.css) */
   }
 
   /* Its hover box lines up with the rows'. */
