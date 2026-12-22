@@ -1,4 +1,4 @@
-import { ViewMenu, type MenuChoice } from '@feddit-core/ui/components/feed-menus';
+import { ViewMenu, type FeedMenuPlacement, type MenuChoice } from '@feddit-core/ui/components/feed-menus';
 import { ViewCardIcon, ViewCompactIcon, type IconProps } from '@feddit-core/ui/components/icons';
 import type { Density } from '@feddit-core/ui/components/post-row';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
@@ -34,6 +34,7 @@ export function ViewPicker<View extends string>({
   views,
   view,
   onChange,
+  placement,
   className,
 }: {
   /** The menu's name: "View". */
@@ -41,6 +42,7 @@ export function ViewPicker<View extends string>({
   views: readonly MenuChoice<View>[];
   view: View;
   onChange: (view: View) => void;
+  placement?: FeedMenuPlacement | undefined;
   className?: string | undefined;
 }) {
   const { t } = useTranslate();
@@ -53,13 +55,14 @@ export function ViewPicker<View extends string>({
       labels={{ group: title, current: t('feeds', 'menu.current'), trigger: t('feeds', 'header.view', { view: name }) }}
       onChange={onChange}
       disabled={!hydrated}
+      placement={placement}
       className={['pb-view-switch', className].filter(Boolean).join(' ')}
     />
   );
 }
 
 /** The one Card / Compact switch, on every page that lists posts. It reads and stores the preference itself (prefs.tsx). */
-export function ViewSwitch({ className }: { className?: string }) {
+export function ViewSwitch({ placement, className }: { placement?: FeedMenuPlacement | undefined; className?: string }) {
   const { name: _name, ...choices } = useViewChoices();
-  return <ViewPicker {...choices} className={className} />;
+  return <ViewPicker {...choices} placement={placement} className={className} />;
 }

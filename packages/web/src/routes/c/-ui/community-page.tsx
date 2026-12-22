@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Avatar } from '@feddit-core/ui/components/avatar';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
-import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { ButtonLink, type ButtonLinkVariant } from '@feddit-core/ui/components/button-link';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList, type Fact } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle, handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
@@ -35,7 +35,7 @@ import { CommunityMenu, CommunityMenuFallback } from './community-menu.tsx';
 import { HideNsfwForm } from './gate.tsx';
 
 // The community page (Commons, the mock's Community.tsx): who the community is and whether you are
-// in it (the header, with Join), a way to post, and its posts, one list at every width, sorted and
+// in it (the header, with the way to post and Join), and its posts, one list at every width, sorted and
 // with its Top period as the address says. The charter (about, rules, moderators) is the rail; where
 // the page is too narrow for the rail, Posts and About are link tabs (?tab=about), so the charter is
 // never dropped and both work without script. Counts are local: what this server holds. Join, Leave
@@ -46,6 +46,9 @@ import { HideNsfwForm } from './gate.tsx';
 
 // The tools are links alone, so no dialog ever opens.
 const noDialog = () => {};
+
+/** The look of the header's Create a post, beside Join's. */
+const createPostVariant: ButtonLinkVariant = 'neutral';
 
 export type CommunityTab = 'posts' | 'about';
 
@@ -74,6 +77,7 @@ export function CommunityPage({
   const composeHref = `${createPostPath}?community=${encodeURIComponent(data.handle)}`;
   // A community the viewer blocks takes no new subscription or post from here; one still held can be left.
   const joinable = data.blocked === null || data.follow !== 'none';
+  const postable = data.blocked === null && data.canPost;
   const empty = (
     <EmptyState
       title={t('communities', 'page.empty.title')}
@@ -85,7 +89,7 @@ export function CommunityPage({
         ) : undefined
       }
     >
-      {t('communities', data.strip ? 'page.empty.remote' : 'page.empty.body')}
+      {t('communities', data.remote ? 'page.empty.remote' : 'page.empty.body')}
     </EmptyState>
   );
 
@@ -93,7 +97,7 @@ export function CommunityPage({
     <>
       <main
         className="pb-page cm-page"
-        data-state={data.strip ? 'remote' : 'local'}
+        data-state={data.remote ? 'remote' : 'local'}
         data-rail={tab === 'about' ? 'tab' : undefined}
         aria-busy={loading ? true : undefined}
       >
@@ -119,7 +123,13 @@ export function CommunityPage({
               {(data.nsfw || data.nsfl) && data.viewer && <HideNsfwForm handle={data.handle} back={path} />}
             </Text>
           </div>
-          <div className="cm-actions" data-wide={joinable || undefined}>
+          <div className="cm-actions" data-wide={joinable || postable || undefined}>
+            {postable && (
+              <ButtonLink href={composeHref} variant={createPostVariant}>
+                <SquarePenIcon />
+                {t('communities', 'page.startPost')}
+              </ButtonLink>
+            )}
             {joinable && <JoinControl data={data} path={path} at={here} />}
             <CommunityMenu data={data} path={path} modLinks={modLinks} />
           </div>
@@ -130,21 +140,8 @@ export function CommunityPage({
             {t('communities', errorKey(error))}
           </Notice>
         )}
-        {data.strip && (
-          <Notice className="cm-strip cm-notice" title={t('communities', 'strip.title')}>
-            {t('communities', 'strip.home', { host: data.strip.home })} · {data.strip.refreshed}
-            {data.strip.open && (
-              <>
-                {' · '}
-                <Link href={data.strip.open} rel="noopener noreferrer nofollow">
-                  {t('communities', 'strip.open', { host: data.strip.home })}
-                </Link>
-              </>
-            )}
-          </Notice>
-        )}
         {/* Keyed by the list: a refused Unblock's notice belongs to the sort it was pressed on, as Join's. */}
-        {data.blocked ? <BlockedNotice key={here} data={data} back={path} /> : <StartPost data={data} href={composeHref} />}
+        {data.blocked ? <BlockedNotice key={here} data={data} back={path} /> : <PostingRestricted data={data} />}
         <LinkTabs
           aria-label={t('communities', 'page.tabs')}
           className="cm-tabs"
@@ -154,12 +151,8 @@ export function CommunityPage({
             { to: `${path}?tab=about`, label: t('communities', 'page.about'), active: tab === 'about' },
           ]}
         />
-        <section className="cm-posts" aria-labelledby="cm-posts-title">
-          <FeedToolbar path={path} search={search}>
-            <Text as="h2" id="cm-posts-title" variant="label" size="md" className="cm-posts-title">
-              {t('communities', 'page.posts')}
-            </Text>
-          </FeedToolbar>
+        <section className="cm-posts" aria-label={t('communities', 'page.posts')}>
+          <FeedToolbar path={path} search={search} />
           {loading ?? <FeedCards path={path} data={data.feed} search={search} empty={data.blocked ? null : empty} />}
         </section>
       </main>
@@ -174,8 +167,9 @@ export function CommunityPage({
 
 /**
  * The community's charter (the mock's Charter): About this community, with its numbers as this server holds them,
- * where it lives, its languages and who posts, then its own text, however long; a moderator's tools; its rules (always
- * shown in full: they are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
+ * where it lives (for one from another server, how old the copy here is too), its languages and who posts, a link to it
+ * on its own server, then its own text, however long; a moderator's tools; its rules (always shown in full: they
+ * are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
  * Moderation panel has it already. In the rail, which on a narrower page is the About tab's content.
  */
 function Charter({ data, moderation, modlog }: { data: CommunityPageData; moderation: ReactNode; modlog: boolean }) {
@@ -184,8 +178,9 @@ function Charter({ data, moderation, modlog }: { data: CommunityPageData; modera
     {
       key: 'home',
       label: t('communities', 'page.fact.home'),
-      value: data.strip ? data.strip.home : t('communities', 'page.fact.homeHere'),
+      value: data.remote ? data.remote.home : t('communities', 'page.fact.homeHere'),
     },
+    ...(data.remote ? [{ key: 'copy', label: t('communities', 'page.fact.copy'), value: data.remote.refreshed }] : []),
     ...(data.languages.length > 0
       ? [{ key: 'languages', label: t('communities', 'page.languages'), value: data.languages.join(', ') }]
       : []),
@@ -207,6 +202,13 @@ function Charter({ data, moderation, modlog }: { data: CommunityPageData; modera
           ]}
         />
         <FactList size="xs" items={facts} />
+        {data.remote?.open && (
+          <Text as="p" size="sm" className="cm-open">
+            <Link href={data.remote.open} rel="noopener noreferrer nofollow">
+              {t('communities', 'strip.open', { host: data.remote.home })}
+            </Link>
+          </Text>
+        )}
         {data.about ? (
           <Prose className="cm-about" size="sm" html={data.about} />
         ) : (
@@ -214,9 +216,9 @@ function Charter({ data, moderation, modlog }: { data: CommunityPageData; modera
             {t('communities', 'page.noAbout')}
           </Text>
         )}
-        {data.follow === 'pending' && data.strip && (
+        {data.follow === 'pending' && data.remote && (
           <Text as="p" size="sm" color="muted">
-            {t('communities', 'page.pendingNote', { host: data.strip.home })}
+            {t('communities', 'page.pendingNote', { host: data.remote.home })}
           </Text>
         )}
       </RailPanel>
@@ -382,25 +384,13 @@ function JoinControl({ data, path, at }: { data: CommunityPageData; path: string
   );
 }
 
-/**
- * The way to post here (the mock's StartPost): a link to the composer with this community chosen, or,
- * where only its moderators post, a line that says so. Nothing for a viewer banned from it.
- */
-function StartPost({ data, href }: { data: CommunityPageData; href: string }) {
+/** Where only its moderators post, a line that says so to anyone else but a viewer banned from it, whom the header tells. */
+function PostingRestricted({ data }: { data: CommunityPageData }) {
   const { t } = useTranslate();
-  if (data.banned) return null;
-  if (!data.canPost)
-    return (
-      <Text as="p" size="sm" color="muted" className="cm-start cm-start--off">
-        {t('communities', 'page.newPostRestricted')}
-      </Text>
-    );
+  if (data.banned || data.canPost) return null;
   return (
-    <div className="cm-start">
-      <ButtonLink href={href} variant="neutral" className="cm-start__link">
-        <SquarePenIcon />
-        {t('communities', 'page.startPost')}
-      </ButtonLink>
-    </div>
+    <Text as="p" size="sm" color="muted" className="cm-start">
+      {t('communities', 'page.newPostRestricted')}
+    </Text>
   );
 }
