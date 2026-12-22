@@ -396,7 +396,8 @@ test.describe('the community page', () => {
     const more = page.locator('.cm-hero').getByRole('button', { name: /^More actions for / });
     await expect(await openMenu(page)).toHaveText(['Copy link', 'Report', 'Block community']);
     await page.getByRole('menuitem', { name: 'Report' }).click();
-    const dialog = page.getByRole('dialog');
+    // By name: the menu is a dialog too, and may still be on its way out.
+    const dialog = page.getByRole('dialog', { name: 'Report this community' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);

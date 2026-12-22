@@ -49,22 +49,6 @@
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
-  /* The name and the host each on one line, breaking only between them, cut with an ellipsis when wider than the
-     tile. Only here is a host ever cut: the link's title attribute (recent-posts.tsx) shows the whole handle on a hover
-     anywhere on the row, and the text read out is whole. */
-  .pb-recent__community .pb-handle {
-    min-inline-size: 0;
-  }
-
-  .pb-recent__community :is(.pb-handle__name, .pb-handle__host) {
-    display: inline-block;
-    overflow: hidden;
-    max-inline-size: 100%;
-    text-overflow: ellipsis;
-    vertical-align: top;
-    white-space: nowrap;
-  }
-
   .pb-recent__title {
     display: -webkit-box;
     grid-column: 1;

@@ -18,16 +18,17 @@ const row = (disabled: boolean) =>
     />,
   );
 
-// Until the page has hydrated (and with scripts off) the menu cannot open: Save is a plain form in its place.
-test('before hydration a row’s Save is a plain form that comes back to its address; after, the menu', () => {
+// The server sends the menu's trigger, disabled, and Save as a plain form for a browser without scripts, which
+// feed-menus.css shows only there.
+test('before hydration a row has the disabled menu and, for no scripts, a Save form that comes back to its address; after, the menu alone', () => {
   const before = row(true);
-  expect(before).toContain('<form action="/saved" method="post">');
+  expect(before).toContain('<form class="pb-save-form" action="/saved" method="post">');
   expect(before).toContain('<input type="hidden" name="back" value="/local?sort=new&amp;cursor=abc"/>');
   expect(before).toMatch(/<button[^>]*aria-label="Save Tea"[^>]*type="submit"/);
-  expect(before).not.toContain('More actions for Tea');
+  expect(/<button[^>]*aria-label="More actions for Tea"[^>]*>/.exec(before)?.[0]).toContain('disabled=""');
   const after = row(false);
   expect(after).not.toContain('<form');
-  expect(after).toContain('aria-label="More actions for Tea"');
+  expect(/<button[^>]*aria-label="More actions for Tea"[^>]*>/.exec(after)?.[0]).not.toContain('disabled=""');
 });
 
 // After a save the trigger shows the bookmark (filled, and marked for the confirm motion) and the polite,

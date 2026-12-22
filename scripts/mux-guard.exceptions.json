@@ -180,5 +180,25 @@
     "match": "<img>",
     "anchor": "GoogleButton",
     "reason": "Google's unchanged G mark, decorative (alt empty) beside the label, as the branding guidelines require; Mux Image would restyle it."
+  },
+  {
+    "file": "packages/ui/src/picture-viewer/flight.ts",
+    "rule": "inline-style",
+    "match": ".style.",
+    "count": 11,
+    "reason": "The picture viewer's motion: the picture's transform, clip, open size and opacity are worked out each frame from its place in the feed and the reader's hand, so no stylesheet can hold them, and the feed's own picture is hidden while it is away."
+  },
+  {
+    "file": "packages/ui/src/picture-viewer/picture-viewer.tsx",
+    "rule": "widget-role",
+    "match": "<div role=\"dialog\">",
+    "anchor": "PictureViewer",
+    "reason": "Mux UI's Lightbox and Dialog are bordered popups that slide in by themselves and fade whatever they hold; the picture has to leave its own place in the feed. The rest of the page is inert while it is open, focus moves in and back to the picture's link, and Escape and Back close it."
+  },
+  {
+    "file": "packages/ui/src/picture-viewer/picture-viewer.css",
+    "rule": "css-colour",
+    "match": "rgb(0 0 0 / 0.94)",
+    "reason": "The ground a picture is looked at on, near black in both schemes. Mux UI's scrim is made to sit behind a popup and lets the page's text through."
   }
 ]

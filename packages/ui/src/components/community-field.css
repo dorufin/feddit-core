@@ -8,6 +8,21 @@
     }
   }
 
+  /* The field needs scripts: without them the radios (`fallback`) take its place. */
+  .pb-cfield__no-script {
+    display: none;
+  }
+
+  @media (scripting: none) {
+    .pb-cfield__no-script {
+      display: block;
+    }
+
+    .pb-cfield__combo {
+      display: none;
+    }
+  }
+
   /* A row: the name, then the handle and what else to know, which give way first. */
   .pb-cfield__option {
     display: flex;

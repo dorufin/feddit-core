@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { BidiText, Handle, handleHost, neutraliseBidi } from './handle.tsx';
+import { BidiText, communityName, Handle, handleHost, neutraliseBidi } from './handle.tsx';
 
 // Remote names and hosts come from other servers. A directional override (U+202E) or isolate
 // (U+2066) in one could reorder what follows it, so `evil@evil.example` could be drawn to read
@@ -52,4 +52,13 @@ test('the host of a handle is what follows its last @, and a local handle has no
   expect(handleHost('news@lemmy.world')).toBe('lemmy.world');
   expect(handleHost('alice@good.example@evil.example')).toBe('evil.example');
   expect(handleHost('news')).toBe('');
+});
+
+test('a community is named by its own name, or by its short one when that is missing or shows nothing', () => {
+  const named = (displayName: string | null) => communityName({ displayName, name: 'news' });
+  expect(named(' Global News ')).toBe('Global News');
+  expect(named('Global\u202E News')).toBe('Global News');
+  expect(named('👩‍🚀')).toBe('👩‍🚀');
+  for (const unseen of [null, '', '   ', '\u202E', '\u200B\u2060', '\u3164', '\u2800'])
+    expect(named(unseen), JSON.stringify(unseen)).toBe('news');
 });

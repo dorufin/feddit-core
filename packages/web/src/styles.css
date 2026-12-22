@@ -16,6 +16,7 @@
 @import '@feddit-core/ui/components/comment-row.css';
 @import '@feddit-core/ui/components/link-preview.css';
 @import '@feddit-core/ui/components/nsfw-cover.css';
+@import '@feddit-core/ui/picture-viewer/picture-viewer.css';
 @import '@feddit-core/ui/components/rail-panel.css';
 @import '@feddit-core/ui/components/count-badge.css';
 @import '@feddit-core/ui/skeleton/skeleton.css';

@@ -1,11 +1,13 @@
 import type { PostView } from '@feddit-core/schema/views';
-import { Badge as MuxBadge } from '@muxui/react';
-import { useId, useState, type MouseEvent, type ReactNode } from 'react';
 import { avatarKey } from './avatar.tsx';
+import { Badge as MuxBadge } from '@muxui/react';
+import { useId, useState, type ComponentType, type MouseEvent, type ReactNode } from 'react';
+import type { PictureViewerLabels, PictureViewerProps } from '../picture-viewer/picture-viewer.tsx';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
 import { ButtonLink } from './button-link.tsx';
+import { CommunityLink } from './community-link.tsx';
 import { BidiText, Handle, neutraliseBidi } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
 import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, ShareIcon, TextIcon } from './icons.tsx';
@@ -29,7 +31,6 @@ export interface PostRowLabels {
    * Without it the group is named "<vote.group>: <title>".
    */
   voteOn?: (title: string) => string;
-  badges: BadgeLabels;
   /** Flags in the meta line. */
   pinned: string;
   locked: string;
@@ -46,12 +47,13 @@ export interface PostRowLabels {
   cover: NsfwCoverLabels;
   /** Compact's expand toggle, named for what it does: open or close the post's picture or text, or nothing to open. */
   expand: { showPicture: string; hidePicture: string; showText: string; hideText: string; none: string };
+  /** An image post's picture as the way to its viewer, "View picture: <title>", and the viewer's own buttons. */
+  picture: PictureViewerLabels & { view: (title: string) => string };
 }
 
 export interface PostRowHrefs {
   post: string;
   community: string;
-  author: string;
 }
 
 /** A sensitive post's cover, as the page decides it (the age declaration and the community's gate are the page's). */
@@ -80,16 +82,17 @@ export interface PostRowProps {
    */
   thumbnailSrc: string | null;
   /**
-   * Where the author's avatar loads from, resolved by the page as `thumbnailSrc` is, with `image()`
-   * for the author as content (`{ kind: 'actor', id, apId }`); null shows the initial. The row never
-   * reads `post.authorIconUrl`.
+   * Where an image post's own picture loads from, resolved as `thumbnailSrc` is, when that is a smaller copy of it: the
+   * viewer shows it. Left out, the viewer has the thumbnail's picture alone.
    */
-  authorAvatarSrc: string | null;
-  /** What the avatar shows without a picture: `avatarInitial()` of the author's name, worked out on the server. */
-  authorInitial: string;
-  /** The community's icon, resolved as `authorAvatarSrc` is (the community as content); null shows the initial. Unused with `hideCommunity`. */
+  pictureSrc?: string | undefined;
+  /**
+   * Where the community's icon loads from, resolved by the page as `thumbnailSrc` is, with `image()`
+   * for the community as content (`{ kind: 'actor', id, apId }`); null shows the initial. The row never
+   * reads `post.communityIconUrl`.
+   */
   communityAvatarSrc: string | null;
-  /** What the community's avatar shows without a picture, worked out on the server as `authorInitial` is. */
+  /** What the avatar shows without a picture: `avatarInitial()` of the community's name, worked out on the server. */
   communityInitial: string;
   /** Called with the viewer's new vote; see VoteControl. Without it the arrows still respond but save nothing. */
   onVote?: (value: Vote) => void | Promise<void>;
@@ -103,11 +106,7 @@ export interface PostRowProps {
   corner?: ReactNode;
   /** Join, before `corner`, on a row whose community the viewer has not joined. */
   join?: ReactNode;
-  /** Leaves the community out of the meta line, on the community's own page. */
-  hideCommunity?: boolean;
-  /** Leaves the author out of the meta line, on the author's own page. */
-  hideAuthor?: boolean;
-  /** The viewer's Saved marker in the meta line, after the age (PostMeta's `marker`). */
+  /** The viewer's Saved marker (saved-marker.tsx) in the meta line, after the age. */
   savedMarker?: ReactNode;
   cover?: PostRowCover;
   /** The heading level of the title: 2 under a page's h1 (the default), 3 under an h2. */
@@ -116,57 +115,83 @@ export interface PostRowProps {
   now?: Date;
 }
 
+/** The line both a row and a post's own page draw: the community, whoever posted it, the age, then what follows the age. */
+function MetaLine({
+  community,
+  by,
+  publishedAt,
+  locale,
+  now,
+  marker,
+  children,
+}: {
+  community: ReactNode;
+  by?: ReactNode;
+  publishedAt: string;
+  locale: string;
+  now?: Date | undefined;
+  /** Right after the age: the viewer's Saved marker (saved-marker.tsx), if they have the post saved. */
+  marker?: ReactNode;
+  /** At the line's end: a row's flags. */
+  children?: ReactNode;
+}) {
+  return (
+    <Text as="div" size="sm" color="muted" className="pb-post__meta">
+      <div className="pb-meta-line">
+        <span className="pb-meta-part">{community}</span>
+        {by && <span className="pb-meta-part pb-post__by">{by}</span>}
+        <span className="pb-meta-part">
+          <Time iso={publishedAt} locale={locale} now={now} />
+          {!marker && children}
+        </span>
+        {marker && (
+          <span className="pb-meta-part">
+            {marker}
+            {children}
+          </span>
+        )}
+      </div>
+    </Text>
+  );
+}
+
 export interface PostMetaProps {
   post: Pick<PostView, 'id' | 'community' | 'author' | 'authorBadge' | 'publishedAt'>;
-  hrefs: Pick<PostRowHrefs, 'community' | 'author'>;
+  hrefs: { community: string; author: string };
   badges: BadgeLabels;
   locale: string;
   /** The community's icon and the initial it shows without one, as PostRow's. */
   communityAvatarSrc: string | null;
   communityInitial: string;
-  /** The author's avatar, as PostRow's; null leaves the author out (one withheld from this reader, or on their own page). */
+  /**
+   * The author's avatar, resolved by the page as the community's is, and the initial it shows without one; null leaves
+   * out an author withheld from this reader.
+   */
   author: { src: string | null; initial: string } | null;
-  hideCommunity?: boolean | undefined;
   now?: Date | undefined;
   /** Right after the age: the viewer's Saved marker (saved-marker.tsx), if they have the post saved. */
   marker?: ReactNode;
-  /** After the age: a row's flags. */
-  children?: ReactNode;
 }
 
 /**
- * A post's meta line, the same in a feed row and on the post's own page: the community's avatar and handle,
- * the author's with their badge, and the post's age (its exact date in the title and read after it), each
- * name opening its hover card.
+ * The byline on a post's own page: the community's avatar and address, the author's with their badge, and the post's
+ * age (its exact date in the title and read after it), each name opening its hover card. A row says less (PostRow).
  */
-export function PostMeta({
-  post,
-  hrefs,
-  badges,
-  locale,
-  communityAvatarSrc,
-  communityInitial,
-  author,
-  hideCommunity,
-  now,
-  marker,
-  children,
-}: PostMetaProps) {
+export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, communityInitial, author, now, marker }: PostMetaProps) {
   return (
-    <Text as="div" size="sm" color="muted" className="pb-post__meta">
-      <div className="pb-meta-line">
-        {!hideCommunity && (
-          <span className="pb-meta-part">
-            <NameCard target={{ kind: 'community', handle: post.community.handle }}>
-              <Link className="pb-post__community pb-link-quiet" href={hrefs.community}>
-                <RowAvatar src={communityAvatarSrc} initial={communityInitial} colourKey={avatarKey('!', post.community.handle)} />
-                <Handle prefix="!" handle={post.community.handle} />
-              </Link>
-            </NameCard>
-          </span>
-        )}
-        {author && (
-          <span className="pb-meta-part pb-post__by">
+    <MetaLine
+      community={
+        <CommunityLink
+          community={post.community}
+          href={hrefs.community}
+          avatarSrc={communityAvatarSrc}
+          initial={communityInitial}
+          address
+        />
+      }
+      by={
+        author && (
+          <>
             <NameCard
               target={{
                 kind: 'person',
@@ -182,24 +207,24 @@ export function PostMeta({
               </Link>
             </NameCard>
             {post.authorBadge && <Badge kind={post.authorBadge} labels={badges} />}
-          </span>
-        )}
-        <span className="pb-meta-part">
-          <Time iso={post.publishedAt} locale={locale} now={now} />
-          {!marker && children}
-        </span>
-        {marker && (
-          <span className="pb-meta-part">
-            {marker}
-            {children}
-          </span>
-        )}
-      </div>
-    </Text>
+          </>
+        )
+      }
+      publishedAt={post.publishedAt}
+      locale={locale}
+      now={now}
+      marker={marker}
+    />
   );
 }
 
 type Kind = 'text' | 'link' | 'image';
+
+// The viewer's code comes when a reader is about to open a picture, not with the feed.
+const loadViewer = () => import('../picture-viewer/picture-viewer.tsx');
+const readyViewer = () => void loadViewer().catch(() => undefined);
+
+const titleLink = (inRow: Element) => inRow.closest('.pb-post')?.querySelector<HTMLAnchorElement>('.pb-post__title a');
 
 const kindOf = (post: PostView): Kind => (post.url === null ? 'text' : post.urlContentType?.startsWith('image/') ? 'image' : 'link');
 
@@ -214,7 +239,8 @@ function domainOf(url: string): string | null {
 
 /**
  * One post in a feed, in Card or Compact. Both have a corner at the meta line's end (Join, then `corner`, the row's
- * menu); `actions` end the action row. Card: the meta line (PostMeta, with the flags after the age), the title, the media (a picture, or a link
+ * menu); `actions` end the action row. The meta line names the community and gives the age; who posted is on the
+ * post's own page. Card: the meta line (with the flags after the age), the title, the media (a picture, or a link
  * line with its picture beside it, or a text post's excerpt) and the action row (vote, comments, Share). Compact: a
  * 4:3 tile at the start (the picture, or the Text or Link glyph, a link's domain on it), then in a column of their
  * own beside it the meta line, the title (wrapping whole) and a quiet action row led by the expand toggle. On a
@@ -222,8 +248,10 @@ function domainOf(url: string): string | null {
  * or excerpt under the row; nothing is fetched until it opens. The vote keeps its
  * place in the tree in both, so switching never remounts it (an optimistic vote stays). A press on the row's own
  * space opens the post through its title link, so text stays selectable and the title is the one way in for the
- * keyboard. A sensitive post's media and excerpt sit under an NsfwCover until shown (Compact's tile under
- * Classic's small cover). The server decides what a viewer receives; this only renders it.
+ * keyboard. An image post's picture opens in the viewer (picture-viewer.tsx) on a plain press, once the page has
+ * hydrated; until then, without scripts and with a modifier key it is a link to the post. A sensitive post's media
+ * and excerpt sit under an NsfwCover until shown (Compact's tile under Classic's small cover). The server decides what
+ * a viewer receives; this only renders it.
  */
 export function PostRow({
   post,
@@ -232,8 +260,7 @@ export function PostRow({
   labels,
   locale,
   thumbnailSrc,
-  authorAvatarSrc,
-  authorInitial,
+  pictureSrc,
   communityAvatarSrc,
   communityInitial,
   onVote,
@@ -242,8 +269,6 @@ export function PostRow({
   actions,
   corner,
   join,
-  hideCommunity,
-  hideAuthor,
   savedMarker,
   cover = {},
   headingLevel = 2,
@@ -252,6 +277,7 @@ export function PostRow({
   const [ownRevealed, setOwnRevealed] = useState(cover.revealed ?? false);
   const [expanded, setExpanded] = useState(false);
   const hydrated = useHydrated();
+  const [viewer, setViewer] = useState<{ View: ComponentType<PictureViewerProps>; link: HTMLAnchorElement } | null>(null);
   const revealed = cover.onRevealedChange ? (cover.revealed ?? false) : ownRevealed;
   const setRevealed = cover.onRevealedChange ?? setOwnRevealed;
   const kind = kindOf(post);
@@ -270,11 +296,37 @@ export function PostRow({
   const media = card ? cardMedia() : null;
   const hidden = sensitive && !revealed && (card ? media !== null : picture !== null || opens !== null);
 
+  /** Opens the picture in the viewer. A picture not there yet, or a viewer that does not load, opens the post. */
+  function view(event: MouseEvent<HTMLAnchorElement>) {
+    const link = event.currentTarget;
+    const image = link.querySelector('img');
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !image?.complete || image.naturalWidth === 0) return;
+    event.preventDefault();
+    if (!viewer)
+      loadViewer().then(
+        ({ default: View }) => setViewer({ View, link }),
+        () => titleLink(link)?.click(),
+      );
+  }
+
+  // A second way in for pointer users: out of the tab order and hidden from assistive technology, which reach the post
+  // (or its link) by the title and the link line. An image post's opens the viewer instead, so everyone can reach it.
+  function thumbProps() {
+    return kind === 'image' && picture && hydrated
+      ? {
+          'aria-label': labels.picture.view(neutraliseBidi(title)),
+          'aria-haspopup': 'dialog' as const,
+          onClick: view,
+          onPointerEnter: readyViewer,
+          onPointerDown: readyViewer,
+          onFocus: readyViewer,
+        }
+      : { tabIndex: -1, 'aria-hidden': true };
+  }
+
   function thumbnail(href: string, fit: 'cover' | 'contain' = 'cover') {
-    // A second way in for pointer users: out of the tab order and hidden from assistive
-    // technology, which reach the post (or its link) by the title and the link line.
     return (
-      <Link className="pb-post__thumb" href={href} tabIndex={-1} aria-hidden="true">
+      <Link className="pb-post__thumb" href={href} {...thumbProps()}>
         <Image src={picture!} alt="" loading="lazy" decoding="async" fit={fit} className="pb-post__picture" />
       </Link>
     );
@@ -344,7 +396,7 @@ export function PostRow({
   function tileLink() {
     const Glyph = kind === 'link' ? LinkIcon : kind === 'image' ? ImageIcon : TextIcon;
     return (
-      <Link className="pb-post__thumb" href={hrefs.post} tabIndex={-1} aria-hidden="true">
+      <Link className="pb-post__thumb" href={hrefs.post} {...thumbProps()}>
         {picture ? (
           <Image src={picture} alt="" loading="lazy" decoding="async" fit="cover" className="pb-post__picture" />
         ) : (
@@ -385,8 +437,7 @@ export function PostRow({
 
   const open = (event: MouseEvent<HTMLElement>) => {
     if (!rowPress(event)) return;
-    const link = event.currentTarget.querySelector<HTMLAnchorElement>('.pb-post__title a');
-    link?.dispatchEvent(
+    titleLink(event.currentTarget)?.dispatchEvent(
       new window.MouseEvent('click', {
         bubbles: true,
         cancelable: true,
@@ -426,20 +477,17 @@ export function PostRow({
       onClick={open}
     >
       {compact && <div className="pb-post__tile">{tile()}</div>}
-      <PostMeta
-        post={post}
-        hrefs={hrefs}
-        badges={labels.badges}
+      <MetaLine
+        community={
+          <CommunityLink community={post.community} href={hrefs.community} avatarSrc={communityAvatarSrc} initial={communityInitial} />
+        }
+        publishedAt={post.publishedAt}
         locale={locale}
         now={now}
-        communityAvatarSrc={communityAvatarSrc}
-        communityInitial={communityInitial}
-        author={hideAuthor ? null : { src: authorAvatarSrc, initial: authorInitial }}
-        hideCommunity={hideCommunity}
         marker={savedMarker}
       >
         {flags}
-      </PostMeta>
+      </MetaLine>
       {(join || corner) && (
         // The corner, after the meta line in the page order and at its end in both views: Join, then the row's menu.
         <div className="pb-post__corner">
@@ -542,6 +590,17 @@ export function PostRow({
         )}
         {actions}
       </div>
+      {viewer && (
+        <viewer.View
+          link={viewer.link}
+          title={title}
+          src={pictureSrc}
+          labels={labels.picture}
+          // Through the row's own title link, so Back returns the reader to this row.
+          onPost={() => titleLink(viewer.link)?.click()}
+          onClosed={() => setViewer(null)}
+        />
+      )}
       {compact && (
         // Always in the page, so the toggle's aria-controls names it; empty until opened, so nothing loads before.
         <div id={openId} className="pb-post__open" hidden={!expanded}>

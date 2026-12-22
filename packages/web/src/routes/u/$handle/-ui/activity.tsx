@@ -8,7 +8,7 @@ import type { Density } from '@feddit-core/ui/components/post-row';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
-import { usePostCardLabels } from '../../../../shell/labels.ts';
+import { useBadgeLabels, usePostCardLabels } from '../../../../shell/labels.ts';
 import { commentPath, communityPath, postPath, userPath } from '../../../../shell/paths.ts';
 import { usePrefs } from '../../../../shell/prefs.tsx';
 import { ListMenus } from '../../../../shell/sort-switch.tsx';
@@ -68,7 +68,8 @@ function ProfileComment({
   voteFailed: () => void;
 }) {
   const { t, locale } = useTranslate();
-  const { vote, badges, share: shareLabel } = usePostCardLabels();
+  const { vote, share: shareLabel } = usePostCardLabels();
+  const badges = useBadgeLabels();
   const hydrated = useHydrated();
   const { view, post, community, replyTo } = entry;
   const slot = slotOf(entry, data, path);
@@ -207,7 +208,6 @@ export function Activity({
                         hydrated={hydrated}
                         voteFailed={voteFailed}
                         voted={acknowledgeVote}
-                        hideAuthor
                       />
                     </li>
                   ) : (

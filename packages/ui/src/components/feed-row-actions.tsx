@@ -18,7 +18,7 @@ export interface FeedRowActionsLabels {
  * The menu's Save (saves lane): Save with the outline bookmark, or once saved Saved with the filled one, named for
  * what a choice does ("Saved, Unsave"). A save on its way disables it and makes the trigger busy; then `mark`
  * shows on the trigger for a moment and `said` is the polite status (save-confirm.ts). `form` is the same choice
- * as a plain form (its action, its fields, and its name with the post's title), for while the menu cannot open.
+ * as a plain form (its action, its fields, and its name with the post's title), for a browser without scripts.
  */
 export interface FeedRowSave {
   label: string;
@@ -55,9 +55,9 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
  * the trigger busy as a save does. What Share or Copy link did is the page's to say (a toast). Beside the menu is
  * Save's polite status, for screen readers only, as the trigger shows what it did (the post page's More menu answers
  * alike); it is always in the page, so a change to it is read out. The trigger needs scripts: disabled until
- * the page has hydrated. Until then, and with scripts off, a `save` with a `form` takes the trigger's place as a
- * one-button form (a bookmark named by the post), so the row can still be saved. Both are Mux's small icon-only
- * buttons, Share's size.
+ * the page has hydrated, and gone without them. The server also sends a `save`'s `form`, a one-button form (a bookmark
+ * named by the post) that feed-menus.css shows in the trigger's place only without scripts, so the row can still be
+ * saved there and nobody else sees it. Both are Mux's small icon-only buttons, Share's size.
  */
 export function FeedRowActions({
   labels,
@@ -113,7 +113,7 @@ export function FeedRowActions({
   return (
     <>
       {form && (
-        <form method="post" action={form.action}>
+        <form method="post" action={form.action} className="pb-save-form">
           {Object.entries(form.fields).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
@@ -122,92 +122,90 @@ export function FeedRowActions({
           </IconButton>
         </form>
       )}
-      {!form && (
-        <Menu.Root
-          open={open}
-          onOpenChange={(next) => {
-            if (next) onOpen?.();
-            setOpen(next);
-          }}
+      <Menu.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (next) onOpen?.();
+          setOpen(next);
+        }}
+      >
+        <Menu.Trigger
+          ref={trigger}
+          iconOnly
+          size={size}
+          aria-label={labels.more}
+          disabled={disabled}
+          pending={pending}
+          aria-busy={pending || undefined}
+          className="pb-save-trigger"
+          data-confirm={markConfirm(save?.mark ?? null)}
         >
-          <Menu.Trigger
-            ref={trigger}
-            iconOnly
-            size={size}
-            aria-label={labels.more}
-            disabled={disabled}
-            pending={pending}
-            aria-busy={pending || undefined}
-            className="pb-save-trigger"
-            data-confirm={markConfirm(save?.mark ?? null)}
-          >
-            <MoreTriggerIcon mark={save?.mark} />
-          </Menu.Trigger>
-          <Menu.Popup placement="bottom-end">
-            <Menu.List aria-label={labels.list}>
-              {save && (
-                <Menu.Item
-                  id="save"
-                  icon={<BookmarkIcon fill={save.saved ? 'currentColor' : 'none'} />}
-                  textValue={save.label}
-                  aria-label={save.saved ? save.name : undefined}
-                  onAction={choose(save.onSave)}
-                  disabled={save.pending}
-                >
-                  {save.label}
-                </Menu.Item>
-              )}
-              <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={labels.copy} onAction={choose(onCopy)}>
-                {labels.copy}
+          <MoreTriggerIcon mark={save?.mark} />
+        </Menu.Trigger>
+        <Menu.Popup placement="bottom-end">
+          <Menu.List aria-label={labels.list}>
+            {save && (
+              <Menu.Item
+                id="save"
+                icon={<BookmarkIcon fill={save.saved ? 'currentColor' : 'none'} />}
+                textValue={save.label}
+                aria-label={save.saved ? save.name : undefined}
+                onAction={choose(save.onSave)}
+                disabled={save.pending}
+              >
+                {save.label}
               </Menu.Item>
-              {share && (
-                <Menu.Item id="share" icon={<ShareIcon />} textValue={share.label} onAction={choose(share.run)}>
-                  {share.label}
+            )}
+            <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={labels.copy} onAction={choose(onCopy)}>
+              {labels.copy}
+            </Menu.Item>
+            {share && (
+              <Menu.Item id="share" icon={<ShareIcon />} textValue={share.label} onAction={choose(share.run)}>
+                {share.label}
+              </Menu.Item>
+            )}
+            {settings && (
+              <Menu.Item id="settings" icon={<SettingsIcon />} textValue={settings.label} onAction={choose(settings.run)}>
+                {settings.label}
+              </Menu.Item>
+            )}
+            {report && (
+              <Menu.Item id="report" icon={<FlagIcon />} textValue={report.label} onAction={choose(report.run)}>
+                {report.label}
+              </Menu.Item>
+            )}
+            {block && (
+              <>
+                <Menu.Separator />
+                <Menu.Item
+                  id="block"
+                  icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
+                  textValue={block.label}
+                  variant="danger"
+                  disabled={busy}
+                  onAction={choose(block.run)}
+                >
+                  {block.label}
                 </Menu.Item>
-              )}
-              {settings && (
-                <Menu.Item id="settings" icon={<SettingsIcon />} textValue={settings.label} onAction={choose(settings.run)}>
-                  {settings.label}
-                </Menu.Item>
-              )}
-              {report && (
-                <Menu.Item id="report" icon={<FlagIcon />} textValue={report.label} onAction={choose(report.run)}>
-                  {report.label}
-                </Menu.Item>
-              )}
-              {block && (
-                <>
+              </>
+            )}
+            {sections
+              .filter((section) => section.items.length > 0)
+              .map((section) => (
+                <Fragment key={section.id}>
                   <Menu.Separator />
-                  <Menu.Item
-                    id="block"
-                    icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
-                    textValue={block.label}
-                    variant="danger"
-                    disabled={busy}
-                    onAction={choose(block.run)}
-                  >
-                    {block.label}
-                  </Menu.Item>
-                </>
-              )}
-              {sections
-                .filter((section) => section.items.length > 0)
-                .map((section) => (
-                  <Fragment key={section.id}>
-                    <Menu.Separator />
-                    <Menu.Section title={section.title}>
-                      {section.items.map((item) => (
-                        <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={choose(item.onAction)}>
-                          {item.label}
-                        </Menu.Item>
-                      ))}
-                    </Menu.Section>
-                  </Fragment>
-                ))}
-            </Menu.List>
-          </Menu.Popup>
-        </Menu.Root>
-      )}
+                  <Menu.Section title={section.title}>
+                    {section.items.map((item) => (
+                      <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={choose(item.onAction)}>
+                        {item.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Section>
+                </Fragment>
+              ))}
+          </Menu.List>
+        </Menu.Popup>
+      </Menu.Root>
       {save && (
         <Text as="span" role="status" className="pb-sr">
           {save.said}
