@@ -13,7 +13,6 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { translatePlural } from '../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
-import { SettingsSection } from '../../account/-nav.tsx';
 import type { TokenCard, TokensData } from '../-load.ts';
 import { asTokenError, isModScope, newTokenPath, tokensPath, type TokenError } from '../-shared.ts';
 import { sendTokenForm } from './send.ts';
@@ -52,61 +51,67 @@ export function TokensPage({ data, search }: { data: TokensData; search: { error
   return (
     <>
       {created && data.created && <ShownOnce token={created} secret={data.created.token} />}
-      <SettingsSection id="tokens" title={t('tokens', 'list.title')}>
-        {search.revoked && (
-          <Notice tone="success" role="status">
-            {t('tokens', 'revoked')}
-          </Notice>
-        )}
-        {error && (
-          <Notice tone="danger" role="alert">
-            {t('tokens', `error.${error}`)}
-          </Notice>
-        )}
-        {data.api ? (
-          <>
-            <Text as="p">
-              {t('tokens', 'intro.lead', { site: shell.siteName })}{' '}
-              <Text variant="label" size="md">
-                {t('tokens', 'intro.strong')}
-              </Text>{' '}
-              {t('tokens', 'intro.rest')}
-            </Text>
-            <Text as="p" size="sm" color="muted">
-              {data.live === 0
-                ? t('tokens', 'count.none', { limit: tokenLimit })
-                : t('tokens', 'count', { count: data.live, limit: tokenLimit })}
-            </Text>
-          </>
-        ) : (
-          <Notice>{t('tokens', 'off')}</Notice>
-        )}
-        {data.tokens.length === 0 ? (
-          data.api && (
-            <EmptyState
-              title={t('tokens', 'empty.title')}
-              action={
-                <ButtonLink href={newTokenPath} variant="neutral" size="sm">
-                  {t('tokens', 'new')}
-                </ButtonLink>
-              }
-            >
-              {t('tokens', 'empty.body')}
-            </EmptyState>
-          )
-        ) : (
-          <>
-            {data.api && newButton}
-            <ul className="tok-cards" aria-label={t('tokens', 'cards')}>
-              {data.tokens.map((token) => (
-                <li key={token.id}>
-                  <TokenCardView token={token} fresh={token.id === created?.id} />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </SettingsSection>
+      {/* On the page itself, with no container (PageSection): the tokens are cards already. */}
+      <section id="tokens" aria-labelledby="tokens-title" className="settings__section">
+        <Text as="h2" variant="title" size="sm" id="tokens-title">
+          {t('tokens', 'list.title')}
+        </Text>
+        <div className="settings__body">
+          {search.revoked && (
+            <Notice tone="success" role="status">
+              {t('tokens', 'revoked')}
+            </Notice>
+          )}
+          {error && (
+            <Notice tone="danger" role="alert">
+              {t('tokens', `error.${error}`)}
+            </Notice>
+          )}
+          {data.api ? (
+            <>
+              <Text as="p">
+                {t('tokens', 'intro.lead', { site: shell.siteName })}{' '}
+                <Text variant="label" size="md">
+                  {t('tokens', 'intro.strong')}
+                </Text>{' '}
+                {t('tokens', 'intro.rest')}
+              </Text>
+              <Text as="p" size="sm" color="muted">
+                {data.live === 0
+                  ? t('tokens', 'count.none', { limit: tokenLimit })
+                  : t('tokens', 'count', { count: data.live, limit: tokenLimit })}
+              </Text>
+            </>
+          ) : (
+            <Notice>{t('tokens', 'off')}</Notice>
+          )}
+          {data.tokens.length === 0 ? (
+            data.api && (
+              <EmptyState
+                title={t('tokens', 'empty.title')}
+                action={
+                  <ButtonLink href={newTokenPath} variant="neutral" size="sm">
+                    {t('tokens', 'new')}
+                  </ButtonLink>
+                }
+              >
+                {t('tokens', 'empty.body')}
+              </EmptyState>
+            )
+          ) : (
+            <>
+              {data.api && newButton}
+              <ul className="tok-cards" aria-label={t('tokens', 'cards')}>
+                {data.tokens.map((token) => (
+                  <li key={token.id}>
+                    <TokenCardView token={token} fresh={token.id === created?.id} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </section>
     </>
   );
 }

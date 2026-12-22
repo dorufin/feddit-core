@@ -1,11 +1,5 @@
 /* The Admins tab: the find form, the confirmation and removal cards, the admins as two-line rows (../-rows.tsx). Layout only; the look is Mux UI's. */
 @layer app {
-  .admins-page {
-    max-width: 1180px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--muxui-semantic-layout-content-gap);
-  }
   .admins-find {
     display: flex;
     flex-direction: column;
@@ -34,15 +28,5 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--muxui-semantic-layout-control-gap);
-  }
-  .admins-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--muxui-semantic-layout-tight-gap);
-  }
-  .admins-head .muxui-text {
-    margin: 0;
   }
 }

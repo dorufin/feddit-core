@@ -3,8 +3,8 @@ import { ToggleButton, ToggleButtonGroup } from '@feddit-core/ui/components/togg
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { schemes, toScheme, type Scheme } from '@feddit-core/ui/theme/root';
 import { useTranslate } from '../../../i18n/use-translate.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { usePrefs } from '../../../shell/prefs.tsx';
-import { SettingsSection } from './-nav.tsx';
 
 /**
  * Appearance on the Account tab, above Delete account: System, Light or Dark as one Mux ToggleButtonGroup. Controlled,
@@ -26,28 +26,30 @@ export function AppearanceChoice({
   const { t } = useTranslate();
   const label = t('shell', 'theme.menu');
   return (
-    <SettingsSection id={id} title={label} className="settings__appearance">
-      <ToggleButtonGroup
-        aria-label={label}
-        selectionMode="single"
-        disallowEmptySelection
-        disabled={disabled}
-        selectedIds={[value]}
-        onSelectionChange={([id]) => {
-          const scheme = schemes.find((choice) => choice === id);
-          if (scheme) onChange(scheme);
-        }}
-      >
-        {schemes.map((choice) => (
-          <ToggleButton key={choice} id={choice}>
-            {t('shell', `theme.${choice}`)}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
-      <Text as="p" color="muted" size="sm">
-        {t('settings', 'appearance.hint')}
-      </Text>
-    </SettingsSection>
+    <div className="settings__appearance">
+      <PageSection id={id} title={label}>
+        <ToggleButtonGroup
+          aria-label={label}
+          selectionMode="single"
+          disallowEmptySelection
+          disabled={disabled}
+          selectedIds={[value]}
+          onSelectionChange={([id]) => {
+            const scheme = schemes.find((choice) => choice === id);
+            if (scheme) onChange(scheme);
+          }}
+        >
+          {schemes.map((choice) => (
+            <ToggleButton key={choice} id={choice}>
+              {t('shell', `theme.${choice}`)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        <Text as="p" color="muted" size="sm">
+          {t('settings', 'appearance.hint')}
+        </Text>
+      </PageSection>
+    </div>
   );
 }
 

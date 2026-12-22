@@ -32,13 +32,14 @@ import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin } from '../../../../server/auth.ts';
 import { input } from '../../../../server/input.ts';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
+import { PageSection } from '../../../../shell/page-section.tsx';
 import { adminPaths } from '../../../../shell/paths.ts';
 import { SearchText } from '../../../auth/-route.ts';
 import { areaPage } from '../../../../shell/area-page.ts';
 import { adminPending } from '../../-pending.tsx';
 import { adminHead } from '../../settings/-head.ts';
 import { accessOf } from '../../settings/-access.ts';
-import { AccessNotice, SectionTitle } from '../../settings/-ui.tsx';
+import { AccessNotice } from '../../settings/-ui.tsx';
 import { questionPath, starterOptions } from '../-questions.tsx';
 
 // One sign-up question's page under Registration and invites (`new` adds one; `?starter=1` fills the
@@ -174,7 +175,7 @@ function QuestionPage() {
       </div>
     );
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       {trail}
       {search.error && (
         <Notice role="alert" tone="danger">
@@ -234,8 +235,8 @@ function QuestionForm({
   const choice = !hydrated || kind === 'choice';
   const noScript = kind === 'choice' ? undefined : 'adm-no-script';
   return (
-    <>
-      <form className="adm-form" method="post" action={path} aria-label={t('admin', 'questions.page')}>
+    <PageSection>
+      <form className="pb-fields" method="post" action={path} aria-label={t('admin', 'questions.page')}>
         <Input.Input type="hidden" name="intent" value="save" />
         <TextField
           label={t('admin', 'questions.text')}
@@ -376,7 +377,7 @@ function QuestionForm({
           <Input.Input type="hidden" name="remove" value="1" />
         </form>
       )}
-    </>
+    </PageSection>
   );
 }
 
@@ -385,8 +386,7 @@ function RemoveStep({ question }: { question: SignupQuestionAdmin }) {
   const { t, locale } = useTranslate();
   const path = questionPath(question.id);
   return (
-    <section className="adm-section" aria-labelledby="question-remove">
-      <SectionTitle id="question-remove">{t('admin', 'questions.remove.title')}</SectionTitle>
+    <PageSection title={t('admin', 'questions.remove.title')}>
       <Text as="p" variant="label" size="md">
         {question.text}
       </Text>
@@ -404,6 +404,6 @@ function RemoveStep({ question }: { question: SignupQuestionAdmin }) {
           {t('admin', 'questions.remove')}
         </Button>
       </form>
-    </section>
+    </PageSection>
   );
 }

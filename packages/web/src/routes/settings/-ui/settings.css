@@ -1,6 +1,6 @@
 /* The settings pages (account, security, blocks), in the Commons frame's centre column: the view header,
-   the settings tabs, then the page's sections flat on the page, each set off by a rule (the mock has no
-   card in the centre). Layout only; colour, type and shape come from Mux components and tokens. */
+   the settings tabs, then the page's sections (PageSection, shell/page-section.css; the API tokens list is cards on
+   the page itself). Layout only; colour, type and shape come from Mux components and tokens. */
 @layer app {
   .settings__page {
     display: grid;
@@ -17,10 +17,6 @@
     display: grid;
     gap: var(--muxui-semantic-layout-group-gap);
   }
-  .settings__section + .settings__section {
-    padding-block-start: var(--muxui-semantic-layout-section-gap);
-    border-block-start: 1px solid var(--muxui-semantic-border-faint);
-  }
   .settings__section > :where(.muxui-text) {
     margin: 0;
   }
@@ -29,18 +25,19 @@
     gap: var(--muxui-semantic-layout-group-gap);
   }
   /* Paragraph Text keeps no browser margin: the gaps space the parts. */
-  .settings__body > :where(.muxui-text),
-  .settings__body form > :where(.muxui-text) {
+  .settings__body > :where(.muxui-text) {
     margin: 0;
   }
   /* Forms keep a readable measure in the column. */
-  .settings__body form {
+  .settings__body form,
+  .settings__main .pb-section__body form {
     display: grid;
     gap: var(--muxui-semantic-layout-group-gap);
     max-width: 24rem;
     margin: 0;
   }
-  .settings__body form > :where(.muxui-button) {
+  .settings__body form > :where(.muxui-button),
+  .settings__main .pb-section__body form > :where(.muxui-button) {
     justify-self: start;
   }
   .settings__actions {
@@ -66,7 +63,6 @@
     grid-template-columns: 1.5rem minmax(0, 1fr);
     gap: var(--muxui-semantic-layout-tight-gap);
     padding-block-start: var(--muxui-semantic-layout-group-gap);
-    border-block-start: 1px solid var(--muxui-semantic-border-faint);
   }
   .settings__steps > li > div {
     display: grid;
@@ -114,11 +110,6 @@
     gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-action-gap);
     align-items: center;
     padding-block: var(--muxui-semantic-layout-group-gap);
-    border-block-start: 1px solid var(--muxui-semantic-border-faint);
-  }
-  .settings__rows > li:first-child {
-    border-block-start: 0;
-    padding-block-start: 0;
   }
   .settings__rows > li > div {
     display: grid;

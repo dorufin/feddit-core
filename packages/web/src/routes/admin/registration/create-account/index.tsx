@@ -16,6 +16,7 @@ import { pageSession, principalOf } from '../../../../server/auth.ts';
 import { areaPage } from '../../../../shell/area-page.ts';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
 import { takesOnce } from '../../../../shell/kept-pages.ts';
+import { PageSection } from '../../../../shell/page-section.tsx';
 import { adminPaths } from '../../../../shell/paths.ts';
 import { headTitle } from '../../../../shell/title.ts';
 import { SearchText } from '../../../auth/-route.ts';
@@ -71,7 +72,7 @@ function CreateAccountPage() {
   if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   const { origin, paused, outcome } = data;
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       <Breadcrumbs
         aria-label={t('admin', 'questions.trail')}
         items={[{ label: t('shell', 'admin.tab.registration'), href: adminPaths.registration }, { label: t('invites', 'account.create') }]}
@@ -89,22 +90,24 @@ function CreateForm({ paused, typed, refused }: { paused: boolean; typed: Typed 
   const { t } = useTranslate();
   const [error, setError] = useState(refused);
   return (
-    <form method="post" action={createAccountPath} className="adm-account" aria-label={t('invites', 'account.create')}>
-      {error && !refusedField(error) && (
-        <Notice role="alert" tone="danger">
-          {refusal(t, error)}
-        </Notice>
-      )}
-      <AccountFields paused={paused} typed={typed} error={error} onCorrected={() => setError(undefined)} />
-      <div className="adm-actions">
-        <ButtonLink href={adminPaths.registration} variant="neutral">
-          {t('admin', 'questions.cancel')}
-        </ButtonLink>
-        <Button type="submit" variant="primary">
-          {t('invites', 'account.create')}
-        </Button>
-      </div>
-    </form>
+    <PageSection>
+      <form method="post" action={createAccountPath} className="adm-account" aria-label={t('invites', 'account.create')}>
+        {error && !refusedField(error) && (
+          <Notice role="alert" tone="danger">
+            {refusal(t, error)}
+          </Notice>
+        )}
+        <AccountFields paused={paused} typed={typed} error={error} onCorrected={() => setError(undefined)} />
+        <div className="adm-actions">
+          <ButtonLink href={adminPaths.registration} variant="neutral">
+            {t('admin', 'questions.cancel')}
+          </ButtonLink>
+          <Button type="submit" variant="primary">
+            {t('invites', 'account.create')}
+          </Button>
+        </div>
+      </form>
+    </PageSection>
   );
 }
 

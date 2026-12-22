@@ -14,6 +14,7 @@ import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { pageSession, principalOf } from '../../../../server/auth.ts';
 import { input } from '../../../../server/input.ts';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
+import { PageSection } from '../../../../shell/page-section.tsx';
 import { adminPaths } from '../../../../shell/paths.ts';
 import { SearchText } from '../../../auth/-route.ts';
 import { useDate } from '../../../auth/-ui/page.tsx';
@@ -21,7 +22,7 @@ import { areaPage } from '../../../../shell/area-page.ts';
 import { adminPending } from '../../-pending.tsx';
 import { adminHead } from '../../settings/-head.ts';
 import { accessOf } from '../../settings/-access.ts';
-import { AccessNotice, SectionTitle } from '../../settings/-ui.tsx';
+import { AccessNotice } from '../../settings/-ui.tsx';
 import { answersPath } from '../-questions.tsx';
 
 // The sign-up answers, under Registration and invites: per question, how many chose each option, and
@@ -64,7 +65,7 @@ function AnswersPage() {
   useRouteHydrated();
   if (data.access !== 'ok') return <AccessNotice access={data.access} />;
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       <Breadcrumbs
         aria-label={t('admin', 'questions.trail')}
         items={[{ label: t('shell', 'admin.tab.registration'), href: adminPaths.registration }, { label: t('admin', 'answers.title') }]}
@@ -99,13 +100,15 @@ function QuestionAnswers({ summary }: { summary: SignupAnswersSummary }) {
       : []),
   ];
   return (
-    <section className="adm-section" aria-labelledby={id}>
-      <SectionTitle id={id}>{question.text}</SectionTitle>
-      <Text as="p" size="sm" color="muted">
-        {summary.skipped > 0
+    <PageSection
+      id={id}
+      title={question.text}
+      hint={
+        summary.skipped > 0
           ? t('admin', 'answers.sinceSkipped', { answers, skipped: summary.skipped, date: date(question.createdAt) })
-          : t('admin', 'answers.since', { answers, date: date(question.createdAt) })}
-      </Text>
+          : t('admin', 'answers.since', { answers, date: date(question.createdAt) })
+      }
+    >
       {counts.length > 0 && <FactList items={counts} />}
       {summary.textCount > 0 && (
         <>
@@ -114,7 +117,7 @@ function QuestionAnswers({ summary }: { summary: SignupAnswersSummary }) {
               {t('admin', 'answers.otherWords')}
             </Text>
           )}
-          <ul className="adm-words" aria-label={t('admin', 'answers.typed')}>
+          <ul className="adm-words pb-section__rows" aria-label={t('admin', 'answers.typed')}>
             {summary.texts.map((text, index) => (
               <li key={index}>
                 <Text size="sm">{text}</Text>
@@ -130,6 +133,6 @@ function QuestionAnswers({ summary }: { summary: SignupAnswersSummary }) {
           )}
         </>
       )}
-    </section>
+    </PageSection>
   );
 }

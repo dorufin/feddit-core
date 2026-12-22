@@ -8,9 +8,9 @@ import { Input } from '@feddit-core/ui/components/input';
 import { Text } from '@feddit-core/ui/components/text';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { adminPaths } from '../../../shell/paths.ts';
 import { AdminRow, AdminRows } from '../-rows.tsx';
-import { SectionTitle } from '../settings/-ui.tsx';
 
 // The Sign-up questions section of Registration and invites: the questions in the order Finish your
 // account asks them, each moved up or down by a plain form post (no scripts needed), or the starter
@@ -34,8 +34,7 @@ export function QuestionsSection({ questions, site }: { questions: SignupQuestio
       ? t('admin', 'questions.kind.text')
       : t('admin', question.other ? 'questions.kind.choiceOther' : 'questions.kind.choice', { count: question.options.length });
   return (
-    <section className="adm-section" aria-labelledby="questions-title">
-      <SectionTitle id="questions-title">{t('admin', 'questions.title')}</SectionTitle>
+    <PageSection id="questions" title={t('admin', 'questions.title')} hint={questions.length > 0 && t('admin', 'questions.order')}>
       {questions.length === 0 ? (
         <>
           <Text as="p">{t('admin', 'questions.empty')}</Text>
@@ -62,9 +61,6 @@ export function QuestionsSection({ questions, site }: { questions: SignupQuestio
         </>
       ) : (
         <>
-          <Text as="p" size="sm" color="muted">
-            {t('admin', 'questions.order')}
-          </Text>
           {(['up', 'down'] as const).map((way) => (
             <form key={way} id={moveForm(way)} method="post" action={adminPaths.registration} hidden>
               <Input.Input type="hidden" name="intent" value="question-move" />
@@ -137,6 +133,6 @@ export function QuestionsSection({ questions, site }: { questions: SignupQuestio
           </div>
         </>
       )}
-    </section>
+    </PageSection>
   );
 }

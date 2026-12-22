@@ -9,13 +9,14 @@ import { type } from 'arktype';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
+import { PageSection } from '../../../shell/page-section.tsx';
 import { adminPaths } from '../../../shell/paths.ts';
 import { SearchText } from '../../auth/-route.ts';
 import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { adminHead } from '../settings/-head.ts';
-import { AccessNotice, SectionTitle } from '../settings/-ui.tsx';
+import { AccessNotice } from '../settings/-ui.tsx';
 import { BotCheckBadge, botCheckState, providerName } from './-bot-check.tsx';
 import { GoogleBadge, googleState, PrivacyReminder, RedirectUri } from './-google.tsx';
 import { signInData } from './-load.ts';
@@ -51,58 +52,59 @@ function SignIn() {
   const state = googleState(google);
   const googlePage = `${adminPaths.signIn}/google`;
   return (
-    <div className="adm-page">
+    <div className="adm-page pb-sections">
       {search.removed && (
         <Notice role="status" tone="success">
           {t('admin', 'signin.google.removed')}
         </Notice>
       )}
       {(state === 'on' || state === 'server') && <PrivacyReminder />}
-      <AdminRows label={t('admin', 'signin.ways')}>
-        <AdminRow
-          title={t('admin', 'signin.email')}
-          status={<Badge tone="success">{t('admin', 'signin.email.state')}</Badge>}
-          details={[t('admin', 'signin.email.detail')]}
-        />
-        <AdminRow
-          title={t('admin', 'signin.password')}
-          status={<Badge tone="neutral">{t('admin', 'signin.password.state')}</Badge>}
-          details={[t('admin', 'signin.password.detail')]}
-        />
-        <AdminRow
-          title={t('admin', 'signin.google')}
-          status={<GoogleBadge state={state} />}
-          details={
-            state === 'none'
-              ? // Links outlive removed credentials: say how many members still have one.
-                google.linked > 0
-                ? [translatePlural(locale, 'admin', 'signin.linked', google.linked)]
-                : []
-              : [
-                  google.clientId ? (
-                    <Whole key="id" full={google.clientId}>
-                      <Text variant="mono" size="sm" color="muted">
-                        {shortId(google.clientId)}
-                      </Text>
-                    </Whole>
-                  ) : null,
-                  translatePlural(locale, 'admin', 'signin.linked', google.linked),
-                ]
-          }
-          end={
-            <ButtonLink href={googlePage} size="sm" variant={state === 'none' ? 'primary' : 'neutral'}>
-              {t('admin', state === 'none' ? 'signin.google.setUp' : 'signin.google.edit')}
-            </ButtonLink>
-          }
-        />
-      </AdminRows>
+      <PageSection>
+        <AdminRows label={t('admin', 'signin.ways')}>
+          <AdminRow
+            title={t('admin', 'signin.email')}
+            status={<Badge tone="success">{t('admin', 'signin.email.state')}</Badge>}
+            details={[t('admin', 'signin.email.detail')]}
+          />
+          <AdminRow
+            title={t('admin', 'signin.password')}
+            status={<Badge tone="neutral">{t('admin', 'signin.password.state')}</Badge>}
+            details={[t('admin', 'signin.password.detail')]}
+          />
+          <AdminRow
+            title={t('admin', 'signin.google')}
+            status={<GoogleBadge state={state} />}
+            details={
+              state === 'none'
+                ? // Links outlive removed credentials: say how many members still have one.
+                  google.linked > 0
+                  ? [translatePlural(locale, 'admin', 'signin.linked', google.linked)]
+                  : []
+                : [
+                    google.clientId ? (
+                      <Whole key="id" full={google.clientId}>
+                        <Text variant="mono" size="sm" color="muted">
+                          {shortId(google.clientId)}
+                        </Text>
+                      </Whole>
+                    ) : null,
+                    translatePlural(locale, 'admin', 'signin.linked', google.linked),
+                  ]
+            }
+            end={
+              <ButtonLink href={googlePage} size="sm" variant={state === 'none' ? 'primary' : 'neutral'}>
+                {t('admin', state === 'none' ? 'signin.google.setUp' : 'signin.google.edit')}
+              </ButtonLink>
+            }
+          />
+        </AdminRows>
+      </PageSection>
       <BotCheckSection botCheck={data.botCheck} />
       {state === 'none' && (
-        <section className="adm-section" aria-labelledby="google-before">
-          <SectionTitle id="google-before">{t('admin', 'signin.google.before')}</SectionTitle>
+        <PageSection title={t('admin', 'signin.google.before')}>
           <Text as="p">{t('admin', 'google.intro')}</Text>
           <RedirectUri uri={google.returnUri} />
-        </section>
+        </PageSection>
       )}
     </div>
   );
@@ -114,8 +116,7 @@ function BotCheckSection({ botCheck }: { botCheck: BotCheckAdminView }) {
   const state = botCheckState(botCheck);
   const name = providerName(botCheck);
   return (
-    <section className="adm-section" aria-labelledby="bot-check">
-      <SectionTitle id="bot-check">{t('admin', 'signin.botCheck')}</SectionTitle>
+    <PageSection title={t('admin', 'signin.botCheck')}>
       <AdminRows label={t('admin', 'signin.botCheck')}>
         <AdminRow
           title={t('admin', 'signin.botCheck')}
@@ -128,6 +129,6 @@ function BotCheckSection({ botCheck }: { botCheck: BotCheckAdminView }) {
           }
         />
       </AdminRows>
-    </section>
+    </PageSection>
   );
 }
