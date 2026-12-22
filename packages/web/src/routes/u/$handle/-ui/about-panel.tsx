@@ -17,18 +17,18 @@ function useFacts(data: ProfileData): Fact[] {
   ];
 }
 
-/** The aside's About card: the bio, then the facts. On the About tab the bio is under the name instead (profile-page.tsx). */
+/** The aside's About card: the facts, then the bio. On the About tab the bio is under the name instead (profile-page.tsx). */
 export function AboutPanel({ data }: { data: ProfileData }) {
   const { t } = useTranslate();
   const bio = data.aboutHtml ?? data.bioHtml;
   return (
     <RailPanel title={t('profiles', 'tab.about')}>
+      <FactList layout="stats" items={useFacts(data)} />
       {bio && (
         <div className="pb-with-rail">
           <Prose html={bio} size="sm" />
         </div>
       )}
-      <FactList layout="stats" items={useFacts(data)} />
     </RailPanel>
   );
 }

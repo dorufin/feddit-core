@@ -37,4 +37,12 @@
   .pb-panel .pb-facts--rows {
     grid-template-columns: auto minmax(0, 1fr);
   }
+
+  /* What follows a card's numbers (a stats FactList), and their rows, stands clear of them by twice the gap between the
+     numbers' own rows. The space belongs to what follows, so it goes with it (a profile's bio is not drawn on the About
+     tab, shell.css's pb-with-rail, whose own box takes no margin). */
+  .pb-panel > :is(.pb-facts--stats, .pb-facts--stats + .pb-facts) + :not(.pb-with-rail),
+  .pb-panel > .pb-facts--stats + .pb-with-rail > :first-child {
+    margin-block-start: var(--muxui-semantic-layout-group-gap);
+  }
 }

@@ -2,6 +2,7 @@ import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { freshModerator } from '../authz/roles.ts';
+import { blockOf } from '../blocks/predicate.ts';
 import { db as readDb, type Queryable } from '../db/read.ts';
 import { actors } from '../db/tables/actors.ts';
 import { posts } from '../db/tables/content.ts';
@@ -51,6 +52,8 @@ export type CommunityPage = CommunityDetail & {
   home: string;
   moderators: PageModerator[];
   followState: FollowState;
+  /** How the viewer blocks it: the community itself, or only its instance. */
+  blocked: 'actor' | 'instance' | null;
   /** The viewer is banned from the community. */
   banned: boolean;
   /** The viewer may start a post here: not banned, and a restricted community admits only its staff. */
@@ -79,7 +82,7 @@ export async function readCommunityPage(
   const detail = await readCommunity(key, q, hooks);
   if (!detail) return null;
   const id = detail.actor.id;
-  const [[extra], moderators, [own], [ban], follow] = await Promise.all([
+  const [[extra], moderators, [own], [ban], follow, blocked] = await Promise.all([
     q
       .select({
         home: instances.domain,
@@ -130,6 +133,7 @@ export async function readCommunityPage(
           )
       : [],
     viewer ? followState(viewer.actorId, id) : ('none' as const),
+    viewer ? blockOf(q, viewer.actorId, id) : null,
   ]);
   if (!extra) return null;
   const banned = ban !== undefined;
@@ -156,6 +160,7 @@ export async function readCommunityPage(
       since: row.since.toISOString(),
     })),
     followState: follow,
+    blocked,
     banned,
     canPost: !banned && (!detail.postingRestrictedToMods || canModerate),
     canModerate,

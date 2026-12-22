@@ -222,7 +222,7 @@ test.describe('anyone', () => {
     }
   });
 
-  test('a remote person: beside the aside About has the bio and the facts; where it gives way the bio is in the header and About is a tab', async ({
+  test('a remote person: beside the aside About has the facts and the bio; where it gives way the bio is in the header and About is a tab', async ({
     page,
   }) => {
     const card = personOf(page);
@@ -235,6 +235,15 @@ test.describe('anyone', () => {
     await expect(card.getByRole('heading', { level: 1, name: 'Remote Rita' })).toBeVisible();
     await expect(about).toContainText('Hello from elsewhere');
     await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
+    // The bio stands clear of the numbers above it by twice the gap between their own rows; where it is not drawn, no space is left at the card's foot.
+    const below = () =>
+      about.locator('.pb-facts--stats').evaluate((numbers) => {
+        const panel = numbers.closest('.pb-panel')!;
+        const bio = panel.querySelector('.pb-prose')!.getBoundingClientRect();
+        const end = bio.height ? bio.top : panel.getBoundingClientRect().bottom - parseFloat(getComputedStyle(panel).paddingBottom);
+        return (end - numbers.getBoundingClientRect().bottom) / parseFloat(getComputedStyle(numbers).rowGap);
+      });
+    expect(await below()).toBeCloseTo(2, 1);
     // Once on the screen; the handle alone names the server.
     await expect(card.getByText('Hello from elsewhere')).toBeHidden();
     await expect(about).not.toContainText(seed.remoteHost);
@@ -250,6 +259,7 @@ test.describe('anyone', () => {
     await expect(tabs.filter({ hasText: 'About' })).toHaveAttribute('aria-current', 'page');
     await expect(about.locator('dt')).toHaveText(['Posts', 'Comments', 'Joined']);
     await expect(about.getByText('Hello from elsewhere')).toBeHidden();
+    expect(await below()).toBeCloseTo(0, 1);
     await expect(menus).toBeHidden();
     await expect(list).toBeHidden();
     await expectAccessible(page);
@@ -381,6 +391,8 @@ test.describe('signed in', () => {
     await card.getByRole('button', { name: 'Unblock' }).click();
     await expect(page.getByRole('navigation', { name: 'Activity' })).toBeVisible();
     await expect(page.getByText(seed.posts.owner[0]!)).toBeVisible();
+    // The button that was pressed has gone: focus is on the menu's.
+    await expect(card.getByRole('button', { name: /^More actions for / })).toBeFocused();
     await expectAccessible(page);
     // A member's comment rows, with the action slots in place until they hydrate: they hydrate cleanly.
     const log = recordConsole(page);

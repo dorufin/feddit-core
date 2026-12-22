@@ -12,26 +12,31 @@ import { useReportDialog } from '../../report/-ui/report-control.tsx';
 import { reportable } from '../../report/-ui/reportable.ts';
 import { blockError } from '../../settings/blocks/-ui/errors.ts';
 import { followBlock, hereNow, sendBlock } from '../../settings/blocks/-ui/block-form.tsx';
+import { tabOfKind } from '../../settings/blocks/-tabs.ts';
 
 const root = getRouteApi('__root__');
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** What a menu's Report and Block are about: a post, a comment, or a person (the `target` and the `author` both). */
+/**
+ * What a menu's Report and Block are about: a post, a comment, or a person or community (the `target` and the `author`
+ * both). `kind` is what Block blocks, the author as a person unless it says `community`.
+ */
 export type ReportSubject = Pick<ContentActionProps, 'author' | 'removed' | 'deleted'> & {
   target: { kind: 'post' | 'comment' | 'actor'; id: string };
+  kind?: 'person' | 'community';
 };
 
 /**
- * Report and Block in a row's menu or a profile's (FeedRowActions' `report` and `block`), as the post page's More menu
+ * Report and Block in a row's menu, a profile's or a community's (FeedRowActions' `report` and `block`), as the post page's More menu
  * has them (post/-ui/post-menu.tsx): Report opens the same dialog (useReportDialog, the form page without it), and Block
- * posts the same request (sendBlock, then followBlock, so the list reloads without the author's posts). Each shows
+ * posts the same request (sendBlock, then followBlock, so the list reloads without the blocked one's posts). Each shows
  * under the post page's rules, for a signed-in viewer only. The trigger is busy while the dialog's code loads or
  * the block is on its way (a second at least, so a quick one does not flicker), and a refusal comes in a toast,
  * since the menu has closed. Both come back to `back`, or without it to the page as the reader has it. `dialog` goes
  * beside the menu.
  */
 export function useReportBlock(
-  { target, author, removed, deleted }: ReportSubject,
+  { target, author, removed, deleted, kind = 'person' }: ReportSubject,
   back?: string,
 ): {
   report: FeedRowChoice | undefined;
@@ -56,10 +61,7 @@ export function useReportBlock(
     const from = hereNow();
     let refused: string | undefined;
     try {
-      const [answer] = await Promise.all([
-        sendBlock({ intent: 'add', kind: 'person', target: author.id, back: back ?? from }),
-        wait(MIN_PENDING_MS),
-      ]);
+      const [answer] = await Promise.all([sendBlock({ intent: 'add', kind, target: author.id, back: back ?? from }), wait(MIN_PENDING_MS)]);
       if ('error' in answer) refused = answer.error;
       else await followBlock(router, answer.redirect, from);
     } catch {
@@ -68,14 +70,16 @@ export function useReportBlock(
       sending.current = false;
       setBlocking(false);
     }
-    const message = refused === undefined ? null : blockError(refused, 'people', '');
+    const message = refused === undefined ? null : blockError(refused, tabOfKind[kind], '');
     if (message) toast.add(t('blocks', message.key, message.params), { variant: 'danger' });
   };
 
   return {
     report:
       slot && reportable(slot) ? { label: t('reports', 'form.open'), run: () => void dialog.show(target, back ?? hereNow()) } : undefined,
-    block: slot && blockable(slot) ? { label: t('blocks', 'action.person'), run: () => void block() } : undefined,
+    // A content's author is only ever blocked as a person (`blockable`); a community's own page says so by its kind.
+    block:
+      slot && (kind === 'community' || blockable(slot)) ? { label: t('blocks', `action.${kind}`), run: () => void block() } : undefined,
     busy: blocking || dialog.pending,
     dialog: dialog.dialog,
   };

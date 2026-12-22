@@ -91,6 +91,18 @@ describe('readCommunityPage', () => {
     expect(await count(people.user)).toBe(2);
   });
 
+  test('blocked: by the viewer itself, by its instance alone, or not at all; signed out never', async () => {
+    const { people, instances } = await setup();
+    const lab = await seedActor(instances.lemmy, 'Group', 'lab');
+    const blocked = async (viewer: { id: string } | null) => (await readCommunityPage({ id: lab.id }, viewer && user(viewer)))?.blocked;
+    await seedBlock(people.user, { instance: instances.lemmy });
+    expect(await blocked(people.user)).toBe('instance');
+    await seedBlock(people.user, lab);
+    expect(await blocked(people.user)).toBe('actor');
+    expect(await blocked(people.member)).toBeNull();
+    expect(await blocked(null)).toBeNull();
+  });
+
   test('restricted: only the staff may post; a banned viewer may not, and a banned moderator moderates nothing', async () => {
     const { people, admin, news } = await setup();
     await seedModerator(news, people.moderator);

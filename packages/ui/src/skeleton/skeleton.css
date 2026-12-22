@@ -122,7 +122,13 @@
     padding-block: var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-group-gap);
   }
 
-  .pb-skeleton--person .pb-skel__row {
+  /* A community's (CommunityHeadSkeleton): the same row, then the button to post over its list's. */
+  .pb-skeleton--community .pb-skeleton__shapes {
+    gap: var(--muxui-semantic-layout-inset-medium);
+    padding-block-start: var(--muxui-semantic-layout-inset-large);
+  }
+
+  :is(.pb-skeleton--person, .pb-skeleton--community) .pb-skel__row {
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--muxui-semantic-layout-action-gap);
   }

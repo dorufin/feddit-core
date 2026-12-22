@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { CommentMenuSection } from './comment-thread.tsx';
 import { IconButton } from './icon-button.tsx';
-import { BookmarkIcon, CopyLinkIcon, EllipsisIcon, FlagIcon, SettingsIcon, ShareIcon, UserXIcon } from './icons.tsx';
+import { BanIcon, BookmarkIcon, CopyLinkIcon, EllipsisIcon, FlagIcon, SettingsIcon, ShareIcon, UserXIcon } from './icons.tsx';
 import { Menu } from './menu.tsx';
 import { markConfirm, type SaveMark } from './save-confirm.ts';
 import { Text } from './text.tsx';
@@ -56,9 +56,9 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
 }
 
 /**
- * A row's menu of more actions (PostRow's and CommentRow's `corner`), and a profile's (`size` md), in the post page's
+ * A row's menu of more actions (PostRow's and CommentRow's `corner`), and a profile's or a community's (`size` md), in the post page's
  * More menu's order and look: Save (when `save` is given), Copy link, Share (when given: Compact on a phone, whose row
- * has none), Settings (one's own profile), Report and Block (each when given; the web app decides who has them), then
+ * has none), Settings (one's own profile), Report and Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
  * the page's `sections`, each apart under its title (a moderator's tools). Choosing an item closes the menu, gives
  * focus back to the trigger, and only then runs the item, so a dialog it opens gives focus back to the trigger too. `busy` (a report dialog on its way, a block in flight) makes
  * the trigger busy as a save does. Beside it a polite status says what Share or Copy link did ("Link copied"), and
@@ -78,10 +78,12 @@ export function FeedRowActions({
   settings,
   report,
   block,
+  blocks = 'person',
   sections = [],
   busy,
   size = 'sm',
   onOpen,
+  triggerRef,
 }: {
   labels: FeedRowActionsLabels;
   onCopy: () => void;
@@ -92,14 +94,18 @@ export function FeedRowActions({
   settings?: FeedRowChoice;
   report?: FeedRowChoice;
   block?: FeedRowChoice;
+  blocks?: 'person' | 'community';
   sections?: readonly CommentMenuSection[];
   busy?: boolean;
   size?: 'sm' | 'md';
   /** As the menu opens, before its items are drawn. */
   onOpen?: () => void;
+  /** The trigger, for a page that moves focus to it. */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const own = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? own;
   const after = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (open || !after.current) return;
@@ -107,7 +113,7 @@ export function FeedRowActions({
     after.current = null;
     trigger.current?.focus({ preventScroll: true });
     run();
-  }, [open]);
+  }, [open, trigger]);
   /** An item's choice: run once the menu has closed and focus is back on the trigger (the effect above). */
   const choose = (run: () => void) => () => {
     after.current = run;
@@ -184,7 +190,16 @@ export function FeedRowActions({
               )}
               {block && (
                 <Menu.Item id="block" textValue={block.label} disabled={busy} onAction={choose(block.run)}>
-                  <Choice icon={<UserXIcon className="pb-feed-menu__choice-icon" />} label={block.label} />
+                  <Choice
+                    icon={
+                      blocks === 'person' ? (
+                        <UserXIcon className="pb-feed-menu__choice-icon" />
+                      ) : (
+                        <BanIcon className="pb-feed-menu__choice-icon" />
+                      )
+                    }
+                    label={block.label}
+                  />
                 </Menu.Item>
               )}
               {sections

@@ -40,12 +40,22 @@ test.beforeAll(() => {
 
 const community = (handle: string) => `/c/${handle}`;
 
-/** The value of one fact in the community header's stats (a FactList), by its label. */
+/** The value of one of the numbers in the community's About card (a FactList), by its label. The card is beside the page from 1289px. */
 const stat = (page: Page, label: string) =>
   page
-    .locator('.cm-stats .pb-facts__item')
+    .locator('.cm-rail .pb-facts--stats .pb-facts__item')
     .filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) })
     .locator('dd');
+
+/** The header's More menu, opened, and its items. */
+async function openMenu(page: Page) {
+  await page
+    .locator('.cm-hero')
+    .getByRole('button', { name: /^More actions for / })
+    .click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  return page.getByRole('menuitem');
+}
 
 async function signedIn(page: Page, name: string) {
   await gotoHydrated(page, '/auth/sign-in');
@@ -233,7 +243,7 @@ test.describe('the NSFW gate', () => {
 });
 
 test.describe('the community page', () => {
-  test('a local community for a member: header, counts held here, feed, sidebar, rules and hydration', async ({ page }) => {
+  test('a local community for a member: header, feed, the About card with the counts held here, rules and hydration', async ({ page }) => {
     const log = recordConsole(page);
     // Wide enough for the rail, which holds the charter.
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -247,7 +257,15 @@ test.describe('the community page', () => {
     await expect(stat(page, 'Subscribers')).toBeVisible();
     await expect(page.getByRole('link', { name: `Plain post ${seed.suffix}` })).toBeVisible();
     const rail = page.getByRole('complementary', { name: `About Open ${seed.suffix}` });
-    await expect(rail.getByRole('region', { name: 'About' })).toContainText('A friendly place');
+    const about = rail.getByRole('region', { name: 'About this community' });
+    await expect(about).toContainText('A friendly place');
+    await expect(page.locator('.cm-hero')).not.toContainText('Subscribers');
+    // The numbers, the facts and the text, in that order, stand clear of each other by the same space.
+    const [numbers, facts, text] = await Promise.all(
+      ['.pb-facts--stats', '.pb-facts--rows', '.cm-about'].map(async (part) => (await about.locator(part).boundingBox())!),
+    );
+    expect(facts!.y - numbers!.y - numbers!.height).toBeCloseTo(24, 0);
+    expect(text!.y - facts!.y - facts!.height).toBeCloseTo(24, 0);
     await expect(page.locator('.cm-rules > li')).toContainText(['Be civil', 'Stay on topic']);
     await expect(page.locator('.cm-mods')).toContainText('local');
     await expect(rail.getByRole('link', { name: 'Modlog for this community' })).toHaveAttribute('href', /\/modlog\?community=/);
@@ -263,6 +281,8 @@ test.describe('the community page', () => {
   });
 
   test('Join, Joined and leaving, hydrated and without JavaScript', async ({ page, browser }) => {
+    // Wide enough for the rail, whose About card counts the subscribers.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await signedIn(page, seed.people.member);
     const { handle } = seed.communities.empty;
     await gotoHydrated(page, community(handle));
@@ -347,6 +367,53 @@ test.describe('the community page', () => {
     await expectAccessible(page);
   });
 
+  test('the header menu copies the link, opens Report in its dialog and blocks; the notice says so and unblocks', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const { handle } = seed.communities.open;
+    await gotoHydrated(page, community(handle));
+    await expect(await openMenu(page)).toHaveText(['Copy link']);
+    await page.getByRole('menuitem', { name: 'Copy link' }).click();
+    await expect(page.locator('.muxui-toast')).toContainText('Link copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(community(handle), page.url()).href);
+
+    await signedIn(page, seed.people.member);
+    await gotoHydrated(page, community(handle));
+    const more = page.locator('.cm-hero').getByRole('button', { name: /^More actions for / });
+    await expect(await openMenu(page)).toHaveText(['Copy link', 'Report', 'Block community']);
+    await page.getByRole('menuitem', { name: 'Report' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(more).toBeFocused();
+
+    // A block takes the posts, Join and the way to post with it; Unblock brings them back, from another sort too.
+    const offered = [
+      page.getByRole('link', { name: `Plain post ${seed.suffix}` }),
+      page.getByRole('button', { name: 'Join', exact: true }),
+      page.getByRole('link', { name: 'Create a post', exact: true }),
+    ];
+    for (const part of offered) await expect(part).toBeVisible();
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: 'Block community' }).click();
+    await expect(page.getByText('You blocked this community.')).toBeVisible();
+    for (const part of offered) await expect(part).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await expect(await openMenu(page)).toHaveText(['Copy link', 'Report']);
+    await page.keyboard.press('Escape');
+    await expectAccessible(page);
+    await gotoHydrated(page, `${community(handle)}?sort=new`);
+    await page.getByRole('button', { name: 'Unblock' }).click();
+    await expect(page.getByText('You blocked this community.')).toHaveCount(0);
+    for (const part of offered) await expect(part).toBeVisible();
+    // The button that was pressed has gone: focus is on the menu's.
+    await expect(more).toBeFocused();
+    await expect(await openMenu(page)).toHaveText(['Copy link', 'Report', 'Block community']);
+  });
+
   test('a restricted community says only its staff post, with no dead control, unless staff; no moderation for a member or signed out', async ({
     page,
   }) => {
@@ -354,16 +421,17 @@ test.describe('the community page', () => {
     await signedIn(page, seed.people.member);
     await gotoHydrated(page, community(restricted.handle));
     await expect(page.locator('.cm-start')).toHaveText('Posting is restricted to moderators');
-    await expect(page.getByRole('link', { name: /^Create a post in / })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Create a post', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /post/i })).toHaveCount(0);
-    // Neither the aside's Moderation panel nor, where the rail gives way, Mod tools; the charter's Modlog stays.
+    // Neither the aside's Moderation panel nor, where the rail gives way, the menu's Mod tools; the charter's Modlog stays.
     for (const signedOut of [false, true]) {
       if (signedOut) await page.context().clearCookies();
       for (const width of [1440, 1000]) {
         await page.setViewportSize({ width, height: 900 });
         await gotoHydrated(page, community(restricted.handle));
         await expect(page.getByRole('region', { name: 'Moderation', includeHidden: true })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Mod tools', includeHidden: true })).toHaveCount(0);
+        await expect(await openMenu(page)).toHaveText(signedOut ? ['Copy link'] : ['Copy link', 'Report', 'Block community']);
+        await page.keyboard.press('Escape');
         await expect(page.getByRole('link', { name: 'Reports', includeHidden: true })).toHaveCount(0);
       }
       await gotoHydrated(page, `${community(restricted.handle)}?tab=about`);
@@ -371,14 +439,14 @@ test.describe('the community page', () => {
     }
   });
 
-  test("a moderator's links are the aside's Moderation panel at 1440, Mod tools where the rail gives way, with one Modlog", async ({
+  test("a moderator's links are the aside's Moderation panel at 1440, the header menu's Mod tools where the rail gives way, with one Modlog", async ({
     browser,
   }) => {
     const { restricted, open, remote } = seed.communities;
     const moderator = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     await signedIn(moderator, seed.people.moderator);
     await gotoHydrated(moderator, community(restricted.handle));
-    await expect(moderator.getByRole('link', { name: /^Create a post in / })).toHaveAttribute(
+    await expect(moderator.getByRole('link', { name: 'Create a post', exact: true })).toHaveAttribute(
       'href',
       `/submit?community=${restricted.handle}`,
     );
@@ -391,46 +459,48 @@ test.describe('the community page', () => {
     await expect(panel.getByRole('link', { name: 'Modlog' })).toHaveAttribute('href', /\/modlog\?community=/);
     // One way to the modlog on the page: the panel's, in place of the charter's.
     await expect(moderator.getByRole('link', { name: /modlog/i })).toHaveCount(1);
-    await expect(moderator.getByRole('button', { name: 'Mod tools' })).toBeHidden();
+    const own = ['Copy link', 'Report', 'Block community'];
+    await expect(await openMenu(moderator)).toHaveText(own);
+    await moderator.keyboard.press('Escape');
     await expect(moderator.getByTestId('community-moderate')).toHaveCount(0);
 
-    // Where the rail gives way: the same four in the header's Mod tools, which navigate; the About tab's
-    // charter leaves the panel to the menu.
+    // Where the rail gives way: the same four in the header's menu, which navigate; the About tab's charter
+    // leaves the panel to the menu.
     await moderator.setViewportSize({ width: 1000, height: 900 });
     await gotoHydrated(moderator, community(restricted.handle));
     await expect(rail).toBeHidden();
-    const tools = moderator.getByRole('button', { name: 'Mod tools' });
-    await tools.click();
-    await expect(moderator.getByRole('menuitem')).toHaveText(['Reports', 'Moderators', 'Edit community', 'Modlog']);
+    await expect(await openMenu(moderator)).toHaveText([...own, 'Reports', 'Moderators', 'Edit community', 'Modlog']);
+    await expect(moderator.getByRole('menu').getByText('Mod tools', { exact: true })).toBeVisible();
     await moderator.getByRole('menuitem', { name: 'Modlog' }).click();
     await moderator.waitForURL(/\/modlog\?community=/);
     await gotoHydrated(moderator, `${community(restricted.handle)}?tab=about`);
     await expect(rail).toBeVisible();
     await expect(rail.getByRole('region', { name: 'Moderation' })).toBeHidden();
     await expect(moderator.getByRole('link', { name: /modlog/i })).toHaveCount(0);
-    await tools.click();
+    await openMenu(moderator);
     await moderator.getByRole('menuitem', { name: 'Edit community' }).click();
     await moderator.waitForURL(`**/c/${restricted.handle}/edit`);
     await expect(moderator.getByRole('heading', { level: 1 })).toHaveText('Edit community');
 
     // A moderator here holds no role in a remote community.
     await gotoHydrated(moderator, community(remote.handle));
-    await expect(moderator.getByRole('button', { name: 'Mod tools', includeHidden: true })).toHaveCount(0);
+    await expect(await openMenu(moderator)).toHaveText(own);
     await moderator.context().close();
 
     // An admin moderates a remote copy too, though only a local community is edited here.
     const admin = await adminPage(browser);
     await admin.setViewportSize({ width: 1000, height: 900 });
     await gotoHydrated(admin, community(remote.handle));
-    await admin.getByRole('button', { name: 'Mod tools' }).click();
-    await expect(admin.getByRole('menuitem')).toHaveText(['Reports', 'Modlog']);
+    await expect(await openMenu(admin)).toHaveText([...own, 'Reports', 'Modlog']);
     await admin.keyboard.press('Escape');
     await gotoHydrated(admin, community(open.handle));
-    await expect(admin.getByRole('button', { name: 'Mod tools' })).toBeVisible();
+    await expect(await openMenu(admin)).toHaveText([...own, 'Reports', 'Moderators', 'Edit community', 'Modlog']);
     await admin.context().close();
   });
 
-  test('without JavaScript a moderator reaches each link once in place, beside the rail and on a phone', async ({ browser }) => {
+  test("without JavaScript Report, Block community and a moderator's links, each once, are in place, beside the rail and on a phone", async ({
+    browser,
+  }) => {
     const { restricted } = seed.communities;
     const signed = await (await browser.newContext()).newPage();
     await signedIn(signed, seed.people.moderator);
@@ -451,8 +521,19 @@ test.describe('the community page', () => {
       await expect(holder.getByRole('link')).toHaveText(names);
       for (const name of names) await expect(plain.getByRole('link', { name, exact: true })).toHaveCount(1);
       await expect(plain.getByRole('link', { name: /modlog/i })).toHaveCount(1);
-      await expect(plain.getByRole('button', { name: 'Mod tools' })).toHaveCount(0);
+      // The menu's own choices are under the header at every width, and its trigger, which needs scripts, is not drawn.
+      const header = plain.locator('.cm-hero');
+      await expect(header.getByRole('link', { name: 'Report', exact: true })).toHaveAttribute('href', /^\/report\?kind=actor/);
+      await expect(header.getByRole('button', { name: 'Block community' })).toBeVisible();
+      await expect(header.getByRole('button', { name: /^More actions for / })).toHaveCount(0);
     }
+    // Both post plainly and come back to the page: Block, then the notice's Unblock.
+    await plain.goto(community(restricted.handle));
+    await plain.getByRole('button', { name: 'Block community' }).click();
+    await expect(plain.getByText('You blocked this community.')).toBeVisible();
+    await expect(plain.getByRole('button', { name: 'Block community' })).toHaveCount(0);
+    await plain.getByRole('button', { name: 'Unblock' }).click();
+    await expect(plain.getByRole('button', { name: 'Block community' })).toBeVisible();
     await plain.getByRole('link', { name: 'Edit community' }).click();
     await plain.waitForURL(`**/c/${restricted.handle}/edit`);
     await expect(plain.getByRole('heading', { level: 1 })).toHaveText('Edit community');
@@ -573,7 +654,7 @@ test.describe('the community page', () => {
     await gotoHydrated(page, community(seed.communities.open.handle));
     const controls = [
       page.locator('.cm-join').getByRole('button').first(),
-      page.getByRole('link', { name: /^Create a post in / }),
+      page.getByRole('link', { name: 'Create a post', exact: true }),
       page.getByRole('navigation', { name: 'Posts and about' }).getByRole('link', { name: 'About' }),
     ];
     for (const control of controls) {
@@ -689,7 +770,7 @@ test.describe('the community form', () => {
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.waitForURL(`**${community(restricted.handle)}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Renamed notices');
-    await expect(page.getByRole('link', { name: 'Create a post in Renamed notices' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create a post', exact: true })).toBeVisible();
     await expect(page.locator('.cm-rules > li')).toHaveText(['Read first']);
     await gotoHydrated(page, `/c/${restricted.handle}/edit`);
     await expect(page.getByLabel('Title')).toHaveValue('Renamed notices');
@@ -718,6 +799,7 @@ test.describe('a German browser', () => {
 
   test('the community page speaks German and passes axe', async ({ page }) => {
     const log = recordConsole(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
     await gotoHydrated(page, community(seed.communities.open.handle));
     await expect(page.getByRole('button', { name: 'Beitreten' })).toBeVisible();
     // Signed out: the count is of the posts this viewer is shown, so the open community's flagged post is not in it.
