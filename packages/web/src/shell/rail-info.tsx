@@ -25,7 +25,7 @@ const usePhone = () =>
  * shows it only then, by the rail's own container query): `children` are the rail's panels, the same components
  * the route's <Rail> renders, and `label` is the rail's name ("About this feed"), which names the button and what it
  * opens. A Mux Popover under the button on a computer, a Mux Dialog as a bottom sheet on a phone, holding the panels
- * as the same faint tiles as the rail's, the rail's gap apart (shell.css); Escape, an outside press or the sheet's
+ * as the rail's sections, a line between them, on its own surface (shell.css); Escape, an outside press or the sheet's
  * close button shut either, and focus goes back to the button. The popover takes the page's scheme from Mux
  * (`colorScheme="inherit"`, following a change while open) and sits on its raised surface: without it, Mux gives a
  * Popover the page's inverted strong surface, on which the panels' text does not read. It needs scripts: disabled

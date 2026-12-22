@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Text } from './text.tsx';
 
 export interface RailPanelProps {
-  /** The panel's heading, which names it. Without one the panel is a plain block. */
+  /** The section's heading, which names it. Without one it is a plain block. */
   title?: ReactNode;
   /** The heading's level: 2 (the default) beside a page's h1. */
   headingLevel?: 2 | 3;
@@ -13,9 +13,9 @@ export interface RailPanelProps {
 }
 
 /**
- * One block of the right rail: a flat panel (a quiet fill, no edge or shadow) with an
- * optional heading and action, its content spaced by Mux's group gap. Not a Mux Card: a rail block
- * is not raised. Titled, it is a `section` named by its heading.
+ * One section of the right rail, with an optional heading and action, its content spaced by Mux's group
+ * gap. The ground is the rail's (`.pb-panels`, which anything holding sections in a page's flow takes too),
+ * and a line stands between two sections. Titled, it is a `section` named by its heading.
  */
 export function RailPanel({ title, headingLevel = 2, action, children, className }: RailPanelProps) {
   const titleId = useId();

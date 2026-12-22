@@ -20,7 +20,7 @@ import { useThreadFacts } from './thread-facts.tsx';
  * header, the meta line, the comments' heading), and the view header's info button opens the times and the facts
  * (ThreadFactsPanel).
  * A withheld post (deleted, or removed to a reader who does not moderate) keeps only where it was posted.
- * A moderator's `moderation` panel (modlog/-ui/mod-tools.tsx) comes first; the info button does not carry it, since where
+ * A moderator's `moderation` panel (modlog/-ui/mod-tools.tsx) comes second; the info button does not carry it, since where
  * the rail gives way the action row has Mod tools. A comment's page (permalink-page.tsx) draws the same rail, its
  * panel holding the comment's tools.
  */
@@ -41,8 +41,8 @@ export function PostRail({
   const times = usePostTimes(post);
   return (
     <Rail label={t('posts', 'rail.label')}>
-      {moderation}
       <PostedIn community={post.community} />
+      {moderation}
       {!withheld && (
         <RailPanel title={t('posts', 'rail.thread')}>
           <FactList

@@ -546,17 +546,16 @@
     }
   }
 
-  /* The right rail: beside the centre and scrolling with the page, which is as tall as the taller of the two; its
-     panels a gap apart. */
+  /* The right rail: beside the centre and scrolling with the page, which is as tall as the taller of the two. One panel
+     (rail-panel.css's .pb-panels) hanging from the header, or the site banner, rounded at its foot after its last section. */
   .pb-rail {
     display: flex;
     flex-direction: column;
-    gap: var(--muxui-semantic-layout-action-gap);
     grid-column: 2;
     grid-row: 1 / -1;
     align-self: start;
-    box-sizing: border-box;
-    padding: var(--muxui-semantic-layout-inset-medium);
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
   }
 
   /* Beside the rail a page's info button is not drawn (below). */
@@ -599,7 +598,7 @@
     }
 
     /* On a page's About tab (data-rail="tab": a community's, a profile's) the rail comes back in the page's flow, under
-       the page's head in place of its list and at the page's gutter, rather than beside it. */
+       the page's head in place of its list and at the page's gutter, rounded all round, rather than beside it. */
     .pb-frame:has(> [data-rail='tab']) {
       grid-template-rows: auto auto minmax(0, 1fr);
     }
@@ -608,8 +607,8 @@
       display: flex;
       grid-column: 1;
       grid-row: auto;
-      padding: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
-      border-inline: 0;
+      margin: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
+      border-radius: var(--muxui-semantic-shape-container-radius);
     }
 
     /* Where it gives way, the view header's info button (rail-info.tsx) opens its panels. */
@@ -644,8 +643,8 @@
       display: flex;
       grid-column: 1;
       grid-row: auto;
-      padding: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
-      border-inline: 0;
+      margin: 0 var(--muxui-semantic-layout-inset-large) var(--muxui-reference-dimension-space-l);
+      border-radius: var(--muxui-semantic-shape-container-radius);
     }
 
     .pb-rail-info,
@@ -668,18 +667,43 @@
     }
   }
 
-  /* In the info button's popover or sheet the rail's panels are the same tiles as in the rail, the rail's gap apart. */
+  /* In the info button's popover or sheet the rail's sections have no ground of their own. They run through its side
+     padding, so the lines between them go edge to edge, their text in line with the sheet's title; the first and last
+     take off what the popover or the sheet pads already. */
   .pb-rail-info__body {
     display: flex;
     flex-direction: column;
-    gap: var(--muxui-semantic-layout-action-gap);
+    margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-large));
+  }
+
+  .pb-rail-info__body > .pb-panel {
+    padding-inline: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .pb-rail-info__body > .pb-panel:first-child {
+    padding-block-start: 0;
+  }
+
+  .pb-rail-info__body > .pb-panel:last-child {
+    padding-block-end: 0;
   }
 
   /* The popover is one width whatever it holds (a thread's three facts too), within Mux's 20rem. */
   .muxui-popover .pb-rail-info__body {
-    box-sizing: border-box;
-    inline-size: 19rem;
-    padding: var(--muxui-semantic-layout-inset-small);
+    inline-size: 20rem;
+    margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-small));
+  }
+
+  .muxui-popover .pb-rail-info__body > .pb-panel {
+    padding-inline: var(--muxui-semantic-layout-inset-medium);
+  }
+
+  .muxui-popover .pb-rail-info__body > .pb-panel:first-child {
+    padding-block-start: calc(var(--muxui-semantic-layout-inset-medium) - var(--muxui-semantic-layout-inset-small));
+  }
+
+  .muxui-popover .pb-rail-info__body > .pb-panel:last-child {
+    padding-block-end: calc(var(--muxui-semantic-layout-inset-medium) - var(--muxui-semantic-layout-inset-small));
   }
 
   .pb-app__tabs {
@@ -806,9 +830,12 @@
     }
 
     /* A phone's gutter is the rows' (inset medium), on every page. */
-    .pb-frame .pb-page,
-    .pb-frame:has(> [data-rail='tab']) > .pb-rail {
+    .pb-frame .pb-page {
       padding-inline: var(--muxui-semantic-layout-inset-medium);
+    }
+
+    .pb-frame:has(> [data-rail='tab']) > .pb-rail {
+      margin-inline: var(--muxui-semantic-layout-inset-medium);
     }
 
     .pb-page .pb-rows,

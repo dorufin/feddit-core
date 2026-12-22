@@ -99,7 +99,7 @@ test('a profile’s comment row has Reply, and in its menu Report, Block and the
   }
 });
 
-test('the comment page has the post’s aside for every reader; a moderator’s starts with the comment’s Moderation', async ({
+test('the comment page has the post’s aside for every reader; a moderator’s has the comment’s Moderation second', async ({
   page,
   browser,
 }) => {
@@ -114,7 +114,7 @@ test('the comment page has the post’s aside for every reader; a moderator’s 
 
   await signedIn(page, world, world.moderator.name);
   await gotoHydrated(page, commentPage());
-  await expect(rail(page).getByRole('heading')).toHaveText(['Moderation', 'Posted in', 'In this thread']);
+  await expect(rail(page).getByRole('heading')).toHaveText(['Posted in', 'Moderation', 'In this thread']);
   const moderation = rail(page).getByRole('region', { name: 'Moderation' });
   await expect(moderation.getByRole('button')).toHaveText(['Remove comment', 'Ban author']);
   await expect(modTools(page)).toBeHidden();

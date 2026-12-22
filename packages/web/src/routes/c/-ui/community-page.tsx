@@ -166,8 +166,7 @@ export function CommunityPage({
       {/* The charter, once: the rail beside a wide page, and where the rail gives way, on the About tab, the
           rail in the page's flow in place of the posts (shell.css, community.css), so an id inside it names one element. */}
       <Rail label={t('communities', 'page.rail', { title: data.title })} className="cm-rail">
-        <ModRailPanel items={modLinks} onOpen={noDialog} />
-        <Charter data={data} modlog={modLinks.length === 0} />
+        <Charter data={data} moderation={<ModRailPanel items={modLinks} onOpen={noDialog} />} modlog={modLinks.length === 0} />
       </Rail>
     </>
   );
@@ -175,11 +174,11 @@ export function CommunityPage({
 
 /**
  * The community's charter (the mock's Charter): About this community, with its numbers as this server holds them,
- * where it lives, its languages and who posts, then its own text, however long; its rules (always shown in full: they
- * are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
+ * where it lives, its languages and who posts, then its own text, however long; a moderator's tools; its rules (always
+ * shown in full: they are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
  * Moderation panel has it already. In the rail, which on a narrower page is the About tab's content.
  */
-function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean }) {
+function Charter({ data, moderation, modlog }: { data: CommunityPageData; moderation: ReactNode; modlog: boolean }) {
   const { t } = useTranslate();
   const facts: Fact[] = [
     {
@@ -221,6 +220,7 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
           </Text>
         )}
       </RailPanel>
+      {moderation}
       <RailPanel title={t('communities', 'page.rules')}>
         {data.rules.length === 0 ? (
           <Text as="p" size="sm" color="muted">
@@ -283,9 +283,11 @@ function Charter({ data, modlog }: { data: CommunityPageData; modlog: boolean })
         )}
       </RailPanel>
       {modlog && (
-        <Text as="p" size="sm" className="cm-modlog">
-          <Link href={modlogPath(data.handle)}>{t('communities', 'page.modlog')}</Link>
-        </Text>
+        <RailPanel>
+          <Text as="p" size="sm" className="cm-modlog">
+            <Link href={modlogPath(data.handle)}>{t('communities', 'page.modlog')}</Link>
+          </Text>
+        </RailPanel>
       )}
     </>
   );

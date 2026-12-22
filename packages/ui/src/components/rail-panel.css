@@ -1,5 +1,13 @@
 @layer app {
-  /* RailPanel: flat, Mux's subtle surface with no edge; heading and rows spaced by the group gap. */
+  /* One panel of sections (RailPanel) on Mux's subtle surface: the aside (shell.css, flush with the header above it),
+     and the same sections in a page's flow, rounded all round. */
+  .pb-panels {
+    border-radius: var(--muxui-semantic-shape-container-radius);
+    background: var(--muxui-semantic-surface-subtle);
+  }
+
+  /* RailPanel, a section with no ground or corners of its own; heading and rows spaced by the group gap. A line edge to
+     edge stands between two sections, with the same space above it as below. */
   .pb-panel {
     box-sizing: border-box;
     display: flex;
@@ -7,8 +15,10 @@
     gap: var(--muxui-semantic-layout-group-gap);
     min-inline-size: 0;
     padding: var(--muxui-semantic-layout-inset-medium);
-    border-radius: var(--muxui-semantic-shape-container-radius);
-    background: var(--muxui-semantic-surface-subtle);
+  }
+
+  .pb-panel + .pb-panel {
+    border-block-start: 1px solid var(--muxui-semantic-border-subtle);
   }
 
   .pb-panel__head {
@@ -22,23 +32,35 @@
     margin: 0;
   }
 
-  /* A link in the heading row or among the facts is a 24px target (WCAG 2.2, 2.5.8). A ButtonLink is a
-     `.muxui-link` too and keeps Mux's own button size. */
+  /* What a button is taller than the heading stays out of the row, so every section starts as far from the line above. */
+  .pb-panel__head > .muxui-button {
+    margin-block: calc((1lh - var(--muxui-semantic-control-size-sm)) / 2); /* layout */
+  }
+
+  /* A link in the heading row, among the facts or in a line of the section's own text is a 24px target (WCAG 2.2, 2.5.8),
+     which reaches past the link's lines without taking room: a link's pair stands as far from the next as a plain one's,
+     and a section that ends in a link as far from the line below. A ButtonLink is a `.muxui-link` too and keeps Mux's
+     own button size. */
   .pb-panel__head .muxui-link:not(.muxui-button),
-  .pb-panel .pb-facts .muxui-link:not(.muxui-button) {
+  .pb-panel .pb-facts .muxui-link:not(.muxui-button),
+  .pb-panel > .muxui-text > .muxui-link:not(.muxui-button) {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     max-inline-size: 100%;
     min-inline-size: 24px;
     min-block-size: 24px;
-  }
-
-  /* Among the facts the target reaches past the link's lines without taking room, so a link's pair stands as far from
-     the next as a plain one's, on one line or several. */
-  .pb-panel .pb-facts .muxui-link:not(.muxui-button) {
-    box-sizing: border-box;
     padding-block: calc((24px - 1lh) / 2); /* layout */
     margin-block: calc((1lh - 24px) / 2); /* layout */
+  }
+
+  /* So does the space the last row of facts, or of links, keeps around its text. */
+  .pb-panel > .pb-facts--rows:last-child > .pb-facts__item:last-child > :is(dt, dd) > * {
+    padding-block-end: 0;
+  }
+
+  .pb-panel > .pb-rail-links:last-child {
+    margin-block-end: calc(-1 * var(--muxui-semantic-layout-description-gap));
   }
 
   /* Facts in a panel: the label column as wide as its longest label. */

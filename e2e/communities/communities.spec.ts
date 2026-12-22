@@ -444,7 +444,7 @@ test.describe('the community page', () => {
       `/submit?community=${restricted.handle}`,
     );
     const rail = moderator.getByRole('complementary', { name: `About Notices ${seed.suffix}` });
-    await expect(rail.getByRole('heading').first()).toHaveText('Moderation');
+    await expect(rail.getByRole('heading').nth(1)).toHaveText('Moderation');
     const panel = rail.getByRole('region', { name: 'Moderation' });
     await expect(panel.getByRole('link')).toHaveText(['Reports', 'Moderators', 'Edit community', 'Modlog']);
     await expect(panel.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', /\/admin\/reports\?community=/);

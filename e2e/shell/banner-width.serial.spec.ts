@@ -5,6 +5,7 @@ import { closePools } from '../../packages/core/src/db/pools.ts';
 import { readSetting } from '../../packages/core/src/settings/read.ts';
 import { seedSetting } from '../../packages/core/src/testing/seed-a.ts';
 import { defaultBanner, type SiteBanner } from '../../packages/schema/src/banner.ts';
+import { asidePanel } from '../support/aside-panel.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The site banner's slot and the frame's widths (shell.tsx, banner.tsx, shell.css), the banner set straight in the
@@ -103,6 +104,15 @@ test('an About tab with the banner up: the page’s head, its tabs, then the asi
         expect(box.y, `${path} at ${width}, part ${index + 1}`).toBeGreaterThanOrEqual(boxes[index]!.y + boxes[index]!.height);
       expect(boxes[3]!.y - (boxes[2]!.y + boxes[2]!.height), `${path} at ${width}`).toBeLessThan(80);
     }
+});
+
+test('the aside touches the banner where there is one, as it does the header', async ({ page }) => {
+  await gotoHydrated(page, '/');
+  for (const width of [1440, 1289]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page.locator('.pb-app__banner').filter({ visible: true })).toHaveCount(1);
+    expect((await asidePanel(page)).gap, `${width}`).toBeCloseTo(0, 1);
+  }
 });
 
 test('a banner that is off sends nothing of itself to any page, signed out included', async ({ request }) => {

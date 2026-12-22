@@ -42,7 +42,7 @@ function Heads({ tab }: { tab: 'open' | 'resolved' }) {
 
 function Moderates({ more = false }: { more?: boolean }) {
   return (
-    <div className="kit-rail">
+    <div className="kit-rail pb-panels">
       <ModeratesPanel moderates={[communities.announcements, communities.art, communities.fediverse]} more={more} />
     </div>
   );
@@ -50,7 +50,7 @@ function Moderates({ more = false }: { more?: boolean }) {
 
 function Facts({ facts }: { facts: ThreadFacts }) {
   return (
-    <div className="kit-rail">
+    <div className="kit-rail pb-panels">
       <RailPanel title="In this thread">
         <FactList size="xs" items={useThreadFacts(facts)} />
       </RailPanel>

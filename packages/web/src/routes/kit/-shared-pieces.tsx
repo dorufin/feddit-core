@@ -153,7 +153,7 @@ function Cover({ eligible = true, pending, revealed: start = false }: { eligible
 
 function Panel() {
   return (
-    <div className="kit-rail">
+    <div className="kit-rail pb-panels">
       <RailPanel title="About !art" action={<Link href="/c/art">See all</Link>}>
         <Text as="p" size="sm">
           Charcoal, ink and the odd watercolour. Weekly prompts on Mondays.
@@ -229,7 +229,9 @@ export const sharedPieces: Readonly<Record<string, Composition>> = {
           <CommentRowsSkeleton density="compact" />
           <PersonSkeleton />
           <CommunityHeadSkeleton />
-          <RailSkeleton />
+          <div className="pb-panels">
+            <RailSkeleton />
+          </div>
           <ThreadSkeleton />
           <InboxSkeleton />
         </div>

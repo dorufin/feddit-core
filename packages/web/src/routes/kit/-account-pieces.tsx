@@ -120,7 +120,7 @@ const panel: CommunityPanel = {
 function Rules({ loading }: { loading?: boolean }) {
   return (
     <Styled page="cmp-page">
-      <aside aria-label={`Community rules, ${loading ? 'loading' : 'chosen'}`} aria-busy={loading}>
+      <aside className="pb-panels" aria-label={`Community rules, ${loading ? 'loading' : 'chosen'}`} aria-busy={loading}>
         <CommunityRules panel={loading ? null : panel} loading={Boolean(loading)} />
       </aside>
     </Styled>
