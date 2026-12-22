@@ -4,6 +4,11 @@ import { unreadCount } from '@feddit-core/core/notifications/unread';
 import { openReportCount } from '@feddit-core/core/reports/count';
 import { customCodeOn, customCodeSet } from '@feddit-core/core/settings/custom-code';
 import { readSetting } from '@feddit-core/core/settings/read';
+import { readSidebarLayout } from '@feddit-core/core/settings/sidebar';
+import { sidebarFor, type ShownSidebar } from '@feddit-core/schema/sidebar';
+import type { SidebarIconName } from '@feddit-core/schema/sidebar-icons';
+import { sidebarIconData } from '@feddit-core/ui/components/icons-sidebar-data.ts';
+import type { SidebarGlyphData } from '@feddit-core/ui/components/sidebar-glyph';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { SiteBanner } from '@feddit-core/schema/banner';
 import type { SiteBrand } from '@feddit-core/schema/site-settings';
@@ -11,6 +16,7 @@ import type { ShellCommunity } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { createMarkdownRenderer } from '../server/markdown.ts';
 import { communityLabel } from './community-label.ts';
+import { shippedSidebarIcons } from './sidebar-icons.ts';
 
 /**
  * A community in the sidebar, with the initial its row draws (worked out here, on the server: avatar-initial.ts) and
@@ -50,6 +56,31 @@ export interface ShellData {
    * (shell/custom-code-boundary.ts). Absent otherwise, so an instance without custom code sends nothing for it.
    */
   customCode?: true;
+  /**
+   * The sidebar as this viewer sees it, from the layout an admin saved (core settings/sidebar.ts): present only while
+   * one is saved, so an instance with the default sidebar sends nothing for it and the shell draws the default
+   * (shell/sidebar.tsx). Worked out here, so a hidden or staff-only link never reaches anyone else's page.
+   */
+  sidebar?: ShownSidebar;
+  /**
+   * Lucide's data for each icon `sidebar` uses beyond the built-ins' bundled ones (shell/sidebar-icons.ts), by name;
+   * absent when it uses none. So a page brings only the icons its viewer's sidebar draws, never the whole set.
+   */
+  sidebarGlyphs?: Partial<Record<SidebarIconName, SidebarGlyphData>>;
+}
+
+/** The shell data's sidebar and the data for its icons. */
+function shownWithGlyphs(sidebar: ShownSidebar): Pick<ShellData, 'sidebar' | 'sidebarGlyphs'> {
+  const glyphs = glyphsOf(sidebar);
+  return { sidebar, ...(glyphs && { sidebarGlyphs: glyphs }) };
+}
+
+/** The icons a shown sidebar draws that the shell does not bundle, with their data; undefined for none. */
+function glyphsOf(sidebar: ShownSidebar): ShellData['sidebarGlyphs'] {
+  const names = new Set<SidebarIconName>();
+  for (const entry of [...sidebar.top, ...sidebar.sections.flatMap((section) => section.items)])
+    if (entry.kind !== 'divider' && entry.icon && !shippedSidebarIcons[entry.icon]) names.add(entry.icon);
+  return names.size > 0 ? Object.fromEntries([...names].map((name) => [name, sidebarIconData[name]])) : undefined;
 }
 
 /** The host of PUBLIC_ORIGIN, the name a site without one goes by. */
@@ -67,10 +98,11 @@ const host = () => URL.parse(publicOrigin() ?? '')?.host ?? '';
  */
 export async function loadShellData(session: SessionView | null): Promise<ShellData> {
   const viewerId = session?.actorId ?? null;
-  const [name, brand, banner, communities, unread, customCode] = await Promise.all([
+  const [name, brand, banner, layout, communities, unread, customCode] = await Promise.all([
     readSetting('site.name'),
     readSetting('site.brand'),
     readSetting('site.banner'),
+    readSidebarLayout(),
     sidebarCommunities(viewerId),
     unreadCount(viewerId),
     customCodeOn() && customCodeSet(),
@@ -98,5 +130,9 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
     unread,
     reportCount,
     ...(customCode && { customCode: true as const }),
+    ...(layout &&
+      shownWithGlyphs(
+        sidebarFor(layout, { signedIn: session !== null, staff: reportCount !== null, moderates: communities.moderating > 0 }),
+      )),
   };
 }

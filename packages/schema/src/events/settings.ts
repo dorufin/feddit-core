@@ -20,6 +20,8 @@ export const events = {
     actorId: Uuid,
     modlogId: Uuid,
   }),
+  /** The sidebar's layout was saved or restored to the default (core settings/sidebar.ts); the modlog row (public: false) holds it before and after. */
+  'settings.sidebar_changed': type({ type: "'settings.sidebar_changed'", v: '1', actorId: Uuid, modlogId: Uuid }),
   /** A CMS page's draft was saved, or its live revision was published or withdrawn; revisionId is null unless published. */
   'page.changed': type({
     type: "'page.changed'",
