@@ -1,8 +1,10 @@
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, test } from 'vitest';
 import { CommentThread, unloadedReplies, type CommentThreadLabels, type CommentThreadProps } from './comment-thread.tsx';
 import { buildCommentTree } from './comment-tree.ts';
+import { ToastProvider } from './toast.tsx';
 
 const person: ActorRef = {
   id: '00000000-0000-7000-9000-000000000001',
@@ -52,12 +54,15 @@ const labels = {
   share: 'share',
 } as unknown as CommentThreadLabels;
 
+/** A thread as a page draws it, under the root's ToastProvider (a copied link says so in a toast). */
+const withToasts = (node: ReactNode) => renderToStaticMarkup(<ToastProvider>{node}</ToastProvider>);
+
 const draw = (
   comments: CommentView[],
   continueHref: (c: CommentView) => string | null = (c) => `/c/${c.id}`,
   props: Partial<CommentThreadProps> = {},
 ) =>
-  renderToStaticMarkup(
+  withToasts(
     <CommentThread
       comments={comments}
       postAuthorId="nobody"
@@ -213,7 +218,7 @@ describe('the comment menu', () => {
 });
 
 test('ages are counted from the clock the page passes, so the server and the browser print the same', () => {
-  const html = renderToStaticMarkup(
+  const html = withToasts(
     <CommentThread
       comments={[comment('a', null, 0)]}
       postAuthorId="nobody"
@@ -229,7 +234,7 @@ test('ages are counted from the clock the page passes, so the server and the bro
 
 describe('a comment by someone the viewer blocks', () => {
   test('keeps its author line and its replies, without its text, vote or reply', () => {
-    const html = renderToStaticMarkup(
+    const html = withToasts(
       <CommentThread
         comments={[comment('a', null, 1, { blocked: true }), comment('b', 'a', 0)]}
         postAuthorId="nobody"
@@ -250,7 +255,7 @@ describe('a comment by someone the viewer blocks', () => {
   });
 
   test("the page's actions render on every comment, a blocked one included", () => {
-    const html = renderToStaticMarkup(
+    const html = withToasts(
       <CommentThread
         comments={[comment('a', null, 0, { blocked: true }), comment('b', null, 0, { removed: true })]}
         postAuthorId="nobody"

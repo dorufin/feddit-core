@@ -147,7 +147,7 @@ for (const [where, options] of [
 test.describe('the comment menu', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-  test('Copy link puts the comment’s address on the clipboard and says so, and focus goes back to More actions', async ({
+  test('Copy link puts the comment’s address on the clipboard and says so in a toast, and focus goes back to More actions', async ({
     page,
     baseURL,
   }) => {
@@ -161,8 +161,9 @@ test.describe('the comment menu', () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
       new URL(commentUrl(seed.posts.thread, seed.comments.third), baseURL).href,
     );
-    await expect(actions(page, seed.comments.third).getByText('Link copied.')).toBeVisible();
-    await expect(page.locator('.pb-thread > [role="status"]')).toHaveText('Link copied.');
+    await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
+    await expect(page.locator('.pb-thread > [role="status"]')).toHaveText('');
+    await expect(actions(page, seed.comments.third).locator('.pb-comment__notice')).toHaveCount(0);
   });
 
   test('Share hands the comment’s address to the share sheet, and closing the sheet is no failure', async ({ page, baseURL }) => {
@@ -189,6 +190,7 @@ test.describe('the comment menu', () => {
     expect(await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared)).toEqual([{ url }, { url }]);
     await expect(page.locator('.pb-thread > [role="status"]')).toHaveText('');
     await expect(actions(page, seed.comments.third).locator('.pb-comment__notice')).toHaveCount(0);
+    await expect(page.locator('.muxui-toast')).toHaveCount(0);
   });
 });
 

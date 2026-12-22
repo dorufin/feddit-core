@@ -4,8 +4,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 import { galleryStates, stateProblems } from '../support/states.ts';
 
 // The feed lane's compositions through the shared state helper, in light and dark, under forced colours and
-// reduced motion and at a phone's width: the header's Sort and View menus, a row's Copy link menu and its
-// confirmation, the ends of a list that loads by itself (Retry with the next-page link, the pending
+// reduced motion and at a phone's width: the header's Sort and View menus, a row's menu, the ends of a list that loads by itself (Retry with the next-page link, the pending
 // batch, the end line) and Skip past the posts. Every target is held to WCAG's 24px.
 test.beforeEach(async ({ request }) => skipWithoutKit(request));
 test.setTimeout(240_000);
@@ -13,7 +12,7 @@ test.setTimeout(240_000);
 const compositions: Record<string, { states: string[] }> = {
   'feed-sort-menu': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
   'feed-view-menu': { states: ['rest', 'disabled', 'hover', 'focus', 'pressed'] },
-  'feed-row-actions': { states: ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'] },
+  'feed-row-actions': { states: ['rest', 'disabled', 'hover', 'focus', 'pressed'] },
   'feed-retry': { states: ['rest', 'pending', 'hover', 'focus', 'pressed'] },
   'feed-end': { states: ['rest', 'hover', 'focus', 'pressed'] },
   'feed-skip': { states: ['rest', 'disabled', 'hover', 'focus', 'pressed'] },

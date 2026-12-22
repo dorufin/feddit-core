@@ -28,6 +28,7 @@ import { Prose } from './prose.tsx';
 import { canShareNatively, copyLink, shareLink } from './share-link.ts';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
+import { useToast } from './toast.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
 
 export interface CommentThreadLabels {
@@ -70,7 +71,7 @@ export interface CommentTreeLabels extends CommentThreadLabels {
   menu?: string;
   /** The comment menu's Copy link. */
   copyLink?: string;
-  /** Said once a comment's link is on the clipboard: "Link copied." */
+  /** The toast once a comment's link is on the clipboard: "Link copied". */
   linkCopied?: string;
   /** Said when the browser refused the clipboard, before the link itself: "Copy this link:" */
   copyFailed?: string;
@@ -177,16 +178,16 @@ const namesParentFrom = 3;
 
 type Events = Pick<CommentThreadProps, 'onVote' | 'onReply' | 'onShare' | 'linkOf'>;
 
-/** A short note in one comment's row (what Copy link did), one at a time, which only that row re-renders for. */
+/** A failed Copy link's note in one comment's row, with the link to copy by hand, one at a time, which only that row re-renders for. */
 interface RowNotes {
   get: (id: string) => string | null;
-  /** The link a failed copy shows for copying by hand, with the note. */
+  /** The link the failed copy shows for copying by hand, with the note. */
   link: (id: string) => string | null;
   subscribe: (listener: () => void) => () => void;
 }
 
 function createRowNotes() {
-  let current: { id: string; text: string; link: string | null } | null = null;
+  let current: { id: string; text: string; link: string } | null = null;
   const listeners = new Set<() => void>();
   const notes = {
     get: (id: string) => (current?.id === id ? current.text : null),
@@ -229,7 +230,7 @@ interface RowContext {
   notes: RowNotes;
 }
 
-/** The note a comment's row shows after its Copy link: hidden from assistive technology, which the thread's status tells. */
+/** The note a comment's row shows after its Copy link failed: the words and the link, which the thread's status also reads out. */
 function RowNote({ id, notes }: { id: string; notes: RowNotes }) {
   const text = useSyncExternalStore(
     notes.subscribe,
@@ -244,7 +245,7 @@ function RowNote({ id, notes }: { id: string; notes: RowNotes }) {
   const [note, ref] = useFadeOut(useMemo(() => (text ? { text, link } : null), [text, link]));
   if (!note) return null;
   return (
-    <Text ref={ref} size="sm" color="muted" className="pb-comment__notice" aria-hidden={note.link ? undefined : true}>
+    <Text ref={ref} size="sm" color="muted" className="pb-comment__notice">
       {note.text}
       {note.link && (
         <>
@@ -650,10 +651,9 @@ export const CommentThread = memo(function CommentThread({
   const canShare = Boolean(onShare || linkOf);
   const hasMenu = Boolean(labels.more) && (canCopy || canShare);
   const [notes] = useState(createRowNotes);
-  // What the last Copy link did, read out politely from one place (a row's own note is only seen).
+  // A failed Copy link, read out politely from one place (a row's own note is not a live region).
   const [status, setStatus] = useState('');
-  const clear = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(clear.current), []);
+  const toast = useToast();
 
   // The viewer's new comment, once, when the data that holds it is drawn (it may land after its id is known).
   const box = useRef<HTMLDivElement>(null);
@@ -715,19 +715,20 @@ export const CommentThread = memo(function CommentThread({
     ],
   );
 
-  /** Says in the comment's row, and to assistive technology, what Copy link (or a Share that fell back to it) did. */
+  /**
+   * Says what Copy link (or a Share that fell back to it) did: a copy in a toast, a failure in the comment's row with
+   * the link to copy by hand, kept until the next copy, and read out by the thread's status.
+   */
   const tell = (comment: CommentView, outcome: 'copied' | 'failed', link: string) => {
-    const text = outcome === 'copied' ? labels.linkCopied : labels.copyFailed;
-    clearTimeout(clear.current);
-    if (!text) return;
-    notes.set({ id: comment.id, text, link: outcome === 'failed' ? link : null });
-    setStatus(outcome === 'copied' ? text : `${text} ${link}`);
-    // A copy says so for a moment; a failure keeps the link in view until the next copy.
-    if (outcome === 'copied')
-      clear.current = setTimeout(() => {
-        notes.set(null);
-        setStatus('');
-      }, 4000);
+    if (outcome === 'copied') {
+      notes.set(null);
+      setStatus('');
+      if (labels.linkCopied) toast.add(labels.linkCopied, { variant: 'success' });
+      return;
+    }
+    if (!labels.copyFailed) return;
+    notes.set({ id: comment.id, text: labels.copyFailed, link });
+    setStatus(`${labels.copyFailed} ${link}`);
   };
 
   const run = async (act: 'copy' | 'share') => {

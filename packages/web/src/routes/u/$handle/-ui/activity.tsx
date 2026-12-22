@@ -73,7 +73,7 @@ function ProfileComment({
   const { view, post, community, replyTo } = entry;
   const slot = slotOf(entry, data, path);
   const href = commentPath(post.id, view.id);
-  const { status, copy, share, shareInMenu } = useRowShare(href, post.title, density);
+  const { copy, share, shareInMenu } = useRowShare(href, post.title, density);
   const more = useReportBlock(
     { target: { kind: 'comment', id: view.id }, author: data.person, removed: false, deleted: false },
     `${path}#comment-${view.id}`,
@@ -118,7 +118,6 @@ function ProfileComment({
                 copy: t('feeds', 'row.copy'),
               }}
               onCopy={copy}
-              status={status}
               disabled={!hydrated}
               share={shareInMenu ? { label: shareLabel, run: share } : undefined}
               report={more.report}

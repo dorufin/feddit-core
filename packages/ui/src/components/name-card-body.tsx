@@ -145,7 +145,7 @@ function Note({ children }: { children: ReactNode }) {
   );
 }
 
-/** What an action did ("Link copied") or why it failed, read out politely. Always in the card, so a change is announced. */
+/** What an action did (a Join) or why it failed (a Block), read out politely. Always in the card, so a change is announced. */
 function Status({ children }: { children: ReactNode }) {
   // It fades in and out (motion/arrive.ts); the region itself stays, so what is read out does not change.
   const [shown, ref] = useFadeOut(children);

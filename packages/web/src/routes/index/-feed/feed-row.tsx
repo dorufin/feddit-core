@@ -22,7 +22,7 @@ export type Row = FeedItem & { now: string };
 /**
  * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
  * arrows and the score back) and, with `actions`, Share and the menu with Save, Copy link, Report and Block
- * (row-menu.ts), Copy link's result said by a polite status beside them for a few seconds. `hideAuthor` on the
+ * (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast. `hideAuthor` on the
  * author's own page.
  */
 export function FeedRow({
@@ -48,7 +48,7 @@ export function FeedRow({
   const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
   const save = useRowSave(post);
   const more = useReportBlock({ target: { kind: 'post', id: post.id }, author: post.author, removed: post.removed, deleted: post.deleted });
-  const { status, copy, share, shareInMenu } = useRowShare(postPath(post.id), post.title, density);
+  const { copy, share, shareInMenu } = useRowShare(postPath(post.id), post.title, density);
   return (
     <PostRow
       post={post}
@@ -84,7 +84,6 @@ export function FeedRow({
             <FeedRowActions
               labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
               onCopy={copy}
-              status={status}
               disabled={!hydrated}
               save={signedIn && !post.deleted ? save : undefined}
               share={shareInMenu ? { label: postLabels.share, run: share } : undefined}

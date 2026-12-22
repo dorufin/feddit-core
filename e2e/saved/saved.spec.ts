@@ -199,7 +199,6 @@ test('Save in a feed row’s menu, then Saved unsaves from the same menu: the tr
   await expect(more).toHaveAttribute('data-confirm', 'on');
   await expect(status).toHaveText('Saved.');
   await expect(marker(row)).toContainText('Saved');
-  await expect(row.locator('.pb-feed-row-status')).toHaveText('');
   await expect(page.locator('.muxui-toast')).toHaveCount(0);
   await expect(more).not.toHaveAttribute('data-confirm');
   await more.click();

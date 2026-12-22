@@ -81,7 +81,7 @@ export function useTreeLabels(): CommentTreeLabels {
     more: t('comments', 'action.more'),
     menu: t('comments', 'action.menu'),
     copyLink: t('comments', 'share.copy'),
-    linkCopied: t('comments', 'share.copied'),
+    linkCopied: t('feeds', 'row.copied'),
     copyFailed: t('comments', 'share.failed'),
     inReplyTo: t('comments', 'inReplyTo'),
     isNew: t('visits', 'marker'),

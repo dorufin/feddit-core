@@ -13,7 +13,6 @@ const row = (disabled: boolean) =>
     <FeedRowActions
       labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
       onCopy={() => undefined}
-      status=""
       disabled={disabled}
       save={save}
     />,
@@ -39,7 +38,6 @@ test('a save’s answer: the trigger’s bookmark and a polite status; Saved is 
       <FeedRowActions
         labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
         onCopy={() => undefined}
-        status=""
         save={{ ...save, label: 'Saved', saved: true, name: 'Saved, Unsave', mark, said }}
       />,
     );
@@ -64,7 +62,6 @@ test('busy makes the trigger busy without a save', () => {
     <FeedRowActions
       labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
       onCopy={() => undefined}
-      status=""
       report={{ label: 'Report', run: () => undefined }}
       block={{ label: 'Block', run: () => undefined }}
       busy

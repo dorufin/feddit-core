@@ -71,7 +71,6 @@ export function PageMenu({
           copy: t('feeds', 'row.copy'),
         }}
         onCopy={() => void copy()}
-        status=""
         disabled={!hydrated}
         settings={settings}
         report={more.report}
