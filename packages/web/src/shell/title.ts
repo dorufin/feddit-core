@@ -45,7 +45,7 @@ const routeTitles: Record<string, MessageKey<'shell'>> = {
   '/settings/security/': 'page.security',
   '/settings/blocks/': 'page.blocks',
   '/admin/': 'account.admin',
-  '/admin/registration/': 'page.invites',
+  '/admin/registration/': 'admin.tab.registration',
   '/kit/': 'page.kit',
   '/kit/$composition': 'page.kit',
 };
