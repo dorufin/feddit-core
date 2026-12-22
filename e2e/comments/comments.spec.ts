@@ -6,8 +6,9 @@ import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane D end to end, on the built server and the lane database: the thread under a post, its
 // sorts and pages, the permalink page that continues a deep thread, tombstones, replying through the
-// docked bar with and without JavaScript, the author's edit, delete and restore, and the budget for a
-// 500-comment thread. The steps share seeded posts, so they run in order.
+// docked bar with and without JavaScript, the author's edit, delete and restore, and what the page draws of a
+// 500-comment thread (its time budget is thread-budget.serial.spec.ts). The steps share seeded posts, so they run
+// in order.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -316,21 +317,8 @@ test.describe('a German browser', () => {
 });
 
 test.describe('a 500-comment thread that reaches level 50', () => {
-  test('is sent down to the depth the page draws and rendered in under 200 ms', async ({ page }) => {
+  test('is sent down to the depth the page draws, with the rest a "more" or a "continue" away', async ({ page }) => {
     const path = postUrl(seed.posts.big);
-    // Anonymous, so the request context is enough. The first request warms the server.
-    await page.request.get(path);
-    const times: number[] = [];
-    for (let run = 0; run < 5; run++) {
-      const started = performance.now();
-      const response = await page.request.get(path);
-      await response.body();
-      times.push(performance.now() - started);
-      expect(response.status()).toBe(200);
-    }
-    const best = Math.min(...times);
-    expect(best, `best of ${times.length}: ${times.map((time) => time.toFixed(0)).join(', ')} ms`).toBeLessThan(200);
-
     await gotoHydrated(page, path);
     const shown = await page.locator('.pb-comment').count();
     // A page of top-level comments and the first replies under them; the rest is a "continue" or a "more" away.
