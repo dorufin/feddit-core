@@ -91,9 +91,7 @@ function Empty() {
           {t('saves', 'empty.home')}
         </ButtonLink>
       }
-    >
-      {t('saves', 'empty.body')}
-    </EmptyState>
+    />
   );
 }
 

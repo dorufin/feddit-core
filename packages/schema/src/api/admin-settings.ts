@@ -19,7 +19,7 @@ const ApiBanner = type({
   tone: type.enumerated(...bannerTones),
   /** Used when `tone` is 'custom', which needs enough contrast in both colour schemes. */
   colour: /^#[0-9a-fA-F]{6}$/,
-  emphasis: "'subtle' | 'solid'",
+  emphasis: "'subtle' | 'solid' | 'striped'",
   align: "'start' | 'center'",
   dismissible: 'boolean',
   primary: ApiBannerAction.or('null'),
