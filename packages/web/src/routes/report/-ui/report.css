@@ -20,11 +20,6 @@
   .rp-form .muxui-radio-group__field {
     inline-size: auto;
   }
-  /* The Report button (a link) from the click until its dialog's code has loaded: a static busy look. */
-  .rp-open[data-opening] {
-    cursor: progress;
-    color: var(--muxui-semantic-content-muted);
-  }
   /* The forward checkbox and the routing line follow the chosen category, with or without JavaScript. */
   .rp-forward {
     display: none;

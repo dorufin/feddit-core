@@ -380,7 +380,7 @@ export function useOwnComments({
         <>
           {/* Without scripts the menu cannot open: Edit and Delete as links, hidden while scripts run and gone once hydrated. */}
           {!hydrated && (
-            <span className="th-own-fallback">
+            <span className="th-row-fallback">
               {own[comment.id] !== undefined && (
                 <ButtonLink href={plainHref({ edit: comment.id }, comment.id)} variant="ghost" size="sm">
                   {t('comments', 'own.edit')}

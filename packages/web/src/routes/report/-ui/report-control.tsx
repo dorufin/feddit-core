@@ -1,7 +1,7 @@
 import type { ReportForm } from '@feddit-core/core/reports/form';
 import type { RefusalReason } from '@feddit-core/schema/refusal';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
-import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { loadReportForm } from '../-load.ts';
 import './report.css';
@@ -11,7 +11,7 @@ export type Loaded = { form: ReportForm } | { reason: RefusalReason };
 
 // The Mux Dialog with the form in it is split out and loaded on the first click (or earlier, by
 // preloadReportDialog): the Dialog and the RadioGroup cost about 48 and 48 kB gzip, which every
-// page that shows this link would otherwise pay. ReportControl awaits the import itself before rendering the lazy component, so a
+// page that offers Report would otherwise pay. useReportDialog awaits the import itself before rendering the lazy component, so a
 // chunk that fails to load is caught there and never reaches the page's error boundary.
 const loadDialog = () => import('./report-dialog.tsx');
 const ReportDialog = lazy(loadDialog);
@@ -23,7 +23,7 @@ const ReportDialog = lazy(loadDialog);
  */
 export const preloadReportDialog = () => void loadDialog().catch(() => {});
 
-// The one control on the page whose dialog is open or on its way. A click on another Report link
+// The one control on the page whose dialog is open or on its way. Another control's Report chosen
 // while the code loads takes over, so two dialogs never mount at once.
 let active: string | null = null;
 const listeners = new Set<() => void>();
@@ -43,8 +43,8 @@ export const reportHref = (target: Target, back: string) => `/report?${new URLSe
  * The report form in the Mux Dialog, opened from code: `show` loads the dialog's code and the form's
  * data (fetched on the first show for a target, not with the page), and falls back to the form page
  * if either fails. `dialog` is what to render where the dialog lives, and `pending` is true from a
- * show until the dialog is there. One dialog on the page at a time: a show from another control takes
- * over. ReportControl is its link; a hover card's menu calls `show` itself.
+ * show until the dialog is there. One dialog on the page at a time: a show from another control, or for
+ * another target (a thread's one menu), takes over.
  */
 export function useReportDialog() {
   const key = useId();
@@ -55,6 +55,8 @@ export function useReportDialog() {
   );
   const [ready, setReady] = useState(false);
   const [shown, setShown] = useState<{ target: Target; back: string; loaded: Loaded | null } | null>(null);
+  /** The target last asked for: a show for an earlier one does nothing more. */
+  const wanted = useRef<Target>(null);
   // A control that leaves the page (a client navigation while its code loads) gives up its turn.
   useEffect(
     () => () => {
@@ -64,11 +66,13 @@ export function useReportDialog() {
   );
 
   async function show(target: Target, back: string) {
-    if (active === key) return;
+    if (active === key && wanted.current?.kind === target.kind && wanted.current.id === target.id) return;
+    wanted.current = target;
     activate(key);
-    /** Navigates to the form page, unless another control has taken over since the press. */
+    const latest = () => active === key && wanted.current === target;
+    /** Navigates to the form page, unless another show has taken over since the press. */
     const fallBack = () => {
-      if (active === key) window.location.assign(reportHref(target, back));
+      if (latest()) window.location.assign(reportHref(target, back));
     };
     const same = shown?.target.kind === target.kind && shown.target.id === target.id && shown.loaded;
     if (!same) setShown({ target, back, loaded: null });
@@ -78,7 +82,7 @@ export function useReportDialog() {
     } catch {
       return fallBack();
     }
-    if (active !== key) return;
+    if (!latest()) return;
     setReady(true);
     if (!form) return;
     try {
@@ -110,51 +114,17 @@ export function useReportDialog() {
 }
 
 /**
- * The Report control of every slot: a link to /report that looks like a Mux Button and works
- * without JavaScript. Once hydrated, a plain click opens the same form in a Mux Dialog instead
- * (useReportDialog), and the link shows it is busy until the dialog's code has loaded. The form's
- * data is fetched on the first click, not with the page. If either fails to load, the click goes
- * to /report after all. `look` matches the Block button beside it (BlockAction's looks): `row` is
+ * The Report control of every slot, for a browser without scripts: a link to the form page that looks like a Mux
+ * Button (with scripts each surface's More menu has Report, by useReportDialog). `look` matches the Block button
+ * beside it (BlockAction's looks): `row` is
  * a ghost small button, as in a post's or a comment's action row; `card` a neutral one, as on a
  * profile card or a community header.
  */
-export function ReportControl({
-  target,
-  back,
-  label,
-  look = 'row',
-}: {
-  target: Target;
-  back: string;
-  label?: string;
-  look?: 'row' | 'card';
-}) {
+export function ReportControl({ target, back, look = 'row' }: { target: Target; back: string; look?: 'row' | 'card' }) {
   const { t } = useTranslate();
-  const report = useReportDialog();
-
-  // Mux's Link runs onClick before its own click handling, so preventDefault also stops the router navigation.
-  function show(event: MouseEvent<HTMLElement>) {
-    // A new tab, a download or a modified click keeps the link's own behaviour.
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    void report.show(target, back);
-  }
-
   return (
-    <>
-      <ButtonLink
-        href={reportHref(target, back)}
-        onClick={show}
-        variant={look === 'row' ? 'ghost' : 'neutral'}
-        size={look === 'row' ? 'sm' : 'md'}
-        className="rp-open"
-        // A static busy look (no animation) from the click until the dialog opens. A data attribute
-        // of the app's own: Mux takes data-pending for its own state attribute.
-        data-opening={report.pending || undefined}
-      >
-        {label ?? t('reports', 'form.open')}
-      </ButtonLink>
-      {report.dialog}
-    </>
+    <ButtonLink href={reportHref(target, back)} variant={look === 'row' ? 'ghost' : 'neutral'} size={look === 'row' ? 'sm' : 'md'}>
+      {t('reports', 'form.open')}
+    </ButtonLink>
   );
 }

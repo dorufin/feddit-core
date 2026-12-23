@@ -222,6 +222,15 @@ describe('the comment menu', () => {
     // The items are the menu's, which mounts only when it opens.
     expect(both).not.toContain('Remove comment');
   });
+
+  test('Block alone gives a removed comment the button, which is busy for the one comment that has a block on its way', () => {
+    const list = [comment('a', null, 0, { removed: true, contentHtml: null }), comment('b', null, 0), comment('c', null, 0)];
+    const reportBlock = (c: CommentView) => (c.id === 'c' ? {} : { block: { label: 'Block', run: () => {} } });
+    const html = draw(list, () => null, { labels: menuLabels, reportBlock, busyId: 'b' });
+    expect(html.match(/aria-label="More actions"/g)).toHaveLength(2);
+    expect(html.match(/<button[^>]*aria-busy="true"[^>]*>/g)).toHaveLength(1);
+    expect(html.split('<li').find((part) => part.includes('id="comment-b"'))).toContain('aria-busy="true"');
+  });
 });
 
 test('ages are counted from the clock the page passes, so the server and the browser print the same', () => {

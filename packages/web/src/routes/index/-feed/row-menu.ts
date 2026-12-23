@@ -1,9 +1,9 @@
-import type { FeedRowChoice } from '@feddit-core/ui/components/feed-row-actions';
+import type { ReportBlock } from '@feddit-core/ui/components/feed-row-actions';
 import type { Density } from '@feddit-core/ui/components/post-row';
 import { absoluteUrl, copyLink, shareLink, type ShareOutcome } from '@feddit-core/ui/components/share-link.ts';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
 import { blockable } from '../../post/-ui/actions/menu-actions.ts';
@@ -27,23 +27,16 @@ export type ReportSubject = Pick<ContentActionProps, 'author' | 'removed' | 'del
 };
 
 /**
- * Report and Block in a row's menu, a profile's or a community's (FeedRowActions' `report` and `block`), as the post page's More menu
+ * Report and Block in a row's menu, a profile's or a community's (FeedRowActions' `report` and `block`) and a thread's
+ * one menu (CommentThread's `reportBlock`), as the post page's More menu
  * has them (post/-ui/post-menu.tsx): Report opens the same dialog (useReportDialog, the form page without it), and Block
  * posts the same request (sendBlock, then followBlock, so the list reloads without the blocked one's posts). Each shows
- * under the post page's rules, for a signed-in viewer only. The trigger is busy while the dialog's code loads or
+ * under the post page's rules, for a signed-in viewer only. The trigger is `busy` while the dialog's code loads or
  * the block is on its way (a second at least, so a quick one does not flicker), and a refusal comes in a toast,
- * since the menu has closed. Both come back to `back`, or without it to the page as the reader has it. `dialog` goes
- * beside the menu.
+ * since the menu has closed. `choicesOf` gives the two for one subject; both come back to `back`, read as one is
+ * chosen: the page as the reader has it, unless the caller says otherwise. `dialog` goes beside the menu.
  */
-export function useReportBlock(
-  { target, author, removed, deleted, kind = 'person' }: ReportSubject,
-  back?: string,
-): {
-  report: FeedRowChoice | undefined;
-  block: FeedRowChoice | undefined;
-  busy: boolean;
-  dialog: ReactNode;
-} {
+export function useReportBlockChoices() {
   const { t } = useTranslate();
   const router = useRouter();
   const toast = useToast();
@@ -52,16 +45,14 @@ export function useReportBlock(
   const [blocking, setBlocking] = useState(false);
   const sending = useRef(false);
 
-  // The slot rules read the viewer's id alone; a row knows no roles, which neither rule asks for.
-  const slot = viewer && { author, viewer: { actorId: viewer, moderator: false, admin: false }, removed, deleted };
-  const block = async () => {
+  const block = async (kind: 'person' | 'community', target: string, back: string) => {
     if (sending.current) return;
     sending.current = true;
     setBlocking(true);
     const from = hereNow();
     let refused: string | undefined;
     try {
-      const [answer] = await Promise.all([sendBlock({ intent: 'add', kind, target: author.id, back: back ?? from }), wait(MIN_PENDING_MS)]);
+      const [answer] = await Promise.all([sendBlock({ intent: 'add', kind, target, back }), wait(MIN_PENDING_MS)]);
       if ('error' in answer) refused = answer.error;
       else await followBlock(router, answer.redirect, from);
     } catch {
@@ -74,15 +65,27 @@ export function useReportBlock(
     if (message) toast.add(t('blocks', message.key, message.params), { variant: 'danger' });
   };
 
-  return {
-    report:
-      slot && reportable(slot) ? { label: t('reports', 'form.open'), run: () => void dialog.show(target, back ?? hereNow()) } : undefined,
-    // A content's author is only ever blocked as a person (`blockable`); a community's own page says so by its kind.
-    block:
-      slot && (kind === 'community' || blockable(slot)) ? { label: t('blocks', `action.${kind}`), run: () => void block() } : undefined,
-    busy: blocking || dialog.pending,
-    dialog: dialog.dialog,
+  const choicesOf = ({ target, author, removed, deleted, kind = 'person' }: ReportSubject, back = hereNow): ReportBlock => {
+    if (!viewer) return {};
+    // The slot rules read the viewer's id alone; a row knows no roles, which neither rule asks for.
+    const slot = { author, viewer: { actorId: viewer, moderator: false, admin: false }, removed, deleted };
+    return {
+      report: reportable(slot) ? { label: t('reports', 'form.open'), run: () => void dialog.show(target, back()) } : undefined,
+      // A content's author is only ever blocked as a person (`blockable`); a community's own page says so by its kind.
+      block:
+        kind === 'community' || blockable(slot)
+          ? { label: t('blocks', `action.${kind}`), run: () => void block(kind, author.id, back()) }
+          : undefined,
+    };
   };
+  return { choicesOf, busy: blocking || dialog.pending, dialog: dialog.dialog };
+}
+
+/** The two for a menu with one subject. Both come back to `back`, or without it to the page as the reader has it. */
+export function useReportBlock(subject: ReportSubject, back?: string) {
+  const { choicesOf, busy, dialog } = useReportBlockChoices();
+  const { report, block } = choicesOf(subject, back === undefined ? hereNow : () => back);
+  return { report, block, busy, dialog };
 }
 
 // shell.css's phone width, as post-row.css's Compact reads it (rail-info.tsx watches the same query).

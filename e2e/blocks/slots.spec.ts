@@ -4,9 +4,9 @@ import { expect, test, type Browser, type Page, type Request } from '@playwright
 import { signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
-// The Block buttons in the action slots (PR #26: BlockForm puts its fixed fields in the form's
-// address), pressed for real: a post's and a community's More menu and a comment row with scripts on,
-// and the post's form with scripts off. Then two things a hydrated block must not do: reload the
+// Block in the action slots (PR #26: BlockForm puts its fixed fields in the form's
+// address), pressed for real: a post's, a comment's and a community's More menu with scripts on,
+// and the post's and a comment's form with scripts off. Then two things a hydrated block must not do: reload the
 // page's data after a refusal, and pull the visitor back to the page they left while a block
 // was still on its way. Each test has a viewer of its own from a fresh seed.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -76,11 +76,19 @@ test('Block on a post row, a comment row and a community page blocks, with scrip
   await expect.poll(() => reloads.length).toBeGreaterThan(0);
   expect(new URL(page.url()).pathname).toBe(`/post/${seed.posts.friend}`);
 
-  // The comment row: blocks the comment's author, whose comment folds away in place.
-  await gotoHydrated(page, `/post/${seed.posts.friend}`);
-  await commentRow(page, seed.comments.noisy).getByRole('button', { name: 'Block', exact: true }).first().click();
+  // The comment's menu: blocks the comment's author, whose comment folds away in place. The page stays as the reader
+  // has it, its sort too, with focus on the button that opened the menu.
+  await gotoHydrated(page, `/post/${seed.posts.friend}?sort=new`);
+  const more = commentRow(page, seed.comments.noisy).getByRole('button', { name: 'More actions' }).first();
+  const row = page.locator(`#${await more.locator('xpath=ancestor::li[1]').getAttribute('id')}`);
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Block', exact: true }).click();
+  const opener = row.getByRole('button', { name: 'More actions' }).first();
+  await expect(opener).toHaveAttribute('aria-busy', 'true');
   await expect(page.getByRole('list', { name: 'Comments' }).first()).toContainText('Hidden: you blocked this person.');
-  expect(new URL(page.url()).pathname).toBe(`/post/${seed.posts.friend}`);
+  await expect(opener).not.toHaveAttribute('aria-busy');
+  await expect(opener).toBeFocused();
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(`/post/${seed.posts.friend}?sort=new`);
 
   // The community page: blocks the community.
   await gotoHydrated(page, `/c/${seed.community.name}`);
@@ -100,14 +108,17 @@ test('Block on a post row, a comment row and a community page blocks, with scrip
   await page.context().close();
 });
 
-test('Block on a post row blocks with scripts off, and comes back to the post', async ({ browser }) => {
+test('Block on a post row and a comment row blocks with scripts off, and comes back to the post', async ({ browser }) => {
   const page = await signedIn(browser, seed.viewers[1]!, false);
   await page.goto(`/post/${seed.posts.friend}`);
   const answer = page.waitForResponse((response) => isBlockPost(response.request()));
   await postRow(page).getByRole('button', { name: 'Block', exact: true }).click();
   expect((await answer).status()).toBe(303);
   await page.waitForURL(`/post/${seed.posts.friend}`);
+  await commentRow(page, seed.comments.noisy).getByRole('button', { name: 'Block', exact: true }).first().click();
+  await expect(page.getByRole('list', { name: 'Comments' }).first()).toContainText('Hidden: you blocked this person.');
   expect(await blockedOn(page, 'people')).toContain(seed.friend.name);
+  expect(await blockedOn(page, 'people')).toContain(seed.noisy.name);
   await page.context().close();
 });
 

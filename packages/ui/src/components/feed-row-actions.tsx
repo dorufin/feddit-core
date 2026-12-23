@@ -71,6 +71,54 @@ export function PostSourceItem({ label, href }: PostSource) {
   );
 }
 
+/** What a menu has of Report and Block, each when given (the web app decides who has them). */
+export interface ReportBlock {
+  report?: FeedRowChoice | undefined;
+  block?: FeedRowChoice | undefined;
+}
+
+/**
+ * Report and, apart, Block in a menu: a row's, a page's and a comment's. `apart`: something stands above them, so Block
+ * has its separator without Report too. `choose` runs an item once the menu has closed. `busy` holds Block back.
+ */
+export function ReportBlockItems({
+  report,
+  block,
+  blocks = 'person',
+  busy,
+  apart,
+  choose,
+}: ReportBlock & {
+  /** Block's glyph. */
+  blocks?: 'person' | 'community';
+  busy?: boolean | undefined;
+  apart: boolean;
+  choose: (run: () => void) => () => void;
+}) {
+  return (
+    <>
+      {report && (
+        <Menu.Item id="report" icon={<FlagIcon />} textValue={report.label} onAction={choose(report.run)}>
+          {report.label}
+        </Menu.Item>
+      )}
+      {block && (report || apart) && <Menu.Separator />}
+      {block && (
+        <Menu.Item
+          id="block"
+          icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
+          textValue={block.label}
+          variant="danger"
+          disabled={busy}
+          onAction={choose(block.run)}
+        >
+          {block.label}
+        </Menu.Item>
+      )}
+    </>
+  );
+}
+
 /** The trigger's ellipsis, or the bookmark for a moment after a save (filled once saved). */
 export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
   return mark ? <BookmarkIcon fill={mark.saved ? 'currentColor' : 'none'} /> : <EllipsisIcon />;
@@ -106,7 +154,7 @@ export function FeedRowActions({
   variant,
   onOpen,
   triggerRef,
-}: {
+}: ReportBlock & {
   labels: FeedRowActionsLabels;
   onCopy: () => void;
   disabled?: boolean;
@@ -114,8 +162,6 @@ export function FeedRowActions({
   save?: FeedRowSave;
   share?: FeedRowChoice;
   settings?: FeedRowChoice;
-  report?: FeedRowChoice;
-  block?: FeedRowChoice;
   blocks?: 'person' | 'community';
   sections?: readonly CommentMenuSection[];
   busy?: boolean;
@@ -206,26 +252,7 @@ export function FeedRowActions({
                 {settings.label}
               </Menu.Item>
             )}
-            {report && (
-              <Menu.Item id="report" icon={<FlagIcon />} textValue={report.label} onAction={choose(report.run)}>
-                {report.label}
-              </Menu.Item>
-            )}
-            {block && (
-              <>
-                <Menu.Separator />
-                <Menu.Item
-                  id="block"
-                  icon={blocks === 'person' ? <UserXIcon /> : <BanIcon />}
-                  textValue={block.label}
-                  variant="danger"
-                  disabled={busy}
-                  onAction={choose(block.run)}
-                >
-                  {block.label}
-                </Menu.Item>
-              </>
-            )}
+            <ReportBlockItems report={report} block={block} blocks={blocks} busy={busy} apart choose={choose} />
             {sections
               .filter((section) => section.items.length > 0)
               .map((section) => (

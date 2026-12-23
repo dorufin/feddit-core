@@ -3,7 +3,7 @@ import { seedWorld, signedIn as signedInModf, type World } from '../modlog/suppo
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { formUrl, plain, seedReports, signedIn, tick, type Seed } from './support.ts';
 
-// The Report control and the form's forwarding, end to end on the built server: what happens when
+// Report in the More menus and the form's forwarding, end to end on the built server: what happens when
 // the dialog's code is slow or fails to load, where focus goes when the dialog closes, and how the
 // routing line, the forward checkbox and the posted `forward` agree when the category changes.
 // Its own worlds, so the reports it files never reach the queue specs in reports.spec.ts.
@@ -17,28 +17,31 @@ test.beforeAll(() => {
   seed = seedReports();
 });
 
-/** The lazily loaded module holding the Mux Dialog and the form. */
-const dialogChunk = /\/assets\/report-dialog-[^/]+\.js$/;
+/** The lazily loaded module holding the Mux Dialog and the form: the build's, or a dev server's. */
+const dialogChunk = /\/assets\/report-dialog-[^/]+\.js$|\/report-dialog\.tsx/;
 
 /**
- * A member who moderates nothing, on a post by someone else with a comment by a third person: the post's Report in
- * its More menu (`menu`, the trigger in the view header, and `reportPost`, which chooses it), the comment's a link.
+ * A member who moderates nothing, on a post by someone else with a comment by a third person: Report in the post's
+ * More menu (`menu`, the trigger in the view header, and `reportPost`, which chooses it) and in the comment's
+ * (`comment` and `reportComment`).
  */
 async function onThread(page: Page) {
   await signedInModf(page, world, world.bystander.name);
   await gotoHydrated(page, `/post/${world.posts.author}`);
-  const comment = page.locator(`#comment-${world.comments.spam}`).getByRole('link', { name: 'Report', exact: true });
+  const comment = page.locator(`#comment-${world.comments.spam}`).getByRole('button', { name: 'More actions' });
   const menu = page.getByRole('navigation', { name: 'Page' }).getByRole('button', { name: /^More actions for / });
-  await expect(page.getByRole('link', { name: 'Report', exact: true })).toHaveCount(1);
-  await expect(comment).toBeVisible();
-  const reportPost = async () => {
-    await menu.click();
+  // The links in place are for a browser without scripts.
+  await expect(page.getByRole('link', { name: 'Report', exact: true })).toHaveCount(0);
+  const reportFrom = (trigger: typeof menu) => async () => {
+    // A menu just used may still be fading out.
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await trigger.click();
     await page.getByRole('menuitem', { name: 'Report', exact: true }).click();
   };
-  return { menu, reportPost, comment };
+  return { menu, reportPost: reportFrom(menu), comment, reportComment: reportFrom(comment) };
 }
 
-test.describe('the Report control', () => {
+test.describe('Report in a More menu', () => {
   test('a dialog chunk that fails to load falls back to the /report page', async ({ page }) => {
     const console = recordConsole(page);
     await page.route(dialogChunk, (route) => route.abort());
@@ -56,18 +59,18 @@ test.describe('the Report control', () => {
       await held;
       await route.continue();
     });
-    const { menu, reportPost, comment } = await onThread(page);
+    const { menu, reportPost, comment, reportComment } = await onThread(page);
     await reportPost();
     await expect(menu).toHaveAttribute('aria-busy', 'true');
-    await comment.click();
-    await expect(comment).toHaveAttribute('data-opening', 'true');
+    await reportComment();
+    await expect(comment).toHaveAttribute('aria-busy', 'true');
     await expect(menu).not.toHaveAttribute('aria-busy');
     release();
     const dialog = page.getByRole('dialog', { name: 'Report this comment' });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(`Buy now ${world.suffix}`)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(1);
-    await expect(comment).not.toHaveAttribute('data-opening');
+    await expect(comment).not.toHaveAttribute('aria-busy');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // The post's control gave way: nothing opens behind the closed dialog.
@@ -76,7 +79,7 @@ test.describe('the Report control', () => {
     await expect(comment).toBeFocused();
   });
 
-  test('closing the dialog returns focus to the post’s menu or the Report link, by Cancel, by Escape and from the keyboard', async ({
+  test('closing the dialog returns focus to the post’s menu or the comment’s, by Cancel, by Escape and from the keyboard', async ({
     page,
   }) => {
     const { menu, reportPost, comment } = await onThread(page);
@@ -86,15 +89,19 @@ test.describe('the Report control', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(menu).toBeFocused();
+    // From the keyboard: Enter opens the comment's menu, and the arrow goes down its items to Report. Enter is let go only
+    // once the dialog is up, as a slow machine delivers it. Escape goes once the dialog has focus.
     await comment.focus();
-    // Enter is let go only once the dialog is up, as a slow machine delivers it: React Aria then takes the link's
-    // keyboard click for a screen reader's and moves focus into the dialog only when the page's transitions have ended,
-    // with focus on the page until then. Escape goes once the dialog has focus.
-    const reportComment = page.getByRole('dialog', { name: 'Report this comment' });
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toBeFocused();
+    const items = await page.getByRole('menuitem').allTextContents();
+    for (let down = 0; down <= items.indexOf('Report'); down++) await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: 'Report', exact: true })).toBeFocused();
+    const reportDialog = page.getByRole('dialog', { name: 'Report this comment' });
     await page.keyboard.down('Enter');
-    await expect(reportComment.getByRole('button', { name: 'Send report' })).toBeVisible();
+    await expect(reportDialog.getByRole('button', { name: 'Send report' })).toBeVisible();
     await page.keyboard.up('Enter');
-    await expect(reportComment).toBeFocused();
+    await expect(reportDialog).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(comment).toBeFocused();
