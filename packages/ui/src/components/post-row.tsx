@@ -10,18 +10,22 @@ import { ButtonLink } from './button-link.tsx';
 import { CommunityLink } from './community-link.tsx';
 import { BidiText, neutraliseBidi } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
-import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, ShareIcon, TextIcon } from './icons.tsx';
+import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, TextIcon } from './icons.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { LinkPreview } from './link-preview.tsx';
 import { NsfwCover, type NsfwCoverLabels } from './nsfw-cover.tsx';
 import { postLink } from './post-link.ts';
 import { rowPress } from './row-press.ts';
+import { ShareMenu, type ShareChoices } from './share-menu.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
 
 export type Density = 'card' | 'compact';
+
+/** What a row's Share menu offers, and the menu's name. */
+export type RowShare = ShareChoices & { name: string };
 
 export interface PostRowLabels {
   vote: VoteControlLabels;
@@ -97,8 +101,8 @@ export interface PostRowProps {
   onVote?: (value: Vote) => void | Promise<void>;
   /** The viewer cannot vote on this post. */
   voteDisabled?: boolean;
-  /** Shows the share action when given. */
-  onShare?: () => void;
+  /** Shows Share when given, whose menu has these: `name` is the menu's, with the post in it. */
+  share?: RowShare;
   /** More controls at the end of the action row (a Saved row's Unsave). */
   actions?: ReactNode;
   /** The row's menu, in its top right corner at the meta line's end. */
@@ -268,7 +272,7 @@ export function PostRow({
   communityInitial,
   onVote,
   voteDisabled,
-  onShare,
+  share,
   actions,
   corner,
   join,
@@ -578,19 +582,19 @@ export function PostRow({
             {labels.hide}
           </Button>
         )}
-        {onShare && (
+        {share && (
           // A script's action: disabled until the page has hydrated, and gone without scripts (post-row.css).
-          <Button
+          <ShareMenu
+            label={labels.share}
+            name={share.name}
+            choices={share}
             variant={card ? 'neutral' : 'ghost'}
-            size="sm"
-            className="pb-post__action pb-post__share"
-            aria-label={labels.share}
-            onActivate={onShare}
             disabled={!hydrated}
+            className="pb-post__share"
+            triggerClassName="pb-post__action"
           >
-            <ShareIcon />
             <span className="pb-post__action-label">{labels.share}</span>
-          </Button>
+          </ShareMenu>
         )}
         {actions}
       </div>

@@ -1,6 +1,5 @@
-import { Button } from '@feddit-core/ui/components/button';
-import { LinkIcon, ShareIcon } from '@feddit-core/ui/components/icons';
 import { absoluteUrl, copyLink, shareLink, type ShareOutcome } from '@feddit-core/ui/components/share-link.ts';
+import { ShareMenu } from '@feddit-core/ui/components/share-menu';
 import { Text } from '@feddit-core/ui/components/text';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
@@ -9,11 +8,11 @@ import { useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 
 /**
- * The post's Share and Copy link, as pills in its action row. A copied link says so in a toast; when the browser
- * refuses the clipboard, a polite status after the pills shows the link itself to copy by hand, until the next try.
- * Share opens the browser's share sheet (pending while it is open) and copies where there is none; a sheet that
- * shares or is closed says nothing. Both need scripts: disabled until the page hydrates, and gone without them
- * (post.css). The address is built when pressed, from the page's own origin.
+ * The post's Share, a pill in its action row with a row's menu (ShareMenu). A copied link says so in a toast; when the
+ * browser refuses the clipboard, a polite status after the pill shows the link itself to copy by hand, until the next
+ * try. The button is pending while the browser's share sheet is open; a sheet that shares or is closed says nothing.
+ * It needs scripts: disabled until the page hydrates, and gone without them (post.css). The address is built when
+ * pressed, from the page's own origin.
  */
 export function PostShare({ path, title }: { path: string; title: string }) {
   const { t } = useTranslate();
@@ -32,7 +31,7 @@ export function PostShare({ path, title }: { path: string; title: string }) {
     } else if (outcome === 'failed') setRefused(link);
   }
 
-  async function share() {
+  async function via() {
     const link = absoluteUrl(path);
     setSharing(true);
     try {
@@ -49,29 +48,21 @@ export function PostShare({ path, title }: { path: string; title: string }) {
 
   return (
     <>
-      <Button
+      <ShareMenu
+        label={t('posts', 'share.share')}
+        name={t('posts', 'share.menu', { title })}
+        choices={{
+          copy: { label: t('posts', 'share.copy'), run: () => void copy() },
+          via: { label: t('posts', 'share.via'), run: () => void via() },
+        }}
         variant="neutral"
-        size="sm"
-        className="post-pill post-share"
-        aria-label={t('posts', 'share.share')}
         disabled={!hydrated}
         pending={sharing}
-        onActivate={() => void share()}
+        className="post-share"
+        triggerClassName="post-pill"
       >
-        <ShareIcon />
         <Text className="post-pill__label">{t('posts', 'share.share')}</Text>
-      </Button>
-      <Button
-        variant="neutral"
-        size="sm"
-        className="post-pill post-share"
-        aria-label={t('posts', 'share.copy')}
-        disabled={!hydrated}
-        onActivate={() => void copy()}
-      >
-        <LinkIcon />
-        <Text className="post-pill__label">{t('posts', 'share.copy')}</Text>
-      </Button>
+      </ShareMenu>
       <Text ref={fading} role="status" size="sm" color="muted" className="post-share__status">
         {shown && (
           <>

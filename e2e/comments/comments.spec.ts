@@ -603,7 +603,7 @@ test.describe('a signed-in person', () => {
     await signedIn(stranger, seed.author.name);
     await gotoHydrated(stranger, postUrl(seed.posts.empty));
     await stranger.locator(`#comment-${id}`).getByRole('button', { name: 'More actions' }).click();
-    await expect(stranger.getByRole('menuitem', { name: 'Copy link' })).toBeVisible();
+    await expect(stranger.getByRole('menuitem', { name: 'Copy link to comment' })).toBeVisible();
     await expect(stranger.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
     await expect(stranger.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
     await stranger.close();

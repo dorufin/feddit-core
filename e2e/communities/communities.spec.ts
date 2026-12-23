@@ -306,20 +306,20 @@ test.describe('the community page', () => {
     await plain.context().close();
   });
 
-  test('a post’s row has Share and its menu, as in the feeds, and Save marks the row', async ({ page }) => {
+  test('a post’s row has Share and the More menu, as in the feeds, and Save marks the row', async ({ page }) => {
     const { handle } = seed.communities.open;
     const title = `Plain post ${seed.suffix}`;
     const row = page.locator('.feed-list > li').filter({ hasText: title });
     const menu = row.getByRole('button', { name: `More actions for ${title}` });
     await gotoHydrated(page, community(handle));
     await expect(row.getByRole('button', { name: 'Share' })).toBeVisible();
-    await menu.click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Copy link']);
+    // Signed out, a post of this site has nothing else to offer.
+    await expect(menu).toHaveCount(0);
     // Not the post's author, who has neither Report nor Block.
     await signedIn(page, seed.people.declared);
     await gotoHydrated(page, community(handle));
     await menu.click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Save', 'Copy link', 'Report', /^Block/]);
+    await expect(page.getByRole('menuitem')).toHaveText(['Save', 'Report', /^Block/]);
     await page.getByRole('menuitem', { name: 'Save' }).click();
     await expect(row.locator('.pb-saved-marker')).toBeVisible();
     await expectAccessible(page);

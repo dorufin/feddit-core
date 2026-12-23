@@ -69,9 +69,8 @@ export function PageMenu({
         labels={{
           more: t('feeds', 'row.more', { title: neutraliseBidi(actor.displayName || actor.name, '') }),
           list,
-          copy: t('feeds', 'row.copy'),
         }}
-        onCopy={() => void copy()}
+        link={{ copy: { label: t('feeds', 'row.copy'), run: () => void copy() } }}
         disabled={!hydrated}
         settings={settings}
         report={more.report}

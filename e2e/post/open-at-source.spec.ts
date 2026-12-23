@@ -53,7 +53,7 @@ test('signed out, a post from another server has a menu with Open at source; one
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({ width: 1440, height: 900 });
   await gotoHydrated(page, `/c/${seed.communities.remote.handle}`);
-  expect(await items(page, remote)).toEqual(['Open at source', 'Copy link']);
+  expect(await items(page, remote)).toEqual(['Open at source']);
 });
 
 test('signed in, Open at source starts both menus and goes there', async ({ page }) => {
@@ -62,9 +62,9 @@ test('signed in, Open at source starts both menus and goes there', async ({ page
   await signIn(page, `@${seed.people.declared}`, seed.password);
   await landed(page, '/');
   await gotoHydrated(page, `/c/${seed.communities.open.handle}`);
-  expect(await items(page, plain)).toEqual(['Save', 'Copy link', 'Report', 'Block']);
+  expect(await items(page, plain)).toEqual(['Save', 'Report', 'Block']);
   await gotoHydrated(page, `/c/${seed.communities.remote.handle}`);
-  expect(await items(page, remote)).toEqual(['Open at source', 'Save', 'Copy link', 'Report', 'Block']);
+  expect(await items(page, remote)).toEqual(['Open at source', 'Save', 'Report', 'Block']);
   await gotoHydrated(page, `/post/${seed.posts.remote}`);
   expect(await items(page, remote)).toEqual(['Open at source', 'Save', 'Report', 'Block']);
 
