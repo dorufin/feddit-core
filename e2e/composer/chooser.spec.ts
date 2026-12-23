@@ -92,6 +92,8 @@ test('while the scripts are slow the pill is in its place, to be pressed once th
   await page.goto('/submit', { waitUntil: 'commit' });
   await expect(pill(page)).toBeDisabled();
   await expect(page.getByRole('combobox', { name: 'Community' })).toHaveCount(0);
+  // In its own font: the one before it is wider.
+  await page.evaluate(() => document.fonts.ready);
   const before = await pill(page).boundingBox();
   release();
   await expect(pill(page)).toBeEnabled();
