@@ -1,7 +1,7 @@
 import type { ContentActionProps } from '../../../../../-actions/props.ts';
 import { ContentReport } from '../../../../../report/-ui/slots.tsx';
 
-/** The Report action on a comment row (lane REP). */
+/** The Report action on a comment row (lane REP), as a link to the form for a browser without scripts (its menu has it with them). */
 export function CommentReport(props: ContentActionProps) {
   return <ContentReport {...props} />;
 }

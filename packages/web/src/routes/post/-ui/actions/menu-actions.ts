@@ -16,7 +16,7 @@ export const ownable = ({ author, viewer, removed, deleted }: Pick<ContentAction
 /** Save, or Unsave: hidden on a withheld post (deleted, or removed for this viewer) unless it is saved, so a save can still be dropped. */
 export const savable = (post: Pick<PostView, 'saved'>, withheld: boolean) => !withheld || post.saved === true;
 
-/** Block the post's author: not one's own post, a deleted one, or one whose author the page withholds (no one to block). */
+/** Block the author of a post or comment: not one's own, a deleted one, or one whose author the page withholds (no one to block). */
 export const blockable = ({ author, viewer, deleted }: Pick<ContentActionProps, 'author' | 'viewer' | 'deleted'>) =>
   author.id !== viewer.actorId && !deleted && !isWithheld(author) && author.kind !== 'Group';
 

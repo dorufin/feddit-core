@@ -9,14 +9,14 @@ import type { Loaded } from './report-control.tsx';
 import { ReportFormView } from './report-form.tsx';
 
 /**
- * The report form in a Mux Dialog, loaded by ReportControl on the first click. One Dialog with a
+ * The report form in a Mux Dialog, loaded by useReportDialog on the first show. One Dialog with a
  * title in every state (loading, the form, a refusal): the Dialog names itself from the title it
  * mounted with, so a state that swapped `aria-label` for a title would leave it with no name.
  */
 export default function ReportDialog({ loaded, back, onClose }: { loaded: Loaded | null; back: string; onClose: () => void }) {
   const { t } = useTranslate();
   const panel = useRef<HTMLElement>(null);
-  // Enter on the Report link fires a click with no pointer, which React Aria reads as a screen
+  // Enter on a menu's Report fires a click with no pointer, which React Aria reads as a screen
   // reader's virtual cursor and so holds the Dialog's own focus until the entrance animation ends,
   // leaving focus on the page behind. Focus the panel now; React Aria's late focus then does nothing.
   useEffect(() => {

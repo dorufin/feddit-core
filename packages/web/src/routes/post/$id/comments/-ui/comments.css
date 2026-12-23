@@ -51,7 +51,7 @@
 
   /* Restore, and the question without scripts (?delete=), sit in the row's actions like its buttons. */
   .th-restore,
-  .th-own-fallback {
+  .th-row-fallback {
     display: contents;
   }
   .th-ask {
@@ -64,9 +64,10 @@
     padding-inline-end: var(--muxui-semantic-layout-tight-gap);
   }
 
-  /* Edit and Delete as links stand in for the menu without scripts: while scripts run, the page hydrates without them. */
+  /* Edit and Delete as links, and Report and Block, stand in for the menu without scripts: while scripts run, the page
+     hydrates without them. */
   @media (scripting: enabled) {
-    .th-own-fallback {
+    .th-row-fallback {
       display: none;
     }
   }
