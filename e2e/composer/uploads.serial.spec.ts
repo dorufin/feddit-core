@@ -208,7 +208,14 @@ test('leaving with a picture says that a draft goes without it', async () => {
   await expect(picture(page)).toBeVisible();
   await expect(page).toHaveURL(/\/submit\?community=[^&]+$/);
   await title(page).fill('');
-  await page.getByRole('navigation').getByRole('link', { name: 'Local', exact: true }).first().click();
+  // A link asks as Close does: only a picture, and no draft for it.
+  const local = page.getByRole('navigation').getByRole('link', { name: 'Local', exact: true }).first();
+  await local.click();
+  await expect(lost).toContainText('A draft cannot keep a picture');
+  await lost.getByRole('button', { name: 'Keep writing' }).click();
+  await expect(picture(page)).toBeVisible();
+  await local.click();
+  await lost.getByRole('button', { name: 'Discard' }).click();
   await expect(title(page)).toHaveCount(0);
   await expect(page.getByText(/Draft saved/)).toHaveCount(0);
   expect(await drafts(page)).toEqual([]);

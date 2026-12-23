@@ -300,12 +300,14 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
   const said = (last: Form) => t('composer', last.picture ? 'draft.saved.words' : 'draft.saved');
 
   /**
-   * On the way out: what is written becomes a draft by itself. 'lost' when the browser would not keep it, null when
-   * there is nothing to keep.
+   * On the way out: what is written becomes a draft by itself. 'lost' when the browser would not keep it, 'picture'
+   * when there is only a picture, which no draft keeps, null when there is nothing to lose.
    */
-  function keepLeaving(): 'kept' | 'lost' | null {
+  function keepLeaving(): 'kept' | 'lost' | 'picture' | null {
     const last = latest.current;
-    if (edit || posted.current || finished.current || !hasWords(last) || isKept(last)) return null;
+    if (edit || posted.current || finished.current) return null;
+    if (!hasWords(last)) return last.picture && 'picture';
+    if (isKept(last)) return null;
     if (!keep(last)) return 'lost';
     finished.current = true;
     return 'kept';
@@ -354,9 +356,9 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
       if (next.pathname === current.pathname) return false;
       const outcome = keepLeaving();
       if (outcome === 'kept') toast.add(said(latest.current));
-      return outcome === 'lost';
+      return outcome === 'lost' || outcome === 'picture';
     },
-    enableBeforeUnload: () => keepLeaving() === 'lost',
+    enableBeforeUnload: () => ['lost', 'picture'].includes(keepLeaving() ?? ''),
     withResolver: true,
   });
 
@@ -932,7 +934,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
         )}
         {blocker.status === 'blocked' && !leaving && (
           <Leaving
-            keeps="nothing"
+            keeps={keeping(form) === 'picture' ? 'picture' : 'nothing'}
             onStay={blocker.reset}
             onDiscard={() => {
               letGo();
