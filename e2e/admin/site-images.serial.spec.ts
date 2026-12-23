@@ -79,6 +79,8 @@ test('a chosen picture is used at once, replaced and removed, and what is typed 
   expect(await shown(page, 'Logo').evaluate((img) => [img.clientWidth, img.clientHeight])).toEqual([160, 32]);
   const first = (await shown(page, 'Logo').getAttribute('src'))!;
   expect((await page.request.get(first)).headers()['content-type']).toBe('image/png');
+  // The header follows at once, on this page.
+  await expect(page.locator('.pb-brand img')).toHaveAttribute('src', first);
   // Dark mode borrows it until it has its own.
   await expect(field(page, 'Dark mode logo')).toContainText('Not set. The light mode logo is used.');
   await expect(shown(page, 'Dark mode logo')).toHaveAttribute('src', first);
@@ -90,6 +92,10 @@ test('a chosen picture is used at once, replaced and removed, and what is typed 
   await expect(page.getByText('Favicon saved.')).toBeVisible();
   // In a tab and in the phone's bar, light and dark.
   await expect(shown(page, 'Favicon')).toHaveCount(4);
+  // The real tab follows too, with the site's icon alone.
+  const favicon = (await shown(page, 'Favicon').first().getAttribute('src'))!;
+  await expect(page.locator('head link[rel="icon"]')).toHaveCount(1);
+  await expect(page.locator('head link[rel="icon"]')).toHaveAttribute('href', favicon);
 
   await choose(page, 'Replace logo', png(300, 60, { shade: 30 }));
   await expect(shown(page, 'Logo')).not.toHaveAttribute('src', first);
@@ -115,6 +121,8 @@ test('a chosen picture is used at once, replaced and removed, and what is typed 
     await expect(page.getByRole('button', { name: remove })).toHaveCount(0);
   }
   await expect(field(page, 'Logo')).toContainText('Feddit’s logo, the default.');
+  await expect(page.locator('.pb-brand img')).toHaveCount(0);
+  await expect(page.locator('head link[rel="icon"]')).toHaveCount(2);
   await expect(page.getByLabel('Description')).toHaveValue('Not saved yet.');
   expect(new URL(page.url()).search).toBe('');
   expect(console.hydrationProblems()).toEqual([]);

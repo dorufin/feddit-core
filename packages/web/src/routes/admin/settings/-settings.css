@@ -129,15 +129,6 @@
     opacity: 0.56;
   }
 
-  /* The header's logo: at most as tall as Feddit's mark and 200px wide, never stretched. */
-  .adm-ground__logo {
-    display: block;
-    inline-size: auto;
-    block-size: auto;
-    max-block-size: var(--muxui-semantic-control-size-sm);
-    max-inline-size: min(12.5rem, 100%);
-  }
-
   .adm-grounds {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -194,13 +185,6 @@
     align-items: center;
     gap: var(--muxui-semantic-layout-inset-tiny);
     min-inline-size: 0;
-  }
-
-  .adm-phone-bar__icon {
-    display: block;
-    inline-size: var(--muxui-semantic-control-size-sm);
-    block-size: var(--muxui-semantic-control-size-sm);
-    border-radius: var(--muxui-semantic-shape-indicator-radius);
   }
 
   .adm-phone-bar svg:not(.pb-brand-lockup__mark) {

@@ -1,5 +1,5 @@
 import { siteImagePath, siteImageSlots, type SiteImage, type SiteImages, type SiteImageSlot } from '@feddit-core/schema/site-images';
-import { BrandLockup } from '@feddit-core/ui/brand/brand';
+import { BrandIcon, BrandLockup, BrandLogo, type BrandPicture } from '@feddit-core/ui/brand/brand';
 import fedditIcon from '@feddit-core/ui/brand/feddit/icon.svg?url&no-inline';
 import { Button } from '@feddit-core/ui/components/button';
 import { FileTrigger } from '@feddit-core/ui/components/file-trigger';
@@ -23,7 +23,6 @@ import { isSiteImageRefusal, refusalKey, refusedUnsent, typesFor } from './-site
 // their `form` attribute, since a form cannot hold another.
 
 const root = getRouteApi('__root__');
-const fallback = servedBrandPack('feddit');
 type Scheme = 'light' | 'dark';
 
 const address = (slot: SiteImageSlot) => `/admin/settings/images/${slot}`;
@@ -211,9 +210,7 @@ function Ground({ scheme, logo = false, children }: { scheme: Scheme; logo?: boo
   );
 }
 
-const Picture = ({ image, className }: { image: SiteImage; className: string }) => (
-  <Image className={className} fit="contain" src={siteImagePath(image.hash)} width={image.width} height={image.height} alt="" />
-);
+const pictureOf = ({ hash, width, height }: SiteImage): BrandPicture => ({ src: siteImagePath(hash), width, height });
 
 function LogoGround({ scheme, images }: { scheme: Scheme; images: SiteImages }) {
   const { shell } = root.useLoaderData();
@@ -221,15 +218,15 @@ function LogoGround({ scheme, images }: { scheme: Scheme; images: SiteImages }) 
   return (
     <Ground scheme={scheme} logo>
       {logo ? (
-        <Picture image={logo} className="adm-ground__logo" />
+        <BrandLogo picture={pictureOf(logo)} />
       ) : (
-        fallback && <BrandLockup pack={fallback} siteName={shell.siteName} withText />
+        <BrandLockup pack={servedBrandPack(shell.brand)} siteName={shell.siteName} withText />
       )}
     </Ground>
   );
 }
 
-/** Where a favicon stands: a browser's tab, and the phone's top bar, which shows the site's name where there is a logo but no favicon. */
+/** Where a favicon stands: a browser's tab, and the phone's top bar, which without one shows what BarBrand does (shell/brand.tsx). */
 function IconGround({ scheme, images }: { scheme: Scheme; images: SiteImages }) {
   const { shell } = root.useLoaderData();
   const { favicon } = images;
@@ -237,11 +234,7 @@ function IconGround({ scheme, images }: { scheme: Scheme; images: SiteImages }) 
     <Ground scheme={scheme}>
       <div className="adm-tabs">
         <div className="adm-tab">
-          {favicon ? (
-            <Picture image={favicon} className="adm-tab__icon" />
-          ) : (
-            <Image className="adm-tab__icon" src={fedditIcon} width={16} height={16} alt="" />
-          )}
+          <Image className="adm-tab__icon" src={favicon ? siteImagePath(favicon.hash) : fedditIcon} width={16} height={16} alt="" />
           <Text size="sm" truncate>
             {shell.siteName}
           </Text>
@@ -251,13 +244,13 @@ function IconGround({ scheme, images }: { scheme: Scheme; images: SiteImages }) 
       <div className="adm-phone-bar">
         <span className="adm-phone-bar__start">
           {favicon ? (
-            <Picture image={favicon} className="adm-phone-bar__icon" />
-          ) : logoIn(scheme, images) ? (
+            <BrandIcon picture={pictureOf(favicon)} />
+          ) : images.logo || images.logo_dark ? (
             <Text variant="title" size="sm" truncate>
               {shell.siteName}
             </Text>
           ) : (
-            fallback && <BrandLockup pack={fallback} siteName={shell.siteName} withText={false} />
+            <BrandLockup pack={servedBrandPack(shell.brand)} siteName={shell.siteName} withText={false} />
           )}
           <SearchIcon />
         </span>
