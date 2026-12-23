@@ -236,7 +236,7 @@ test.describe('anyone', () => {
     page,
   }) => {
     const card = personOf(page);
-    const about = railOf(page).getByRole('region', { name: 'About' });
+    const about = railOf(page).getByRole('region', { name: 'About this user' });
     const tabs = page.getByRole('navigation', { name: 'Activity' }).getByRole('link');
     const menus = page.locator('.prof-tabs > .pb-list-menus');
     const list = page.getByRole('list', { name: 'Posts and comments' }).or(page.getByText('No activity yet.'));

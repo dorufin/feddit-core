@@ -21,7 +21,7 @@ export function AboutPanel({ data }: { data: ProfileData }) {
   const { t } = useTranslate();
   const bio = data.aboutHtml ?? data.bioHtml;
   return (
-    <RailPanel title={t('profiles', 'tab.about')}>
+    <RailPanel title={t('profiles', 'about.title')}>
       <FactList layout="stats" items={useFacts(data)} />
       {bio && (
         <div className="pb-with-rail">
