@@ -53,4 +53,9 @@
     border-radius: var(--muxui-semantic-control-radius);
     background: var(--muxui-semantic-surface-background);
   }
+
+  /* Mux leaves room for the page under a banner. */
+  .pb-banner-preview > .pb-banner {
+    margin: 0;
+  }
 }
