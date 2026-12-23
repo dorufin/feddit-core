@@ -1,36 +1,31 @@
 import type { CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
+import { useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
-import { contentModForms, ModDialogs, type ModDialogState } from '../../../../modlog/-ui/mod-tools.tsx';
+import { contentModForms, ModDialogs, toolSections, type ModDialogState } from '../../../../modlog/-ui/mod-tools.tsx';
 
 /**
  * A moderator's tools for a list of comment rows (a thread, a profile's comments): each row's Remove or Restore
- * comment and Ban author as its More actions menu's "Mod tools" section (`sectionOf`), each opening its form in a centred dialog
+ * comment and Ban author in its More actions menu, under "Mod tools" (`sectionsOf`), each opening its form in a centred dialog
  * (`dialogs`, rendered once for the list with the open row's slot props). Without scripts the rows keep the
  * forms in place (actions/moderate.tsx). No address opens these: a person card's Ban goes to the comment's own
  * page, whose aside has the tools (permalink-page.tsx).
  */
 export function useRowMod() {
   const { t, locale } = useTranslate();
+  const router = useRouter();
   // Which row's form is open (or closing): the form as it was when opened, as useModDialog keeps it.
   const [shown, setShown] = useState<(ModDialogState & { target: string }) | null>(null);
   // The rows call this while they render, so it keeps its identity while the locale does (their memo holds).
-  const sectionOf = useCallback(
-    (props: ContentActionProps): CommentMenuSection => ({
-      id: 'mod',
-      title: t('modlog', 'tools.menu'),
-      items: contentModForms(t, 'comment', props).map((form) => ({
-        id: form.id,
-        label: form.label,
-        onAction: () => setShown({ form, open: true, target: props.target.id }),
-      })),
-    }),
+  const sectionsOf = useCallback(
+    (props: ContentActionProps): CommentMenuSection[] =>
+      toolSections(t, router, contentModForms(t, 'comment', props), (form) => setShown({ form, open: true, target: props.target.id })),
     // oxlint-disable-next-line react/exhaustive-deps
     [locale],
   );
   return {
-    sectionOf,
+    sectionsOf,
     /** The comment whose form is open or closing, for the caller to find its slot props. */
     target: shown?.target ?? null,
     /**

@@ -123,7 +123,7 @@ function ProfileComment({
               share={shareInMenu ? { label: shareLabel, run: share } : undefined}
               report={more.report}
               block={more.block}
-              sections={slot ? [mod.sectionOf(slot)] : []}
+              sections={slot ? mod.sectionsOf(slot) : []}
               busy={more.busy}
             />
             {more.dialog}
