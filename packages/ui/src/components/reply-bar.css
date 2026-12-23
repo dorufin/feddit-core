@@ -22,16 +22,36 @@
     background: none;
   }
 
+  /* The name is kept whole and the comment's words take what is left of its line. With no room beside the name (a phone,
+     a name from another server), the buttons take a line of their own. */
   .pb-reply__to {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
+    gap: 0 var(--muxui-semantic-layout-tight-gap);
     min-inline-size: 0;
   }
 
   .pb-reply__who {
-    flex: 1;
     min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .pb-reply__excerpt {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+
+  .pb-reply__target {
+    display: flex;
+    margin-inline-start: auto;
+  }
+
+  /* A phone: the icon alone, its label folded into its name, as the post rows' actions are. */
+  @media (max-width: 859.98px) {
+    .pb-reply__view-label {
+      display: none;
+    }
   }
 
   /* Closed: one line of the text, or of the draft in it. Until the page hydrates that is while the text is empty and

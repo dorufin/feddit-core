@@ -2,6 +2,7 @@ import { commentMaxLength } from '@feddit-core/core/comments/input';
 import { threadDisplayDepth } from '@feddit-core/core/comments/limits';
 import { parseSort, type ThreadSort } from '@feddit-core/core/comments/sort';
 import { sorts } from '@feddit-core/core/feeds/input';
+import { pageFold, setFold } from '@feddit-core/ui/components/comment-folds.ts';
 import { CommentThread, type CommentTreeLabels } from '@feddit-core/ui/components/comment-thread';
 import type { Vote } from '@feddit-core/ui/components/vote-control';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
@@ -15,10 +16,12 @@ import { ReplyBar, ReplyNotice } from '@feddit-core/ui/components/reply-bar';
 import { absoluteUrl } from '@feddit-core/ui/components/share-link.ts';
 import { Text } from '@feddit-core/ui/components/text';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { bringTo } from '@feddit-core/ui/motion/mark.ts';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { translatePlural } from '../../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import composerCss from '@feddit-core/ui/composer/composer.css?url';
@@ -318,6 +321,18 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
     document.querySelector<HTMLTextAreaElement>('.pb-reply textarea')?.focus({ preventScroll: true });
   };
 
+  // Back to the comment being answered, opened first with every comment it stands under. Only while the page shown holds it:
+  // another sort or page may not. A permalink's own parents are on another page, whose folds stay as they are.
+  const viewTarget = () => {
+    const shown = (id: string | null) => data.comments.find((comment) => comment.id === id);
+    flushSync(() => {
+      for (let on = shown(targetId); on; on = shown(on.parentId)) setFold(on.id === focusId ? pageFold(on.id) : on.id, false);
+    });
+    const row = document.getElementById(`comment-${targetId}`);
+    if (row) bringTo(row);
+  };
+  const targetHere = data.comments.some((comment) => comment.id === targetId);
+
   // The menu a list of posts has, its sorts in the same order.
   const sorting: ListSort<ThreadSort> = { sorts, sort: wanted, href: (sort) => `${here}?sort=${sort}#comments` };
 
@@ -423,6 +438,7 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
           action={`/post/${data.postId}/comments`}
           fields={{ intent: 'reply', parent: targetId ?? '', ...(data.focus && { focus: data.focus.id }) }}
           onSubmit={reply}
+          {...(targetHere && { onViewTarget: viewTarget })}
           onPostInstead={() => setChoice(null)}
           onCancel={() => setChoice(pageTarget)}
           pending={pending}

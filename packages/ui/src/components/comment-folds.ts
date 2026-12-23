@@ -6,6 +6,12 @@ import { useCallback, useSyncExternalStore } from 'react';
 // so no request sees another reader's folds, and a document's first render (and its hydration) never
 // depends on it.
 
+/**
+ * The key of the comment a permalink page starts from, whose fold is that page's alone: it starts open there, however the
+ * reader left it in the thread, and is forgotten with the page (`forgetFold`).
+ */
+export const pageFold = (id: string) => `page:${id}`;
+
 const folds = new Map<string, boolean>();
 const listeners = new Map<string, Set<() => void>>();
 
@@ -15,16 +21,18 @@ export function setFold(id: string, folded: boolean): void {
   for (const listener of listeners.get(id) ?? []) listener();
 }
 
-const nothing = () => () => undefined;
+/** Drops a fold as the row it belongs to goes. */
+export function forgetFold(id: string): void {
+  folds.delete(id);
+}
 
 /**
- * The reader's own fold of comment `id` this visit, or undefined when they have not touched it (or `id` is
- * null). Only the rows of that comment re-render when it changes.
+ * The reader's own fold of comment `id` this visit, or undefined when they have not touched it. Only the rows
+ * of that comment re-render when it changes.
  */
-export function useFold(id: string | null): boolean | undefined {
+export function useFold(id: string): boolean | undefined {
   const subscribe = useCallback(
     (listener: () => void) => {
-      if (id === null) return () => undefined;
       const set = listeners.get(id) ?? new Set();
       set.add(listener);
       listeners.set(id, set);
@@ -36,8 +44,8 @@ export function useFold(id: string | null): boolean | undefined {
     [id],
   );
   return useSyncExternalStore(
-    id === null ? nothing : subscribe,
-    () => (id === null ? undefined : folds.get(id)),
+    subscribe,
+    () => folds.get(id),
     () => undefined,
   );
 }

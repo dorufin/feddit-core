@@ -15,7 +15,7 @@ type Seed = {
   suffix: string;
   replier: { name: string };
   posts: { thread: string };
-  comments: { first: string; second: string; third: string };
+  comments: { first: string; second: string; third: string; chain: string[] };
 };
 
 let seed: Seed;
@@ -112,9 +112,9 @@ test('moving into the dock by keyboard keeps the reader’s place in the thread;
   await page.keyboard.type('Two\n\n- one\n- two\n- three');
   await page.waitForTimeout(100);
   expect(await page.evaluate(() => scrollY)).toBe(y);
-  // Out of the field to "post instead" and back, by keyboard: the page stays.
+  // Out of the field to "Reply to post instead" and back, by keyboard: the page stays.
   await page.keyboard.press('Shift+Tab');
-  await expect(dock.getByRole('button', { name: 'post instead' })).toBeFocused();
+  await expect(dock.getByRole('button', { name: 'Reply to post instead' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(field).toBeFocused();
   await page.waitForTimeout(100);
@@ -146,6 +146,72 @@ test('an on-screen keyboard does not cover the open dock: it stands on the keybo
   expect((await reply.boundingBox())!.y).toBeGreaterThan(0);
   await context.close();
 });
+
+for (const viewport of [
+  { width: 1280, height: 560 },
+  { width: 390, height: 700 },
+])
+  test(`View comment brings back the comment being answered, folded or not, and keeps the draft, at ${viewport.width}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ viewport, baseURL });
+    const page = await context.newPage();
+    await signedIn(page);
+    await gotoHydrated(page, postUrl(seed.posts.thread));
+    const dock = page.getByRole('form', { name: 'Reply' });
+    const field = dock.getByRole('textbox', { name: 'Reply' });
+    const view = dock.getByRole('button', { name: 'View comment' });
+    // The first reply under the second comment, whose own fold hides it.
+    const [parent, answered] = seed.comments.chain.map((id) => page.locator(`#comment-${id}`));
+    await answered!.locator('> .pb-comment__main > .pb-comment__actions').getByRole('button', { name: 'Reply' }).click();
+    await field.fill('A draft');
+    // Once the dock is at rest: until then the page is still bringing the comment clear of it.
+    await expect(dock.locator('.pb-reply__to')).not.toHaveAttribute('style');
+
+    const away = () => page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    const head = answered!.locator('> .pb-comment__head');
+    /** The page comes to rest with the author line just under the sticky bars (the root's scroll padding), clear of the dock. */
+    const inView = async () => {
+      await expect(async () => {
+        const top = await head.evaluate(
+          (el) => el.getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+        );
+        expect(top).toBeGreaterThanOrEqual(-1);
+        expect(top).toBeLessThanOrEqual(16);
+      }).toPass({ timeout: 5_000 });
+      const box = (await head.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual((await dock.boundingBox())!.y);
+      await expect(field).toHaveValue('A draft');
+      await expect(view).toBeFocused();
+    };
+
+    // Pressed with the caret in the field, by a press that moves no focus itself (a tap in Safari): focus leaves the
+    // field all the same, so a phone's keyboard goes.
+    await away();
+    await expect(field).toBeFocused();
+    await view.dispatchEvent('click');
+    // Marked for a moment, once.
+    await expect(answered!).toHaveAttribute('data-marked', '');
+    await inView();
+    await expect(answered!).not.toHaveAttribute('data-marked');
+
+    // Folded itself, then hidden by the fold of the comment it stands under.
+    const foldOf = (row: typeof answered) => row!.locator('> .pb-comment__head > .pb-comment__fold');
+    await foldOf(answered).click();
+    await expect(answered!.locator('> .pb-comment__main')).toHaveCount(0);
+    await away();
+    await view.click();
+    await expect(foldOf(answered)).toHaveAttribute('aria-expanded', 'true');
+    await inView();
+
+    await foldOf(parent).click();
+    await expect(answered!).toHaveCount(0);
+    await away();
+    await view.click();
+    await inView();
+    await context.close();
+  });
 
 test('a draft over the limit is not sent, after a refusal too: the field says by how much, and once short enough it goes', async ({
   page,

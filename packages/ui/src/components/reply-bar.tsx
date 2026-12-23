@@ -4,6 +4,7 @@ import { CompactMarkdownEditor, loadTools, type MarkdownHelp } from '../composer
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { useOpening } from '../motion/open.ts';
 import { Button } from './button.tsx';
+import { ArrowUpIcon } from './icons.tsx';
 import { Text } from './text.tsx';
 
 export interface ReplyBarLabels {
@@ -15,6 +16,8 @@ export interface ReplyBarLabels {
   submit: string;
   /** "Replying to" before the comment's author. */
   replyingTo: string;
+  /** Scrolls to the comment being answered; on a phone the button is its icon alone, with this name. */
+  viewTarget: string;
   /** Switches the target from the comment to the post itself. */
   postInstead: string;
   cancel: string;
@@ -31,6 +34,8 @@ export interface ReplyBarProps {
   /** Where the form posts without JavaScript, with `fields` added to its query string (the parent id, the page it came from): the endpoint reads them there. */
   action?: string;
   fields?: Readonly<Record<string, string>>;
+  /** Brings the comment being answered into view; the bar stays as it is. Given only while that comment is on the page. */
+  onViewTarget?: () => void;
   /** Switches the reply to the post. Shown only while `target` is set. */
   onPostInstead?: () => void;
   /** The bar is closed with nothing written: the target may go. With a draft both stay, for when it opens again. */
@@ -58,8 +63,9 @@ function withFields(action: string | undefined, fields: Readonly<Record<string, 
  * The thread's docked reply (Commons): the last thing in the comments, sticky to the bottom of the window
  * on the page's own opaque surface under a hairline, so it stays in view while the comments run on below
  * and comes to rest under the last one. It rests closed to one quiet line, and opens on a press, focus,
- * typing or a comment's Reply (which focuses its text): who is being answered, with "post instead", then
- * the compact Markdown editor with Cancel and Reply. Cancel and Escape close it and keep what was written.
+ * typing or a comment's Reply (which focuses its text): who is being answered, with "View comment" and
+ * "Reply to post instead", then the compact Markdown editor with Cancel and Reply. Cancel and Escape close
+ * it and keep what was written.
  * It opens and closes in place (motion/open.ts), and is written in from the first frame.
  * A plain form, so it posts without JavaScript when given an `action`, open from the start there; once
  * hydrated it calls `onSubmit` instead. Closed by CSS alone (reply-bar.css), so a text typed before the page
@@ -72,6 +78,7 @@ export function ReplyBar({
   onSubmit,
   action,
   fields,
+  onViewTarget,
   onPostInstead,
   onCancel,
   pending,
@@ -99,12 +106,17 @@ export function ReplyBar({
   const opener = useRef<HTMLElement | null>(null);
   /** Focus put back in the closed line, which does not open it. */
   const quietly = useRef(false);
+  /** The page still follows the comment being answered as the box opens, until the reader goes elsewhere. */
+  const led = useRef(false);
+  const view = useRef<HTMLButtonElement>(null);
   const box = useOpening(form, open, '.muxui-text-area__error, .pb-md__foot', 'textarea');
   // The line that says who is being answered comes and goes with the box, and by itself while the box is open.
   const to = useOpening(form, open && target !== null, '.pb-reply__to');
   // What it says while it goes, once there is no target.
   const [lastTarget, setLastTarget] = useState(target);
   if (target && target !== lastTarget) setLastTarget(target);
+  const [viewable, setViewable] = useState(onViewTarget !== undefined);
+  if (target && viewable !== (onViewTarget !== undefined)) setViewable(!viewable);
   const answered = target ?? (to.there ? lastTarget : null);
 
   // Written in or focused before the page hydrated: open from then on, as it is drawn already (reply-bar.css).
@@ -218,9 +230,9 @@ export function ReplyBar({
     let covered = 0;
     let told: ReturnType<typeof setTimeout>;
     // A reader who scrolls as it opens is no longer brought to the comment.
-    let led = true;
+    led.current = true;
     const scrolls = () => {
-      led = false;
+      led.current = false;
     };
     // A phone's address bar changes the window too, as the reader scrolls, and they may go up to read the post again: the
     // page moves only as the box opens or grows and as the keyboard comes up, which covers far more than that bar.
@@ -236,7 +248,7 @@ export function ReplyBar({
       const opening = performance.now() - opened < 800;
       // Whole pixels, as it is followed frame by frame: the last part of one would stay under the bar.
       const covering =
-        led && opening && opener.current?.isConnected ? Math.ceil(opener.current.getBoundingClientRect().bottom - box.top) : 0;
+        led.current && opening && opener.current?.isConnected ? Math.ceil(opener.current.getBoundingClientRect().bottom - box.top) : 0;
       const moves = grown || opening || keyboard - covered > 100;
       covered = moves ? keyboard : Math.min(covered, keyboard);
       if (moves && (below > 1 || covering > 0)) window.scrollBy(0, Math.max(below, covering));
@@ -308,23 +320,44 @@ export function ReplyBar({
             </Text>{' '}
             <Text size="sm" variant="label">
               {answered.handle}
-            </Text>{' '}
-            <Text size="sm" color="muted">
-              {answered.excerpt}
             </Text>
+          </Text>{' '}
+          <Text size="sm" color="muted" truncate className="pb-reply__excerpt">
+            {answered.excerpt}
           </Text>
-          {hydrated && onPostInstead && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onActivate={() => {
-                opener.current = null;
-                onPostInstead();
-                field()?.focus({ preventScroll: true });
-              }}
-            >
-              {labels.postInstead}
-            </Button>
+          {hydrated && (viewable || onPostInstead) && (
+            <div className="pb-reply__target">
+              {viewable && (
+                <Button
+                  ref={view}
+                  variant="ghost"
+                  size="sm"
+                  aria-label={labels.viewTarget}
+                  onActivate={() => {
+                    led.current = false;
+                    // Out of the field, also where a tap leaves focus in it: a phone's keyboard goes, and the comment can be read.
+                    view.current?.focus({ preventScroll: true });
+                    onViewTarget?.();
+                  }}
+                >
+                  <ArrowUpIcon />
+                  <span className="pb-reply__view-label">{labels.viewTarget}</span>
+                </Button>
+              )}
+              {onPostInstead && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onActivate={() => {
+                    opener.current = null;
+                    onPostInstead();
+                    field()?.focus({ preventScroll: true });
+                  }}
+                >
+                  {labels.postInstead}
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}
