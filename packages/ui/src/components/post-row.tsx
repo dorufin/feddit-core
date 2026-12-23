@@ -1,5 +1,5 @@
 import type { PostView } from '@feddit-core/schema/views';
-import { avatarKey } from './avatar.tsx';
+import { AuthorLink, type ResolvedAvatar } from './author-link.tsx';
 import { Badge as MuxBadge } from '@muxui/react';
 import { useId, useState, type ComponentType, type MouseEvent, type ReactNode } from 'react';
 import type { PictureViewerLabels, PictureViewerProps } from '../picture-viewer/picture-viewer.tsx';
@@ -8,15 +8,13 @@ import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { CommunityLink } from './community-link.tsx';
-import { ActorName, BidiText, neutraliseBidi } from './handle.tsx';
+import { BidiText, neutraliseBidi } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
 import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, ShareIcon, TextIcon } from './icons.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { LinkPreview } from './link-preview.tsx';
-import { NameCard } from './name-card.tsx';
 import { NsfwCover, type NsfwCoverLabels } from './nsfw-cover.tsx';
-import { RowAvatar } from './row-avatar.tsx';
 import { rowPress } from './row-press.ts';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
@@ -167,7 +165,7 @@ export interface PostMetaProps {
    * The author's avatar, resolved by the page as the community's is, and the initial it shows without one; null leaves
    * out an author withheld from this reader.
    */
-  author: { src: string | null; initial: string } | null;
+  author: ResolvedAvatar | null;
   now?: Date | undefined;
   /** Right after the age: the viewer's Saved marker (saved-marker.tsx), if they have the post saved. */
   marker?: ReactNode;
@@ -186,20 +184,12 @@ export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, comm
       by={
         author && (
           <>
-            <NameCard
-              target={{
-                kind: 'person',
-                handle: post.author.handle,
-                post: post.id,
-                community: post.community.handle,
-                moderator: post.authorBadge === 'moderator',
-              }}
-            >
-              <Link className="pb-post__author pb-link-muted" href={hrefs.author}>
-                <RowAvatar src={author.src} initial={author.initial} colourKey={avatarKey('@', post.author.handle)} />
-                <ActorName actor={post.author} />
-              </Link>
-            </NameCard>
+            <AuthorLink
+              author={post.author}
+              href={hrefs.author}
+              avatar={author}
+              card={{ post: post.id, community: post.community.handle, moderator: post.authorBadge === 'moderator' }}
+            />
             {post.authorBadge && <Badge kind={post.authorBadge} labels={badges} />}
           </>
         )

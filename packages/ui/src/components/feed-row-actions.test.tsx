@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { FeedRowActions, type FeedRowSave } from './feed-row-actions.tsx';
+import { FeedRowActions, PostSourceItem, type FeedRowSave } from './feed-row-actions.tsx';
+import { Menu } from './menu.tsx';
 
 const save: FeedRowSave = {
   label: 'Save',
@@ -55,6 +56,18 @@ test('a save’s answer: the trigger’s bookmark and a polite status; Saved is 
   const refused = answered(null, '');
   expect(refused).toMatch(/lucide-ellipsis/);
   expect(refused).not.toContain('data-confirm');
+});
+
+// Mux's types leave `href` out of Menu.Item: this fails if it stops drawing an anchor for one.
+test('Open at source is a link in the menu', () => {
+  const html = renderToStaticMarkup(
+    <Menu aria-label="Post actions">
+      <PostSourceItem label="Open at source" href="https://lemmy.test/post/7" />
+    </Menu>,
+  );
+  const item = /<a[^>]*role="menuitem"[^>]*>/.exec(html)?.[0] ?? '';
+  expect(item).toContain('href="https://lemmy.test/post/7"');
+  expect(item).toContain('rel="noopener noreferrer nofollow ugc"');
 });
 
 // A report dialog on its way or a block in flight makes the trigger busy, as a save does.

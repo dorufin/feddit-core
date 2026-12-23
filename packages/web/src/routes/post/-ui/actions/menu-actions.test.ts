@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { ContentActionProps } from '../../../-actions/props.ts';
 import { withheldAuthor } from '../../-withheld.ts';
-import { postMenuActions } from './menu-actions.ts';
+import { postMenuActions, sourceOf } from './menu-actions.ts';
 
 // Which of Save, Report, Block, Edit and Delete the post's More menu holds (and its forms without scripts), in order.
 
@@ -40,4 +40,14 @@ test('a withheld post: Unsave only if it was saved, and nothing to report or blo
 
 test('a removed post a moderator still sees: Save and Block, but no Report', () => {
   expect(postMenuActions({ saved: false }, props({ removed: true }), false)).toEqual(['save', 'block']);
+});
+
+test('Open at source: a shown post whose author is on another server, at its web address there', () => {
+  const apId = 'https://lemmy.test/post/7';
+  const remote = { ...person(author), local: false };
+  expect(sourceOf({ apId, author: remote }, false)).toBe(apId);
+  expect(sourceOf({ apId, author: person(author) }, false)).toBeNull();
+  expect(sourceOf({ apId, author: remote }, true)).toBeNull();
+  expect(sourceOf({ apId: '', author: withheldAuthor }, false)).toBeNull();
+  expect(sourceOf({ apId: 'javascript:alert(1)', author: remote }, false)).toBeNull();
 });

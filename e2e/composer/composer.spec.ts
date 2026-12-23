@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page, type Route } from '@playw
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 import { choose, chooseType, community, communityField, openCommunities, radioLabel, seed, type Seed, signedIn } from './support.ts';
+import { postedEarlier } from '../support/posted-earlier.ts';
 import { siteName } from '../support/site-name.ts';
 
 // The composer as a page, end to end on the built server and the lane database: the picker and
@@ -190,6 +191,7 @@ test('editing: the author changes the post, and Preview already carries the publ
   await fill(page, world.communities.open.handle, 'Before the edit', 'First[^1] version.\n\n[^1]: The note.');
   await post(page).click();
   await page.waitForURL(/\/post\//);
+  postedEarlier('post', new URL(page.url()).pathname.split('/').at(-1)!);
   await page
     .getByRole('navigation', { name: 'Page' })
     .getByRole('button', { name: /^More actions for / })

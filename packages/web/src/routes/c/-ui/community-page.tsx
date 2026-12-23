@@ -174,8 +174,8 @@ export function CommunityPage({
 }
 
 /**
- * The community's charter (the mock's Charter): About this community, with its numbers, its languages and who posts, a
- * link to it on its own server (for one from another), then its own text, however long; a moderator's tools; its rules
+ * The community's charter (the mock's Charter): About this community, with its numbers, its languages and who posts, and
+ * a button to it on its own server (for one from another); its own text, however long, as the next section; a moderator's tools; its rules
  * (always shown in full: they are content); its moderators (with Manage for an owner or a site admin); and the modlog,
  * unless the viewer's Moderation panel has it already. In the rail, which on a narrower page is the About tab's
  * content.
@@ -198,16 +198,18 @@ function Charter({ data, moderation, modlog }: { data: CommunityPageData; modera
         <CommunityStats stats={data.stats} />
         <FactList size="xs" items={facts} />
         <OpenOnHome remote={data.remote} />
+        {data.follow === 'pending' && data.remote && (
+          <Text as="p" size="sm" color="muted">
+            {t('communities', 'page.pendingNote', { host: data.remote.home })}
+          </Text>
+        )}
+      </RailPanel>
+      <RailPanel>
         {data.about ? (
           <Prose className="cm-about" size="sm" html={data.about} />
         ) : (
           <Text as="p" size="sm" color="muted">
             {t('communities', 'page.noAbout')}
-          </Text>
-        )}
-        {data.follow === 'pending' && data.remote && (
-          <Text as="p" size="sm" color="muted">
-            {t('communities', 'page.pendingNote', { host: data.remote.home })}
           </Text>
         )}
       </RailPanel>

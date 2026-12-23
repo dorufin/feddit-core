@@ -71,6 +71,18 @@
     margin-block: calc((1lh - 24px) / 2); /* layout */
   }
 
+  /* A person among the facts (AuthorLink): the avatar is as tall as the link's target already, so the link takes no
+     padding, and the first line of the name, not the avatar, is what the label lines up with. */
+  .pb-panel .pb-facts .pb-post__author.muxui-link:not(.muxui-button) {
+    align-items: flex-start;
+    padding-block: 0;
+  }
+
+  .pb-panel .pb-facts .pb-post__author > .pb-name {
+    align-self: baseline;
+    padding-block: calc((24px - 1lh) / 2); /* layout */
+  }
+
   /* Facts in a panel: the label column as wide as its longest label. */
   .pb-panel .pb-facts--rows {
     grid-template-columns: auto minmax(0, 1fr);

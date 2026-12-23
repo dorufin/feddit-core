@@ -326,11 +326,21 @@ async function e2e() {
   };
 }
 
+/** Moves a post or a comment an hour back, for a spec that edits what it has just posted. */
+async function earlier(kind: string | undefined, id: string) {
+  const table = kind === 'post' ? posts : comments;
+  await writer()
+    .update(table)
+    .set({ publishedAt: new Date(Date.now() - 3_600_000) })
+    .where(eq(table.id, id));
+}
+
 if (import.meta.main) {
   try {
-    const [command] = process.argv.slice(2);
+    const [command, kind, id] = process.argv.slice(2);
     if (command === 'e2e') console.log(JSON.stringify(await e2e()));
-    else throw new Error('usage: node packages/core/src/testing/seed-d.ts e2e');
+    else if (command === 'earlier' && id) await earlier(kind, id);
+    else throw new Error('usage: node packages/core/src/testing/seed-d.ts e2e | earlier post|comment <id>');
   } finally {
     await closePools();
   }

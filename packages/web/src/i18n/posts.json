@@ -21,6 +21,7 @@
     "removed.title": "Removed by moderators",
     "removed.body": "A moderator of this community removed this post.",
     "removed.banner": "Removed. Only moderators see this post; its author and everyone else see a notice.",
+    "action.source": "Open at source",
     "action.edit": "Edit",
     "action.delete": "Delete",
     "action.restore": "Restore",

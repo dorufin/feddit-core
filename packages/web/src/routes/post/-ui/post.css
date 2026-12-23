@@ -152,7 +152,7 @@
     user-select: all;
   }
 
-  /* The author's Restore and the moderate slot, and the More menu's actions without scripts: forms and buttons. */
+  /* The author's Restore and the moderate slot, and the More menu's actions without scripts: forms, links and buttons. */
   .post-manage,
   .post-menu-fallback,
   .post-own,
@@ -185,29 +185,29 @@
     color: var(--muxui-semantic-content-strong);
   }
 
-  /* The aside's community (post-rail.tsx): the picture, the name with Join at the end of its line, and the handle under
-     both. One link spans the grid, so its picture, name and handle are one target; Join lies over the end of its first row. */
+  /* The aside's community (post-rail.tsx): the picture, the name directly over the address, and Join beside both. One link
+     holds the picture, the name and the address, so they are one target; Join has a column of its own. `--post-community-pair` is a one-line name and address
+     together, which the picture and Join are centred on; beside longer ones they stay there, at the top. */
   .post-community {
+    --post-community-pair: calc(var(--muxui-semantic-typography-label-m-line-height) + var(--muxui-semantic-typography-text-s-line-height));
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: minmax(var(--muxui-semantic-control-size-sm), auto) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: var(--muxui-semantic-layout-group-gap);
+    align-items: start;
   }
 
   /* Out-specifies the aside's inline-flex links (c/-ui/details.css). */
   .cm-rail .post-community > .post-community__link.muxui-link {
     display: grid;
-    grid-area: 1 / 1 / 3 / -1;
-    grid-template: subgrid / subgrid;
+    grid-template: auto auto / auto minmax(0, 1fr);
     gap: 0 var(--muxui-semantic-layout-group-gap);
     align-items: center;
   }
 
-  /* Centred on a one-line name and its handle; it stays at the top beside longer ones. */
   .post-community__link > .muxui-avatar {
     grid-row: 1 / -1;
     align-self: start;
-    margin-block-start: calc((var(--muxui-semantic-control-size-sm) + 1.25rem - var(--muxui-semantic-control-size-lg)) / 2); /* layout */
+    margin-block: calc((var(--post-community-pair) - var(--muxui-semantic-control-size-lg)) / 2); /* layout */
   }
 
   .post-community__name {
@@ -215,9 +215,9 @@
     overflow-wrap: anywhere;
   }
 
-  /* It breaks before its @site; inside a word only when the word is wider than the row. */
+  /* It breaks before its @site; inside a word only when the word is wider than the column. */
   .post-community__handle {
-    grid-column: 2 / -1;
+    grid-column: 2;
     overflow-wrap: break-word;
   }
 
@@ -225,23 +225,18 @@
     overflow-wrap: inherit;
   }
 
+  /* A refused Join says so on a line of its own under both. */
   .post-community > .cm-join {
-    grid-area: 1 / 3;
-    position: relative;
-  }
-
-  /* A refused Join says so on a line of its own under the handle. */
-  .post-community > .cm-join:has(.pb-join__error) {
     display: contents;
   }
 
   .post-community > .cm-join > .pb-join {
-    position: relative;
-    grid-area: 1 / 3;
+    grid-area: 1 / 2;
+    margin-block: calc((var(--post-community-pair) - var(--muxui-semantic-control-size-sm)) / 2); /* layout */
   }
 
   .post-community > .cm-join > .pb-join__error {
-    grid-area: 3 / 1 / 4 / -1;
+    grid-column: 1 / -1;
     margin-block-start: var(--muxui-semantic-layout-group-gap);
   }
 
@@ -258,7 +253,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--muxui-semantic-layout-dense-gap);
+    gap: 0;
     min-block-size: 0;
   }
 
@@ -270,7 +265,7 @@
     }
   }
 
-  /* With scripts the menu has Save, Report, Block, Edit and Delete, and the moderation forms give way to the aside and
+  /* With scripts the menu has Open at source, Save, Report, Block, Edit and Delete, and the moderation forms give way to the aside and
      Mod tools: a row with nothing else (no Restore) shows only where the aside gives way to Mod tools (shell.css). */
   @media (scripting: enabled) {
     .post-menu-fallback,

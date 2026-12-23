@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { usePostCardLabels } from '../../../shell/labels.ts';
 import { communityPath, postPath } from '../../../shell/paths.ts';
+import { sourceOf } from '../../post/-ui/actions/menu-actions.ts';
 import { castVoteFn } from '../../post/-vote.ts';
 import { useRowSave } from '../../saved/-ui/use-row-save.ts';
 import type { FeedItem } from './items.ts';
@@ -21,8 +22,8 @@ export type Row = FeedItem & { now: string };
 
 /**
  * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
- * arrows and the score back), Share, and the menu with Save, Copy link, Report and Block
- * (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast.
+ * arrows and the score back), Share, and the menu with Open at source (a post from another
+ * server), Save, Copy link, Report and Block (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast.
  */
 export function FeedRow({
   row: { post, thumbnailSrc, pictureSrc, communityAvatarSrc, communityInitial, now, standing },
@@ -43,6 +44,7 @@ export function FeedRow({
   const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
   const save = useRowSave(post);
   const more = useReportBlock({ target: { kind: 'post', id: post.id }, author: post.author, removed: post.removed, deleted: post.deleted });
+  const source = sourceOf(post, post.deleted || post.removed);
   const { copy, share, shareInMenu } = useRowShare(postPath(post.id), post.title, density);
   return (
     <PostRow
@@ -77,6 +79,7 @@ export function FeedRow({
             labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
             onCopy={copy}
             disabled={!hydrated}
+            source={source ? { label: t('posts', 'action.source'), href: source } : undefined}
             save={signedIn && !post.deleted ? save : undefined}
             share={shareInMenu ? { label: postLabels.share, run: share } : undefined}
             report={more.report}

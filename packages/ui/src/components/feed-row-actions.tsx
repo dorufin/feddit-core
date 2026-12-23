@@ -1,7 +1,17 @@
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CommentMenuSection } from './comment-thread.tsx';
 import { IconButton } from './icon-button.tsx';
-import { BanIcon, BookmarkIcon, CopyLinkIcon, EllipsisIcon, FlagIcon, SettingsIcon, ShareIcon, UserXIcon } from './icons.tsx';
+import {
+  BanIcon,
+  BookmarkIcon,
+  CopyLinkIcon,
+  EllipsisIcon,
+  ExternalLinkIcon,
+  FlagIcon,
+  SettingsIcon,
+  ShareIcon,
+  UserXIcon,
+} from './icons.tsx';
 import { Menu } from './menu.tsx';
 import { markConfirm, type SaveMark } from './save-confirm.ts';
 import { Text } from './text.tsx';
@@ -41,6 +51,26 @@ export interface FeedRowChoice {
   run: () => void;
 }
 
+/** Open at source: its words, and the post's address on its own server. */
+export interface PostSource {
+  label: string;
+  href: string;
+}
+
+/**
+ * Open at source, first in a post's More menu (a row's and the post page's): a link, so it opens in this tab and, with
+ * a modified click, in a new one. Mux's Menu.Item is an anchor when it has an `href`, which its types leave out: the
+ * link's attributes go in by a spread.
+ */
+export function PostSourceItem({ label, href }: PostSource) {
+  const link = { href, rel: 'noopener noreferrer nofollow ugc' };
+  return (
+    <Menu.Item id="source" icon={<ExternalLinkIcon />} textValue={label} {...link}>
+      {label}
+    </Menu.Item>
+  );
+}
+
 /** The trigger's ellipsis, or the bookmark for a moment after a save (filled once saved). */
 export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
   return mark ? <BookmarkIcon fill={mark.saved ? 'currentColor' : 'none'} /> : <EllipsisIcon />;
@@ -48,7 +78,7 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
 
 /**
  * A row's menu of more actions (PostRow's and CommentRow's `corner`), and a profile's or a community's (`size` md), in the post page's
- * More menu's order and look: Save (when `save` is given), Copy link, Share (when given: Compact on a phone, whose row
+ * More menu's order and look: Open at source (`source`, a post from another server), Save (when `save` is given), Copy link, Share (when given: Compact on a phone, whose row
  * has none), Settings (one's own profile), Report and, apart, Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
  * the page's `sections`, each apart under its title (a moderator's tools). Choosing an item closes the menu, gives
  * focus back to the trigger, and only then runs the item, so a dialog it opens gives focus back to the trigger too. `busy` (a report dialog on its way, a block in flight) makes
@@ -63,6 +93,7 @@ export function FeedRowActions({
   labels,
   onCopy,
   disabled,
+  source,
   save,
   share,
   settings,
@@ -79,6 +110,7 @@ export function FeedRowActions({
   labels: FeedRowActionsLabels;
   onCopy: () => void;
   disabled?: boolean;
+  source?: PostSource | undefined;
   save?: FeedRowSave;
   share?: FeedRowChoice;
   settings?: FeedRowChoice;
@@ -148,6 +180,7 @@ export function FeedRowActions({
         </Menu.Trigger>
         <Menu.Popup placement="bottom-end">
           <Menu.List aria-label={labels.list}>
+            {source && <PostSourceItem {...source} />}
             {save && (
               <Menu.Item
                 id="save"
