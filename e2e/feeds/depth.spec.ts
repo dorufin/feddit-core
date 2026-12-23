@@ -1002,7 +1002,7 @@ async function servePictures(page: Page) {
 
 /**
  * The pictures of the posts `titles`, in order: for each, whether its row is there with a picture that has loaded,
- * how the picture is fitted in its box, and the box's width over its height.
+ * how the picture is fitted in its box, the box's size, and the width of the row's place for it (Card's only).
  */
 const picturesOf = (page: Page, titles: string[]) =>
   page.locator('.feed-list > li').evaluateAll(
@@ -1014,17 +1014,22 @@ const picturesOf = (page: Page, titles: string[]) =>
         return {
           loaded: image ? image.complete && image.naturalWidth > 0 : false,
           fit: image ? getComputedStyle(image).objectFit : null,
-          ratio: box ? Math.round((box.width / box.height) * 100) / 100 : null,
+          width: box?.width ?? 0,
+          height: box?.height ?? 0,
+          across: row?.querySelector('.pb-post__media')?.getBoundingClientRect().width ?? 0,
         };
       }),
     titles,
   );
 
-/** The pictures of `titles` once they have all loaded: each whole in a 16:9 box in Card, cropped to Compact's 4:3 tile. */
+/** The pictures of `titles` once they have all loaded: each whole in a 16:9 box in Card, as wide as the row and at most 32rem high, cropped to Compact's 4:3 tile. */
 async function picturesLoaded(page: Page, titles: string[], density: 'Card' | 'Compact') {
   await expect.poll(async () => (await picturesOf(page, titles)).every((picture) => picture.loaded)).toBe(true);
-  const expected = density === 'Card' ? { loaded: true, fit: 'contain', ratio: 1.78 } : { loaded: true, fit: 'cover', ratio: 1.33 };
-  expect(await picturesOf(page, titles)).toEqual(titles.map(() => expected));
+  for (const { fit, width, height, across } of await picturesOf(page, titles)) {
+    expect(fit).toBe(density === 'Card' ? 'contain' : 'cover');
+    if (density === 'Card') expect(width).toBeCloseTo(across, 0);
+    expect(height).toBeCloseTo(density === 'Card' ? Math.min((width * 9) / 16, 512) : (width * 3) / 4, 0);
+  }
 }
 
 test('in Card view, pictures that come after Back move nothing: the post the reader opened stays where it stood', async ({ page }) => {

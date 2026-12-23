@@ -2,7 +2,7 @@
    the site setting site.brand is 'feddit' (packages/web/src/shell/brand-head.ts). Feddit's colours, radii, label
    weight and line-heights (1.25 for label, title, heading and display type; body text keeps Mux's) are theme.json,
    which Mux UI compiles into theme.css (packages/ui/MUX.md says how); this sheet holds only what Mux does not:
-   the wordmark's face and weight, and the one listed focus ring line below. The guard's css-brand-pack rule keeps it
+   the wordmark's face and weight, the colour of a name's site, and the one listed focus ring line below. The guard's css-brand-pack rule keeps it
    to that (scripts/mux-guard.ts). */
 @layer app {
   :root {
@@ -15,6 +15,9 @@
     /* The wordmark (packages/ui/src/brand/brand.tsx): Quicksand at 700, the face below. */
     --pb-brand-wordmark-font: 'Feddit Wordmark', var(--muxui-semantic-typography-title-font-family);
     --pb-brand-wordmark-weight: 700;
+    /* The site after a name (post-row.css): Mux's faintest content colour, one step under the app's own in light, 4.9:1
+       or better on every ground these neutrals make (a selected comment's is the lowest). */
+    --pb-brand-name-host: var(--muxui-semantic-content-faint);
   }
 }
 
