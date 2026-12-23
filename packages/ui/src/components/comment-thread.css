@@ -111,6 +111,10 @@
   .pb-comment__main {
     display: grid;
     grid-template-columns: calc(var(--pb-comment-rail) + var(--muxui-semantic-layout-tight-gap)) minmax(0, 1fr);
+    /* Room for the hover fill past the end of the text, which stays where it was. */
+    margin-inline-end: calc(-1 * var(--muxui-semantic-layout-inset-tiny));
+    padding-inline-end: var(--muxui-semantic-layout-inset-tiny);
+    border-radius: var(--muxui-semantic-control-radius);
   }
 
   .pb-comment__main > * {
@@ -274,14 +278,17 @@
     padding-inline-start: var(--muxui-semantic-layout-tight-gap);
   }
 
-  /* Pointing at the spine says what a press folds: the line darkens and the branch takes the hover fill. */
-  .pb-comment[data-lined]:has(> .pb-comment__head > .pb-comment__fold:hover) {
-    &:not([data-focus]) {
-      --pb-comment-line: 2px solid var(--muxui-semantic-content-default);
-    }
+  /* Pointing at the fold button, or at the line, says what a press hides: the comment's own text and all under it take the
+     hover fill, but not its author line, which stays. Not after a touch, where hover lasts until the next one. */
+  @media (hover: hover) {
+    .pb-comment:has(> .pb-comment__head > .pb-comment__fold:hover) {
+      &[data-lined]:not([data-focus]) {
+        --pb-comment-line: 2px solid var(--muxui-semantic-content-default);
+      }
 
-    > .pb-comment__main > .pb-comment__kids:not(.pb-comment__more) {
-      background: var(--muxui-semantic-surface-hover);
+      > .pb-comment__main {
+        background: var(--muxui-semantic-surface-hover);
+      }
     }
   }
 
