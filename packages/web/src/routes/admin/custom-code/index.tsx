@@ -6,6 +6,7 @@ import { Link } from '@feddit-core/ui/components/link';
 import { TextArea } from '@feddit-core/ui/components/mux-text-area';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
+import { Time } from '@feddit-core/ui/components/time';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseStatus } from '@tanstack/react-start/server';
@@ -23,6 +24,7 @@ import { accessOf } from '../settings/-access.ts';
 import { useSendOnce } from '../settings/-banner.tsx';
 import { adminHead } from '../settings/-head.ts';
 import { AccessNotice } from '../settings/-ui.tsx';
+import { rich } from '../../modlog/-ui/rich.tsx';
 
 // /admin/custom-code (pick B, 2026-12-12, with three fields): the warning once at the top, then the
 // header, the footer and the CSS stacked across the column (side by side, a provider's script tag no longer fits
@@ -139,9 +141,6 @@ function CodeForm({
   const { sending, onSubmit } = useSendOnce();
   const area = useRef<HTMLTextAreaElement>(null);
   const bytes = utf8Bytes(customCodeText(code));
-  const when = stored.changedAt
-    ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(stored.changedAt))
-    : null;
   return (
     <PageSection id={field} title={t('admin', `customCode.${field}`)}>
       <form
@@ -193,9 +192,12 @@ function CodeForm({
           <TextArea.Description>{t('admin', `customCode.${field}.hint`, { size: size(bytes) })}</TextArea.Description>
           {tooLarge && <TextArea.Error>{t('admin', 'customCode.tooLarge')}</TextArea.Error>}
         </TextArea.Root>
-        {stored.changedBy && when && (
+        {stored.changedBy && stored.changedAt && (
           <Text as="p" size="sm" color="muted">
-            {t('admin', 'customCode.changed', { who: `@${stored.changedBy}`, when })}{' '}
+            {rich(t('admin', 'customCode.changed'), {
+              who: `@${stored.changedBy}`,
+              when: <Time iso={stored.changedAt} locale={locale} format="date-time" />,
+            })}{' '}
             <Link href="/modlog?action=site">{t('admin', 'customCode.modlog')}</Link>
           </Text>
         )}

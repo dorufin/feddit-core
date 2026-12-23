@@ -15,6 +15,7 @@ import { AuthPage, FormActions, useDate } from '../auth/-ui/page.tsx';
 import { input } from '../../server/input.ts';
 import { takesOnce } from '../../shell/kept-pages.ts';
 import { ownHeader } from '../../shell/view-header.tsx';
+import { rich } from '../modlog/-ui/rich.tsx';
 
 const loadInvite = createServerFn({ method: 'GET' })
   .validator(input(type({ code: 'string' })))
@@ -101,7 +102,7 @@ function InviteLanding() {
         )}
         {invite.status === 'expired' && (
           <>
-            <Text as="p">{t('invites', 'landing.expiredBody', { date: invite.expiresAt ? date(invite.expiresAt) : '', inviter })}</Text>
+            <Text as="p">{rich(t('invites', 'landing.expiredBody'), { date: invite.expiresAt && date(invite.expiresAt), inviter })}</Text>
             {elsewhere}
           </>
         )}

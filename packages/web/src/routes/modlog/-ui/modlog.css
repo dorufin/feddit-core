@@ -43,8 +43,11 @@
     padding-block-end: var(--muxui-semantic-layout-description-gap);
     border-block-end: 1px solid var(--muxui-semantic-border-subtle);
   }
-  .modlog .modlog-body > section:first-child .modlog-day {
+  .modlog .modlog-body > .modlog-day:first-child {
     margin-block-start: 0;
+  }
+  .modlog .modlog-day[hidden] {
+    display: none;
   }
   .modlog-entry {
     padding-block: var(--muxui-semantic-layout-tight-gap);

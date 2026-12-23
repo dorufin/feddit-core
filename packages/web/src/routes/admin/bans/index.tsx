@@ -9,6 +9,7 @@ import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
+import { Time } from '@feddit-core/ui/components/time';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -133,7 +134,7 @@ function BansPage({
   wanted: string | undefined;
   lifting: SiteBanRow | undefined;
 }) {
-  const { t } = useTranslate();
+  const { t, locale } = useTranslate();
   const date = useDate();
   const navigate = useNavigate();
   // The ban this view showed a Lift panel for: when it goes from the list, it was just lifted.
@@ -209,8 +210,14 @@ function BansPage({
               }
               full={`@${ban.person.handle}`}
               status={
+                // An end to the minute, with its zone: a picked day ends with the UTC day, already the next day in zones ahead of it.
                 <Badge tone={ban.expiresAt ? 'warning' : 'danger'}>
-                  {ban.expiresAt ? t('bans', 'until', { date: date(ban.expiresAt) }) : t('bans', 'permanent')}
+                  {ban.expiresAt ? (
+                    // One run of text: the badge is a flex box, which would drop the space before the date.
+                    <span>{rich(t('bans', 'until'), { date: <Time iso={ban.expiresAt} locale={locale} format="date-time" /> })}</span>
+                  ) : (
+                    t('bans', 'permanent')
+                  )}
                 </Badge>
               }
               details={[

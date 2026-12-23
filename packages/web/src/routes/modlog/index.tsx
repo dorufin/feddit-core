@@ -8,7 +8,7 @@ import { Pager } from '@feddit-core/ui/components/pager';
 import { RailLinks } from '@feddit-core/ui/components/rail-links';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
-import { Time } from '@feddit-core/ui/components/time';
+import { DayHeading, Time, TimeZoneNote } from '@feddit-core/ui/components/time';
 import { ListSkeleton, RailSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { Fragment } from 'react';
@@ -22,7 +22,7 @@ import { ownHeader, PageHeader } from '../../shell/view-header.tsx';
 import { loadModlog, modlogEntryValid, type CustomCodeChange, type LineView, type ModlogData, type ModlogSearch } from './-load.ts';
 import { actionKey, banLength } from './-ui/labels.ts';
 import modlogCss from './-ui/modlog.css?url';
-import { placeholders, withNames } from './-ui/rich.tsx';
+import { placeholders, rich, withNames } from './-ui/rich.tsx';
 
 // /modlog: the moderation log as a stream (R2 pick modlog-feed). Entries grouped by day, two lines
 // each, with a facet rail of counts. Built from Mux Text and Link and the shared Pager; every filter and page is a link,
@@ -106,7 +106,6 @@ function ModlogPage() {
   const number = new Intl.NumberFormat(locale);
   const filtered = Boolean(chosen.communityHandle || chosen.group || chosen.remote || chosen.entry);
   const keep = { community: chosen.communityHandle ?? undefined, action: chosen.group ?? undefined, remote: chosen.remote || undefined };
-  const days = groupByDay(data.lines);
   return (
     <>
       <main className="modlog-main">
@@ -114,7 +113,9 @@ function ModlogPage() {
         <div className="pb-page modlog">
           <div className="modlog-head">
             <Text>{chosen.community ? <Handle prefix="!" handle={chosen.community.handle} /> : t('modlog', 'allCommunities')}</Text>
-            <Note>{t('modlog', 'timesInUtc')}</Note>
+            <Note>
+              <TimeZoneNote utc={t('modlog', 'timesInUtc')} local={t('modlog', 'timesInYourZone')} />
+            </Note>
             {data.staff && <Note>{t('modlog', 'staffView')}</Note>}
             {!data.signedIn && <Note>{t('modlog', 'signedOut')}</Note>}
           </div>
@@ -136,15 +137,16 @@ function ModlogPage() {
                 data-testid="modlog-empty"
               />
             ) : (
-              days.map(({ day, lines }) => (
-                <section key={day} aria-label={day}>
-                  <Text as="h2" variant="title" size="sm" className="modlog-day">
-                    {dayHeading(lines[0]!.entry.createdAt, locale)}
-                  </Text>
-                  {lines.map((line) => (
-                    <Entry key={line.entry.id} line={line} />
-                  ))}
-                </section>
+              data.lines.map((line, index) => (
+                <Fragment key={line.entry.id}>
+                  <DayHeading
+                    className="modlog-day"
+                    iso={line.entry.createdAt}
+                    previous={data.lines[index - 1]?.entry.createdAt}
+                    locale={locale}
+                  />
+                  <Entry line={line} />
+                </Fragment>
               ))
             )}
             {data.lines.length > 0 && (
@@ -309,11 +311,7 @@ function Entry({ line }: { line: LineView }) {
                   ? length.count === 1
                     ? t('modlog', 'ban.days.one', { count: 1 })
                     : t('modlog', 'ban.days.other', { count: length.count })
-                  : t('modlog', 'ban.until', {
-                      date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(
-                        new Date(length.at),
-                      ),
-                    })}
+                  : rich(t('modlog', 'ban.until'), { date: <Time iso={length.at} locale={locale} format="date-time" /> })}
             </>
           )}
         </Text>
@@ -470,20 +468,3 @@ const Marker = ({ children }: { children: React.ReactNode }) => (
     {children}
   </Text>
 );
-
-/** Day by day in UTC, in the order given (newest first). */
-function groupByDay(lines: LineView[]) {
-  const days: { day: string; lines: LineView[] }[] = [];
-  for (const line of lines) {
-    const day = line.entry.createdAt.slice(0, 10);
-    const last = days.at(-1);
-    if (last?.day === day) last.lines.push(line);
-    else days.push({ day, lines: [line] });
-  }
-  return days;
-}
-
-const dayHeading = (iso: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(iso),
-  );

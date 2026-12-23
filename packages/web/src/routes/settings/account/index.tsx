@@ -32,6 +32,7 @@ import { EmailCodeField, SendCodeForm } from '../-ui/email-code.tsx';
 import { AppearanceSection } from './-appearance.tsx';
 import { SettingsPending } from '../-pending.tsx';
 import { areaPage } from '../../../shell/area-page.ts';
+import { rich } from '../../modlog/-ui/rich.tsx';
 
 // ?sent=delete: a code went out for the deletion (EmailCodeField).
 const Search = type({ 'error?': SearchText, 'sent?': SearchText });
@@ -131,7 +132,7 @@ function Account() {
             {
               label: t('settings', 'account.age'),
               value: account.ageDeclaredAt
-                ? t('settings', 'account.declared', { date: date(account.ageDeclaredAt) })
+                ? rich(t('settings', 'account.declared'), { date: date(account.ageDeclaredAt) })
                 : t('settings', 'account.notDeclared'),
             },
           ]}

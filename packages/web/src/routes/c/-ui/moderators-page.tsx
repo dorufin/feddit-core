@@ -8,6 +8,7 @@ import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
+import { Time } from '@feddit-core/ui/components/time';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useRouter } from '@tanstack/react-router';
 import { useId, useState, type FormEvent } from 'react';
@@ -17,7 +18,7 @@ import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, moderatorsPath, userPath } from '../../../shell/paths.ts';
 import { PageHeader } from '../../../shell/view-header.tsx';
 import { HiddenFields } from '../../modlog/-ui/panels.tsx';
-import { placeholders, withNames } from '../../modlog/-ui/rich.tsx';
+import { placeholders, rich, withNames } from '../../modlog/-ui/rich.tsx';
 import { errorKey } from '../-errors.ts';
 import type { ModeratorRow, ModeratorsData } from '../-moderators-load.ts';
 
@@ -240,7 +241,7 @@ function ModeratorItem({
   confirming: boolean;
   onRemove: (row: ModeratorRow) => void;
 }) {
-  const { t } = useTranslate();
+  const { t, locale } = useTranslate();
   const hydrated = useHydrated();
   const person = `@${row.handle}`;
   // An accessible name is plain text: the handle with its directional controls removed.
@@ -260,7 +261,9 @@ function ModeratorItem({
         {row.you && <Badge kind="you">{t('communities', 'mods.you')}</Badge>}
       </span>
       <Text size="xs" color="muted" className="cm-modrow__note">
-        {row.note}
+        {rich(t('communities', row.owner ? 'mods.since' : 'mods.addedOn'), {
+          date: <Time iso={row.since} locale={locale} format="date" />,
+        })}
       </Text>
       <span className="cm-modrow__act">
         {row.removable &&

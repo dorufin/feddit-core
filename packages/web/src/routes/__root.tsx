@@ -3,6 +3,7 @@ import { ProseLabelsProvider } from '@feddit-core/ui/components/prose';
 import { ToastProvider } from '@feddit-core/ui/components/toast';
 import { LocaleProvider } from '@feddit-core/ui/locale';
 import { typedTextScript } from '@feddit-core/ui/components/kept-value.ts';
+import { localTimesScript } from '@feddit-core/ui/components/time';
 import { rootThemeAttributes, systemSchemeScript } from '@feddit-core/ui/theme/root';
 import muxCss from '@feddit-core/ui/styles.css?url';
 import { HeadContent, Outlet, Scripts, createRootRoute, useRouter } from '@tanstack/react-router';
@@ -75,6 +76,8 @@ function RootDocument({ children }: { children: ReactNode }) {
         {scheme === 'system' && <script dangerouslySetInnerHTML={{ __html: systemSchemeScript }} />}
         {/* What is typed into a text area before the page hydrates (kept-value.ts). */}
         <script dangerouslySetInnerHTML={{ __html: typedTextScript }} />
+        {/* The page's dates and times in the visitor's own zone, before they are painted (time.tsx). */}
+        <script dangerouslySetInnerHTML={{ __html: localTimesScript }} />
         {/* The brand pack's theme colours: here, as head() keeps only the last meta of a name. */}
         {brandMeta(data?.shell.brand ?? '', scheme).map((meta) => (
           <meta key={meta.media ?? 'all'} {...meta} />

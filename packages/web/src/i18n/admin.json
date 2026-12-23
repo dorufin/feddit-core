@@ -307,7 +307,7 @@
     "customCode.css.hint": "Plain CSS, loaded after the site's own styles so it can override them. {size} of 256 KB.",
     "customCode.size.bytes": "{count} bytes",
     "customCode.size.kb": "{count} KB",
-    "customCode.changed": "Last changed by {who}, {when} UTC.",
+    "customCode.changed": "Last changed by {who}, {when}.",
     "customCode.modlog": "Modlog",
     "customCode.save": "Save",
     "customCode.tooLarge": "This is larger than 256 KB. Nothing was saved.",

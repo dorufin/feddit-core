@@ -4,7 +4,6 @@ import { type } from 'arktype';
 import { Link } from '@feddit-core/ui/components/link';
 import {
   createContext,
-  Fragment,
   use,
   useEffect,
   useId,
@@ -275,10 +274,4 @@ export function Hidden({ name, value }: { name: string; value: string }) {
   return <Input.Input type="hidden" name={name} value={value} />;
 }
 
-/** A translated message whose {placeholders} are elements: links, emphasis. */
-export function rich(message: string, parts: Record<string, ReactNode>): ReactNode[] {
-  return message.split(/(\{\w+\})/).map((piece, index) => {
-    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
-    return <Fragment key={index}>{name !== undefined && name in parts ? parts[name] : piece}</Fragment>;
-  });
-}
+export { rich } from '../../modlog/-ui/rich.tsx';
