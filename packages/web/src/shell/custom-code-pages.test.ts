@@ -39,6 +39,7 @@ test('every admin, sign-in, sign-up, invite and credentials page is left out, an
       '/admin/registration/questions/$id',
       '/admin/reports/',
       '/admin/settings/',
+      '/admin/settings/images/$slot',
       '/admin/sidebar/',
       '/admin/sign-in/',
       '/admin/sign-in/bot-check/',
