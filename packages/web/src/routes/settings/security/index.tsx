@@ -39,8 +39,10 @@ import { EmailCodeField, SendCodeForm } from '../-ui/email-code.tsx';
 import { SettingsPending } from '../-pending.tsx';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Notice } from '@feddit-core/ui/components/notice';
+import { Time } from '@feddit-core/ui/components/time';
 import { takesOnce } from '../../../shell/kept-pages.ts';
 import { areaPage } from '../../../shell/area-page.ts';
+import { rich } from '../../modlog/-ui/rich.tsx';
 
 const Search = type({
   'error?': SearchText,
@@ -604,15 +606,6 @@ function RecoveryCodes({ codes, host }: { codes: string[]; host: string }) {
 
 function Sessions({ sessions }: { sessions: DeviceSession[] }) {
   const { locale, t } = useTranslate();
-  const when = new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-    timeZoneName: 'short',
-  });
-  const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return (
     <PageSection id="sec-sessions" title={t('settings', 'security.sessions')}>
       <ul className="settings__rows pb-section__rows">
@@ -621,7 +614,10 @@ function Sessions({ sessions }: { sessions: DeviceSession[] }) {
             session.browser && session.os
               ? t('settings', 'security.device', { browser: session.browser, os: session.os })
               : (session.browser ?? session.os ?? t('settings', 'security.unknownDevice'));
-          const times = { active: when.format(new Date(session.lastActiveAt)), created: day.format(new Date(session.createdAt)) };
+          const times = {
+            active: <Time iso={session.lastActiveAt} locale={locale} format="date-time" />,
+            created: <Time iso={session.createdAt} locale={locale} format="date" />,
+          };
           return (
             <li key={session.id} data-testid="session">
               <div>
@@ -632,7 +628,7 @@ function Sessions({ sessions }: { sessions: DeviceSession[] }) {
                   {session.current && <Badge tone="warning">{t('settings', 'security.thisDevice')}</Badge>}
                 </span>
                 <Text size="sm" color="muted">
-                  {session.ip ? t('settings', 'security.meta', { ip: session.ip, ...times }) : t('settings', 'security.metaNoIp', times)}
+                  {rich(t('settings', session.ip ? 'security.meta' : 'security.metaNoIp'), { ip: session.ip, ...times })}
                 </Text>
               </div>
               {session.current ? (

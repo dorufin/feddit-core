@@ -1,15 +1,16 @@
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
+import { BidiText } from '@feddit-core/ui/components/handle';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
-import { absoluteDate } from '@feddit-core/ui/components/time';
+import { Time } from '@feddit-core/ui/components/time';
 import { useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, directoryPaths } from '../../../shell/paths.ts';
-import { placeholders, withNames } from '../../modlog/-ui/rich.tsx';
+import { rich } from '../../modlog/-ui/rich.tsx';
 import { removalErrorKey } from '../-errors.ts';
 import type { RemovedData } from '../-removed.ts';
 import { focusSoon, postForm } from './removal-post.ts';
@@ -37,7 +38,6 @@ export function RemovedCommunity({ data, back, error }: { data: RemovedData; bac
     } else setRefused(answer.error);
     setBusy(false);
   };
-  const names = details && { community: `!${details.address}`, ...(details.by && { admin: `@${details.by}` }) };
   return (
     <main className="pb-page" data-state="removed">
       {refused && (
@@ -64,15 +64,13 @@ export function RemovedCommunity({ data, back, error }: { data: RemovedData; bac
           )
         }
       >
-        {details && names ? (
+        {details ? (
           <span className="cm-removed">
-            {withNames(
-              t('communities', details.by ? 'removed.by' : 'removed.on', {
-                ...placeholders(names),
-                date: absoluteDate(details.at, locale),
-              }),
-              names,
-            )}
+            {rich(t('communities', details.by ? 'removed.by' : 'removed.on'), {
+              community: <BidiText text={`!${details.address}`} />,
+              admin: <BidiText text={`@${details.by}`} />,
+              date: <Time iso={details.at} locale={locale} format="date" />,
+            })}
             {details.reason && (
               <Text color="muted" className="cm-removed__reason">
                 {t('communities', 'removed.reason', { reason: details.reason })}

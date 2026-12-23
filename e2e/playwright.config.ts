@@ -39,7 +39,8 @@ export default defineConfig({
     ...(process.env.CI ? [['html', { outputFolder: `./artifacts/report/${phase}`, open: 'never' }] as const] : []),
     ...counts,
   ],
-  use: { baseURL, locale: 'en-US', trace: 'retain-on-failure' },
+  // In UTC wherever it runs: pages show times in the browser's own zone (e2e/shell/local-times.spec.ts sets another).
+  use: { baseURL, locale: 'en-US', timezoneId: 'UTC', trace: 'retain-on-failure' },
   // Specs that save a shared site setting (kill switches, uploads, remote media, the site and
   // operator details) or render something such a save changes are named *.serial.spec.ts: they
   // run one at a time after the parallel project, so no save lands in the middle of another spec.

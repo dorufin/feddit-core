@@ -16,7 +16,7 @@ import { gateData, requestNsfw } from '../c/-gate.ts';
 import { removedData } from '../c/-removed.ts';
 import { loadThread } from './$id/comments/-thread.ts';
 import { postCommunity } from './-community.ts';
-import { hasSpoiler, postMedia, postTime, threadVisible } from './-page-data.ts';
+import { hasSpoiler, postMedia, threadVisible } from './-page-data.ts';
 import { isWithheld, postForViewer } from './-withheld.ts';
 import { input } from '../../server/input.ts';
 
@@ -94,8 +94,6 @@ export const loadPost = createServerFn({ method: 'GET' })
               initial: initialOf(author),
             },
       },
-      /** The edit time as text in the request's locale, so hydration formats nothing (postTime). */
-      edited: view.editedAt && postTime(locale, view.editedAt),
       domain: view.url ? (URL.parse(view.url)?.hostname.replace(/^www\./, '') ?? null) : null,
       /** The body holds a spoiler: the post's Spoiler badge, derived from the text it already has. */
       spoiler: hasSpoiler(contentHtml),

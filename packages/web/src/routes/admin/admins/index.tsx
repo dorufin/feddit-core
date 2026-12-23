@@ -9,6 +9,7 @@ import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextAreaField } from '@feddit-core/ui/components/text-area';
 import { TextField } from '@feddit-core/ui/components/text-field';
+import { Time } from '@feddit-core/ui/components/time';
 import type { ActorRef } from '@feddit-core/schema/views';
 import { createFileRoute } from '@tanstack/react-router';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -208,7 +209,7 @@ function lastNote(t: ReturnType<typeof useTranslate>['t'], me: Admin, admins: re
   return rich(t('admins', 'lastNote.others'), { why: listed });
 }
 
-function Row({ admin, mine, date, others }: { admin: Admin; mine: boolean; date: (iso: string) => string; others: readonly Admin[] }) {
+function Row({ admin, mine, date, others }: { admin: Admin; mine: boolean; date: ReturnType<typeof useDate>; others: readonly Admin[] }) {
   const { t } = useTranslate();
   const { person, granted, last } = admin;
   const handle = `@${person.handle}`;
@@ -228,7 +229,7 @@ function Row({ admin, mine, date, others }: { admin: Admin; mine: boolean; date:
         )
       }
       details={[
-        granted ? t('admins', 'since', { date: date(granted.at) }) : t('admins', 'joined', { date: date(admin.joinedAt) }),
+        granted ? rich(t('admins', 'since'), { date: date(granted.at) }) : rich(t('admins', 'joined'), { date: date(admin.joinedAt) }),
         granted?.by ? (
           <Whole key="by" full={`@${granted.by.handle}`}>
             {rich(t('admins', 'madeBy'), { who: personLink(granted.by) })}
@@ -271,13 +272,17 @@ function Refusal({ error }: { error: AdminsError | undefined }) {
 function GrantCard({ candidate, error }: { candidate: AdminCandidate; error: AdminsError | undefined }) {
   const { t, locale } = useTranslate();
   const { person, refusal, counts } = candidate;
-  const month = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
-  const about = [
-    candidate.joinedAt ? t('admins', 'joinedMonth', { date: month.format(new Date(candidate.joinedAt)) }) : null,
-    `${t('admins', counts.posts === 1 ? 'posts.one' : 'posts.other', { count: counts.posts })}, ${t('admins', counts.comments === 1 ? 'comments.one' : 'comments.other', { count: counts.comments })}`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const about = (
+    <>
+      {candidate.joinedAt && (
+        <>
+          {rich(t('admins', 'joinedMonth'), { date: <Time iso={candidate.joinedAt} locale={locale} format="month" /> })}
+          {' · '}
+        </>
+      )}
+      {`${t('admins', counts.posts === 1 ? 'posts.one' : 'posts.other', { count: counts.posts })}, ${t('admins', counts.comments === 1 ? 'comments.one' : 'comments.other', { count: counts.comments })}`}
+    </>
+  );
   return (
     <Card.Root variant="outlined" padding="sm" aria-label={t('admins', 'confirm')} role="region" data-testid="admin-confirm">
       <Card.Header>
