@@ -4,7 +4,8 @@ import { reportable } from '../../../report/-ui/reportable.ts';
 import { isWithheld } from '../../-withheld.ts';
 
 // Which of Save, Report, Block, Edit and Delete a signed-in viewer has on the post: the header's More menu
-// (post-menu.tsx) and the forms that stand in for it without scripts read the same rules.
+// (post-menu.tsx) and the forms that stand in for it without scripts read the same rules. Open at source, before them,
+// is any reader's (sourceOf), as in a feed row's menu.
 
 export type PostMenuAction = 'edit' | 'delete' | 'save' | 'report' | 'block';
 
@@ -18,6 +19,13 @@ export const savable = (post: Pick<PostView, 'saved'>, withheld: boolean) => !wi
 /** Block the post's author: not one's own post, a deleted one, or one whose author the page withholds (no one to block). */
 export const blockable = ({ author, viewer, deleted }: Pick<ContentActionProps, 'author' | 'viewer' | 'deleted'>) =>
   author.id !== viewer.actorId && !deleted && !isWithheld(author) && author.kind !== 'Group';
+
+/**
+ * Where Open at source goes: a post's address on its own server, when its author is on another one and the post is
+ * shown to this reader; else null.
+ */
+export const sourceOf = (post: Pick<PostView, 'apId' | 'author'>, withheld: boolean): string | null =>
+  !withheld && !post.author.local && /^https?:\/\//.test(post.apId) ? post.apId : null;
 
 /** The viewer's actions, in the menu's order. */
 export function postMenuActions(post: Pick<PostView, 'saved'>, props: ContentActionProps, withheld: boolean): PostMenuAction[] {

@@ -3,8 +3,6 @@ import { threadFacts } from '@feddit-core/core/posts/facts';
 import { readPost, type Viewer } from '@feddit-core/core/posts/read';
 import { Uuid } from '@feddit-core/schema/ids';
 import type { PostView } from '@feddit-core/schema/views';
-import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
-import { actorName } from '@feddit-core/ui/components/handle';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { type } from 'arktype';
@@ -16,8 +14,8 @@ import { gateData, requestNsfw } from '../c/-gate.ts';
 import { removedData } from '../c/-removed.ts';
 import { loadThread } from './$id/comments/-thread.ts';
 import { postCommunity } from './-community.ts';
-import { hasSpoiler, postMedia, postTime, threadVisible } from './-page-data.ts';
-import { isWithheld, postForViewer } from './-withheld.ts';
+import { actorAvatar, authorAvatar, hasSpoiler, postMedia, postTime, threadVisible } from './-page-data.ts';
+import { postForViewer } from './-withheld.ts';
 import { input } from '../../server/input.ts';
 
 /**
@@ -67,7 +65,6 @@ export const loadPost = createServerFn({ method: 'GET' })
       view.deleted || (view.removed && !page.moderator) ? null : threadFacts(view.id, viewer),
     ]);
     if (!inCommunity) return null;
-    const initialOf = (actor: typeof author) => avatarInitial(actorName(actor), '?');
     return {
       kind: 'post' as const,
       post,
@@ -81,18 +78,10 @@ export const loadPost = createServerFn({ method: 'GET' })
       viewerAdmin: session?.view.siteRole === 'admin',
       thumbnail,
       image,
-      /** The byline's avatars: a picture's resolved address or null, and the initial shown without one. None for a withheld author. */
+      /** The byline's avatars, the author's in the aside too: a picture's resolved address or null, and the initial shown without one. None for a withheld author. */
       avatars: {
-        community: {
-          src: renderer.image(view.communityIconUrl, { kind: 'actor', id: community.id, apId: community.apId }, { avatar: true }),
-          initial: initialOf(community),
-        },
-        author: isWithheld(author)
-          ? null
-          : {
-              src: renderer.image(view.authorIconUrl, { kind: 'actor', id: author.id, apId: author.apId }, { avatar: true }),
-              initial: initialOf(author),
-            },
+        community: actorAvatar(community, view.communityIconUrl, renderer),
+        author: authorAvatar(author, view.authorIconUrl, renderer),
       },
       /** The edit time as text in the request's locale, so hydration formats nothing (postTime). */
       edited: view.editedAt && postTime(locale, view.editedAt),

@@ -1,7 +1,11 @@
 import { isImageContentType } from '@feddit-core/core/media/image-src';
 import type { PostPage } from '@feddit-core/core/posts/read';
-import type { PostView } from '@feddit-core/schema/views';
+import type { ActorRef, PostView } from '@feddit-core/schema/views';
+import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
+import type { ResolvedAvatar } from '@feddit-core/ui/components/author-link';
+import { actorName } from '@feddit-core/ui/components/handle';
 import type { MarkdownRenderer } from '../../server/markdown.ts';
+import { isWithheld } from './-withheld.ts';
 
 // The decisions of the post page's data that need no request (-load.ts has the rest), apart from
 // the server function so they are unit tested.
@@ -30,6 +34,19 @@ export function postMedia(
     image: isImageContentType(view.urlContentType) ? source(view.url) : null,
   };
 }
+
+/**
+ * An author's or a community's avatar as the page draws it: the picture through the proxy rule with the avatar mark, never
+ * its raw address, and the initial shown without one.
+ */
+export const actorAvatar = (actor: ActorRef, iconUrl: string | null, renderer: Pick<MarkdownRenderer, 'image'>): ResolvedAvatar => ({
+  src: renderer.image(iconUrl, { kind: 'actor', id: actor.id, apId: actor.apId }, { avatar: true }),
+  initial: avatarInitial(actorName(actor), '?'),
+});
+
+/** The avatar of a post's author as this reader is sent them (postForViewer); null for one withheld from them. */
+export const authorAvatar = (author: ActorRef, iconUrl: string | null, renderer: Pick<MarkdownRenderer, 'image'>) =>
+  isWithheld(author) ? null : actorAvatar(author, iconUrl, renderer);
 
 /**
  * Whether the thread may be sent with the post: not while the gate withholds the post (signed

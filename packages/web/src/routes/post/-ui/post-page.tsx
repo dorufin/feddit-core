@@ -39,8 +39,8 @@ import { isWithheld } from '../-withheld.ts';
 // The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
 // the author's Restore on their deleted post and the moderate slot for MODF, for a signed-in viewer; a moderator's
 // tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series.
-// Follow thread is the view header's bell (follow-thread.tsx), and Save, Report, Block and the author's Edit and
-// Delete are in the More menu at the header's end (post-menu.tsx), as forms under the pills without scripts. A saved post says so in its byline. The NSFW gate
+// Follow thread is the view header's bell (follow-thread.tsx), and Open at source (a post from another server, signed out
+// too), Save, Report, Block and the author's Edit and Delete are in the More menu at the header's end (post-menu.tsx), as forms under the pills without scripts. A saved post says so in its byline. The NSFW gate
 // replaces the post (GateNotice, from the loader's `kind: 'gate'`), and tombstone states withhold their
 // content in core (readPost); this only lays out what it was given.
 
@@ -134,7 +134,14 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
   const modForms = actions ? contentModForms(t, 'post', actions) : [];
   const modDialog = useModDialog(modForms);
 
-  const aside = { post, community: data.community, withheld: withheld !== null, facts: data.facts, back: here };
+  const aside = {
+    post,
+    authorAvatar: data.avatars.author,
+    community: data.community,
+    withheld: withheld !== null,
+    facts: data.facts,
+    back: here,
+  };
 
   let body: ReactNode;
   if (withheld) {
@@ -183,7 +190,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
             {followable && <FollowBell postId={post.id} follow={follow} />}
             <PostInfo {...aside} />
             {/* Last, at every width (on a phone the drawer's button follows the page's actions). */}
-            {actions && <PostMenu post={post} actions={actions} withheld={withheld !== null} confirm={saveConfirm} />}
+            <PostMenu post={post} actions={actions} withheld={withheld !== null} confirm={saveConfirm} />
           </>
         }
       />
@@ -227,7 +234,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               voteDisabled={viewerId === null || withheld !== null}
               share={!withheld}
             />
-            {actions && <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} saveBack={here} />}
+            <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} saveBack={here} />
             {((isAuthor && post.deleted && !post.removed) || modForms.length > 0) && (
               <div className="post-manage">
                 {isAuthor && post.deleted && !post.removed && (

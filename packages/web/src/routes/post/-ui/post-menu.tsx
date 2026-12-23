@@ -1,5 +1,5 @@
 import type { PostView } from '@feddit-core/schema/views';
-import { MoreTriggerIcon } from '@feddit-core/ui/components/feed-row-actions';
+import { MoreTriggerIcon, PostSourceItem } from '@feddit-core/ui/components/feed-row-actions';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Dialog } from '@feddit-core/ui/components/dialog';
@@ -20,16 +20,16 @@ import { failureKey, requestSave } from '../../saved/-ui/save-request.ts';
 import { blockError } from '../../settings/blocks/-ui/errors.ts';
 import { followBlock, hereNow, sendBlock } from '../../settings/blocks/-ui/block-form.tsx';
 import { PostBlock } from './actions/block.tsx';
-import { postMenuActions } from './actions/menu-actions.ts';
+import { postMenuActions, sourceOf } from './actions/menu-actions.ts';
 import { PostReport } from './actions/report.tsx';
 import { PostSave } from './actions/save.tsx';
 import { ActionForm, sendPostAction } from './action-form.tsx';
 import { errorKey, type PostError } from './errors.ts';
 import { MIN_PENDING_MS } from './follow-thread.tsx';
 
-// A post's More menu at the end of its view header: Save (Saved once saved), Report and, apart, Block, or the author's
-// Edit and Delete, apart, for a signed-in viewer, each as its form below the post does without scripts. The
-// menu needs scripts, so the trigger is hidden without them (post.css) and disabled until the page has hydrated;
+// A post's More menu at the end of its view header: Open at source, for any reader of a post from another server; then,
+// for a signed-in viewer, Save (Saved once saved), Report and, apart, Block, or the author's Edit and Delete, apart, each
+// as its form or link below the post does without scripts. The menu needs scripts, so the trigger is hidden without them (post.css) and disabled until the page has hydrated;
 // the forms stand in for it (PostMenuFallback), hidden whenever scripts run, so nothing moves as the page hydrates.
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -43,7 +43,8 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * changed, and the page's data reloads. A refusal, Save's or Block's, comes in a toast, since the menu has closed.
  * Edit opens the post's edit page. Delete asks in a dialog first, as a comment's does, and sends what the form
  * under the post sent before (intent delete); a refusal stays in the dialog, and once deleted, focus goes to the
- * tombstone's Restore. Nothing when the viewer has none of these.
+ * tombstone's Restore. Nothing when the viewer has none of these; signed out, `actions` is null and Open at source is
+ * all there can be.
  */
 export function PostMenu({
   post,
@@ -52,7 +53,7 @@ export function PostMenu({
   confirm,
 }: {
   post: PostView;
-  actions: ContentActionProps;
+  actions: ContentActionProps | null;
   /** Deleted, or removed for this viewer: the trigger is then not named by the title the page withholds. */
   withheld: boolean;
   confirm: ReturnType<typeof useSaveConfirm>;
@@ -87,12 +88,13 @@ export function PostMenu({
     restoreNext.current = false;
   }, [asking, post]);
 
-  const shown = postMenuActions(post, actions, withheld);
+  const source = sourceOf(post, withheld);
+  const shown = actions ? postMenuActions(post, actions, withheld) : [];
   const own = shown.filter((action) => action === 'edit' || action === 'delete');
   const others = shown.filter((action) => action !== 'edit' && action !== 'delete');
 
   const remove = async () => {
-    if (deleting) return;
+    if (deleting || !actions) return;
     setDeleting(true);
     setDeleteError(undefined);
     const [refused] = await Promise.all([sendPostAction(actions.back, new URLSearchParams({ intent: 'delete' })), wait(MIN_PENDING_MS)]);
@@ -130,7 +132,7 @@ export function PostMenu({
       )}
     </Dialog>
   );
-  if (shown.length === 0) return dialog || null;
+  if (!source && shown.length === 0) return dialog || null;
 
   /** An item's choice: run once the menu has closed and focus is back on the trigger (the effect above). */
   const choose = (action: () => Promise<void>) => {
@@ -167,12 +169,12 @@ export function PostMenu({
       };
     });
   };
-  const block = () =>
+  const block = (author: string, back: string) =>
     send(async () => {
       const from = hereNow();
       let refused: string | undefined;
       try {
-        const answer = await sendBlock({ intent: 'add', kind: 'person', target: actions.author.id, back: actions.back });
+        const answer = await sendBlock({ intent: 'add', kind: 'person', target: author, back });
         if ('error' in answer) refused = answer.error;
         else await followBlock(router, answer.redirect, from);
       } catch {
@@ -200,6 +202,7 @@ export function PostMenu({
         </Menu.Trigger>
         <Menu.Popup placement="bottom-end">
           <Menu.List aria-label={t('feeds', 'row.list')}>
+            {source && <PostSourceItem label={t('posts', 'action.source')} href={source} />}
             {shown.includes('save') && (
               <Menu.Item
                 id="save"
@@ -212,7 +215,7 @@ export function PostMenu({
                 {t('saves', saved ? 'action.saved' : 'action.save')}
               </Menu.Item>
             )}
-            {shown.includes('report') && (
+            {actions && shown.includes('report') && (
               <Menu.Item
                 id="report"
                 icon={<FlagIcon />}
@@ -223,14 +226,14 @@ export function PostMenu({
               </Menu.Item>
             )}
             {shown.includes('block') && others.length > 1 && <Menu.Separator />}
-            {shown.includes('block') && (
+            {actions && shown.includes('block') && (
               <Menu.Item
                 id="block"
                 icon={<UserXIcon />}
                 variant="danger"
                 textValue={t('blocks', 'action.person')}
                 disabled={busy}
-                onAction={() => choose(block)}
+                onAction={() => choose(() => block(actions.author.id, actions.back))}
               >
                 {t('blocks', 'action.person')}
               </Menu.Item>
@@ -276,7 +279,7 @@ export function PostMenu({
 
 /**
  * The same as plain forms and links, under the post, for a browser without scripts (Save's form comes back to
- * `saveBack`, the page as the reader has it). The author's Edit and Delete are buttons too, after the others, as
+ * `saveBack`, the page as the reader has it), Open at source first, signed out too. The author's Edit and Delete are buttons too, after the others, as
  * in the menu: Delete posts at once, without the menu's question. Hidden whenever scripts run (post.css) and gone once the
  * page has hydrated, as the moderation forms are (modlog/-ui/mod-tools.tsx).
  */
@@ -287,25 +290,35 @@ export function PostMenuFallback({
   saveBack,
 }: {
   post: PostView;
-  actions: ContentActionProps;
+  actions: ContentActionProps | null;
   withheld: boolean;
   saveBack: string;
 }) {
   const hydrated = useHydrated();
   const { t } = useTranslate();
-  const shown = postMenuActions(post, actions, withheld);
-  if (hydrated || shown.length === 0) return null;
+  const source = sourceOf(post, withheld);
+  const shown = actions ? postMenuActions(post, actions, withheld) : [];
+  if (hydrated || (!source && shown.length === 0)) return null;
   return (
     <div className="post-menu-fallback">
-      <PostSave post={post} withheld={withheld} back={saveBack} />
-      <PostReport {...actions} />
-      <PostBlock {...actions} />
+      {source && (
+        <ButtonLink href={source} rel="noopener noreferrer nofollow ugc" variant="neutral" size="sm">
+          {t('posts', 'action.source')}
+        </ButtonLink>
+      )}
+      {actions && (
+        <>
+          <PostSave post={post} withheld={withheld} back={saveBack} />
+          <PostReport {...actions} />
+          <PostBlock {...actions} />
+        </>
+      )}
       {shown.includes('edit') && (
         <ButtonLink href={`/submit?edit=${post.id}`} variant="neutral" size="sm">
           {t('posts', 'action.edit')}
         </ButtonLink>
       )}
-      {shown.includes('delete') && <ActionForm action={actions.back} intent="delete" label={t('posts', 'action.delete')} />}
+      {actions && shown.includes('delete') && <ActionForm action={actions.back} intent="delete" label={t('posts', 'action.delete')} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { Handle } from '@feddit-core/ui/components/handle';
 import { JoinButton, type JoinState } from '@feddit-core/ui/components/join-button';
@@ -94,16 +95,14 @@ export function JoinControl({
 /** The community's numbers (c/-details.ts). */
 export const CommunityStats = ({ stats }: Pick<CommunityDetails, 'stats'>) => <FactList layout="stats" items={stats} />;
 
-/** The way to a community on its own server, when its address there is a web page's. */
+/** The way to a community on its own server, when its address there is a web page's: an outline button, as wide as its words. */
 export function OpenOnHome({ remote }: Pick<CommunityDetails, 'remote'>) {
   const { t } = useTranslate();
   if (!remote?.open) return null;
   return (
-    <Text as="p" size="sm" className="cm-open">
-      <Link href={remote.open} rel="noopener noreferrer nofollow">
-        {t('communities', 'strip.open', { host: remote.home })}
-      </Link>
-    </Text>
+    <ButtonLink href={remote.open} rel="noopener noreferrer nofollow" variant="outline" size="sm" className="cm-open">
+      {t('communities', 'strip.open', { host: remote.home })}
+    </ButtonLink>
   );
 }
 

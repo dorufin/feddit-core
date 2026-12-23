@@ -18,6 +18,7 @@ import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { useFold, setFold } from './comment-folds.ts';
 import { buildCommentTree, type CommentNode } from './comment-tree.ts';
+import { shownEdit } from './edited.ts';
 import { ActorName } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
 import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon, ShieldIcon } from './icons.tsx';
@@ -526,7 +527,7 @@ const CommentRow = memo(function CommentRowBody({
           <Text size="sm" color="muted" className="pb-meta-part pb-comment__when">
             <Text size="sm" color="muted">
               <Time iso={comment.publishedAt} locale={ctx.locale} now={ctx.now} />
-              {comment.editedAt && `\u00a0· ${labels.edited}`}
+              {shownEdit(comment) && `\u00a0· ${labels.edited}`}
             </Text>
             {comment.isNew && !gone && labels.isNew && (
               <Badge tone="success" className="pb-comment__new">

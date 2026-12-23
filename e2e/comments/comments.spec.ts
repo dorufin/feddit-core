@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
 import { sortBy } from '../support/kit.ts';
+import { postedEarlier } from '../support/posted-earlier.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
 // Lane D end to end, on the built server and the lane database: the thread under a post, its
@@ -547,6 +548,7 @@ test.describe('a signed-in person', () => {
     const created = await post(page, seed.posts.empty, { intent: 'reply', body: `Mine to change ${seed.suffix}` });
     expect(created.status).toBe(200);
     const id = created.answer.id!;
+    postedEarlier('comment', id);
     const log = recordConsole(page);
     await gotoHydrated(page, postUrl(seed.posts.empty));
     // The first reply brings the heading and the sort.
@@ -651,6 +653,7 @@ test.describe('a signed-in person', () => {
     await page.getByRole('textbox', { name: 'Reply' }).fill(`Plain mine ${seed.suffix}`);
     await page.getByRole('button', { name: 'Reply', exact: true }).click();
     const id = /#comment-([0-9a-f-]+)$/.exec(page.url())![1]!;
+    postedEarlier('comment', id);
     const row = page.locator(`#comment-${id}`);
 
     // Edit is a link to the page with the field open in the row; Save is a plain post, back at the comment.
