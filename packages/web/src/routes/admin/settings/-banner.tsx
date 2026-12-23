@@ -4,7 +4,7 @@ import { ColorField } from '@feddit-core/ui/components/color-field';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { Select } from '@feddit-core/ui/components/select';
-import { BannerPreviews } from '@feddit-core/ui/components/site-settings-previews';
+import { BannerPreview } from '@feddit-core/ui/components/site-settings-previews';
 import { Switch } from '@feddit-core/ui/components/switch';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
@@ -54,7 +54,7 @@ export function BannerSection({
 }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
-  const { bannerDismissed, shell } = root.useLoaderData();
+  const { bannerDismissed } = root.useLoaderData();
   const dismissedHere = useBannerDismissed(banner.revision, bannerDismissed);
   const [draft, setDraft] = useState(banner);
   const [problem, setProblem] = useState<string | undefined>(invalid);
@@ -98,15 +98,7 @@ export function BannerSection({
           {t('admin', 'settings.banner.unreadable')}
         </Notice>
       )}
-      <BannerPreviews
-        banner={draft}
-        labels={{
-          light: { caption: t('admin', 'settings.banner.preview.light'), region: t('admin', 'settings.banner.preview.region.light') },
-          dark: { caption: t('admin', 'settings.banner.preview.dark'), region: t('admin', 'settings.banner.preview.region.dark') },
-        }}
-        dismissLabel={t('shell', 'banner.dismiss')}
-        brand={shell.brand}
-      />
+      <BannerPreview banner={draft} label={t('admin', 'settings.banner.preview')} dismissLabel={t('shell', 'banner.dismiss')} />
       <form
         className="pb-fields adm-banner"
         method="post"
