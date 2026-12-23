@@ -117,7 +117,10 @@ export interface PostRowProps {
   now?: Date;
 }
 
-/** The line both a row and a post's own page draw: the community, whoever posted it, the age, then what follows the age. */
+/**
+ * The line both a row and a post's own page draw: the community, whoever posted it, the age, then what follows the age.
+ * A row's has a dot between its parts. With `by` it reads as a sentence, and only what follows the age is dotted.
+ */
 function MetaLine({
   community,
   by,
@@ -139,9 +142,10 @@ function MetaLine({
 }) {
   return (
     <Text as="div" size="sm" color="muted" className="pb-post__meta">
+      {by && community}
+      {by && <span className="pb-post__by">{by}</span>}
       <div className="pb-meta-line">
-        <span className="pb-meta-part">{community}</span>
-        {by && <span className="pb-meta-part pb-post__by">{by}</span>}
+        {!by && <span className="pb-meta-part">{community}</span>}
         <span className="pb-meta-part">
           <Time iso={publishedAt} locale={locale} now={now} />
           {!marker && children}
@@ -161,6 +165,8 @@ export interface PostMetaProps {
   post: Pick<PostView, 'id' | 'community' | 'author' | 'authorBadge' | 'publishedAt'>;
   hrefs: { community: string; author: string };
   badges: BadgeLabels;
+  /** Between the community and the author: "posted by". */
+  postedBy: string;
   locale: string;
   /** The community's icon and the initial it shows without one, as PostRow's. */
   communityAvatarSrc: string | null;
@@ -176,10 +182,21 @@ export interface PostMetaProps {
 }
 
 /**
- * The byline on a post's own page: the community's avatar and name with its site, the author's with their badge, and the post's
- * age (its exact date in the title and read after it), each name opening its hover card. A row says less (PostRow).
+ * The byline on a post's own page, as a sentence: the community's avatar and name with its site, "posted by" the author with their
+ * badge, and the post's age (its exact date in the title and read after it), each name opening its hover card. A row says less (PostRow).
  */
-export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, communityInitial, author, now, marker }: PostMetaProps) {
+export function PostMeta({
+  post,
+  hrefs,
+  badges,
+  postedBy,
+  locale,
+  communityAvatarSrc,
+  communityInitial,
+  author,
+  now,
+  marker,
+}: PostMetaProps) {
   return (
     <MetaLine
       community={
@@ -188,6 +205,7 @@ export function PostMeta({ post, hrefs, badges, locale, communityAvatarSrc, comm
       by={
         author && (
           <>
+            <span className="pb-post__posted">{postedBy}</span>
             <AuthorLink
               author={post.author}
               href={hrefs.author}
@@ -314,7 +332,13 @@ export function PostRow({
 
   function thumbnail(href: string, fit: 'cover' | 'contain' = 'cover') {
     return (
-      <Link className="pb-post__thumb" href={href} {...thumbProps()}>
+      // A link post's picture opens its address in a new tab, as its domain does.
+      <Link
+        className="pb-post__thumb"
+        href={href}
+        {...(kind === 'link' && href === post.url && { target: '_blank', rel: 'noopener noreferrer nofollow ugc' })}
+        {...thumbProps()}
+      >
         <Image src={picture!} alt="" loading="lazy" decoding="async" fit={fit} className="pb-post__picture" />
       </Link>
     );

@@ -20,6 +20,7 @@ const meta = (marker?: boolean) =>
       post={post}
       hrefs={{ community: '/c/news', author: '/u/jun' }}
       badges={{ admin: 'admin', moderator: 'mod', op: 'OP' }}
+      postedBy="posted by"
       locale="en-US"
       communityAvatarSrc={null}
       communityInitial="N"
