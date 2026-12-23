@@ -24,6 +24,7 @@ export function CommunityPill({
   communities,
   truncated,
   chosen,
+  disabled,
   error,
   onChoose,
   onBrowse,
@@ -32,6 +33,7 @@ export function CommunityPill({
   communities: readonly PickerCommunity[];
   truncated: boolean;
   chosen: Chosen | null;
+  disabled: boolean;
   error: ReactNode;
   onChoose: (community: Chosen) => void;
   onBrowse: () => void;
@@ -62,7 +64,7 @@ export function CommunityPill({
         className="cmp__pill"
         aria-haspopup="dialog"
         aria-describedby={error ? id : undefined}
-        disabled={!hydrated}
+        disabled={!hydrated || disabled}
         onPointerEnter={ready}
         onFocus={ready}
         onActivate={() => {

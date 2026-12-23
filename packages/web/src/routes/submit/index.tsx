@@ -1,8 +1,9 @@
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
-import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router';
+import { createFileRoute, getRouteApi, redirect, useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
+import { useEffect } from 'react';
 import { DEFAULT_LOCALE } from '../../i18n/negotiate.ts';
 import { translate } from '../../i18n/translate.ts';
 import { useTranslate } from '../../i18n/use-translate.ts';
@@ -91,6 +92,13 @@ function Submit() {
   const search = Route.useSearch();
   // Who the shell is showing: another tab changing the account reloads the root data (shell/viewer-sync.ts).
   const viewer = root.useLoaderData({ select: ({ session }) => session?.actorId ?? '' });
+  // The router can draw what it kept for the person before first, and refresh it behind the page: never their form.
+  const another = data.status === 'ready' && data.actorId !== viewer;
+  const router = useRouter();
+  useEffect(() => {
+    // Or the shell is the one behind: both are asked for again.
+    if (another) void router.invalidate();
+  }, [another, router]);
   useRouteHydrated();
   const editing = search.edit !== undefined;
   // The page's name in the frame's bar, then its form flat in the centre column (Commons' Create post).
@@ -105,6 +113,12 @@ function Submit() {
         <Text as="p">
           <Link href="/">{t('composer', 'back')}</Link>
         </Text>
+      </main>
+    );
+  if (another)
+    return (
+      <main className="pb-page cmp-page" aria-busy="true">
+        {header}
       </main>
     );
   return (

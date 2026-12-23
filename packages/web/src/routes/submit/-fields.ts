@@ -22,6 +22,12 @@ export function httpUrl(value: string): boolean {
   );
 }
 
+/** Whether the address is a picture stored here (core media/upload.ts), not one elsewhere or one shown through the proxy. */
+export function isUploaded(value: string, origin: string): boolean {
+  const url = URL.parse(value);
+  return url?.origin === origin && url.pathname.startsWith('/media/') && !url.pathname.startsWith('/media/proxy/');
+}
+
 export interface FieldValues {
   /** A new post, not an edit. */
   creating: boolean;

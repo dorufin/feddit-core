@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Locator } from '@playwright/tes
 import { expectAccessible } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import {
+  drafts,
   choose,
   community,
   composeIn,
@@ -95,6 +96,29 @@ test('Close leaves at once with nothing written, and asks otherwise', async () =
   await page.getByRole('link', close).click();
   await asked.getByRole('button', { name: 'Discard' }).click();
   await page.waitForURL('**/subscribed');
+  await page.close();
+});
+
+test('Close while the post is on its way asks nothing: it goes out, and its draft with it', async () => {
+  const page = await poster.newPage();
+  await gotoHydrated(page, '/subscribed');
+  await page.getByRole('link', { name: 'Create', exact: true }).click();
+  await choose(page, world.communities.open.handle);
+  await title(page).fill('Closed on its way');
+  let release!: () => void;
+  const later = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/submit', async (route) => {
+    if (route.request().method() === 'POST') await later;
+    await route.continue();
+  });
+  const before = await drafts(page);
+  await post(page).click();
+  await page.getByRole('link', close).click();
+  await page.waitForURL('**/subscribed');
+  await expect(title(page)).toHaveCount(0);
+  expect(await drafts(page)).toHaveLength(before.length + 1);
+  release();
+  await expect.poll(() => drafts(page)).toEqual(before);
   await page.close();
 });
 

@@ -34,7 +34,12 @@ export function createPostHref(pathname: string): string {
   const handle = /^\/c\/([^/]+)/.exec(pathname)?.[1];
   // /c/new is the community form, not a community.
   if (handle === undefined || handle === 'new') return createPostPath;
-  return `${createPostPath}?community=${encodeURIComponent(decodeURIComponent(handle))}`;
+  try {
+    return `${createPostPath}?community=${encodeURIComponent(decodeURIComponent(handle))}`;
+  } catch {
+    // An address with a broken escape (/c/%zz) names no community.
+    return createPostPath;
+  }
 }
 
 /** The community form (lane COMM): a new community (admins) and the edit page of one. */

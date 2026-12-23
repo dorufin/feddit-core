@@ -28,7 +28,7 @@ vi.mock('../../server/markdown.ts', () => ({
     image: (url: string | null) => url && `/media/proxy/${url}`,
   }),
 }));
-const state = vi.hoisted(() => ({ blocked: false, restricted: false, follow: 'none' as string | null }));
+const state = vi.hoisted(() => ({ blocked: false, restricted: false, follow: 'none' as string | null, url: '' }));
 vi.mock('@feddit-core/core/communities/read', () => ({
   moderatedAmong: async () => new Set(),
   readCommunity: async () => null,
@@ -69,13 +69,29 @@ vi.mock('@feddit-core/core/communities/start', () => ({
           nsfl: false,
         },
 }));
-vi.mock('@feddit-core/core/posts/read', () => ({ readPost: async () => null }));
+vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () => ({ origin: 'https://feddit.test' }) }));
+vi.mock('@feddit-core/core/posts/read', () => ({
+  readPost: async () => ({
+    view: {
+      id: '019a0000-0000-7000-8000-000000000b05',
+      apId: 'https://feddit.test/post/1',
+      title: 'A picture',
+      url: state.url,
+      urlContentType: 'image/png',
+      thumbnailUrl: null,
+      author: { id: 'me' },
+      community: { id: '019a0000-0000-7000-8000-0000000c0111' },
+    },
+    body: null,
+    gate: 'none',
+  }),
+}));
 vi.mock('@feddit-core/core/settings/read', () => ({ readSetting: async () => true }));
 vi.mock('./-picker.ts', () => ({
   composerViewer: () => ({ actorId: 'me', declared: true }),
   pickerFor: async () => ({ communities: [], truncated: false, selected: null }),
 }));
-const { loadCommunityPanel } = await import('./-load.ts');
+const { loadCommunityPanel, loadComposer } = await import('./-load.ts');
 
 describe("a community's panel", () => {
   const panel = async (blocked: boolean) => {
@@ -109,4 +125,16 @@ describe("a community's panel", () => {
     state.follow = null;
     expect(await panel(false)).toMatchObject({ closed: 'banned' });
   });
+});
+
+test('an edited picture is fixed when it was uploaded here; one elsewhere is a link that shows it', async () => {
+  const target = async (url: string) => {
+    state.url = url;
+    const data = await loadComposer({ data: { edit: '019a0000-0000-7000-8000-000000000b05' } });
+    return data.status === 'ready' ? { image: data.edit?.image, thumbnail: data.edit?.thumbnail } : data;
+  };
+  const here = 'https://feddit.test/media/019a0000-0000-7000-8000-0000000000aa';
+  expect(await target(here)).toEqual({ image: `/media/proxy/${here}`, thumbnail: null });
+  for (const url of ['https://img.test/media/a.png', 'https://feddit.test/icon.png'])
+    expect(await target(url)).toEqual({ image: null, thumbnail: `/media/proxy/${url}` });
 });

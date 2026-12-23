@@ -81,6 +81,7 @@
     "leave.keeps.all": "It is kept in this browser.",
     "leave.keeps.words": "It is kept in this browser, without the picture.",
     "leave.lost.title": "Leave without saving?",
+    "leave.keeps.picture": "A draft cannot keep a picture, so it will be lost.",
     "leave.keeps.nothing": "This browser would not keep a draft, so what you wrote will be lost.",
     "edit.in": "Editing a post in {community}",
     "panel.label": "Community rules",

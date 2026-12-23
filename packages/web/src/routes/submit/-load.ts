@@ -2,6 +2,7 @@ import { communityAside } from '@feddit-core/core/communities/aside';
 import { communityLines, moderatedAmong, readCommunity } from '@feddit-core/core/communities/read';
 import { composerCommunity } from '@feddit-core/core/communities/start';
 import { showNsfw } from '@feddit-core/core/communities/gate';
+import { localHandles } from '@feddit-core/core/identity/handles';
 import { readPost } from '@feddit-core/core/posts/read';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { Uuid } from '@feddit-core/schema/ids';
@@ -17,7 +18,7 @@ import { readsOnly } from '../../shell/kept-pages.ts';
 import { plainAbout } from '../-cards/cards.ts';
 import { communityDetails } from '../c/-details.ts';
 import { postMedia } from '../post/-page-data.ts';
-import { httpUrl } from './-fields.ts';
+import { httpUrl, isUploaded } from './-fields.ts';
 import { readFlash } from './-flash.ts';
 import { cardDeps, readLinkCard } from './-link-card.ts';
 import { composerViewer, pickerFor } from './-picker.ts';
@@ -75,13 +76,17 @@ async function editTarget(
   if (view.removed) return 'removed';
   // A sensitive post withholds its words from someone without a 16+ declaration; an edit would save blanks over them.
   if (page.gate === 'sign-in' || page.gate === 'age') return 'gated';
-  const community = await readCommunity({ id: view.community.id });
+  const [community, { origin }] = await Promise.all([readCommunity({ id: view.community.id }), localHandles()]);
+  const { thumbnail, image } = postMedia(view, renderer);
+  const uploaded = view.url !== null && isUploaded(view.url, origin);
   return {
     id: view.id,
     community: view.community.id,
     title: view.title,
     url: view.url,
-    ...postMedia(view, renderer),
+    // A picture elsewhere is a link like any other: its address can be changed.
+    thumbnail: uploaded ? thumbnail : (thumbnail ?? image),
+    image: uploaded ? image : null,
     bodyMd: page.body?.kind === 'markdown' ? page.body.source : '',
     // A community age-gated as sensitive marks every post in it; the post's own flag is the rest.
     sensitive: view.sensitive || community?.sensitive === true || community?.nsfl === true,

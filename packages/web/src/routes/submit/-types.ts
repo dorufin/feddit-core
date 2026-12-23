@@ -61,7 +61,7 @@ export interface EditTarget {
   title: string;
   /** Set for a link post and for a picture post, whose picture it is. */
   url: string | null;
-  /** The link's picture, and the post's own picture, as the post page loads them. */
+  /** The link's picture, and the picture of a post uploaded here, whose address is not the author's to change. */
   thumbnail: string | null;
   image: string | null;
   bodyMd: string;

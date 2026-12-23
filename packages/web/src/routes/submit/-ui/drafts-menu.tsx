@@ -13,10 +13,12 @@ const DraftsList = lazy(loadList);
 /** The person's drafts in this browser, read again each time the menu opens: another tab may have added one. */
 export function DraftsMenu({
   actorId,
+  disabled,
   onOpen,
   onDeleted,
 }: {
   actorId: string;
+  disabled: boolean;
   onOpen: (id: string) => void;
   onDeleted: (id: string) => void;
 }) {
@@ -28,7 +30,7 @@ export function DraftsMenu({
   const change = (next: boolean) => setDrafts(next ? listDrafts(actorId) : null);
   const name = t('composer', 'drafts');
   const trigger = (
-    <Button variant="ghost" size="sm" className="cmp-scripted" disabled={!hydrated} onPointerEnter={() => void loadList()}>
+    <Button variant="ghost" size="sm" className="cmp-scripted" disabled={!hydrated || disabled} onPointerEnter={() => void loadList()}>
       {name}
     </Button>
   );

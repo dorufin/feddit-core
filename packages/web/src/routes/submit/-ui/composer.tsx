@@ -13,7 +13,7 @@ import { PreviewText, useMarkdownText } from '@feddit-core/ui/composer/markdown-
 import { MarkdownBar, MarkdownViews } from '@feddit-core/ui/composer/markdown-tools';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useKeyboardRoom } from '@feddit-core/ui/composer/use-keyboard-room.ts';
-import { useCanGoBack, useRouter } from '@tanstack/react-router';
+import { useBlocker, useCanGoBack, useRouter } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -50,7 +50,7 @@ import {
 } from './drafts.ts';
 import { ErrorText } from './error-text.tsx';
 import { useEditorLabels } from './labels.ts';
-import { Leaving } from './leaving.tsx';
+import { Leaving, type Keeps } from './leaving.tsx';
 import { pastedIn, pictureAmong, type Found } from './pasted.ts';
 import { PlainAttachments, PlainCommunity, PlainNsfw } from './plain.tsx';
 import { useLinkCard } from './use-link-card.ts';
@@ -113,9 +113,12 @@ interface Form {
   nsfw: boolean;
 }
 
+/** There is something for a draft to keep. */
+const hasWords = ({ title, body, link, linking }: Form) => Boolean(title.trim() || body.trim() || link || linking?.trim());
 /** Something was written or attached: a community or NSFW alone is nothing to lose. */
-const started = ({ title, body, link, linking, picture }: Form) =>
-  Boolean(title.trim() || body.trim() || link || linking?.trim() || picture);
+const started = (form: Form) => hasWords(form) || form.picture !== null;
+/** What a draft would keep of it. */
+const keeping = (form: Form): Keeps => (form.picture === null ? 'all' : hasWords(form) ? 'words' : 'picture');
 
 const draftOf = ({ community, title, body, link, linking, nsfw }: Form): DraftPost => ({
   community: community && { id: community.id, name: community.name },
@@ -178,7 +181,15 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
   const [formatting, setFormatting] = useState(false);
   const [dropping, setDropping] = useState(false);
   /** The way out that waits for an answer about what was written. */
-  const [leaving, setLeaving] = useState<{ to: string | null; keeps: 'all' | 'words' | 'nothing'; browsing: boolean } | null>(null);
+  const [leaving, setLeaving] = useState<{
+    keeps: Keeps;
+    /** Where to, once it is saved or let go. */
+    out: () => void;
+    /** Saved for the next Create post (Browse all communities). */
+    reopen?: boolean;
+    /** The way out is another draft, so this form's own stays in the list. */
+    opening?: boolean;
+  } | null>(null);
   const hydrated = useHydrated();
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -191,8 +202,10 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
   const attachButton = useRef<HTMLButtonElement>(null);
   const latest = useRef(form);
   const sending = useRef(false);
-  /** Posted, saved, discarded or kept: the page has nothing more to keep as it goes. */
+  /** Saved, discarded or kept: there is nothing more to keep as the page goes, until something is written again. */
   const finished = useRef(false);
+  /** Posted: nothing is kept from here on. */
+  const posted = useRef(false);
   const shown = useRef(true);
   const panelRequest = useRef(0);
   /** The draft this form was opened from or last kept as, and its words then. */
@@ -208,6 +221,8 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
 
   function change(patch: Partial<Form>) {
     typed.current = true;
+    // The page can still be there: Back from Create post opened on Create post, or a slow next page.
+    finished.current = false;
     const about = Object.keys(patch);
     // What is said of the changed field goes, and what the server said of the whole post; the others' stay.
     setErrors((now) => now.filter((code) => !fieldsOf(about).includes(errorField(code))));
@@ -284,6 +299,18 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
   }
   const said = (last: Form) => t('composer', last.picture ? 'draft.saved.words' : 'draft.saved');
 
+  /**
+   * On the way out: what is written becomes a draft by itself. 'lost' when the browser would not keep it, null when
+   * there is nothing to keep.
+   */
+  function keepLeaving(): 'kept' | 'lost' | null {
+    const last = latest.current;
+    if (edit || posted.current || finished.current || !hasWords(last) || isKept(last)) return null;
+    if (!keep(last)) return 'lost';
+    finished.current = true;
+    return 'kept';
+  }
+
   /** Lays a draft over the form. `into` is the community asked for in the address, which wins over the draft's. */
   function lay({ draft, held }: { draft: Draft; held: Held }, into: Chosen | null) {
     const { community, title, body, url, nsfw } = draft;
@@ -292,7 +319,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
       community:
         into ??
         (row
-          ? { ...row, picture: null }
+          ? { ...row, picture: panel?.id === row.id ? panel.picture : null }
           : community && { id: community.id, handle: '', name: community.name ?? '', initial: '', picture: null }),
       title,
       body,
@@ -306,7 +333,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     text.setView('write');
     setErrors([]);
     setForm(next);
-    if (next.community && next.community.id !== panel?.id) loadPanel(next.community.id);
+    if (!next.community || next.community.id !== panel?.id) loadPanel(next.community?.id ?? null);
   }
 
   // On arrival with nothing typed: what Browse all communities carried is back. Every other draft waits in its menu.
@@ -319,61 +346,96 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
-  // However the page is left (Back, a link, the window closed, another person signing in), what was written stays.
+  // Leaving by Back or a link keeps it before the page goes, so a browser that will not keep it can ask first (below);
+  // closing the window asks in the browser's own words.
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => {
+      // Create post pressed on Create post, or a `#` link: the form stays.
+      if (next.pathname === current.pathname) return false;
+      const outcome = keepLeaving();
+      if (outcome === 'kept') toast.add(said(latest.current));
+      return outcome === 'lost';
+    },
+    enableBeforeUnload: () => keepLeaving() === 'lost',
+    withResolver: true,
+  });
+
+  // However else it goes (another person signing in, another post to edit, a window closed without a word), it stays too.
   useEffect(() => {
     // Set again for a second mount (Strict Mode).
     shown.current = true;
-    const leave = () => {
-      const last = latest.current;
-      return !edit && !finished.current && started(last) && !isKept(last) && keep(last);
-    };
-    const closed = () => void leave();
+    const closed = () => void keepLeaving();
     window.addEventListener('pagehide', closed);
     return () => {
       window.removeEventListener('pagehide', closed);
       shown.current = false;
-      if (leave()) toast.add(said(latest.current));
+      const outcome = keepLeaving();
+      if (outcome === 'kept') toast.add(said(latest.current));
+      if (outcome === 'lost') toast.add(t('composer', 'draft.notSaved'), { variant: 'danger' });
     };
     // It reads refs; the person and the post are the form's key (index.tsx).
     // oxlint-disable-next-line react/exhaustive-deps
   }, []);
 
   function openFromMenu(id: string) {
+    // The form is still the post on its way: its draft goes when that arrives.
+    if (sending.current) return;
     const last = latest.current;
+    if (keeping(last) === 'picture') return setLeaving({ keeps: 'picture', out: () => layStored(id), opening: true });
     // What is being written makes room for it, kept.
-    if (started(last) && !isKept(last)) {
+    if (hasWords(last) && !isKept(last)) {
       if (!keep(last)) return toast.add(t('composer', 'draft.notSaved'), { variant: 'danger' });
       toast.add(said(last));
     }
+    layStored(id);
+  }
+  function layStored(id: string) {
     const found = openDraft(actorId, id);
     if (found) lay(found, null);
   }
 
   // ---------- leaving ----------
 
-  /** Out of the page: to `to`, or back to where the person came from. */
-  function go(to: string | null) {
-    finished.current = true;
+  /** To `to`, or back to where the person came from. */
+  function move(to: string | null) {
     if (to !== null) openInRouter(router, to);
     else if (canGoBack) router.history.back();
     else void router.navigate({ to: '/' });
   }
-  const keeps = () => (form.picture ? 'words' : 'all');
+  /** Out of the page, with nothing more to keep. */
+  function go(to: string | null) {
+    finished.current = true;
+    move(to);
+  }
+
+  const ask = () => setLeaving({ keeps: keeping(form), out: () => go(null) });
 
   function close(event: MouseEvent) {
     // A plain link underneath, for a page without scripts and for a new tab.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (started(form) && !isKept(form)) setLeaving({ to: null, keeps: keeps(), browsing: false });
+    // On its way: like Back, it is kept in case the post is refused.
+    if (sending.current) move(null);
+    else if (started(form) && !isKept(form)) ask();
     else go(null);
+  }
+
+  /** Discarded: gone from the form as well, which can still be there after Back (Create post opened on Create post). */
+  function letGo() {
+    finished.current = true;
+    own.current = null;
+    givenTitle.current = null;
+    setLeaving(null);
+    setForm((current) => ({ ...current, title: '', body: '', link: null, linking: null, picture: null, alt: '' }));
   }
 
   /** Off to the directory, with what was written waiting for the next Create post. */
   function browse() {
-    if (!started(form)) return go(directoryPaths.browse);
-    if (form.picture) return setLeaving({ to: directoryPaths.browse, keeps: 'words', browsing: true });
-    if (keep(form, true)) go(directoryPaths.browse);
-    else setLeaving({ to: directoryPaths.browse, keeps: 'nothing', browsing: true });
+    const out = () => go(directoryPaths.browse);
+    if (!started(form)) return out();
+    if (form.picture) return setLeaving({ keeps: keeping(form), out, reopen: true });
+    if (keep(form, true)) out();
+    else setLeaving({ keeps: 'nothing', out });
   }
 
   // ---------- the link and the picture ----------
@@ -390,7 +452,8 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     // Another picture takes the first one's place; a link keeps it.
     if (!data.uploads || form.link !== null) return false;
     if (found.kind === 'unsupported') setErrors(['media.unsupported_type']);
-    else change({ picture: { file: found.file, src: URL.createObjectURL(found.file) }, linking: null });
+    // The alt text describes the picture it was written for.
+    else change({ picture: { file: found.file, src: URL.createObjectURL(found.file) }, linking: null, ...(form.picture && { alt: '' }) });
     return true;
   }
   function detach() {
@@ -498,6 +561,9 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
       body.set('alt', form.alt);
       body.set('image', form.picture.file);
     }
+    /** The form's draft as it is sent, and its words: one kept since with other words is not this post's. */
+    const before = own.current;
+    const words = JSON.stringify(draftOf(form));
     sending.current = true;
     setBusy(true);
     setErrors([]);
@@ -507,9 +573,10 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
       // Not JSON at all (a proxy's error page): the server did not decide this, and nothing is wrong with the connection.
       if (!answer || answer instanceof type.errors) return refuse(['generic']);
       if (answer.redirect === undefined) return refuse([asComposerError(answer.error) ?? 'generic'], answer.minutes);
-      finished.current = true;
+      posted.current = true;
       // Its own draft, also the one kept as the person went on elsewhere while it was sending.
-      if (own.current) forgetDraft(actorId, own.current.held);
+      const kept = own.current;
+      if (kept && (kept === before || kept.words === words)) forgetDraft(actorId, kept.held);
       // Sent by XMLHttpRequest, which the fetch seam does not see: the post and the feeds are read again.
       forgetKept(router);
       // In the form's place in the history, so Back goes to where the person came from.
@@ -553,7 +620,6 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     </Text>
   );
   const rules = <CommunityRules panel={panel} without={without} />;
-  const isStarted = started(form);
 
   return (
     <>
@@ -601,6 +667,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                     communities={communities}
                     truncated={data.pickerTruncated}
                     chosen={form.community}
+                    disabled={busy}
                     error={says('community')}
                     onChoose={(community) => {
                       change({ community });
@@ -629,6 +696,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
               {!edit && (
                 <DraftsMenu
                   actorId={actorId}
+                  disabled={busy}
                   onOpen={openFromMenu}
                   onDeleted={(id) => {
                     if (own.current?.held.id === id) own.current = null;
@@ -811,8 +879,8 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                       variant="danger-ghost"
                       size="sm"
                       className="cmp-scripted"
-                      disabled={!hydrated || !isStarted}
-                      onActivate={() => setLeaving({ to: null, keeps: keeps(), browsing: false })}
+                      disabled={!hydrated || !started(form) || busy}
+                      onActivate={ask}
                     >
                       {t('composer', 'actions.discard')}
                     </Button>
@@ -820,7 +888,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                       variant="neutral"
                       size="sm"
                       className="cmp-scripted"
-                      disabled={!hydrated || !isStarted}
+                      disabled={!hydrated || !hasWords(form)}
                       onActivate={() =>
                         keep(form) ? toast.add(said(form)) : toast.add(t('composer', 'draft.notSaved'), { variant: 'danger' })
                       }
@@ -849,16 +917,28 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
             keeps={leaving.keeps}
             onStay={() => setLeaving(null)}
             onDiscard={() => {
-              if (own.current) forgetDraft(actorId, own.current.held);
-              setLeaving(null);
-              go(leaving.to);
+              // A draft already in the list stays there when the words since could not be kept.
+              if (own.current && leaving.keeps !== 'nothing' && !leaving.opening) forgetDraft(actorId, own.current.held);
+              letGo();
+              leaving.out();
             }}
             onSave={() => {
-              if (!keep(form, leaving.browsing)) return setLeaving({ ...leaving, keeps: 'nothing' });
+              if (!keep(form, leaving.reopen)) return setLeaving({ ...leaving, keeps: 'nothing' });
               setLeaving(null);
               toast.add(said(form));
-              go(leaving.to);
+              leaving.out();
             }}
+          />
+        )}
+        {blocker.status === 'blocked' && !leaving && (
+          <Leaving
+            keeps="nothing"
+            onStay={blocker.reset}
+            onDiscard={() => {
+              letGo();
+              blocker.proceed();
+            }}
+            onSave={blocker.reset}
           />
         )}
       </main>

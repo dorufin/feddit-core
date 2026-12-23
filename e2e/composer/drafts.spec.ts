@@ -42,6 +42,7 @@ async function start(browser: Browser, baseURL: string, from = '/subscribed') {
 const compose = (page: Page) => page.getByRole('banner').getByRole('link', { name: 'Create post' }).click();
 const saved = (page: Page) => page.getByText('Draft saved in this browser.').first();
 const asked = (page: Page) => page.getByRole('alertdialog', { name: 'Save this as a draft?' });
+const dismiss = (page: Page) => page.getByRole('alertdialog', { name: 'Notification' }).getByRole('button').first().click();
 const menu = (page: Page) => page.getByRole('button', { name: 'Drafts' });
 const entry = (page: Page, name: string) => page.getByRole('grid', { name: 'Drafts' }).getByRole('row', { name });
 
@@ -141,7 +142,7 @@ test('Back and a link keep it as a draft by themselves, once, and nothing writte
   await expect(saved(page)).toBeVisible();
   expect(await drafts(page)).toEqual(['Left by Back / none']);
   // The notice lies over the header for a while.
-  await page.getByRole('alertdialog', { name: 'Notification' }).getByRole('button').first().click();
+  await dismiss(page);
   await compose(page);
   await menu(page).click();
   await entry(page, 'Left by Back').click();
@@ -206,14 +207,116 @@ test('a browser that keeps no drafts says so, and is asked about before the text
   await title(page).fill('Nowhere to keep it');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page.getByText('This browser would not keep the draft.').first()).toBeVisible();
+  await dismiss(page);
   await openChooser(page);
   await page.getByRole('option', { name: 'Browse all communities' }).click();
   const lost = page.getByRole('alertdialog', { name: 'Leave without saving?' });
   await expect(lost.getByRole('button')).toHaveText(['Discard', 'Keep writing']);
   await lost.getByRole('button', { name: 'Keep writing' }).click();
   await expect(title(page)).toHaveValue('Nowhere to keep it');
+
+  // Back and a link are held as well: nothing goes without a word.
+  await page.goBack();
+  await lost.getByRole('button', { name: 'Keep writing' }).click();
+  await expect(lost).toHaveCount(0);
+  await expect(page).toHaveURL(/\/submit$/);
+  await expect(title(page)).toHaveValue('Nowhere to keep it');
+  const local = page.getByRole('navigation').getByRole('link', { name: 'Local', exact: true }).first();
+  await local.click();
+  await lost.getByRole('button', { name: 'Discard' }).click();
+  await page.waitForURL('**/local');
+  await expect(title(page)).toHaveCount(0);
+  await compose(page);
+  await title(page).fill('Posted after all');
   await choose(page, world.communities.open.handle);
   await post(page).click();
   await page.waitForURL(published);
+  await context.close();
+});
+
+test('while a post is on its way no draft can be opened in its place, and posting takes only its own', async ({ browser, baseURL }) => {
+  const { context, page } = await start(browser, baseURL!);
+  await title(page).fill('Another draft');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(saved(page)).toBeVisible();
+  /** Holds what is posted until the returned function is called. */
+  const hold = async () => {
+    let release!: () => void;
+    const later = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/submit', async (route) => {
+      if (route.request().method() === 'POST') await later;
+      await route.continue();
+    });
+    return release;
+  };
+  await gotoHydrated(page, composeIn(world.communities.open.handle));
+  await title(page).fill('On its way');
+  let release = await hold();
+  await post(page).click();
+  await expect(page.locator('form.cmp')).toHaveAttribute('aria-busy', 'true');
+  for (const button of [menu(page), pill(page), page.getByRole('button', { name: 'Discard' })]) await expect(button).toBeDisabled();
+  release();
+  await page.waitForURL(published);
+  expect(await drafts(page)).toEqual(['Another draft / none']);
+
+  // Left while it is sending: kept until it arrives, and what was written since is not the post's to take.
+  const { handle } = world.communities.open;
+  for (const [more, left] of [
+    ['', []],
+    [', and more', [`Left behind, and more / ${handle}`]],
+  ] as const) {
+    await page.unroute('**/submit');
+    await gotoHydrated(page, '/subscribed');
+    await compose(page);
+    await choose(page, handle);
+    await title(page).fill('Left behind');
+    release = await hold();
+    await post(page).click();
+    await expect(page.locator('form.cmp')).toHaveAttribute('aria-busy', 'true');
+    await title(page).fill(`Left behind${more}`);
+    await page.goBack();
+    await expect(title(page)).toHaveCount(0);
+    expect(await drafts(page)).toEqual(['Another draft / none', `Left behind${more} / ${handle}`]);
+    const arrived = page.waitForResponse((response) => response.url().endsWith('/submit') && response.request().method() === 'POST');
+    release();
+    await arrived;
+    await expect.poll(() => drafts(page)).toEqual(['Another draft / none', ...left]);
+  }
+  await context.close();
+});
+
+test('a draft without a community leaves the rules and marks of the one before it behind', async ({ browser, baseURL }) => {
+  const { context, page } = await start(browser, baseURL!);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await title(page).fill('For nowhere yet');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await gotoHydrated(page, composeIn(world.communities.adult.handle));
+  const nsfw = page.getByRole('button', { name: 'NSFW' });
+  await expect(nsfw).toBeDisabled();
+  await menu(page).click();
+  await entry(page, 'For nowhere yet').click();
+  await expect(pill(page)).toHaveText('Choose community');
+  await expect(page.getByRole('complementary', { name: 'Community rules' })).toHaveText('Choose a community to see its rules.');
+  await expect(nsfw).toBeEnabled();
+  await expect(nsfw).toHaveAttribute('aria-pressed', 'false');
+  await context.close();
+});
+
+test('discarded where Back finds the same form, it is empty, and what is written next is kept again', async ({ browser, baseURL }) => {
+  const from = `/c/${world.communities.open.handle}`;
+  const { context, page } = await start(browser, baseURL!, from);
+  // Another address of the same page: an entry of its own in the history.
+  await compose(page);
+  await page.waitForURL(/\/submit$/);
+  await title(page).fill('Thrown away');
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await asked(page).getByRole('button', { name: 'Discard' }).click();
+  await page.waitForURL(/\/submit\?community=/);
+  await expect(title(page)).toHaveValue('');
+  await title(page).fill('Written after');
+  await page.goBack();
+  await page.waitForURL(`**${from}`);
+  await expect(title(page)).toHaveCount(0);
+  expect(await drafts(page)).toEqual([`Written after / ${world.communities.open.handle}`]);
   await context.close();
 });
