@@ -241,7 +241,7 @@ test.describe('anyone', () => {
     await expect(page.getByText(`Chain level 8 ${seed.suffix}`)).toBeVisible();
     await expect(page.getByText(`First comment ${seed.suffix}`)).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'View all comments' })).toHaveAttribute('href', `${postUrl(seed.posts.thread)}#comments`);
-    await expect(page.getByRole('link', { name: 'View the comment above' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'View parent comment' })).toHaveAttribute(
       'href',
       commentUrl(seed.posts.thread, seed.comments.chain[4]!),
     );
@@ -453,7 +453,7 @@ test.describe('a signed-in person', () => {
     await expect(actions(seed.comments.chain[5]!).getByRole('button', { name: 'Upvote' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('textbox', { name: 'Reply' }).fill(`Draft for level 6 ${seed.suffix}`);
 
-    await page.getByRole('link', { name: 'View the comment above' }).click();
+    await page.getByRole('link', { name: 'View parent comment' }).click();
     await page.waitForURL(commentUrl(seed.posts.thread, seed.comments.chain[4]!));
     expect(await page.evaluate(() => 'loadedOnce' in window)).toBe(true);
     // Nothing typed there is here, and the bar answers this page's comment.
