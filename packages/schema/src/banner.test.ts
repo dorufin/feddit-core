@@ -11,6 +11,12 @@ test('a banner action goes to a path on this site only', () => {
 test('a banner has every field and nothing else; the colour is #RRGGBB', () => {
   expect(SiteBanner.allows({ ...defaultBanner, primary: { label: 'Read more', href: '/about' } })).toBe(true);
   expect(SiteBanner.allows({ ...defaultBanner, extra: true })).toBe(false);
+  expect(['subtle', 'solid', 'striped', 'dotted'].map((emphasis) => SiteBanner.allows({ ...defaultBanner, emphasis }))).toEqual([
+    true,
+    true,
+    true,
+    false,
+  ]);
   const { link: _link, ...missing } = defaultBanner;
   expect(SiteBanner.allows(missing)).toBe(false);
   expect(['#007BA7', '#007ba7', '007ba7', '#07a', 'blue'].map((colour) => SiteBanner.allows({ ...defaultBanner, colour }))).toEqual([

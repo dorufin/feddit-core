@@ -57,7 +57,7 @@ test('with no local posts, Local says so by the site’s name and leads to Home 
   ] as const) {
     await seedSetting('site.name', name);
     await gotoHydrated(page, path);
-    await expect(page.locator('.pb-empty-state')).toContainText(says);
+    await expect(page.locator('.pb-empty-state').getByRole('heading')).toHaveText(says);
     await expect(toHome(page)).toHaveAttribute('href', '/');
     await expect(toHome(page)).toHaveClass(/muxui-button/);
     await expect(toHome(page)).toHaveAttribute('data-muxui-variant', 'neutral');

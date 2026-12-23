@@ -48,6 +48,13 @@ test('a change passes to core as it came, switches included, and answers the set
   expect(core.update).toHaveBeenCalledWith(expect.objectContaining({ siteRole: 'admin' }), body);
 });
 
+test('a banner takes each emphasis the admin form offers, and no other', async () => {
+  const send = (emphasis: string) =>
+    callOperation(updateSettings, { caller: adminCaller(), body: { 'site.banner': { ...defaultBanner, emphasis } } });
+  for (const emphasis of ['subtle', 'solid', 'striped']) expect(await send(emphasis), emphasis).toMatchObject({ status: 200 });
+  expect(await send('dotted')).toMatchObject(refusal('form.invalid', 422));
+});
+
 test("each value is checked against its own setting's shape, and unknown keys are refused", async () => {
   for (const body of [
     { 'posting.enabled': 'off' },

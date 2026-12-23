@@ -195,7 +195,7 @@ test('on a phone the banner sits under the top bar, after it in focus order, on 
   for (const control of [
     region.getByRole('link', { name: 'Details' }),
     region.getByRole('link', { name: 'Rules' }),
-    region.getByRole('button', { name: 'Dismiss notice' }),
+    region.getByRole('button', { name: 'Dismiss' }),
   ]) {
     const box = (await control.boundingBox())!;
     expect(Math.min(box.width, box.height), (await control.textContent()) ?? '').toBeGreaterThanOrEqual(24);
@@ -205,7 +205,7 @@ test('on a phone the banner sits under the top bar, after it in focus order, on 
   await expect.poll(async () => (await page.locator('.pb-frame-vh').first().boundingBox())!.y).toBe(0);
   // Dismissed in one place, it is gone from both.
   await gotoHydrated(page, '/');
-  await page.getByRole('region', { name: 'Site notice' }).getByRole('button', { name: 'Dismiss notice' }).click();
+  await page.getByRole('region', { name: 'Site notice' }).getByRole('button', { name: 'Dismiss' }).click();
   await expect(page.locator('.pb-app__banner')).toHaveCount(0);
   await context.close();
 });
