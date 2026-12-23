@@ -3,14 +3,15 @@ import { localInstance } from '../../packages/core/src/db/local-instance.ts';
 import { closePools } from '../../packages/core/src/db/pools.ts';
 import { db } from '../../packages/core/src/db/read.ts';
 import { writer } from '../../packages/core/src/db/write.ts';
-import { PASSWORD, seedAccount } from '../../packages/core/src/testing/seed-a.ts';
+import { readSetting } from '../../packages/core/src/settings/read.ts';
+import { PASSWORD, seedAccount, seedSetting } from '../../packages/core/src/testing/seed-a.ts';
 import { seedFeedPost } from '../../packages/core/src/testing/seed-c1.ts';
 import { seedActor } from '../../packages/core/src/testing/seed.ts';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The empty feeds' ways on, as links drawn as buttons: an empty Subscribed feed's Browse communities and
-// Go to Home, and an empty Local on a server with no local posts yet, which points to Home. A
+// Go to Home, and an empty Local on a server with no local posts yet, which says so by the site's name. A
 // Local that is empty only for its window (Top of the day) keeps the plain line. It hides every local
 // post while it runs, which every feed reads, so it is a serial spec, and it puts them back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to hide the local posts (DATABASE_URL)');
@@ -20,6 +21,7 @@ const suffix = Math.random().toString(36).slice(2, 8);
 /** The local posts this spec took out of the feeds, put back after; and the one it adds, taken out after. */
 let hidden: string[] = [];
 let added: string[] = [];
+let siteName = '';
 
 /** Stamps or clears removed_at on posts by id (the ids come from the database, so they are uuids). */
 const setRemoved = (ids: string[], removed: boolean) =>
@@ -33,8 +35,10 @@ test.beforeAll(async () => {
       and community_id in (select id from actors where kind = 'Group' and local)
     returning id`);
   hidden = rows.map(({ id }) => id);
+  siteName = await readSetting('site.name');
 });
 test.afterAll(async () => {
+  await seedSetting('site.name', siteName);
   await setRemoved(hidden, false);
   await setRemoved(added, true);
   await closePools();
@@ -43,12 +47,17 @@ test.afterAll(async () => {
 /** The empty state's way to Home, as the page draws it. */
 const toHome = (page: Page) => page.locator('.pb-empty-state').getByRole('link', { name: 'Go to Home' });
 
-test('with no local posts, Local points to Home with a button link, in every sort and window', async ({ page }) => {
-  for (const path of ['/local', '/local?sort=new', '/local?sort=top&period=day']) {
+test('with no local posts, Local says so by the site’s name and leads to Home with a button link, in every sort and window', async ({
+  page,
+}) => {
+  for (const [path, name, says] of [
+    ['/local', 'Quiet Harbour', 'Quiet Harbour does not have any posts yet.'],
+    ['/local?sort=new', '', 'This instance does not have any posts yet.'],
+    ['/local?sort=top&period=day', '', 'This instance does not have any posts yet.'],
+  ] as const) {
+    await seedSetting('site.name', name);
     await gotoHydrated(page, path);
-    await expect(page.locator('.pb-empty-state')).toContainText(
-      'No one on this server has posted yet. Posts from other servers are on Home.',
-    );
+    await expect(page.locator('.pb-empty-state').getByRole('heading')).toHaveText(says);
     await expect(toHome(page)).toHaveAttribute('href', '/');
     await expect(toHome(page)).toHaveClass(/muxui-button/);
     await expect(toHome(page)).toHaveAttribute('data-muxui-variant', 'neutral');

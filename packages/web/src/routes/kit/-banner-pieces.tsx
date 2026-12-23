@@ -37,11 +37,13 @@ function Sample({ banner }: { banner: Partial<SiteBannerContent> }) {
   );
 }
 
-/** Every tone in both emphases, with a title and every control, then without a title: for the contrast spec. */
+const emphases = ['subtle', 'solid', 'striped'] as const;
+
+/** Every tone in every emphasis, with a title and every control, then without a title: for the contrast spec. */
 function AllTones() {
   return (
     <div className="kit-stack">
-      {(['subtle', 'solid'] as const).flatMap((emphasis) =>
+      {emphases.flatMap((emphasis) =>
         bannerTones.map((tone) => (
           <div key={`${tone}-${emphasis}`} data-kit-banner={`${tone}-${emphasis}`}>
             <Sample banner={{ tone, emphasis, colour: '#6e4bd8', title: tone === 'neutral' ? '' : full.title }} />
@@ -49,7 +51,7 @@ function AllTones() {
         )),
       )}
       {/* A mid grey, where black and white text are closest (both about 4.5:1). */}
-      {(['subtle', 'solid'] as const).map((emphasis) => (
+      {emphases.map((emphasis) => (
         <div key={`grey-${emphasis}`} data-kit-banner={`custom-777777-${emphasis}`}>
           <Sample banner={{ tone: 'custom', emphasis, colour: '#777777' }} />
         </div>
@@ -163,6 +165,7 @@ function ShowAgain({ disabled }: { disabled?: boolean }) {
 export const bannerPieces: Readonly<Record<string, Composition>> = {
   'site-banner': { name: 'Site banner, subtle', states: { rest: () => <Sample banner={{}} /> } },
   'site-banner-solid': { name: 'Site banner, solid', states: { rest: () => <Sample banner={{ emphasis: 'solid' }} /> } },
+  'site-banner-striped': { name: 'Site banner, striped', states: { rest: () => <Sample banner={{ emphasis: 'striped' }} /> } },
   // A colour neither black nor white reads well on, and one that is not opaque, which falls back to the tone.
   'site-banner-custom': {
     name: 'Site banner, custom colour',

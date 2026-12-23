@@ -15,7 +15,7 @@
     margin-inline-start: var(--muxui-semantic-layout-group-gap);
   }
 
-  /* A phone: Mux's small control size, both ways, for the actions as for the dismiss button, so a one-letter label
+  /* A phone: Mux's small control size, both ways, for the actions, so a one-letter label
      still leaves a button or a link a 24px target. */
   @media (max-width: 859.98px) {
     .pb-banner .muxui-banner__action,
@@ -37,9 +37,9 @@
     }
   }
 
-  /* With scripts off the dismiss button cannot work (it keeps a cookie), so it is left out; the actions are links. */
+  /* With scripts off Dismiss cannot work (it keeps a cookie), so it is left out; the other actions are links. */
   @media (scripting: none) {
-    .pb-banner .muxui-banner__dismiss {
+    .pb-banner .pb-banner__dismiss {
       display: none;
     }
   }
