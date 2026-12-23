@@ -16,6 +16,7 @@ const driven = ['rest', 'hover', 'focus', 'pressed'];
 const pages: Record<string, string[]> = {
   'site-banner': driven,
   'site-banner-solid': driven,
+  'site-banner-striped': driven,
   'site-banner-custom': driven,
   'site-banner-translucent': driven,
   'site-banner-link': driven,
