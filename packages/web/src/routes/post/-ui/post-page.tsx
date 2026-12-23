@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@feddit-core/ui/components/badge';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Card } from '@feddit-core/ui/components/card';
 import { Group } from '@feddit-core/ui/components/group';
 import { BidiText, neutraliseBidi } from '@feddit-core/ui/components/handle';
@@ -59,9 +60,8 @@ export function PostPage({ data, error }: { data: PostPageData; error?: string |
   );
 }
 
-/** Where a link post goes: its picture or a box with the domain and the address, which opens it in a new tab. */
+/** Where a link post goes: its picture, or its card. Both open the address in a new tab. */
 function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) {
-  const { t } = useTranslate();
   const { post } = data;
   if (data.image) {
     const picture = (
@@ -75,23 +75,46 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
       <div className="post-image">{picture}</div>
     );
   }
-  if (!post.url) return null;
+  return post.url ? <LinkCard url={post.url} domain={data.domain} thumbnail={data.thumbnail} /> : null;
+}
+
+/** A link post's card: its picture over the domain and the address. One link, Open, whose area is the whole card (post.css). */
+function LinkCard({ url, domain, thumbnail }: { url: string; domain: string | null; thumbnail: string | null }) {
+  const { t } = useTranslate();
+  const address = neutraliseBidi(url.replace(/^https?:\/\//, ''));
+  const host = domain ? neutraliseBidi(domain) : address;
   return (
-    <Link className="post-link" href={post.url} target="_blank" rel="noopener noreferrer nofollow ugc">
-      {data.thumbnail && (
-        <Image src={data.thumbnail} alt="" loading="lazy" width={64} height={64} radius="sm" className="post-link__thumb" />
+    <div className="post-link">
+      {thumbnail && (
+        <div className="post-link__picture">
+          {/* Not lazy: it is in the first screen. Keyed, so the next post never shows this one's picture while its own loads. */}
+          <Image key={thumbnail} src={thumbnail} alt="" className="post-link__image" />
+        </div>
       )}
-      <span className="post-link__text">
+      <div className="post-link__bar">
         {/* Someone else's address: isolated and left to right, like a handle's host. */}
-        <Text size="sm" variant="label" className="post-link__domain">
-          <bdi dir="ltr">{data.domain ? neutraliseBidi(data.domain) : t('posts', 'link.open')}</bdi>
-        </Text>
-        <Text size="xs" color="muted" className="post-link__url">
-          <bdi dir="ltr">{neutraliseBidi(post.url.replace(/^https?:\/\//, ''))}</bdi>
-        </Text>
-      </span>
-      <ExternalLinkIcon className="post-link__icon" />
-    </Link>
+        <div className="post-link__text">
+          <Text size="sm" variant="label" className="post-link__domain">
+            <bdi dir="ltr">{host}</bdi>
+          </Text>
+          <Text size="xs" color="muted" className="post-link__url">
+            <bdi dir="ltr">{address}</bdi>
+          </Text>
+        </div>
+        <ButtonLink
+          href={url}
+          variant="outline"
+          size="sm"
+          target="_blank"
+          rel="noopener noreferrer nofollow ugc"
+          aria-label={t('posts', 'link.openLabel', { domain: host })}
+        >
+          {t('posts', 'link.open')}
+          <ExternalLinkIcon />
+          <span className="post-link__area" />
+        </ButtonLink>
+      </div>
+    </div>
   );
 }
 
