@@ -4,7 +4,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 import { galleryStates, settle, stateProblems } from '../support/states.ts';
 
 // The Commons shared pieces (PostRow, CommentRow, the pill vote, LinkPreview, NsfwCover, RailPanel with FactList,
-// CountBadge, the skeleton hosts) through the shared state helper, in light and dark, under forced
+// UnreadDot, the skeleton hosts) through the shared state helper, in light and dark, under forced
 // colours and reduced motion and at a phone's width, whatever brand pack site.brand names. Every
 // target is held to WCAG's 24px.
 test.beforeEach(async ({ request }) => skipWithoutKit(request));
@@ -20,7 +20,7 @@ const compositions: Record<string, { states: string[] }> = {
   'link-preview': { states: ['rest', 'disabled', 'hover', 'focus', 'pressed'] },
   'nsfw-cover': { states: ['rest', 'selected', 'disabled', 'pending', 'hover', 'focus', 'pressed'] },
   'rail-panel': { states: ['rest', 'hover', 'focus', 'pressed'] },
-  'count-badge': { states: ['rest', 'selected', 'hover', 'focus', 'pressed'] },
+  'unread-dot': { states: ['rest', 'selected', 'hover', 'focus', 'pressed'] },
   skeletons: { states: ['pending'] },
 };
 

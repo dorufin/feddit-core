@@ -89,13 +89,6 @@
     font-weight: var(--muxui-semantic-typography-strong-font-weight);
   }
 
-  /* The count rides the icon's top end. */
-  .pb-tabbar__count {
-    position: absolute;
-    inset-block-start: var(--muxui-semantic-layout-inset-tight);
-    inset-inline-start: calc(50% + var(--muxui-semantic-layout-inset-small));
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .pb-tabbar__tab {
       transition: none;

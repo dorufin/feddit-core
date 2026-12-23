@@ -1,0 +1,42 @@
+/* UnreadDot and UnreadIcon (unread-dot.tsx): the inbox row's dot, and the same dot on the inbox buttons' icon. */
+@layer app {
+  /* A border, not a fill, so forced colours keep it. */
+  .pb-unread-dot {
+    display: block;
+    inline-size: var(--muxui-semantic-layout-inset-tiny);
+    block-size: var(--muxui-semantic-layout-inset-tiny);
+    box-sizing: border-box;
+    border: calc(var(--muxui-semantic-layout-inset-tiny) / 2) solid var(--muxui-semantic-action-background);
+    border-radius: var(--muxui-semantic-shape-pill-radius);
+  }
+
+  .pb-unread-icon {
+    /* How far the dot reaches past the icon's square, and its centre from the square's top and end. */
+    --pb-dot-out: calc(var(--muxui-semantic-layout-inset-tiny) / 4);
+    --pb-dot-centre: calc(var(--muxui-semantic-layout-inset-tiny) / 2 - var(--pb-dot-out));
+    --pb-dot-x: calc(100% - var(--pb-dot-centre));
+    position: relative;
+    display: inline-grid;
+    flex: none;
+  }
+
+  .pb-unread-icon:dir(rtl) {
+    --pb-dot-x: var(--pb-dot-centre);
+  }
+
+  .pb-unread-icon > .pb-unread-dot {
+    position: absolute;
+    inset-block-start: calc(-1 * var(--pb-dot-out));
+    inset-inline-end: calc(-1 * var(--pb-dot-out));
+  }
+
+  /* The ring around the dot is cut out of the icon, so it shows whatever ground is behind: the page, a wash or a fill.
+     A mask reads only the colour's opacity. */
+  .pb-unread-icon[data-unread] > svg {
+    mask-image: radial-gradient(
+      circle at var(--pb-dot-x) var(--pb-dot-centre),
+      transparent calc(var(--muxui-semantic-layout-inset-tiny) / 2 + 1.5px),
+      var(--muxui-semantic-action-background) calc(var(--muxui-semantic-layout-inset-tiny) / 2 + 2px)
+    );
+  }
+}
