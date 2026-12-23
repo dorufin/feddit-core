@@ -5,11 +5,10 @@ import { gotoHydrated } from '../support/route-marker.ts';
 import { coldContext, openChooser, seed, signedIn } from './support.ts';
 
 // The composer's first visit against the payload budget (e2e/payload): the page signed in, which
-// is what `/submit` is (signed out it is a redirect to sign-in), and what the list of communities and
-// the drafts add as they open, which the budget allows up to budget.editor. Measured cold,
+// is what `/submit` is (signed out it is a redirect to sign-in). Measured cold,
 // gzip -9, kB of 1,000 bytes, as budget.spec.ts does. As there, the React and Mux UI script fails
-// against the page's own budget (signedInJs of /submit in routes.ts), and so do fonts, that lazy
-// allowance and the rule that the composer loads no rich-text editor; the CSS size is
+// against the page's own budget (signedInJs of /submit in routes.ts), and so do fonts and the rule
+// that the composer loads no rich-text editor; the CSS size is
 // report-only: an overrun is printed and noted on the test.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
@@ -106,27 +105,24 @@ test('/submit first visit is inside the budget, and loads no editor chunk', asyn
   await cold.close();
 });
 
-test('the chooser and the drafts load as they open, inside the lazy budget, and the home page loads nothing of the composer', async () => {
+test('the chooser and the drafts come with the page, and the home page loads nothing of the composer', async () => {
+  // Parts of their own would cut the script every other page shares into more and smaller files (e2e/payload).
   const cold = await coldContext(browser, origin, context);
   const page = await cold.newPage();
   const transfers = recordTransfers(page, origin);
   await gotoHydrated(page, '/');
   await page.waitForLoadState('networkidle');
-  const composer = /\/assets\/(composer|chooser|drafts-list|submit)-[\w-]+\.(js|css)$/;
+  const composer = /\/assets\/(composer|submit)-[\w-]+\.(js|css)$/;
   expect((await transfers()).filter(({ path }) => composer.test(path)).map(({ path }) => path)).toEqual([]);
   await gotoHydrated(page, '/submit');
   await page.waitForLoadState('networkidle');
   const before = await transfers();
-  expect(before.filter(({ path }) => /\/assets\/(chooser|drafts-list)-/.test(path)).map(({ path }) => path)).toEqual([]);
   await openChooser(page);
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Drafts' }).click();
   await page.getByText('No drafts in this browser.').waitFor();
   await page.waitForLoadState('networkidle');
   const added = (await transfers()).filter((transfer) => !before.includes(transfer));
-  const addedScripts = scripts(added);
-  console.log(`payload chooser and drafts: +${kB(sum(addedScripts))} of JS (${addedScripts.length} files), of ${kB(budget.editor)}`);
-  expect(sum(addedScripts), `the lazy JS ${kB(sum(addedScripts))}`).toBeLessThanOrEqual(budget.editor);
-  expect(addedScripts.filter(({ path }) => vendorKind(path) === 'editor')).toEqual([]);
+  expect(scripts(added).map(({ path }) => path)).toEqual([]);
   await cold.close();
 });

@@ -9,7 +9,7 @@ import { bareAddress } from '../-fields.ts';
 import type { Draft } from './drafts.ts';
 
 /** The drafts, in the menu's popover or sheet (drafts-menu.tsx): each opens by its row and goes by its button. */
-export default function DraftsList({
+export function DraftsList({
   drafts,
   onOpen,
   onDelete,

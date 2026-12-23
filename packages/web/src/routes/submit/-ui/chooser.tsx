@@ -21,7 +21,7 @@ const root = getRouteApi('__root__');
  * directory. One that does not take the person's post is there with the reason, not to be chosen. A palette over the
  * page, and on a phone a sheet as tall as the window lets it be.
  */
-export default function Chooser({
+export function Chooser({
   communities,
   truncated,
   lines,
