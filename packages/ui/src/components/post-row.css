@@ -60,6 +60,11 @@
     min-inline-size: 0;
   }
 
+  /* Room for a word's space before the author's avatar, whose round edge looks nearer than a letter would. */
+  .pb-post__posted {
+    margin-inline-end: var(--muxui-semantic-layout-tight-gap);
+  }
+
   .pb-post__by ~ .pb-meta-line {
     flex: 0 1 auto;
   }
