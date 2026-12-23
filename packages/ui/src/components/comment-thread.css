@@ -4,9 +4,9 @@
   .pb-thread {
     /* The fold button's width: the column the thread line hangs from and the text indents past. */
     --pb-comment-rail: var(--muxui-semantic-control-size-sm);
-    /* The spine: as faint as a divider. It is decoration beside the indent, which shows the structure, and folding has
-       its button. */
-    --pb-comment-spine: var(--muxui-semantic-border-divider);
+    /* The spine: Mux's faintest line. It is decoration beside the indent, which shows the structure, and folding has its
+       button. */
+    --pb-comment-spine: var(--muxui-semantic-border-faint);
     min-inline-size: 0;
   }
 
