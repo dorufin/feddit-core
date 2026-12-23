@@ -53,6 +53,13 @@ function png(width: number, height: number, { shade = 90, claims = width, extra 
 const field = (on: Page, name: string) => on.getByRole('group', { name, exact: true });
 const shown = (on: Page, name: string) => field(on, name).locator('.adm-ground img[src^="/media/site/"]');
 
+/** expectAccessible in one scheme: the page takes it by a script, whose colours move after emulateMedia has answered. */
+async function expectAccessibleIn(on: Page, colorScheme: 'light' | 'dark') {
+  await on.emulateMedia({ colorScheme });
+  await expect(on.locator('html')).toHaveAttribute('data-muxui-color-scheme', colorScheme);
+  await expectAccessible(on);
+}
+
 /** Chooses a file as a person does, through the button and the browser's own chooser. */
 async function choose(on: Page, button: string, file: { name: string; mimeType: string; buffer: Buffer }) {
   const chooser = on.waitForEvent('filechooser');
@@ -104,8 +111,7 @@ test('a chosen picture is used at once, replaced and removed, and what is typed 
   const other = await page.context().newPage();
   await gotoHydrated(other, '/admin/settings');
   for (const colorScheme of ['light', 'dark'] as const) {
-    await other.emulateMedia({ colorScheme });
-    await expectAccessible(other);
+    await expectAccessibleIn(other, colorScheme);
   }
   await other.close();
 
@@ -162,8 +168,7 @@ test('each reason a picture is refused is said at its field until the next try, 
   await expect(alert('Logo')).toHaveText(/^This picture is too large\./);
   await expect(field(page, 'Logo')).toContainText('PNG, JPEG or WebP. Up to 1\u00a0MB.');
   for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expectAccessible(page);
+    await expectAccessibleIn(page, colorScheme);
   }
   await choose(page, 'Upload logo', good);
   await expect(page.getByText('Logo saved.')).toBeVisible();
@@ -180,8 +185,8 @@ test('an upload that never arrives says so at its field, and what is typed aroun
   await gotoHydrated(page, '/admin/settings');
   await page.getByLabel('Description').fill('Typed before the connection went.');
   await page.context().setOffline(true);
-  await choose(page, 'Upload logo', png(200, 200));
-  await expect(field(page, 'Logo').getByRole('alert')).toHaveText('Nothing was saved. Try again.');
+  await choose(page, 'Upload favicon', png(200, 200));
+  await expect(field(page, 'Favicon').getByRole('alert')).toHaveText('Nothing was saved. Try again.');
   await page.context().setOffline(false);
   await expect(page.getByLabel('Description')).toHaveValue('Typed before the connection went.');
 });
