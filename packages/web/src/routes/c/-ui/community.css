@@ -138,7 +138,7 @@
       display: none;
     }
     /* The About tab's rail is the charter alone: the header's menu (or, without scripts, the links in place) has
-       its Moderation panel's links here. */
+       its Moderation and Admin tools here. */
     .cm-rail .mod-rail {
       display: none;
     }

@@ -525,6 +525,17 @@ test.describe('the community page', () => {
     await admin.keyboard.press('Escape');
     await gotoHydrated(admin, community(open.handle));
     await expect(await openMenu(admin)).toHaveText([...own, 'Reports', 'Moderators', 'Edit community', 'Modlog', 'Remove from this site']);
+    await expect(admin.getByRole('group', { name: 'Admin tools' }).getByRole('menuitem')).toHaveText(['Remove from this site']);
+    // Beside the page, the removal is the aside's Admin panel, after Moderation, and the menu leaves both to it.
+    await admin.setViewportSize({ width: 1440, height: 900 });
+    await gotoHydrated(admin, community(open.handle));
+    await expect(admin.locator('.cm-rail').getByRole('heading').nth(2)).toHaveText('Admin');
+    await expect(await openMenu(admin)).toHaveText(own);
+    await admin.keyboard.press('Escape');
+    await admin.getByRole('region', { name: 'Admin', exact: true }).getByRole('button', { name: 'Remove from this site' }).click();
+    const dialog = admin.getByRole('dialog', { name: /^Remove .+\?$/ });
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
     await admin.context().close();
   });
 

@@ -1,6 +1,7 @@
 import type { ActorRef } from '@feddit-core/schema/views';
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import type { CommentMenuItem, CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
 import { BidiText, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { ShieldIcon } from '@feddit-core/ui/components/icons';
 import { Menu } from '@feddit-core/ui/components/menu';
@@ -9,7 +10,7 @@ import { Select } from '@feddit-core/ui/components/select';
 import { Text } from '@feddit-core/ui/components/text';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { openInRouter } from '../../../shell/client-links.ts';
 import type { ContentActionProps, ProfileActionProps } from '../../-actions/props.ts';
@@ -17,16 +18,18 @@ import { BanFields, destructive, ModStyles, Panel, PanelDialog, ReasonFields, ty
 import { placeholders, withNames } from './rich.tsx';
 
 /*
- * A moderator's tools, each form described once (ModForm) and drawn by whichever renderer the page needs. Every
- * tool sits in the page's aside; where the rail gives way, a Mod tools menu stands in for it; without scripts,
- * the forms stay in place as disclosures.
+ * A moderator's and an admin's tools, each form described once (ModForm) and drawn by whichever renderer the page
+ * needs. Every tool sits in the page's aside; where the rail gives way, a Mod tools menu stands in for it; without
+ * scripts, the forms stay in place as disclosures. Each renderer draws two groups (toolGroups): what a community's
+ * moderator can have ("Moderation", "Mod tools"), then what only a site admin can ("Admin", "Admin tools").
  *
  * A page:
  * 1. Builds its forms with `contentModForms(t, kind, props)` (a post or comment: remove or restore, ban the
  *    author from the community; a post: lock, pin) or `profileModForms(t, props)` (ban from a community and lift a community ban,
  *    each with a picker when there are several, and an admin's instance ban). Either returns [] to a viewer who
  *    may do none of it. A page with plain links (a community's Reports, Edit, Modlog) passes ModLink items beside
- *    or instead of forms, and one whose header has a More menu (a profile, a community) gives them to it
+ *    or instead of forms, a dialog of its own (a community's removal) an AdminAction, and one whose header has a
+ *    More menu (a profile, a community) gives them to it
  *    (-actions/page-menu.tsx) in place of ModMenu.
  * 2. Calls `const dialog = useModDialog(forms)` once.
  * 3. Renders `<ModRailPanel items onOpen={dialog.open} />` inside its <Rail>, `<ModMenu items onOpen={dialog.open} />`
@@ -72,11 +75,44 @@ export type ModForm = {
 /** A plain link among the tools (a community's Reports): a link in the rail, an item in the menu. */
 export type ModLink = { id: string; label: string; href: string };
 
-export type ModItem = ModForm | ModLink;
+/** An admin's tool with a dialog of its page's own (a community's removal): a button in the rail, an item in the menu. */
+export type AdminAction = CommentMenuItem;
 
-export const isLink = (item: ModItem): item is ModLink => 'href' in item;
+export type ModItem = ModForm | ModLink | AdminAction;
+
+const isLink = (item: ModItem): item is ModLink => 'href' in item;
+const isAction = (item: ModItem): item is AdminAction => 'onAction' in item;
+
+/** `admin`: it acts on the whole site, so only a site admin ever has it. `mod`: a community's moderator can have it, whoever the viewer is. */
+type Scope = 'mod' | 'admin';
+const scopeOf = (item: ModItem): Scope => (isAction(item) || ('intent' in item && item.intent.startsWith('site_')) ? 'admin' : 'mod');
+
+/** The tools a page has, moderation first, each group in the order given and only when it has a tool. */
+export const toolGroups = <Item extends ModItem>(items: readonly Item[]): { scope: Scope; items: Item[] }[] =>
+  (['mod', 'admin'] as const)
+    .map((scope) => ({ scope, items: items.filter((item) => scopeOf(item) === scope) }))
+    .filter((group) => group.items.length > 0);
 
 type Translate = ReturnType<typeof useTranslate>['t'];
+
+/** The groups as a menu's sections, "Mod tools" and "Admin tools": a link opens in the app, a form its dialog (`onOpen`), in Mux's danger look where it takes something away. */
+export const toolSections = (
+  t: Translate,
+  router: ReturnType<typeof useRouter>,
+  items: readonly ModItem[],
+  onOpen: (form: ModForm) => void,
+): CommentMenuSection[] =>
+  toolGroups(items).map((group) => ({
+    id: group.scope,
+    title: t('modlog', `tools.${group.scope}.menu`),
+    items: group.items.map((item) =>
+      isAction(item)
+        ? item
+        : isLink(item)
+          ? { id: item.id, label: item.label, onAction: () => openInRouter(router, item.href) }
+          : { id: item.id, label: item.label, ...(destructive(item.intent) && { variant: 'danger' }), onAction: () => onOpen(item) },
+    ),
+  }));
 
 /**
  * Remove (or restore) a post or comment, lock a post, pin it in its community or (an admin) to Home, and ban its author
@@ -290,8 +326,8 @@ function CommunityFields({ intent, person, communities }: { intent: 'ban' | 'unb
 }
 
 /**
- * The forms in place, as disclosures that work without scripts. `fallback`: they stand in for a page's rail and
- * menu, so they are hidden while scripts load (mod.css) and gone once the page has hydrated.
+ * The forms in place, as disclosures that work without scripts, an admin's after a moderator's. `fallback`: they stand
+ * in for a page's rail and menu, so they are hidden while scripts load (mod.css) and gone once the page has hydrated.
  */
 export function ModPanels({
   forms,
@@ -307,34 +343,38 @@ export function ModPanels({
   return (
     <div className={fallback ? 'mod-slot mod-fallback' : 'mod-slot'} data-testid={testId}>
       <ModStyles />
-      {forms.map((form) => (
-        <Panel
-          key={form.id}
-          id={form.id}
-          panel={form.panel}
-          summary={form.summary ?? form.title}
-          intent={form.intent}
-          fields={form.fields}
-          back={form.back}
-          submit={form.submit}
-        >
-          {form.body}
-        </Panel>
-      ))}
+      {toolGroups(forms)
+        .flatMap((group) => group.items)
+        .map((form) => (
+          <Panel
+            key={form.id}
+            id={form.id}
+            panel={form.panel}
+            summary={form.summary ?? form.title}
+            intent={form.intent}
+            fields={form.fields}
+            back={form.back}
+            submit={form.submit}
+          >
+            {form.body}
+          </Panel>
+        ))}
     </div>
   );
 }
 
-/** The aside's Moderation panel: a button per form (opening its dialog) and a link per link, side by side, wrapping when they do not fit. */
+/**
+ * The aside's Moderation panel and, after it, its Admin panel, each when it has a tool: a button per form (opening its
+ * dialog) or action and a link per link, side by side, wrapping when they do not fit.
+ */
 export function ModRailPanel({ items, onOpen }: { items: readonly ModItem[]; onOpen: (form: ModForm) => void }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
-  if (items.length === 0) return null;
-  return (
-    <RailPanel title={t('modlog', 'tools.title')} className="mod-rail">
+  return toolGroups(items).map((group) => (
+    <RailPanel key={group.scope} title={t('modlog', `tools.${group.scope}.title`)} className="mod-rail">
       <ModStyles />
       <div className="mod-rail__actions">
-        {items.map((item) =>
+        {group.items.map((item) =>
           isLink(item) ? (
             <ButtonLink key={item.id} variant="neutral" size="sm" href={item.href} className="mod-rail__link">
               {item.label}
@@ -342,12 +382,12 @@ export function ModRailPanel({ items, onOpen }: { items: readonly ModItem[]; onO
           ) : (
             <Button
               key={item.id}
-              variant={destructive(item.intent) ? 'danger-neutral' : 'neutral'}
+              variant={(isAction(item) ? item.variant === 'danger' : destructive(item.intent)) ? 'danger-neutral' : 'neutral'}
               size="sm"
               className="mod-rail__open"
               aria-haspopup="dialog"
               disabled={!hydrated}
-              onActivate={() => onOpen(item)}
+              onActivate={() => (isAction(item) ? item.onAction() : onOpen(item))}
             >
               {item.label}
             </Button>
@@ -355,33 +395,45 @@ export function ModRailPanel({ items, onOpen }: { items: readonly ModItem[]; onO
         )}
       </div>
     </RailPanel>
-  );
+  ));
 }
 
 /**
  * Mod tools: the same items as a menu, shown only where the rail hides (shell.css's `pb-without-rail`) and only
- * with scripts (mod.css): a small ghost Mux trigger.
+ * with scripts (mod.css): a small ghost Mux trigger, named by its first group, so Admin tools when it holds those alone.
+ * Two groups are titled; one is what the trigger says.
  */
 export function ModMenu({ items, onOpen }: { items: readonly ModItem[]; onOpen: (form: ModForm) => void }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
   const router = useRouter();
-  if (items.length === 0) return null;
+  const sections = toolSections(t, router, items, onOpen);
+  const [first] = sections;
+  if (!first) return null;
+  const itemsOf = (section: CommentMenuSection) =>
+    section.items.map((item) => (
+      <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={item.onAction}>
+        {item.label}
+      </Menu.Item>
+    ));
   return (
     <span className="pb-without-rail">
       <ModStyles />
       <Menu.Root className="mod-menu">
         <Menu.Trigger variant="ghost" size="sm" disabled={!hydrated}>
           <ShieldIcon aria-hidden="true" />
-          {t('modlog', 'tools.menu')}
+          {first.title}
         </Menu.Trigger>
         <Menu.Popup placement="bottom-start">
-          <Menu.List aria-label={t('modlog', 'tools.menu')}>
-            {items.map((item) => (
-              <Menu.Item key={item.id} id={item.id} onAction={() => (isLink(item) ? openInRouter(router, item.href) : onOpen(item))}>
-                {item.label}
-              </Menu.Item>
-            ))}
+          <Menu.List aria-label={first.title}>
+            {sections.length === 1
+              ? itemsOf(first)
+              : sections.map((section) => (
+                  <Fragment key={section.id}>
+                    {section !== first && <Menu.Separator />}
+                    <Menu.Section title={section.title}>{itemsOf(section)}</Menu.Section>
+                  </Fragment>
+                ))}
           </Menu.List>
         </Menu.Popup>
       </Menu.Root>

@@ -48,16 +48,19 @@ test('the aside starts with the community: its name over its address with Join b
   const open = lab.getByRole('link', { name: `Open on ${seed.communities.remote.host}` });
   await expect(open).toHaveAttribute('data-muxui-variant', 'outline');
   const box = async (locator: ReturnType<typeof lab.locator>) => (await locator.boundingBox())!;
-  const [section, picture, name, join, handle] = await Promise.all([
+  const address = lab.locator('.post-community__handle');
+  const [section, picture, name, join, handle, line] = await Promise.all([
     box(lab),
     box(lab.locator('.muxui-avatar')),
     box(lab.getByRole('heading')),
     box(lab.getByRole('button', { name: 'Join' })),
-    box(lab.locator('.post-community__handle')),
+    box(address),
+    address.evaluate((element) => parseFloat(getComputedStyle(element).lineHeight)),
   ]);
-  // The address straight under the name, and the picture and Join on the centre of the two.
+  // The address straight under the name, and the picture and Join on the centre of the name and the address's first line:
+  // the seed's random host can be wide enough to take a second one.
   expect(handle.y).toBeCloseTo(name.y + name.height, 0);
-  const centre = (name.y + handle.y + handle.height) / 2;
+  const centre = (name.y + handle.y + line) / 2;
   for (const part of [picture, join]) expect(Math.abs(part.y + part.height / 2 - centre)).toBeLessThanOrEqual(1);
   expect(join.x + join.width).toBeCloseTo(section.x + section.width - 16, 0);
   expect(name.x).toBeGreaterThan(picture.x + picture.width);

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Button } from '@feddit-core/ui/components/button';
@@ -21,7 +21,7 @@ import { Rail } from '../../../shell/rail.tsx';
 import type { CommunityActionProps } from '../../-actions/props.ts';
 import { FeedCards, FeedToolbar } from '../../index/-feed/feed-page.tsx';
 import { feedHref, resolveFeedSearch, type FeedSearch } from '../../index/-feed/search.ts';
-import { ModRailPanel } from '../../modlog/-ui/mod-tools.tsx';
+import { ModRailPanel, type ModItem } from '../../modlog/-ui/mod-tools.tsx';
 import { blocksHref } from '../../settings/blocks/-tabs.ts';
 import { BlockForm } from '../../settings/blocks/-ui/block-form.tsx';
 import { removalErrorKey } from '../-errors.ts';
@@ -30,6 +30,7 @@ import { communityModLinks } from './actions/moderate.tsx';
 import { CommunityMenu, CommunityMenuFallback } from './community-menu.tsx';
 import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, RulesPanel } from './details.tsx';
 import { HideNsfwForm } from './gate.tsx';
+import { RemoveDialog } from './remove.tsx';
 
 // The community page (Commons, the mock's Community.tsx): who the community is and whether you are
 // in it (the header, with the way to post and Join), and its posts, one list at every width, sorted and
@@ -38,11 +39,12 @@ import { HideNsfwForm } from './gate.tsx';
 // never dropped and both work without script. Counts are local: what this server holds. Join, Leave
 // and Cancel are plain form posts to this page (c/-intents.ts); hydrated, they post by fetch and
 // reload the loader. A moderator's links (Reports, Edit community, Modlog) are the rail's Moderation
-// panel, and where the rail gives way they are in the header's More menu (community-menu.tsx).
+// panel and a site admin's Remove from this site its Admin panel, and where the rail gives way they are
+// in the header's More menu (community-menu.tsx).
 // Names from other servers are isolated and stripped of directional controls.
 
-// The tools are links alone, so no dialog ever opens.
-const noDialog = () => {};
+// The tools are links and the removal, whose dialog is the page's own, so no form is ever opened.
+const noForm = () => {};
 
 /** The look of the header's Create a post, beside Join's. */
 const createPostVariant: ButtonLinkVariant = 'outline';
@@ -74,6 +76,14 @@ export function CommunityPage({
   const here = feedHref(path, resolveFeedSearch(search));
   const actions: CommunityActionProps | null = data.viewer ? { community: data.actor, viewer: data.viewer, back: path } : null;
   const modLinks = actions ? communityModLinks(t, actions) : [];
+  const admin = data.viewer?.admin === true;
+  const [asking, setAsking] = useState(false);
+  const tools: ModItem[] = [
+    ...modLinks,
+    ...(admin
+      ? [{ id: 'remove', label: t('communities', 'remove.action'), variant: 'danger' as const, onAction: () => setAsking(true) }]
+      : []),
+  ];
   const composeHref = `${createPostPath}?community=${encodeURIComponent(data.handle)}`;
   // A community the viewer blocks takes no new subscription or post from here; one still held can be left.
   const joinable = data.blocked === null || data.follow !== 'none';
@@ -139,7 +149,7 @@ export function CommunityPage({
                 // A refusal belongs to the list it was pressed on.
                 <JoinControl path={path} follow={data.follow} signedIn={data.viewer !== null} at={here} />
               ))}
-            <CommunityMenu data={data} path={path} modLinks={modLinks} />
+            <CommunityMenu data={data} path={path} tools={tools} />
           </div>
           {actions && <CommunityMenuFallback data={data} path={path} actions={actions} modLinks={modLinks} removing={removing} />}
         </header>
@@ -167,15 +177,16 @@ export function CommunityPage({
       {/* The charter, once: the rail beside a wide page, and where the rail gives way, on the About tab, the
           rail in the page's flow in place of the posts (shell.css, community.css), so an id inside it names one element. */}
       <Rail label={t('communities', 'page.rail', { title: data.title })} className="cm-rail">
-        <Charter data={data} moderation={<ModRailPanel items={modLinks} onOpen={noDialog} />} modlog={modLinks.length === 0} />
+        <Charter data={data} moderation={<ModRailPanel items={tools} onOpen={noForm} />} modlog={modLinks.length === 0} />
       </Rail>
+      {admin && <RemoveDialog data={data} path={path} open={asking} onClose={() => setAsking(false)} />}
     </>
   );
 }
 
 /**
  * The community's charter (the mock's Charter): About this community, with its numbers, its languages and who posts, and
- * a button to it on its own server (for one from another); its own text, however long, as the next section; a moderator's tools; its rules
+ * a button to it on its own server (for one from another); its own text, however long, as the next section; a moderator's and an admin's tools; its rules
  * (always shown in full: they are content); its moderators (with Manage for an owner or a site admin); and the modlog,
  * unless the viewer's Moderation panel has it already. In the rail, which on a narrower page is the About tab's
  * content.
