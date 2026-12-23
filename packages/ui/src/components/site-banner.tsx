@@ -2,6 +2,7 @@ import { Banner, Link, type BannerTone } from '@muxui/react';
 import type { SiteBanner as SiteBannerSetting } from '@feddit-core/schema/banner';
 import type { ComponentType } from 'react';
 import { ButtonLink } from './button-link.tsx';
+import { Button } from './button.tsx';
 import { AlertIcon, CalendarIcon, InfoIcon, MegaphoneIcon, SparklesIcon, WrenchIcon } from './icons.tsx';
 
 // The site banner (Commons): the `site.banner` setting drawn with Mux UI's Banner. The shell shows the
@@ -35,7 +36,7 @@ export interface SiteBannerProps {
   /** The region's name ("Site notice"). */
   label: string;
   dismissLabel: string;
-  /** Called by the dismiss button, which shows when the banner is dismissible. With scripts off it is hidden. */
+  /** Called by the Dismiss button, which shows when the banner is dismissible. With scripts off it is hidden. */
   onDismiss?: () => void;
   className?: string;
 }
@@ -53,22 +54,24 @@ export function SiteBanner({ banner, label, dismissLabel, onDismiss, className }
       {...muxTone(banner)}
       emphasis={banner.emphasis}
       align={banner.align}
-      dismissible={banner.dismissible}
-      dismissed={false}
-      onDismiss={onDismiss}
-      dismissLabel={dismissLabel}
     >
       {banner.message}
       {/* Mux's Banner actions are buttons with a callback, so the button action would be dead with scripts off and
           no ordinary link with them on. Both actions are real links here (the button one the facade's ButtonLink),
           after the message, in a group with Mux's own actions class: Mux's banner recipe draws them (the filled
-          button, the link in the banner's colours) as it draws its own. site-banner.css places the group. */}
-      {primary || link ? (
+          button, the link in the banner's colours) as it draws its own. Dismiss is a button among them in place of
+          Mux's own, an icon alone. site-banner.css places the group. */}
+      {primary || link || banner.dismissible ? (
         <span className="muxui-banner__actions pb-banner__actions">
           {primary ? (
             <ButtonLink href={primary.href} variant="neutral" size="sm" className="muxui-banner__action">
               {primary.label}
             </ButtonLink>
+          ) : null}
+          {banner.dismissible ? (
+            <Button variant="neutral" size="sm" className="muxui-banner__action pb-banner__dismiss" onActivate={onDismiss}>
+              {dismissLabel}
+            </Button>
           ) : null}
           {link ? (
             <Link className="muxui-banner__link" href={link.href}>

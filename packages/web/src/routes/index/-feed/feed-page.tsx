@@ -682,9 +682,7 @@ function Empty({ feed, noLocalPosts, homeUnfilled, admin }: Pick<FeedData, 'feed
     );
   if (feed === 'local' && noLocalPosts)
     return (
-      <EmptyState title={t('feeds', 'empty.title')} action={home}>
-        {unnamed ? t('feeds', 'empty.local.new.unnamed') : t('feeds', 'empty.local.new.body', { site: siteName })}
-      </EmptyState>
+      <EmptyState title={unnamed ? t('feeds', 'empty.local.unnamed') : t('feeds', 'empty.local.new', { site: siteName })} action={home} />
     );
   return (
     <EmptyState title={t('feeds', 'empty.title')}>{t('feeds', feed === 'moderating' ? 'moderating.empty.body' : 'empty.body')}</EmptyState>

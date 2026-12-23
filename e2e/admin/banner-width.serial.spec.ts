@@ -201,7 +201,7 @@ test('Custom: the colour field shows for Custom only, Enter applies a colour wit
         }
         const icon = (await colours(preview.locator('.muxui-banner__icon'))).icon!;
         expect(icon.ratio, `${hex} ${emphasis} ${scheme} icon`).toBeGreaterThanOrEqual(3);
-        const label = (await colours(preview.locator('.muxui-banner__action .muxui-button__label'))).text!;
+        const label = (await colours(preview.locator('.muxui-banner__action:not(.pb-banner__dismiss) .muxui-button__label'))).text!;
         expect(label.ratio, `${hex} ${emphasis} ${scheme} button`).toBeGreaterThanOrEqual(4.5);
       }
     }
@@ -243,7 +243,7 @@ test('an empty colour for Custom is refused at the colour field; a double press 
 
 test('dismissing hides the banner in this browser and focuses the page; a reload keeps it hidden; a new revision shows it again', async () => {
   await gotoHydrated(page, '/');
-  await page.getByRole('region', { name: 'Site notice' }).getByRole('button', { name: 'Dismiss notice' }).click();
+  await page.getByRole('region', { name: 'Site notice' }).getByRole('button', { name: 'Dismiss' }).click();
   await expect(shellBanner(page)).toHaveCount(0);
   await expect(page.locator('#pb-main main')).toBeFocused();
   const cookie = (await page.context().cookies()).find(({ name }) => name === 'feddit_core_banner');
@@ -260,7 +260,7 @@ test('dismissing hides the banner in this browser and focuses the page; a reload
   await again.click();
   await expect(shellBanner(page)).toBeVisible();
   await expect(again).toBeDisabled();
-  await page.getByRole('region', { name: 'Site notice' }).getByRole('button', { name: 'Dismiss notice' }).click();
+  await page.getByRole('region', { name: 'Site notice' }).getByRole('button', { name: 'Dismiss' }).click();
   // Publishing again, unchanged, raises the revision, so the banner shows again where it was dismissed.
   await form(page).getByRole('button', { name: 'Publish banner' }).click();
   await page.waitForURL(/saved=banner/);
@@ -277,7 +277,7 @@ test('with scripts off the banner shows with its message and link, its script-on
   const region = plain.getByRole('region', { name: 'Site notice' });
   await expect(region).toContainText('Posting pauses for an hour');
   await expect(region.getByRole('link', { name: 'Rules' })).toBeVisible();
-  await expect(region.getByRole('button', { name: 'Dismiss notice' })).toBeHidden();
+  await expect(region.getByRole('button', { name: 'Dismiss' })).toBeHidden();
   // The button action is a link, so it goes with scripts off too.
   await region.getByRole('link', { name: 'Details' }).click();
   await plain.waitForURL(/\/about$/);

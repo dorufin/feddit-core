@@ -229,7 +229,7 @@ test('Save in a feed row’s menu, then Saved unsaves from the same menu: the tr
 test('a second account sees none of the first account’s saves and cannot remove them', async ({ browser, baseURL }) => {
   const { context, page } = await contextFor(browser, baseURL!, seed.other);
   await gotoHydrated(page, '/saved');
-  await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "You haven't saved any posts yet." })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Home', exact: true })).toBeVisible();
   await expectAccessible(page);
   // The post page reads this account's own state: Save, not Unsave.
@@ -255,7 +255,7 @@ test('a second account sees none of the first account’s saves and cannot remov
   await gotoHydrated(page, '/saved');
   expect(await titles(page)).toEqual([title(3)]);
   await page.getByRole('button', { name: `Unsave ${title(3)}` }).click();
-  await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "You haven't saved any posts yet." })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go to Home', exact: true })).toBeFocused();
   await expect(page.locator('.saved-posts > [role="status"]')).toHaveText('Removed from Saved.');
   await context.close();
@@ -385,7 +385,7 @@ test('emptying a later page points to the newest saves, not to an empty account'
   }
   await expect(rows(page)).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Newest saves' })).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Nothing saved yet' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: "You haven't saved any posts yet." })).toHaveCount(0);
   await expect(page.locator('.saved-posts').getByRole('link', { name: 'Go to Home' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'No more saves on this page' })).toBeVisible();
   // As the server draws it, too.
