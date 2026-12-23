@@ -42,6 +42,12 @@
     border-radius: var(--muxui-semantic-shape-pill-radius);
   }
 
+  /* Mux gap: ToggleButton has no xs size, so it takes Button's. */
+  .pb-vote--xs .muxui-toggle-button {
+    min-inline-size: var(--muxui-semantic-control-size-xs);
+    min-block-size: var(--muxui-semantic-control-size-xs);
+  }
+
   .pb-vote .muxui-toggle-button svg {
     inline-size: var(--muxui-semantic-typography-label-m-font-size);
     block-size: var(--muxui-semantic-typography-label-m-font-size);
@@ -90,6 +96,11 @@
     font-variant-numeric: tabular-nums;
     text-align: center;
     transition: color var(--muxui-semantic-motion-interaction-transition);
+  }
+
+  .pb-vote--xs .pb-vote__score {
+    min-inline-size: 0;
+    padding-inline: var(--muxui-semantic-layout-tight-gap);
   }
 
   /* The roll (vote-control.tsx): when the viewer's vote moves the score, the number it replaced (data-was,

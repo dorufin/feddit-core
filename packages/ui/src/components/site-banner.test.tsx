@@ -44,8 +44,8 @@ test('a named region with its button, link and dismiss, each only when set', () 
   expect(html).toMatch(/<a [^>]*href="\/rules"[^>]*>Rules<\/a>/);
   // Dismiss is the one button, with its word on it, and no icon stands in for it.
   expect(html.match(/<button/g)).toHaveLength(1);
-  expect(html).toMatch(/<button [^>]*pb-banner__dismiss.*?Dismiss/);
-  expect(html).not.toContain('muxui-banner__dismiss');
+  expect(html).toMatch(/<button [^>]*muxui-banner__dismiss-action[^>]*>.*?Dismiss/);
+  expect(html).not.toMatch(/muxui-banner__dismiss(?!-action)/);
   expect(html).toContain('muxui-banner__icon');
   const bare = draw({ dismissible: false });
   expect(bare).not.toContain('<button');

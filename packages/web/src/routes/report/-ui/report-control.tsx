@@ -1,6 +1,6 @@
 import type { ReportForm } from '@feddit-core/core/reports/form';
 import type { RefusalReason } from '@feddit-core/schema/refusal';
-import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { ButtonLink, type ButtonLinkSize } from '@feddit-core/ui/components/button-link';
 import { lazy, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { loadReportForm } from '../-load.ts';
@@ -117,13 +117,23 @@ export function useReportDialog() {
  * The Report control of every slot, for a browser without scripts: a link to the form page that looks like a Mux
  * Button (with scripts each surface's More menu has Report, by useReportDialog). `look` matches the Block button
  * beside it (BlockAction's looks): `row` is
- * a ghost small button, as in a post's or a comment's action row; `card` a neutral one, as on a
+ * a ghost small button, as in a post's action row (a comment's passes its own `size`); `card` a neutral one, as on a
  * profile card or a community header.
  */
-export function ReportControl({ target, back, look = 'row' }: { target: Target; back: string; look?: 'row' | 'card' }) {
+export function ReportControl({
+  target,
+  back,
+  look = 'row',
+  size = look === 'row' ? 'sm' : 'md',
+}: {
+  target: Target;
+  back: string;
+  look?: 'row' | 'card';
+  size?: ButtonLinkSize | undefined;
+}) {
   const { t } = useTranslate();
   return (
-    <ButtonLink href={reportHref(target, back)} variant={look === 'row' ? 'ghost' : 'neutral'} size={look === 'row' ? 'sm' : 'md'}>
+    <ButtonLink href={reportHref(target, back)} variant={look === 'row' ? 'ghost' : 'neutral'} size={size}>
       {t('reports', 'form.open')}
     </ButtonLink>
   );
