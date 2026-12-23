@@ -4,10 +4,9 @@
   .pb-thread {
     /* The fold button's width: the column the thread line hangs from and the text indents past. */
     --pb-comment-rail: var(--muxui-semantic-control-size-sm);
-    /* The spine: a 2px line at 3:1 or more against the page in both schemes (a graphic that shows the
-       structure, and the fold button's pointer target): the faint content colour, 4.52:1 in light and
-       5.74:1 in dark (Mux's strong border is 1.57:1 in light). */
-    --pb-comment-spine: var(--muxui-semantic-content-faint);
+    /* The spine: as faint as a divider. It is decoration beside the indent, which shows the structure, and folding has
+       its button. */
+    --pb-comment-spine: var(--muxui-semantic-border-divider);
     min-inline-size: 0;
   }
 
@@ -80,6 +79,22 @@
     .pb-comment__fold svg {
       transition: none;
     }
+  }
+
+  /* The spine: from right under the fold button, down the comment's own text and past its replies. */
+  .pb-comment[data-lined]::before,
+  .pb-comment[data-focus]:not([data-folded])::before {
+    position: absolute;
+    inset-block: calc(var(--muxui-semantic-layout-tight-gap) + var(--pb-comment-rail)) 0;
+    inset-inline-start: calc(var(--pb-comment-rail) / 2);
+    border-inline-start: 2px solid var(--pb-comment-spine);
+    content: '';
+    pointer-events: none;
+  }
+
+  /* The comment a link led to is the one with a strong line, also when it has no replies. */
+  .pb-comment[data-focus]:not([data-folded])::before {
+    border-inline-start-color: var(--muxui-semantic-action-background);
   }
 
   /* A wide target on the thread line for a mouse: the fold button's own box stays where it is, and
@@ -198,20 +213,22 @@
     user-select: all;
   }
 
-  /* The levels under a comment sit in a column with the spine down its start edge, under the fold button. */
+  /* The levels under a comment sit in a column beside its spine. */
   .pb-comment__kids {
     margin-block-start: var(--muxui-semantic-layout-tight-gap);
     margin-inline-start: calc(var(--pb-comment-rail) / 2);
     padding-inline-start: var(--muxui-semantic-layout-tight-gap);
-    border-inline-start: 2px solid var(--pb-comment-spine);
   }
 
   /* Pointing at the spine says what a press folds: the line darkens and the branch takes the hover fill. */
-  .pb-comment[data-lined]:has(> .pb-comment__head > .pb-comment__fold:hover)
-    > .pb-comment__main
-    > .pb-comment__kids:not(.pb-comment__more) {
-    border-inline-start-color: var(--muxui-semantic-content-default);
-    background: var(--muxui-semantic-surface-hover);
+  .pb-comment[data-lined]:has(> .pb-comment__head > .pb-comment__fold:hover) {
+    &:not([data-focus])::before {
+      border-inline-start-color: var(--muxui-semantic-content-default);
+    }
+
+    > .pb-comment__main > .pb-comment__kids:not(.pb-comment__more) {
+      background: var(--muxui-semantic-surface-hover);
+    }
   }
 
   .pb-comment__more {
@@ -220,7 +237,6 @@
     align-items: center;
     gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-tight-gap);
     padding-block: var(--muxui-semantic-layout-tight-gap);
-    border-inline-start-color: transparent;
     font-size: var(--muxui-semantic-typography-text-s-font-size);
   }
 
@@ -291,10 +307,9 @@
       > .pb-comment__kids {
       margin-inline-start: 0;
       padding-inline-start: 0;
-      border-inline-start-width: 0;
     }
 
-    .pb-comment:is(
+    .pb-comment[data-lined]:is(
         [data-level='3'],
         [data-level='4'],
         [data-level='5'],
@@ -302,10 +317,11 @@
         [data-level='7'],
         [data-level='8'],
         [data-level='9']
-      )[data-lined]
-      > .pb-comment__head
-      > .pb-comment__fold::after {
-      content: none;
+      ) {
+      &::before,
+      > .pb-comment__head > .pb-comment__fold::after {
+        content: none;
+      }
     }
   }
 }
