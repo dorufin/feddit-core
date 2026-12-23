@@ -4,7 +4,7 @@ import { Text } from './text.tsx';
 
 // A hover card while its summary loads, or when it has nothing to show (both small, so a page carries them
 // before any card has opened). While loading: Mux UI's Skeleton shapes in the card's own places (the
-// picture with the actions across from it, the name and handle, three lines of text, three facts, and
+// picture with the actions across from it, the name and handle, three lines of text, as many facts as the card has, and
 // for a community the bar of Join along its foot), so the summary replaces it without a jump. Not Skeleton.Root, whose sweep is an endless animation: the
 // shapes are still, and `label` is the one thing announced, as a status.
 
@@ -21,13 +21,17 @@ export function NameCardSkeleton({
   label,
   actions = true,
   kind = 'person',
+  remote = false,
 }: {
   label: string;
   /** Signed in: the "…" across from the picture. */
   actions?: boolean;
   /** A community's card ends in Join, or Sign in to join, at its width. */
   kind?: 'community' | 'person';
+  /** From another server: a community's card then counts its subscribers alone, not its posts. */
+  remote?: boolean;
 }) {
+  const facts = kind === 'person' ? 3 : remote ? 1 : 2;
   return (
     <div className="pb-name-card__body pb-name-card__skeleton">
       <Text role="status" className="pb-sr">
@@ -48,7 +52,7 @@ export function NameCardSkeleton({
           <Line variant="body" size="sm" width="70%" />
         </div>
         <div className="pb-name-card__sk-facts">
-          {[0, 1, 2].map((fact) => (
+          {Array.from({ length: facts }, (_, fact) => (
             <span key={fact} className="pb-name-card__sk-fact">
               <Line variant="label" size="xs" width="3.5em" />
               <Line variant="body" size="xs" width="2.5em" />

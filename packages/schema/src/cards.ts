@@ -5,7 +5,7 @@ import type { Uuid } from './ids.ts';
 // says more than the page would. Pictures are already through the image proxy rule and texts are
 // plain-text excerpts; nothing here is HTML or a raw remote address.
 
-/** A remote actor's home server, and when this copy was last fetched from it (null when never). */
+/** A remote person's home server, and when this copy was last fetched from it (null when never). */
 export type CardHome = { host: string; refreshedAt: string | null };
 
 export type CommunityCard = {
@@ -20,18 +20,16 @@ export type CommunityCard = {
   initial: string;
   /** The sidebar as a plain-text excerpt. */
   about: string | null;
-  /** Subscribers and posts held here (a remote community's are this server's copy). */
+  /** Its subscribers; of a remote community, those here. */
   subscribers: number;
-  posts: number;
-  createdAt: string;
+  /** Its posts; null for a remote community, whose total only its home knows. */
+  posts: number | null;
   /** The first few moderators, as the page lists them, each with their profile's address. */
   moderators: { handle: string; initial: string; href: string }[];
   /** The viewer's join state; null when signed out. */
   follow: 'none' | 'pending' | 'accepted' | null;
   /** The viewer is banned from the community: no Join, as on the page. */
   banned: boolean;
-  /** A remote community's home; null for a local one. */
-  home: CardHome | null;
   href: string;
 };
 

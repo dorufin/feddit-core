@@ -44,6 +44,7 @@ export type CommunityPage = CommunityDetail & {
    * age gate, the viewer's blocks, peer controls): a remote community's peer total is not stored.
    */
   postCount: number;
+  /** When it was created at its home. */
   createdAt: string;
   /** When this copy of a remote community was last fetched from its home, else null. */
   fetchedAt: string | null;
@@ -69,28 +70,18 @@ function stateOf(row: { source: 'local' | 'remote'; verifiedAt: Date | null; exp
 }
 
 /**
- * What this server holds of a live community: its dates and `postCount`, over the posts its feed lists
- * for this viewer. The feed's own open-community checks (feeds/read.ts, `visible`) are left out, as in the
- * directory's figures: the caller's row is a live community, and they would cost a lookup per post.
+ * A live community's `postCount`, over the posts its feed lists for this viewer. The feed's own open-community checks
+ * (feeds/read.ts, `visible`) are left out, as in the directory's figures: the caller's row is a live community, and
+ * they would cost a lookup per post.
  */
-export const held = (communityId: Uuid, viewer: Viewer) => ({
-  fetchedAt: actors.fetchedAt,
-  publishedAt: actors.publishedAt,
-  createdAt: actors.createdAt,
-  postCount: sql<number>`(select count(*)::int from ${posts} where ${and(
+export const postCountOf = (communityId: Uuid, viewer: Viewer) =>
+  sql<number>`(select count(*)::int from ${posts} where ${and(
     eq(posts.communityId, communityId),
     isNull(posts.deletedAt),
     isNull(posts.removedAt),
     lte(posts.publishedAt, new Date()),
     ...shownTo(viewer),
-  )})`,
-});
-
-/** Its dates as a page takes them: when it was created at its home, and when this copy of a remote one was last fetched. */
-export const heldDates = (row: { fetchedAt: Date | null; publishedAt: Date | null; createdAt: Date }) => ({
-  createdAt: (row.publishedAt ?? row.createdAt).toISOString(),
-  fetchedAt: row.fetchedAt?.toISOString() ?? null,
-});
+  )})`;
 
 /** Every moderator row of a community, owners first, then in the order listed, with how far to trust each. */
 export async function pageModerators(communityId: Uuid, q: Queryable): Promise<PageModerator[]> {
@@ -147,7 +138,13 @@ export async function readCommunityPage(
   const id = detail.actor.id;
   const [[extra], moderators, [own], banned, follow, blocked] = await Promise.all([
     q
-      .select({ home: instances.domain, ...held(id, viewer) })
+      .select({
+        home: instances.domain,
+        fetchedAt: actors.fetchedAt,
+        publishedAt: actors.publishedAt,
+        createdAt: actors.createdAt,
+        postCount: postCountOf(id, viewer),
+      })
       .from(actors)
       .innerJoin(instances, eq(instances.id, actors.instanceId))
       .where(eq(actors.id, id)),
@@ -167,7 +164,8 @@ export async function readCommunityPage(
   return {
     ...detail,
     postCount: extra.postCount,
-    ...heldDates(extra),
+    createdAt: (extra.publishedAt ?? extra.createdAt).toISOString(),
+    fetchedAt: extra.fetchedAt?.toISOString() ?? null,
     home: extra.home,
     moderators,
     followState: follow,

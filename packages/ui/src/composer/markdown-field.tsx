@@ -48,6 +48,8 @@ export interface MarkdownEditorProps {
   renderPreview: (source: string) => Promise<string>;
   /** Shown above the rendered text in Preview, such as the post's title. */
   previewLead?: ReactNode;
+  /** Prose's size, as the published text has it: `sm` for a post, a comment or a community's description. */
+  previewSize?: 'sm' | 'md';
   rows?: number;
   description?: ReactNode;
   invalid?: boolean;
@@ -88,6 +90,7 @@ export function MarkdownField({
   insertSpoiler,
   renderPreview,
   previewLead,
+  previewSize = 'sm',
   rows = 9,
   description,
   invalid,
@@ -229,12 +232,12 @@ export function MarkdownField({
           })}
         >
           {preview.status === 'loading' && (
-            <Text as="p" color="muted">
+            <Text as="p" size={previewSize} color="muted">
               {labels.previewLoading}
             </Text>
           )}
           {preview.status === 'idle' && (
-            <Text as="p" color="muted">
+            <Text as="p" size={previewSize} color="muted">
               {labels.previewEmpty}
             </Text>
           )}
@@ -246,7 +249,7 @@ export function MarkdownField({
           {preview.status === 'ready' && (
             <>
               {previewLead}
-              <Prose html={preview.html} />
+              <Prose html={preview.html} size={previewSize} />
             </>
           )}
         </Card.Root>

@@ -233,7 +233,7 @@ test('the centre and the rail together are at most 1280px; narrower, the centre 
   const html = await (await request.get('/')).text();
   let withProse = '';
   for (const [, path] of html.matchAll(/href="(\/post\/[^"/]+)"/g))
-    if ((await (await request.get(path!)).text()).includes('pb-prose post-text')) {
+    if ((await (await request.get(path!)).text()).includes(' post-text"')) {
       withProse = path!;
       break;
     }

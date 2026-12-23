@@ -261,7 +261,7 @@ test('a long translated fact label leaves room for its value, in both layouts', 
         list: list.getBoundingClientRect(),
         dt: list.querySelector('dt')!.getBoundingClientRect(),
         dd: list.querySelector('dd')!.getBoundingClientRect(),
-        /** The heights of the short labels after the long one ("Last activity", "Language"). */
+        /** The heights of the short labels after the long one ("Posted", "Last activity"). */
         short: [...list.querySelectorAll('dt')].slice(1).map((dt) => dt.getBoundingClientRect().height),
       })),
     );

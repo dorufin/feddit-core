@@ -28,7 +28,7 @@ import { removalErrorKey } from '../-errors.ts';
 import type { CommunityPageData } from '../-load.ts';
 import { communityModLinks } from './actions/moderate.tsx';
 import { CommunityMenu, CommunityMenuFallback } from './community-menu.tsx';
-import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, remoteFacts, RulesPanel } from './details.tsx';
+import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, RulesPanel } from './details.tsx';
 import { HideNsfwForm } from './gate.tsx';
 
 // The community page (Commons, the mock's Community.tsx): who the community is and whether you are
@@ -174,17 +174,15 @@ export function CommunityPage({
 }
 
 /**
- * The community's charter (the mock's Charter): About this community, with its numbers as this server holds them,
- * where it lives (for one from another server, how old the copy here is too), its languages and who posts, a link to it
- * on its own server, then its own text, however long; a moderator's tools; its rules (always shown in full: they
- * are content); its moderators (with Manage for an owner or a site admin); and the modlog, unless the viewer's
- * Moderation panel has it already. In the rail, which on a narrower page is the About tab's content.
+ * The community's charter (the mock's Charter): About this community, with its numbers, its languages and who posts, a
+ * link to it on its own server (for one from another), then its own text, however long; a moderator's tools; its rules
+ * (always shown in full: they are content); its moderators (with Manage for an owner or a site admin); and the modlog,
+ * unless the viewer's Moderation panel has it already. In the rail, which on a narrower page is the About tab's
+ * content.
  */
 function Charter({ data, moderation, modlog }: { data: CommunityPageData; moderation: ReactNode; modlog: boolean }) {
   const { t } = useTranslate();
   const facts: Fact[] = [
-    ...remoteFacts(t, data.remote),
-    ...(data.remote ? [] : [{ key: 'home', label: t('communities', 'page.fact.home'), value: t('communities', 'page.fact.homeHere') }]),
     ...(data.languages.length > 0
       ? [{ key: 'languages', label: t('communities', 'page.languages'), value: data.languages.join(', ') }]
       : []),

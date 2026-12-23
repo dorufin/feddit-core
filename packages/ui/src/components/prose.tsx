@@ -50,7 +50,7 @@ function toggle(spoiler: Element): void {
  * contain a control or another button, so it stays a plain span and gets its own small
  * button inserted before it, which reveals it independently of the links inside.
  *
- * `size="sm"` sets the text a step down (Mux's text-s), for prose in an aside's cards beside a page's own text;
+ * `size="sm"` sets the text a step down (Mux's text-s), for a post's body, a comment and prose in an aside's cards;
  * its headings, code and table heads step down with it.
  */
 export function Prose({ html, size = 'md', className }: { html: string; size?: 'md' | 'sm'; className?: string }) {

@@ -54,8 +54,7 @@ export function communityCard(page: CommunityPage, renderer: Renderer, signedIn:
     initial: initialOf(title),
     about: plainAbout(about, content, renderer),
     subscribers: page.subscribers,
-    posts: page.postCount,
-    createdAt: page.createdAt,
+    posts: actor.local ? page.postCount : null,
     moderators: page.moderators.slice(0, cardModerators).map(({ actor: person }) => ({
       handle: person.handle,
       initial: initialOf(person.displayName || person.name),
@@ -63,7 +62,6 @@ export function communityCard(page: CommunityPage, renderer: Renderer, signedIn:
     })),
     follow: signedIn ? page.followState : null,
     banned: page.banned,
-    home: actor.local ? null : { host: page.home, refreshedAt: page.fetchedAt },
     href: communityPath(actor),
   };
 }

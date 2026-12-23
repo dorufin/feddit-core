@@ -8,8 +8,8 @@
   .cm-join {
     margin: 0;
   }
-  /* The way to a remote community's home server, between its facts and its text: as far from the text as rail-panel.css
-     sets it from the facts. */
+  /* The way to a remote community's home server, between its numbers or facts and its text: as far from the text
+     as rail-panel.css sets it from what is above. */
   .cm-open {
     overflow-wrap: anywhere;
   }

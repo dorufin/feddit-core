@@ -44,47 +44,28 @@ const community: CommunityCard = {
   initial: 'T',
   about: 'Rock pools, low tides and the small things living in them.',
   subscribers: 38,
-  posts: 212,
-  createdAt: '2023-06-02T00:00:00.000Z',
+  posts: null,
   moderators: [
     { handle: 'limpet@shore.example', initial: 'L', href: '/u/limpet@shore.example' },
     { handle: 'kelp@shore.example', initial: 'K', href: '/u/kelp@shore.example' },
   ],
   follow: null,
   banned: false,
-  home: { host: 'shore.example', refreshedAt: '2026-12-06T08:00:00.000Z' },
   href: '/c/tidepools@shore.example',
 };
 const communityLabels = {
   subscribers: 'Subscribers here',
-  posts: 'Posts held locally',
-  created: 'Created',
+  posts: 'Posts',
   moderators: 'Moderators',
   signIn: 'Sign in to join',
 };
-const facts = { subscribers: '38', posts: '212', created: '2 Jun 2023' };
+const facts = { subscribers: '38', posts: null };
 
-test('a community card signed out: name, handle, About, the counts, the moderators, the note and Sign in to join as a button-styled link', () => {
+test('a community card signed out: name, handle, About, its subscribers here, the moderators and Sign in to join as a button-styled link', () => {
   const html = renderToStaticMarkup(
-    <CommunityCardBody
-      card={community}
-      labels={communityLabels}
-      facts={facts}
-      note="shore.example · local copy refreshed 2 hours ago"
-      signInHref="/auth/sign-in?redirect=%2Fall"
-    />,
+    <CommunityCardBody card={community} labels={communityLabels} facts={facts} signInHref="/auth/sign-in?redirect=%2Fall" />,
   );
-  for (const text of [
-    'Tide Pools',
-    '!tidepools',
-    '@shore.example',
-    'Rock pools',
-    'Subscribers here',
-    '212',
-    '2 Jun 2023',
-    'Moderators',
-    'local copy refreshed',
-  ])
+  for (const text of ['Tide Pools', '!tidepools', '@shore.example', 'Rock pools', 'Subscribers here', 'Moderators'])
     expect(html).toContain(text);
   // The picture, name and handle are one link to the community, named by the name and handle.
   expect(html).toMatch(
@@ -100,8 +81,9 @@ test('a community card signed out: name, handle, About, the counts, the moderato
   expect(signIn).toContain('href="/auth/sign-in?redirect=%2Fall"');
   expect(signIn).toContain('class="muxui-link muxui-button pb-button-link"');
   expect(html).toContain('Sign in to join');
-  // Along the foot, after the note: the card's last link.
-  expect(html.indexOf('pb-name-card__foot')).toBeGreaterThan(html.indexOf('local copy refreshed'));
+  expect(html.match(/<dt>/g)).toHaveLength(1);
+  // Along the foot, after the moderators: the card's last link.
+  expect(html.indexOf('pb-name-card__foot')).toBeGreaterThan(html.indexOf('pb-name-card__mods'));
   expect(html.lastIndexOf('<a ')).toBe(html.indexOf('<a ', html.indexOf('pb-name-card__foot')));
   // Signed out there is no menu.
   expect(html).not.toContain('muxui-menu__root');
@@ -126,7 +108,7 @@ test('a community card signed in: the menu across from the picture, Join along t
     <CommunityCardBody
       card={{ ...community, follow: 'none' }}
       labels={communityLabels}
-      facts={facts}
+      facts={{ ...facts, posts: '212' }}
       join={<span>JOIN</span>}
       menu={menu}
     />,
@@ -136,6 +118,8 @@ test('a community card signed in: the menu across from the picture, Join along t
   );
   expect(html).toMatch(/pb-name-card__mods.*pb-name-card__foot"><span>JOIN<\/span><\/div><\/div>$/);
   expect(html.match(/JOIN/g)).toHaveLength(1);
+  // With its posts counted (a local community's), both numbers.
+  expect(html.match(/<dt>/g)).toHaveLength(2);
   expect(html).not.toContain('Sign in to join');
   // A banned viewer gets no Join (the page passes false), and the card keeps no empty foot.
   const banned = renderToStaticMarkup(
@@ -202,6 +186,10 @@ test('the skeleton is still shapes with one status, never the sweeping Skeleton 
   const community = renderToStaticMarkup(<NameCardSkeleton label="Loading" kind="community" />);
   expect(community).toContain('pb-name-card__sk-more');
   expect(community).toMatch(/pb-name-card__sk-foot[^>]*><\/span><\/div><\/div>$/);
+  // As many facts as the card has.
+  const facts = (html: string) => html.match(/pb-name-card__sk-fact"/g)?.length;
+  const remote = renderToStaticMarkup(<NameCardSkeleton label="Loading" kind="community" remote />);
+  expect([skeleton, community, remote].map(facts)).toEqual([3, 2, 1]);
   const signedOut = renderToStaticMarkup(<NameCardSkeleton label="Loading" kind="community" actions={false} />);
   expect(signedOut).not.toContain('pb-name-card__sk-more');
   expect(signedOut).toContain('pb-name-card__sk-foot');

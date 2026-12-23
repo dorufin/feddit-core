@@ -111,8 +111,8 @@ export function CommentRowsSkeleton({ density, label }: { density: Density; labe
           <div className="pb-post__body">
             <Meta />
             <div className="pb-skel__lines">
-              <SkelLine kind={density === 'compact' ? 'excerpt' : 'body'} />
-              <SkelLine kind={density === 'compact' ? 'excerpt' : 'body'} width={width} />
+              <SkelLine kind="excerpt" />
+              <SkelLine kind="excerpt" width={width} />
             </div>
           </div>
           <Actions />
@@ -194,10 +194,10 @@ export function ThreadSkeleton({ label }: { label?: string }) {
           <SkelLine kind="heading" width={40} />
         </div>
         <div className="pb-skel__lines">
-          <SkelLine />
-          <SkelLine />
-          <SkelLine />
-          <SkelLine width={60} />
+          <SkelLine kind="excerpt" />
+          <SkelLine kind="excerpt" />
+          <SkelLine kind="excerpt" />
+          <SkelLine kind="excerpt" width={60} />
         </div>
         <Actions />
       </div>
@@ -207,7 +207,7 @@ export function ThreadSkeleton({ label }: { label?: string }) {
           <div className="pb-skel__lines">
             <SkelLine kind="meta" width={30} />
             {Array.from({ length: lines }, (_, line) => (
-              <SkelLine key={line} width={line === lines - 1 ? 60 : 100} />
+              <SkelLine key={line} kind="excerpt" width={line === lines - 1 ? 60 : 100} />
             ))}
           </div>
         </div>

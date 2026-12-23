@@ -1,15 +1,13 @@
 import type { CommunityGroup } from '@feddit-core/core/reports/groups';
 import type { ThreadFacts } from '@feddit-core/core/posts/facts';
-import { FactList } from '@feddit-core/ui/components/fact-list';
-import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import type { ReactNode } from 'react';
 import queueCss from '../admin/reports/-ui/queue.css?url';
 import { QueueGroups } from '../admin/reports/-ui/groups.tsx';
 import instancesCss from '../instances/-ui/instances.css?url';
 import { InstancesList } from '../instances/-ui/instances-page.tsx';
-import { useThreadFacts } from '../post/-ui/thread-facts.tsx';
+import { ThreadPanel } from '../post/-ui/post-rail.tsx';
 import { ModeratesPanel } from '../u/$handle/-ui/moderates-panel.tsx';
-import { communities, now } from './-samples.ts';
+import { communities, now, posts } from './-samples.ts';
 import type { Composition } from './-states.tsx';
 
 // The facts lane's state pages (/kit/<key>), registered in -states.tsx: the report queue's community
@@ -51,20 +49,13 @@ function Moderates({ more = false }: { more?: boolean }) {
 function Facts({ facts }: { facts: ThreadFacts }) {
   return (
     <div className="kit-rail pb-panels">
-      <RailPanel title="In this thread">
-        <FactList size="xs" items={useThreadFacts(facts)} />
-      </RailPanel>
+      <ThreadPanel post={posts.text} facts={facts} />
     </div>
   );
 }
 
-const known: ThreadFacts = {
-  participants: 14,
-  more: false,
-  lastActivityAt: new Date(now.getTime() - 2 * 3_600_000).toISOString(),
-  language: 'de',
-};
-const unknown: ThreadFacts = { participants: 1000, more: true, lastActivityAt: null, language: null };
+const known: ThreadFacts = { lastActivityAt: new Date(now.getTime() - 2 * 3_600_000).toISOString() };
+const unknown: ThreadFacts = { lastActivityAt: null };
 
 function Instances({ empty = false }: { empty?: boolean }) {
   return (

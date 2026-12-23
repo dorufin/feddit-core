@@ -75,7 +75,7 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
       withheld ? null : threadFacts(page.view.id, viewer),
     ]);
     if (!inCommunity) return null;
-    const { community, author, counts, publishedAt, editedAt } = postForViewer(page, viewer?.actorId ?? null);
+    const { community, author, publishedAt, editedAt } = postForViewer(page, viewer?.actorId ?? null);
     return {
       kind: 'thread' as const,
       /** The post this page adds to the browser's Recent posts: its id as stored, or null when it is removed or deleted (for moderators too). */
@@ -84,7 +84,7 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
       communityHandle: page.view.community.handle,
       thread,
       rail: {
-        post: { community, author, counts, publishedAt, editedAt },
+        post: { community, author, publishedAt, editedAt },
         withheld,
         facts,
         community: inCommunity,

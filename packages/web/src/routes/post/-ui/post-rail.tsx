@@ -12,15 +12,14 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { communityPath, userPath } from '../../../shell/paths.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
-import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, remoteFacts, RulesPanel } from '../../c/-ui/details.tsx';
+import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, RulesPanel } from '../../c/-ui/details.tsx';
 import type { PostCommunity } from '../-community.ts';
-import { useThreadFacts } from './thread-facts.tsx';
 
 type Named = Pick<ActorRef, 'handle'> & Partial<Pick<ActorRef, 'name' | 'displayName'>>;
 
 interface AsideProps {
   /** What it shows of the post: the comment page passes these alone. */
-  post: Pick<PostView, 'author' | 'counts' | 'publishedAt' | 'editedAt'>;
+  post: Pick<PostView, 'author' | 'publishedAt' | 'editedAt'>;
   community: PostCommunity;
   /** A deleted post, or one removed to a reader who does not moderate: its community stays, In this thread does not. */
   withheld: boolean;
@@ -79,11 +78,10 @@ function Sections({
 
 /**
  * The community the post is in: its picture or initial, its name with Join at the end of the line, its handle under
- * both, then its description, its numbers, where it lives and the way there. One the viewer blocks is its name and handle
- * alone, and one they are banned from has no Join.
+ * both, then its description, its numbers and, for one from another server, the way there. One the viewer blocks is its
+ * name and handle alone, and one they are banned from has no Join.
  */
 function CommunityPanel({ community, back }: { community: PostCommunity; back: string }) {
-  const { t } = useTranslate();
   const headingId = useId();
   const { actor } = community;
   if (community.blocked) return <CommunityName community={actor} />;
@@ -107,7 +105,6 @@ function CommunityPanel({ community, back }: { community: PostCommunity; back: s
         </Text>
       )}
       <CommunityStats stats={stats} />
-      {remote && <FactList size="xs" items={remoteFacts(t, remote)} />}
       <OpenOnHome remote={remote} />
     </RailPanel>
   );
@@ -146,14 +143,12 @@ function CommunityName({ community }: { community: Named }) {
   );
 }
 
-/** The thread's facts: its comments, who started it, when it was posted and edited, who took part, when it last moved, its language. */
-function ThreadPanel({ post, facts }: Pick<AsideProps, 'post' | 'facts'>) {
+/** The thread's facts: who started it, when it was posted and edited, and when it last moved ("Unknown" where this server cannot say). */
+export function ThreadPanel({ post, facts }: Pick<AsideProps, 'post' | 'facts'>) {
   const { t, locale } = useTranslate();
-  const threadFacts = useThreadFacts(facts);
   // To the minute: the meta line gives only the age, as a feed row's does (its exact time only in a title a pointer reaches).
   const time = (iso: string) => <Time iso={iso} locale={locale} format="date-time" />;
   const items: Fact[] = [
-    { key: 'comments', label: t('posts', 'rail.comments'), value: new Intl.NumberFormat(locale).format(post.counts.comments) },
     {
       key: 'author',
       label: t('posts', 'rail.startedBy'),
@@ -165,7 +160,15 @@ function ThreadPanel({ post, facts }: Pick<AsideProps, 'post' | 'facts'>) {
     },
     { key: 'posted', label: t('posts', 'rail.posted'), value: time(post.publishedAt) },
     ...(post.editedAt ? [{ key: 'edited', label: t('posts', 'rail.edited'), value: time(post.editedAt) }] : []),
-    ...threadFacts,
+    ...(facts
+      ? [
+          {
+            key: 'activity',
+            label: t('facts', 'thread.lastActivity'),
+            value: facts.lastActivityAt ? <Time iso={facts.lastActivityAt} locale={locale} /> : t('facts', 'unknown'),
+          },
+        ]
+      : []),
   ];
   return (
     <RailPanel title={t('posts', 'rail.thread')}>
