@@ -189,9 +189,10 @@
     line-height: inherit;
   }
 
-  /* The comment a permalink page starts from: a band behind its author line, text and actions, which the page widens to its
-     column (comments.css). No box wraps those three, so it is two that meet. The selection's tint, half of it on a light page. */
-  .pb-comment[data-focus] {
+  /* The comment a permalink page starts from, and for a moment the one the reader was brought to (motion/mark.ts): a band
+     behind its author line, text and actions, which the page widens to its column for the first (comments.css). No box wraps
+     those three, so it is two that meet. The selection's tint, half of it on a light page. */
+  .pb-comment:is([data-focus], [data-marked]) {
     --pb-comment-band: color-mix(in srgb, var(--muxui-semantic-selection-background) 50%, transparent);
     --pb-comment-side: var(--muxui-semantic-layout-inset-tiny);
 
@@ -230,13 +231,13 @@
     }
   }
 
-  [data-muxui-color-scheme='dark'] .pb-comment[data-focus] {
+  [data-muxui-color-scheme='dark'] .pb-comment:is([data-focus], [data-marked]) {
     --pb-comment-band: var(--muxui-semantic-selection-background);
   }
 
   /* New since the viewer's last visit: the "New" badge says it; a stripe down the text's start edge shows it at a glance. A border, so forced colours keep it,
      and an item of the grid: a positioned parent would lie over the fold button's target on the line. */
-  .pb-comment[data-new]:not([data-focus]) > .pb-comment__main::before {
+  .pb-comment[data-new]:not([data-focus], [data-marked]) > .pb-comment__main::before {
     grid-area: 1 / 1 / 3;
     justify-self: end;
     margin-inline-end: var(--muxui-semantic-layout-tight-gap);

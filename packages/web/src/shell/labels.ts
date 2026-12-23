@@ -83,6 +83,7 @@ export function useReplyBarLabels(): ReplyBarLabels {
     placeholder: t('ui', 'reply.placeholder'),
     submit: t('ui', 'reply.submit'),
     replyingTo: t('ui', 'reply.replyingTo'),
+    viewTarget: t('ui', 'reply.viewTarget'),
     postInstead: t('ui', 'reply.postInstead'),
     cancel: t('ui', 'reply.cancel'),
   };
