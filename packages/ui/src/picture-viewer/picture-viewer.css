@@ -55,29 +55,45 @@
     cursor: grabbing;
   }
 
-  .pb-viewer__bar {
+  /* The bar's surface is behind Close too: Mux's button is see-through, and a zoomed picture can be white under it. */
+  .pb-viewer__close {
     position: absolute;
-    inset-block-start: 0;
-    inset-inline: 0;
-    display: flow-root;
-    padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-small);
+    inset-block-start: var(--muxui-semantic-layout-inset-tight);
+    inset-inline-end: var(--muxui-semantic-layout-inset-small);
+    border-radius: var(--muxui-component-button-radius);
     background: var(--muxui-semantic-surface-background);
-    color: var(--muxui-semantic-content-strong);
   }
 
-  /* The buttons float at the end of the first line, so a long title takes the lines under them whole. */
-  .pb-viewer__actions {
+  .pb-viewer__bar {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 0;
+    display: flow-root;
+    /* More under the words than over them, clear of the window's edge. */
+    padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-xlarge);
+    background: var(--muxui-semantic-surface-background);
+    color: var(--muxui-semantic-content-strong);
+    overflow-wrap: anywhere;
+  }
+
+  /* Open post floats at the end of the first line, so a long title takes the lines under it whole. */
+  .pb-viewer__open {
     float: inline-end;
-    display: flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
     margin-inline-start: var(--muxui-semantic-layout-action-gap);
   }
 
-  /* Its first line is level with the buttons. */
+  /* Its first line is level with Open post. */
   .pb-viewer__title {
     margin: 0;
     padding-block: calc((var(--muxui-semantic-control-size-sm) - 1lh) / 2); /* layout */
-    overflow-wrap: anywhere;
+  }
+
+  /* Clamped as a post's text is in the feed (post-row.css). */
+  .pb-viewer__description {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
   }
 }
