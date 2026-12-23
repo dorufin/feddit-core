@@ -45,37 +45,17 @@
   }
 }
 
-/* The admin form's previews (site-settings-previews.tsx). */
+/* The admin form's preview (site-settings-previews.tsx): the banner on the page's own ground, with a hairline around it. */
 @layer app {
-  .pb-banner-previews {
-    display: grid;
-    gap: var(--muxui-semantic-layout-group-gap);
-  }
-
-  /* Each frame paints its own scheme's page under the banner, with a hairline around it. */
   .pb-banner-preview {
-    display: grid;
-    gap: var(--muxui-semantic-layout-tight-gap);
-    margin: 0;
     padding: var(--muxui-semantic-layout-inset-small);
     border: 1px solid var(--muxui-semantic-border-faint);
     border-radius: var(--muxui-semantic-control-radius);
     background: var(--muxui-semantic-surface-background);
-    color: var(--muxui-semantic-content-default);
   }
 
-  .pb-banner-preview__caption {
-    font-size: var(--muxui-semantic-typography-text-s-font-size);
-    color: var(--muxui-semantic-content-secondary);
-  }
-
-  /* Under forced colours a frame scoped to the other scheme keeps that scheme's caption colour on the forced
-     Canvas (3.36:1 measured), so the caption takes the system pair itself. */
-  @media (forced-colors: active) {
-    .pb-banner-preview__caption {
-      forced-color-adjust: none;
-      background: Canvas;
-      color: CanvasText;
-    }
+  /* Mux leaves room for the page under a banner. */
+  .pb-banner-preview > .pb-banner {
+    margin: 0;
   }
 }

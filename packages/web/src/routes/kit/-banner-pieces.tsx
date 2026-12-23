@@ -4,10 +4,9 @@ import { ColorField } from '@feddit-core/ui/components/color-field';
 import { RadioGroup } from '@feddit-core/ui/components/radio-group';
 import { Select } from '@feddit-core/ui/components/select';
 import { SiteBanner, type SiteBannerContent } from '@feddit-core/ui/components/site-banner';
-import { BannerPreviews } from '@feddit-core/ui/components/site-settings-previews';
+import { BannerPreview } from '@feddit-core/ui/components/site-settings-previews';
 import { Switch } from '@feddit-core/ui/components/switch';
 import { TextField } from '@feddit-core/ui/components/text-field';
-import { getRouteApi } from '@tanstack/react-router';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { AreaField } from '../admin/settings/-ui.tsx';
 import type { Composition } from './-states.tsx';
@@ -59,20 +58,13 @@ function AllTones() {
   );
 }
 
-const root = getRouteApi('__root__');
-
-function Previews() {
+function Preview() {
   const { t } = useTranslate();
-  const { shell } = root.useLoaderData();
   return (
-    <BannerPreviews
+    <BannerPreview
       banner={{ ...full, tone: 'custom', colour: '#d6409f', emphasis: 'solid' }}
-      labels={{
-        light: { caption: t('admin', 'settings.banner.preview.light'), region: t('admin', 'settings.banner.preview.region.light') },
-        dark: { caption: t('admin', 'settings.banner.preview.dark'), region: t('admin', 'settings.banner.preview.region.dark') },
-      }}
+      label={t('admin', 'settings.banner.preview')}
       dismissLabel={t('shell', 'banner.dismiss')}
-      brand={shell.brand}
     />
   );
 }
@@ -204,7 +196,7 @@ export const bannerPieces: Readonly<Record<string, Composition>> = {
     states: { rest: () => <Sample banner={{ primary: null, link: null, dismissible: false, title: '', icon: 'none', tone: 'neutral' }} /> },
   },
   'site-banner-tones': { name: 'Site banner, every tone', states: { rest: AllTones } },
-  'site-banner-previews': { name: 'Site banner previews', states: { rest: Previews } },
+  'site-banner-preview': { name: 'Site banner preview', states: { rest: Preview } },
   'banner-form-shown': { name: 'Banner form, switch', states: { rest: () => <Shown />, selected: () => <Shown on /> } },
   'banner-form-address': { name: 'Banner form, text field', states: { rest: () => <Address />, invalid: () => <Address invalid /> } },
   'banner-form-message': { name: 'Banner form, message', states: { rest: () => <Message />, invalid: () => <Message invalid /> } },

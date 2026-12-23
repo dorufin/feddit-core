@@ -90,9 +90,10 @@ test('an admin publishes a banner: the shell shows it on every page, server-rend
   });
   await form(page).getByLabel('Icon').selectOption('wrench');
   await choose(form(page), 'Accent');
-  // The previews follow the draft before anything is published.
-  await expect(page.getByRole('region', { name: 'Preview, light theme' })).toContainText('Posting pauses for an hour');
-  await expect(page.getByRole('region', { name: 'Preview, dark theme' }).getByRole('link', { name: 'Details' })).toBeVisible();
+  // The preview follows the draft before anything is published.
+  const preview = page.getByRole('region', { name: 'Preview', exact: true });
+  await expect(preview).toContainText('Posting pauses for an hour');
+  await expect(preview.getByRole('link', { name: 'Details' })).toBeVisible();
   await form(page).getByRole('button', { name: 'Publish banner' }).click();
   await page.waitForURL(/saved=banner#banner-answer$/);
   await expect(page.getByRole('status').filter({ hasText: 'Banner published.' })).toBeInViewport();
@@ -182,10 +183,13 @@ test('Custom: the colour field shows for Custom only, Enter applies a colour wit
     expect(page.url()).toBe(url);
     for (const emphasis of ['Subtle', 'Solid']) {
       await choose(form(page), emphasis);
-      // Measured once nothing is between two colours.
-      await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+      const preview = page.getByRole('region', { name: 'Preview', exact: true });
       for (const scheme of ['light', 'dark']) {
-        const preview = page.getByRole('region', { name: `Preview, ${scheme} theme` });
+        // The preview has the page's own scheme. Measured once nothing is between two colours.
+        await page.evaluate(async (scheme) => {
+          document.documentElement.setAttribute('data-muxui-color-scheme', scheme);
+          await Promise.all(document.getAnimations().map((animation) => animation.finished));
+        }, scheme);
         await expect(preview).toHaveAttribute('data-muxui-tone', 'custom');
         for (const part of [
           preview.locator('.muxui-banner__message'),

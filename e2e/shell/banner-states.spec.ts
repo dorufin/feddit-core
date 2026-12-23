@@ -140,11 +140,11 @@ test('a custom colour Mux cannot keep readable is drawn in black or white text, 
   await page.context().close();
 });
 
-test('the pictures: the banner with no control and the previews pass axe in light, dark and forced colours', async ({
+test('the pictures: the banner with no control and the preview pass axe in light, dark and forced colours', async ({
   browser,
   baseURL,
 }) => {
-  for (const path of ['/kit/site-banner-plain', '/kit/site-banner-previews'])
+  for (const path of ['/kit/site-banner-plain', '/kit/site-banner-preview'])
     for (const scheme of ['light', 'dark'] as const)
       for (const forcedColors of ['none', 'active'] as const) {
         const page = await open(browser, baseURL!, path, scheme, { forcedColors });
@@ -153,11 +153,10 @@ test('the pictures: the banner with no control and the previews pass axe in ligh
           violations.map(({ id }) => id),
           `${path} ${scheme} ${forcedColors}`,
         ).toEqual([]);
-        // Nothing in a preview can be reached with Tab.
-        if (path === '/kit/site-banner-previews') {
-          await expect(page.locator('.pb-banner-preview [inert]')).toHaveCount(2);
-          for (const region of await page.locator('.pb-banner-preview .muxui-banner').all())
-            expect((await colours(region.locator('.muxui-banner__message'))).text!.ratio).toBeGreaterThanOrEqual(4.5);
+        // Nothing in the preview can be reached with Tab.
+        if (path === '/kit/site-banner-preview') {
+          const preview = page.locator('.pb-banner-preview[inert]');
+          expect((await colours(preview.locator('.muxui-banner__message'))).text!.ratio).toBeGreaterThanOrEqual(4.5);
         }
         await page.context().close();
       }
