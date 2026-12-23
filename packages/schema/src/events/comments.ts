@@ -11,7 +11,8 @@ const base = {
 } as const;
 
 export const events = {
-  'comment.created': type({ type: "'comment.created'", ...base, parentId: Uuid.or('null') }),
+  /** `backfill`: a backfill brought it in from before the community was joined, so it is nobody's news. */
+  'comment.created': type({ type: "'comment.created'", ...base, parentId: Uuid.or('null'), 'backfill?': 'true' }),
   'comment.updated': type({ type: "'comment.updated'", ...base }),
   'comment.deleted': type({ type: "'comment.deleted'", ...base }),
   /** The author's undo of their delete (a peer's Undo(Delete), or the author's own restore). */

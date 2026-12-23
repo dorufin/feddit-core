@@ -35,6 +35,8 @@ export type RemoteComment = {
   /** The peer's `updated`; null when it sent none. */
   editedAt: Date | null;
   raw: unknown;
+  /** Set when a backfill brings it in from before the community was joined: nobody is told of it (notifications/consumer.ts). */
+  backfill?: true;
 };
 
 /**
@@ -96,7 +98,16 @@ export const storeRemoteComment = defineMutation({
         editedAt: comment.editedAt,
       },
     );
-    await t.emit({ type: 'comment.created', v: 1, commentId: id, postId, authorId: grant.actorId, local: false, parentId });
+    await t.emit({
+      type: 'comment.created',
+      v: 1,
+      commentId: id,
+      postId,
+      authorId: grant.actorId,
+      local: false,
+      parentId,
+      ...(comment.backfill && { backfill: true }),
+    });
     return { id, created: true };
   },
 });
