@@ -158,7 +158,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
   } else {
     body = (
       <div className="post-content">
-        <Text as="h1" variant="heading" size="sm" id="post-title" className="post-title">
+        <Text as="h1" variant="title" size="md" id="post-title" className="post-title">
           <BidiText text={post.title} />
         </Text>
         {(post.locked || post.featured || post.featuredLocal || post.sensitive || post.nsfl || data.spoiler) && (

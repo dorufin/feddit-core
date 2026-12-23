@@ -86,7 +86,7 @@ function PermalinkThread({
             { id: 'comment', label: t('comments', 'permalink.crumb') },
           ]}
         />
-        <Text as="h1" variant="heading" size="sm" className="th-title">
+        <Text as="h1" variant="title" size="md" className="th-title">
           {t('comments', 'permalink.title', { title: data.postTitle })}
         </Text>
         {/* The aside's Join refused, without scripts: the page's other forms answer in the thread. */}
