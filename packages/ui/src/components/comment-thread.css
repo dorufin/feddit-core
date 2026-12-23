@@ -8,6 +8,13 @@
        button. */
     --pb-comment-spine: var(--muxui-semantic-border-faint);
     min-inline-size: 0;
+    /* A tap on a comment folds it, by a handler on the thread, which a phone would flash whole. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Its links and buttons keep theirs. */
+  .pb-thread :is(:any-link, [type='button'], [type='submit']) {
+    -webkit-tap-highlight-color: initial;
   }
 
   .pb-comment__list {
