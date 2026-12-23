@@ -338,7 +338,6 @@
       visibility: hidden;
     }
 
-    .pb-comment[data-soft] > .pb-comment__head .pb-comment__summary,
     .pb-comment__reply,
     .pb-comment__menu {
       display: none;

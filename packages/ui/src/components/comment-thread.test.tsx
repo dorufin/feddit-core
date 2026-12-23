@@ -41,8 +41,6 @@ const labels = {
   section: 'Comments',
   collapse: () => 'Collapse',
   expand: () => 'Expand',
-  hiddenReplies: (n: number) => `${n} hidden`,
-  lowScore: () => 'low',
   show: 'show',
   continueThread: 'Continue this thread',
   moreReplies: (n: number) => `${n} more replies`,
@@ -185,7 +183,6 @@ describe('folding', () => {
     expect(html).toContain('text of a');
     expect(html).toContain('text of b');
     // Why it is folded, and what the fold hides.
-    expect(html).toContain('low 1 hidden');
   });
 
   test('the comment a permalink page starts from opens unfolded, whatever its score', () => {

@@ -50,6 +50,12 @@
     flex: 1;
   }
 
+  /* When it was posted, and in a thread that it was edited: lighter than the names before it. */
+  .pb-meta-line time,
+  .pb-comment__when > .muxui-text {
+    font-weight: 300;
+  }
+
   .pb-meta-part {
     position: relative;
     display: inline-flex;

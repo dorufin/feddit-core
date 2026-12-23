@@ -40,10 +40,6 @@ export interface CommentThreadLabels {
   /** The fold button's name: "Collapse comment" or "Collapse comment and 14 replies". */
   collapse: (replies: number) => string;
   expand: (replies: number) => string;
-  /** "14 replies hidden." on a folded comment (not called with 0). */
-  hiddenReplies: (replies: number) => string;
-  /** "Collapsed, score -9 is below -5." on a comment folded for its low score. */
-  lowScore: (score: number, threshold: number) => string;
   /** Not drawn by the Commons tree, whose fold button opens a folded comment; kept so existing label sets fit. */
   show: string;
   continueThread: string;
@@ -459,12 +455,6 @@ const CommentRow = memo(function CommentRowBody({
   // Replies drawn under this comment: the thread line beside them is the fold button's target too.
   const lined = kids && !isFolded;
   const answers = level >= namesParentFrom && parentAuthor && labels.inReplyTo ? parentAuthor : null;
-  const summary =
-    isFolded && !closing
-      ? [lowScore && labels.lowScore(scoreOf(comment), ctx.lowScoreThreshold), replies > 0 && labels.hiddenReplies(replies)]
-          .filter(Boolean)
-          .join(' ')
-      : '';
 
   return (
     <li
@@ -533,11 +523,6 @@ const CommentRow = memo(function CommentRowBody({
               <Badge tone="success" className="pb-comment__new">
                 {labels.isNew}
               </Badge>
-            )}
-            {summary && (
-              <Text size="sm" color="muted" className="pb-comment__summary">
-                {summary}
-              </Text>
             )}
           </Text>
         </div>

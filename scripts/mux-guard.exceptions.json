@@ -210,6 +210,12 @@
     "reason": "Mux UI's Lightbox and Dialog are bordered popups that slide in by themselves and fade whatever they hold; the picture has to leave its own place in the feed. The rest of the page is inert while it is open, focus moves in and back to the picture's link, and Escape and Back close it."
   },
   {
+    "file": "packages/ui/src/components/post-row.css",
+    "rule": "css-font-weight",
+    "match": "font-weight: 300",
+    "reason": "The time in a row's author line is set light, so the names lead. Mux UI's lightest weight token is regular, 400; its Inter has 300."
+  },
+  {
     "file": "packages/ui/src/picture-viewer/picture-viewer.css",
     "rule": "css-colour",
     "match": "rgb(0 0 0 / 0.94)",
