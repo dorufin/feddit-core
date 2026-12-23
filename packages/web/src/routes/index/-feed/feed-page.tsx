@@ -26,6 +26,7 @@ import { fadeIn } from '@feddit-core/ui/motion/arrive.ts';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
+import { opensNewTab } from '../../../shell/client-links.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { adminPaths, directoryPaths, feedPaths } from '../../../shell/paths.ts';
 import { usePrefs } from '../../../shell/prefs.tsx';
@@ -412,7 +413,7 @@ export function FeedCards({
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       const row = link?.closest<HTMLElement>('.feed-list > li[data-post]')?.dataset.post;
       const here = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-      if (!here || !(link instanceof HTMLAnchorElement) || !row || link.origin !== location.origin || link.target) return;
+      if (!here || !(link instanceof HTMLAnchorElement) || !row || link.origin !== location.origin || opensNewTab(link)) return;
       const held = { row, to: link.pathname };
       activation = held;
       // The click's task is over: a navigation it started has begun by now, and one it did not start never will.
