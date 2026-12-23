@@ -1,4 +1,4 @@
-import { storable } from '@feddit-core/core/storable';
+import { storable, withoutNul } from '@feddit-core/core/storable';
 import { type } from 'arktype';
 
 // ArkType schemas for the wire objects peers send, covering the fields the mapping reads.
@@ -15,7 +15,7 @@ const devHttp = (url: URL) =>
   (url.hostname === 'localhost' || url.hostname.endsWith('.test'));
 
 /**
- * An ActivityPub IRI (ids, inboxes, collections, keys, references, addressing): https only, http
+ * An ActivityPub IRI (ids, inboxes, collections, keys, references, audience): https only, http
  * only under devHttp, and never with a NUL, which no stored id can hold.
  */
 export const Iri = type('string.url').narrow((value, ctx) => {
@@ -24,11 +24,22 @@ export const Iri = type('string.url').narrow((value, ctx) => {
 });
 /** A reference: the IRI itself, or an embedded object that carries it. */
 export const Ref = Iri.or({ id: Iri });
-/** An address in to or cc: an IRI, or the compact names of the Public collection some peers send. */
-const Address = Iri.or("'as:Public' | 'Public'");
-/** JSON-LD allows one value or an array; Lemmy sends arrays, Fedify collapses one-element arrays. */
-const Addresses = Address.or(Address.array());
+/**
+ * `to` or `cc`: one value or an array (Lemmy sends arrays, Fedify collapses one-element arrays).
+ * Any string is read: a peer's Block came with an http address in `cc`. communityOf() skips what is
+ * not an Iri and the visibility rule matches the names of Public only, so such an address is never
+ * fetched, taken for a community or for Public; it only stays in the document, which is relayed as received.
+ */
+const Addresses = type('string | string[]');
 export const Timestamp = type('string.date.iso');
+
+// Optional display fields. Many servers write null for a value they do not have (Lemmy: the
+// mediaType of a link whose type it could not tell); it reads as if the field were absent.
+const NullableText = type('string | null');
+const NullableFlag = type('boolean | null');
+const NullableTime = Timestamp.or('null');
+/** NSFW and NSFL marks: null is refused, as reading it as absent would clear a mark held here. */
+const Mark = type('boolean');
 
 const web = (url: URL) => url.protocol === 'https:' || url.protocol === 'http:';
 /** An image the server fetches for an actor (icon, banner): http or https. */
@@ -37,17 +48,30 @@ const MediaUrl = type('string.url').narrow((value, ctx) => web(new URL(value)) |
 export const webUrl = (value: string | null | undefined): string | null =>
   typeof value === 'string' && URL.canParse(value) && web(new URL(value)) ? value : null;
 
-export const Source = type({ content: 'string', mediaType: 'string' });
+/** The Markdown an object was written in. */
+const MarkdownSource = type({ content: 'string', mediaType: "'text/markdown'" });
+/**
+ * The Markdown in a `source`, or null when it holds none we can read: some servers send a bare
+ * string, a null mediaType or another format. The HTML beside it is used then.
+ */
+export const markdownOf = (source: unknown): string | null => (MarkdownSource.allows(source) ? withoutNul(source.content) : null);
 /** Lemmy and PieFed: `{ identifier: 'en', name: 'English' }`. */
-export const Language = type({ identifier: 'string', 'name?': 'string' });
-const Image = type({ 'type?': 'string', url: MediaUrl, 'name?': 'string | null' });
+export const Language = type({ identifier: 'string', 'name?': NullableText });
+const Image = type({ 'type?': 'string', url: MediaUrl.or('null'), 'name?': NullableText });
 /** A Page's attachment or preview image: any string, filtered by webUrl(). */
-export const Attachment = type({ type: 'string', 'href?': 'string', 'url?': 'string', 'name?': 'string | null', 'mediaType?': 'string' });
-const Preview = type({ 'type?': 'string', url: 'string', 'name?': 'string | null' });
+export const Attachment = type({
+  type: 'string',
+  'href?': NullableText,
+  'url?': NullableText,
+  'name?': NullableText,
+  'mediaType?': NullableText,
+});
+const Preview = type({ 'type?': 'string', url: NullableText, 'name?': NullableText });
 
 const addressing = {
   'to?': Addresses.or('null'),
   'cc?': Addresses.or('null'),
+  /** Decides which community an object belongs to, so an address that is not an Iri is refused, not skipped. */
   'audience?': Iri.or('null'),
 } as const;
 
@@ -56,9 +80,9 @@ export const WireActor = type({
   id: Iri,
   /** The account name in a handle: one with a NUL cannot be stored, so the actor is not read. */
   preferredUsername: storable,
-  'name?': 'string | null',
-  'summary?': 'string | null',
-  'source?': Source.or('null'),
+  'name?': NullableText,
+  'summary?': NullableText,
+  'source?': 'unknown',
   inbox: Iri,
   'outbox?': Iri.or('null'),
   'followers?': Iri.or('null'),
@@ -71,19 +95,19 @@ export const WireActor = type({
   'publicKey?': { id: Iri, owner: Iri, publicKeyPem: 'string' },
   'icon?': Image.or('null'),
   'image?': Image.or('null'),
-  'sensitive?': 'boolean',
+  'sensitive?': Mark,
   /** PieFed: not safe for life. */
-  'nsfl?': 'boolean',
-  /** Search consent (Mastodon, PieFed): directory listing and search indexing. */
-  'discoverable?': 'boolean',
-  'indexable?': 'boolean',
+  'nsfl?': Mark,
+  /** Search consent (Mastodon, PieFed): directory listing and search indexing. Null is no consent. */
+  'discoverable?': NullableFlag,
+  'indexable?': NullableFlag,
   'postingRestrictedToMods?': 'boolean',
   /** PieFed: shown to anyone posting in the community. */
-  'postingWarning?': 'string | null',
+  'postingWarning?': NullableText,
   /** A Group's languages (Lemmy, PieFed). */
   'language?': Language.or(Language.array()).or('null'),
-  'published?': Timestamp,
-  'updated?': Timestamp,
+  'published?': NullableTime,
+  'updated?': NullableTime,
 });
 export type WireActor = typeof WireActor.infer;
 
@@ -91,13 +115,13 @@ const content = {
   id: Iri,
   /** Lemmy: the author's IRI. PeerTube-style peers send an array of Person and Group objects. */
   attributedTo: Ref.or(Ref.array()),
-  'content?': 'string | null',
-  'mediaType?': 'string',
-  'source?': Source.or('null'),
+  'content?': NullableText,
+  'mediaType?': NullableText,
+  'source?': 'unknown',
   'language?': Language.or('null'),
-  'contentMap?': 'Record<string, string>',
-  'published?': Timestamp,
-  'updated?': Timestamp,
+  'contentMap?': 'Record<string, string> | null',
+  'published?': NullableTime,
+  'updated?': NullableTime,
   ...addressing,
 } as const;
 
@@ -106,12 +130,12 @@ export const WirePage = type({
   ...content,
   type: "'Page' | 'Article' | 'Video'",
   name: 'string',
-  'attachment?': Attachment.array(),
+  'attachment?': Attachment.array().or('null'),
   'image?': Preview.or('null'),
-  'sensitive?': 'boolean',
-  'nsfl?': 'boolean',
-  'commentsEnabled?': 'boolean',
-  'stickied?': 'boolean',
+  'sensitive?': Mark,
+  'nsfl?': Mark,
+  'commentsEnabled?': NullableFlag,
+  'stickied?': NullableFlag,
 });
 export type WirePage = typeof WirePage.infer;
 
@@ -120,7 +144,7 @@ export const WireNote = type({
   ...content,
   type: "'Note'",
   inReplyTo: Iri,
-  'distinguished?': 'boolean',
+  'distinguished?': NullableFlag,
 });
 export type WireNote = typeof WireNote.infer;
 
@@ -139,13 +163,13 @@ export const WireActivity = type({
   actor: Ref,
   'object?': 'unknown',
   'target?': Ref.or('null'),
-  'summary?': 'string | null',
-  'content?': 'string | null',
+  'summary?': NullableText,
+  'content?': NullableText,
   /** Lemmy's ban flag: also remove the banned user's content. */
-  'removeData?': 'boolean | null',
+  'removeData?': NullableFlag,
   /** Ban expiry: Lemmy sends `expires`, PieFed sends `expires` and `endTime`. */
-  'expires?': Timestamp.or('null'),
-  'endTime?': Timestamp.or('null'),
+  'expires?': NullableTime,
+  'endTime?': NullableTime,
   ...addressing,
 });
 export type WireActivity = typeof WireActivity.infer;
