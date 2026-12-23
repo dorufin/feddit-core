@@ -24,6 +24,7 @@ import { adminHead } from '../../settings/-head.ts';
 import { accessOf } from '../../settings/-access.ts';
 import { AccessNotice } from '../../settings/-ui.tsx';
 import { answersPath } from '../-questions.tsx';
+import { rich } from '../../../modlog/-ui/rich.tsx';
 
 // The sign-up answers, under Registration and invites: per question, how many chose each option, and
 // what people typed, in no meaningful order and with nothing that says who or when. `?all=<id>`
@@ -105,8 +106,8 @@ function QuestionAnswers({ summary }: { summary: SignupAnswersSummary }) {
       title={question.text}
       hint={
         summary.skipped > 0
-          ? t('admin', 'answers.sinceSkipped', { answers, skipped: summary.skipped, date: date(question.createdAt) })
-          : t('admin', 'answers.since', { answers, date: date(question.createdAt) })
+          ? rich(t('admin', 'answers.sinceSkipped', { answers, skipped: summary.skipped }), { date: date(question.createdAt) })
+          : rich(t('admin', 'answers.since', { answers }), { date: date(question.createdAt) })
       }
     >
       {counts.length > 0 && <FactList items={counts} />}

@@ -1,6 +1,14 @@
 import { BidiText } from '@feddit-core/ui/components/handle';
 import { Fragment, type ReactNode } from 'react';
 
+/** A translated message whose {placeholders} are elements: links, times, emphasis. */
+export function rich(message: string, parts: Record<string, ReactNode>): ReactNode[] {
+  return message.split(/(\{\w+\})/).map((piece, index) => {
+    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
+    return <Fragment key={index}>{name !== undefined && name in parts ? parts[name] : piece}</Fragment>;
+  });
+}
+
 /**
  * A translated message with names from other servers in it, each in its own isolated run with
  * its directional controls removed. Build the message with the placeholders left in

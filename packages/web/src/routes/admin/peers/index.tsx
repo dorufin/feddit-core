@@ -254,7 +254,7 @@ function Peers() {
               details={[
                 peer.software ? <BidiText key="software" text={peer.software} /> : t('peers', 'unknownSoftware'),
                 translatePlural(locale, 'peers', 'people', peer.people),
-                peer.lastHeardAt ? t('peers', 'heard', { date: date(peer.lastHeardAt) }) : t('peers', 'neverHeard'),
+                peer.lastHeardAt ? rich(t('peers', 'heard'), { date: date(peer.lastHeardAt) }) : t('peers', 'neverHeard'),
               ]}
               end={
                 <ButtonLink

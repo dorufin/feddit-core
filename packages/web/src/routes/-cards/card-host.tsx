@@ -3,7 +3,7 @@ import type { NameCardControl, NameCardTarget } from '@feddit-core/ui/components
 import { CommunityCardBody, NameCardMenu, PersonCardBody } from '@feddit-core/ui/components/name-card-body';
 import { NameCardMessage, NameCardSkeleton } from '@feddit-core/ui/components/name-card-skeleton';
 import { JoinButton } from '@feddit-core/ui/components/join-button';
-import { ageInWords } from '@feddit-core/ui/components/time';
+import { ageInWords, JoinedDate } from '@feddit-core/ui/components/time';
 import { handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts';
 import { useToast } from '@feddit-core/ui/components/toast';
@@ -13,7 +13,6 @@ import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'rea
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { setJoinPress, useJoinPress } from '../../shell/join-state.ts';
 import { errorKey as joinErrorKey } from '../c/-errors.ts';
-import { dateText } from '../c/-format.ts';
 import { preloadReportDialog, useReportDialog } from '../report/-ui/report-control.tsx';
 import { blockError } from '../settings/blocks/-ui/errors.ts';
 import { sendBlock } from '../settings/blocks/-ui/block-form.tsx';
@@ -338,7 +337,11 @@ function PersonHost({
         comments: t('profiles', 'card.comments'),
         home: t('profiles', 'card.home'),
       }}
-      facts={{ joined: dateText(locale, card.joinedAt), posts: count.format(card.posts), comments: count.format(card.comments) }}
+      facts={{
+        joined: <JoinedDate iso={card.joinedAt} locale={locale} />,
+        posts: count.format(card.posts),
+        comments: count.format(card.comments),
+      }}
       moderator={target.moderator}
       home={
         card.home &&

@@ -8,7 +8,7 @@ import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
-import { absoluteDate, Time } from '@feddit-core/ui/components/time';
+import { Time } from '@feddit-core/ui/components/time';
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { translatePlural } from '../../../../i18n/translate.ts';
@@ -16,6 +16,7 @@ import { useTranslate } from '../../../../i18n/use-translate.ts';
 import type { TokenCard, TokensData } from '../-load.ts';
 import { asTokenError, isModScope, newTokenPath, tokensPath, type TokenError } from '../-shared.ts';
 import { sendTokenForm } from './send.ts';
+import { rich } from '../../../modlog/-ui/rich.tsx';
 
 const root = getRouteApi('__root__');
 type Translate = ReturnType<typeof useTranslate>['t'];
@@ -281,7 +282,7 @@ function ShownOnce({ token, secret }: { token: TokenCard; secret: string }) {
       </Text>
       <Text as="p" size="sm">
         <bdi>{token.name}</bdi> · {summary(t, token.scopes)} ·{' '}
-        {t('tokens', 'once.expires', { date: absoluteDate(token.expiresAt, locale) })}
+        {rich(t('tokens', 'once.expires'), { date: <Time iso={token.expiresAt} locale={locale} format="date" /> })}
       </Text>
       <Text as="p" variant="mono" className="tok-secret" data-testid="new-token">
         {secret}

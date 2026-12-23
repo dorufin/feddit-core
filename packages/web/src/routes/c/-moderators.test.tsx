@@ -73,7 +73,6 @@ const list = [
   { actor: actor(owner, 'wren'), role: 'owner', since: '2025-03-03T00:00:00.000Z' },
   { actor: actor(moderator, 'juniper'), role: 'moderator', since: '2025-08-14T00:00:00.000Z' },
 ] as const;
-const note = (isOwner: boolean, since: string) => `${isOwner ? 'since' : 'added'} ${since.slice(0, 10)}`;
 
 test('an owner or a site admin manages the moderators; a plain moderator does not', () => {
   expect(managesModerators({ kind: 'site-admin', actorId: viewer })).toBe(true);
@@ -83,17 +82,11 @@ test('an owner or a site admin manages the moderators; a plain moderator does no
 
 test('Remove is on a manager’s rows of other moderators only: never an owner’s, never their own', () => {
   const rows = (canManage: boolean, viewerId = viewer) =>
-    moderatorRows(list, viewerId, canManage, note).map(({ handle, owner: isOwner, you, removable, note: text }) => [
-      handle,
-      isOwner,
-      you,
-      removable,
-      text,
-    ]);
+    moderatorRows(list, viewerId, canManage).map(({ handle, owner: isOwner, you, removable }) => [handle, isOwner, you, removable]);
   expect(rows(true)).toEqual([
-    ['rosa', true, true, false, 'since 2025-03-03'],
-    ['wren', true, false, false, 'since 2025-03-03'],
-    ['juniper', false, false, true, 'added 2025-08-14'],
+    ['rosa', true, true, false],
+    ['wren', true, false, false],
+    ['juniper', false, false, true],
   ]);
   // A site admin in no row; a plain moderator, who sees their own row marked and nothing removable.
   expect(rows(true, id(99)).map(([handle, , , removable]) => [handle, removable])).toEqual([
@@ -112,7 +105,7 @@ test('the page gives an owner Add and Remove, a plain moderator the list and why
   const page = (canManage: boolean, viewerId: string) =>
     renderToStaticMarkup(
       <ModeratorsPage
-        data={{ status: 'ok', handle: 'orchards', canManage, moderators: moderatorRows(list, viewerId, canManage, note), done: null }}
+        data={{ status: 'ok', handle: 'orchards', canManage, moderators: moderatorRows(list, viewerId, canManage), done: null }}
         search={{}}
         back="orchards"
       />,
@@ -120,6 +113,8 @@ test('the page gives an owner Add and Remove, a plain moderator the list and why
   const asOwner = page(true, viewer);
   expect(asOwner).toContain('mods.add.label');
   expect(asOwner.match(/data-testid="moderator-row"/g)).toHaveLength(3);
+  // Since when: two owners, one moderator.
+  expect([asOwner.match(/>mods\.since</g)?.length, asOwner.match(/>mods\.addedOn</g)?.length]).toEqual([2, 1]);
   // One Remove, on juniper's row; before hydration it is the link to the row's confirmation.
   expect(asOwner.match(/>mods.remove</g)).toHaveLength(1);
   expect(asOwner).toContain(`href="/c/orchards/mods?remove=${moderator}#mod-${moderator}"`);

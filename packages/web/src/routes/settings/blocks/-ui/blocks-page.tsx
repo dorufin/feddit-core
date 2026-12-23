@@ -17,6 +17,7 @@ import { BlockForm } from './block-form.tsx';
 import type { ReactNode } from 'react';
 import { useRouteHydrated } from '../../../../shell/hydration.ts';
 import { blockError } from './errors.ts';
+import { rich } from '../../../modlog/-ui/rich.tsx';
 
 const prefixOf = { person: '@', community: '!', instance: '' } as const;
 
@@ -133,7 +134,7 @@ export function BlocksPage({ data, search, loading }: { data: BlocksData; search
                     name: kind === 'instance' ? neutraliseBidi(row.handle) : <Handle prefix={prefixOf[kind]} handle={row.handle} />,
                     details: (
                       <Text size="sm" color="muted" className="blk-details">
-                        {t('blocks', 'row.blocked', { date: date(row.blockedAt) })}
+                        {rich(t('blocks', 'row.blocked'), { date: date(row.blockedAt) })}
                         {row.hides &&
                           ` · ${t('blocks', 'row.hides', {
                             people: translatePlural(locale, 'blocks', 'row.people', row.hides.people),

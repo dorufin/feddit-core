@@ -14,6 +14,7 @@ import { Select } from '@feddit-core/ui/components/select';
 import { Tabs } from '@feddit-core/ui/components/tabs';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
+import { Time } from '@feddit-core/ui/components/time';
 import { useState } from 'react';
 import { translatePlural } from '../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
@@ -42,8 +43,10 @@ type T = ReturnType<typeof useTranslate>['t'];
 
 const authorityLabel = (authority: HoldAuthority | null, t: T) => (authority ? t('mediascan', `media.hold.authority.${authority}`) : '');
 
-/** `2026-11-09 14:05 UTC`: the same text on server and client, whatever the viewer's zone. */
-const stamp = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+/** A moment to the minute, with its zone. A hold's end needs it: a picked day ends with the UTC day, the next one in zones ahead of it. */
+function Stamp({ iso }: { iso: string }) {
+  return <Time iso={iso} locale={useTranslate().locale} format="date-time" />;
+}
 const shortHash = (hash: string | null) => (hash ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : '');
 
 function Who({ person }: { person: { handle: string } | null }) {
@@ -281,7 +284,6 @@ function verdictOf(row: QuarantineRow, t: T) {
 
 function Detail({ row }: { row: QuarantineRow }) {
   const { t, locale } = useTranslate();
-  const date = useDate();
   return (
     <Card.Root variant="outlined" padding="sm" className="media-detail" data-testid="media-detail">
       <Card.Header>
@@ -295,8 +297,8 @@ function Detail({ row }: { row: QuarantineRow }) {
             { key: 'verdict', label: t('mediascan', 'media.d.verdict'), value: verdictOf(row, t) },
             { key: 'provider', label: t('mediascan', 'media.d.provider'), value: row.source },
             { key: 'uploader', label: t('mediascan', 'media.d.uploader'), value: <Who person={row.uploader} /> },
-            { key: 'uploaded', label: t('mediascan', 'media.d.uploaded'), value: stamp(row.uploadedAt) },
-            { key: 'quarantined', label: t('mediascan', 'media.d.quarantined'), value: stamp(row.quarantinedAt) },
+            { key: 'uploaded', label: t('mediascan', 'media.d.uploaded'), value: <Stamp iso={row.uploadedAt} /> },
+            { key: 'quarantined', label: t('mediascan', 'media.d.quarantined'), value: <Stamp iso={row.quarantinedAt} /> },
             { key: 'sha', label: t('mediascan', 'media.d.sha'), value: <Hex>{row.sha256 ?? ''}</Hex> },
             {
               key: 'type',
@@ -328,10 +330,10 @@ function Detail({ row }: { row: QuarantineRow }) {
                   {
                     key: 'hold',
                     label: t('mediascan', 'media.d.hold'),
-                    value: t('mediascan', 'media.d.holdValue', {
+                    value: rich(t('mediascan', 'media.d.holdValue'), {
                       authority: authorityLabel(row.holdAuthority, t),
                       reference: row.holdReference,
-                      date: date(row.holdUntil),
+                      date: <Stamp iso={row.holdUntil} />,
                     }),
                   },
                 ]
@@ -342,7 +344,7 @@ function Detail({ row }: { row: QuarantineRow }) {
                   {
                     key: 'auto',
                     label: t('mediascan', 'media.d.autoBlock'),
-                    value: t('mediascan', 'media.d.autoBlockAt', { date: stamp(row.blocksAt) }),
+                    value: rich(t('mediascan', 'media.d.autoBlockAt'), { date: <Stamp iso={row.blocksAt} /> }),
                   },
                 ]
               : []),
@@ -356,6 +358,7 @@ function Detail({ row }: { row: QuarantineRow }) {
 
 export function Review({ overview, item }: { overview: MediaOverview; item: string | undefined }) {
   const { t, locale } = useTranslate();
+  const date = useDate();
   const rows = overview.quarantine;
   if (rows.length === 0) return <EmptyState title={t('mediascan', 'media.review.empty')} />;
   const selected = rows.find((row) => row.mediaId === item) ?? rows[0]!;
@@ -376,7 +379,7 @@ export function Review({ overview, item }: { overview: MediaOverview; item: stri
                       {shortHash(row.sha256)}
                     </Text>
                     <Text size="sm" color="muted">
-                      {stamp(row.quarantinedAt).slice(0, 10)}
+                      {date(row.quarantinedAt)}
                     </Text>
                   </span>
                   <Text size="sm" color="muted">
@@ -414,7 +417,7 @@ export function Failed({ rows }: { rows: FailedRow[] }) {
             <AdminRow
               key={row.mediaId}
               title={<Hex>{row.mediaId.slice(-8)}</Hex>}
-              details={[<Who key="who" person={row.uploader} />, stamp(row.at)]}
+              details={[<Who key="who" person={row.uploader} />, <Stamp key="at" iso={row.at} />]}
             >
               <Text as="p" size="sm">
                 {row.reason}
@@ -432,6 +435,7 @@ export function Failed({ rows }: { rows: FailedRow[] }) {
 
 export function Hashes({ rows, value }: { rows: HashRow[]; value: string | undefined }) {
   const { t } = useTranslate();
+  const date = useDate();
   return (
     <>
       <form method="post" action={adminPaths.media} className="media-add-hash" aria-label={t('mediascan', 'media.hash.add')}>
@@ -479,7 +483,7 @@ export function Hashes({ rows, value }: { rows: HashRow[]; value: string | undef
               details={[
                 t('mediascan', `media.category.${row.category as (typeof blockCategories)[number]}`),
                 <span key="added">
-                  {rich(t('mediascan', 'media.hash.addedBy'), { date: stamp(row.addedAt).slice(0, 10), who: <Who person={row.addedBy} /> })}
+                  {rich(t('mediascan', 'media.hash.addedBy'), { date: date(row.addedAt), who: <Who person={row.addedBy} /> })}
                 </span>,
               ]}
               end={
@@ -533,7 +537,7 @@ function Manifest({ row, open }: { row: EvidenceRow; open: boolean }) {
                 <>
                   {row.status === 'open' || !row.decidedAt
                     ? t('mediascan', 'media.evidence.open')
-                    : t('mediascan', row.status === 'confirmed' ? 'media.evidence.confirmed' : 'media.evidence.released', {
+                    : rich(t('mediascan', row.status === 'confirmed' ? 'media.evidence.confirmed' : 'media.evidence.released'), {
                         date: date(row.decidedAt),
                       })}
                   {row.status !== 'open' && (
@@ -560,7 +564,7 @@ function Manifest({ row, open }: { row: EvidenceRow; open: boolean }) {
                       {authorityLabel(row.holdAuthority, t)} {row.holdReference}
                     </Text>{' '}
                     <Text size="sm" color="muted">
-                      {date(row.holdUntil)}
+                      <Stamp iso={row.holdUntil} />
                     </Text>
                   </>
                 ) : (
@@ -569,7 +573,11 @@ function Manifest({ row, open }: { row: EvidenceRow; open: boolean }) {
                   </Text>
                 ),
             },
-            { key: 'retain', label: t('mediascan', 'media.evidence.retain'), value: row.retainUntil ? date(row.retainUntil) : '' },
+            {
+              key: 'retain',
+              label: t('mediascan', 'media.evidence.retain'),
+              value: row.retainUntil ? <Stamp iso={row.retainUntil} /> : '',
+            },
           ]}
         />
         <LinkedDisclosure

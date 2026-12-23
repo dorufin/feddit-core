@@ -267,7 +267,7 @@ export function PersonCardBody({
   labels: PersonCardLabels;
   /** The Mod badge, as the row the card was opened from shows it. */
   moderator?: boolean | undefined;
-  facts: { joined: string; posts: string; comments: string };
+  facts: { joined: ReactNode; posts: string; comments: string };
   /** A remote person's home and the copy's age: "quay.example, copy refreshed 5 hours ago". */
   home?: string | null | undefined;
   /** Under a remote person's counts: "Counts are what this server holds." */

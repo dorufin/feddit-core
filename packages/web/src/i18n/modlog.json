@@ -5,6 +5,7 @@
     "staffView": "Moderator view: private rows and reasons included.",
     "signedOut": "This is the public log. Moderators and admins also see private rows.",
     "timesInUtc": "Times are in UTC.",
+    "timesInYourZone": "Times are in your time zone.",
     "rail.label": "Filters",
     "rail.community": "Community",
     "rail.all": "All",

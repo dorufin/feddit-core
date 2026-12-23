@@ -40,6 +40,7 @@ import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
 import { QuestionsSection } from './-questions.tsx';
 import { CreateAccount } from './create-account/-control.tsx';
+import { rich } from '../../modlog/-ui/rich.tsx';
 
 // `usedBy`: the invite whose "used by" list the server renders open, for its link without scripts.
 const Search = type({ 'error?': SearchText, 'usedBy?': SearchText });
@@ -269,7 +270,7 @@ function CreatedInvite({ created, origin }: { created: { code: string; maxUses: 
           {created.code}
         </Text>{' '}
         · {created.maxUses === 1 ? t('invites', 'admin.usesOne') : t('invites', 'admin.usesMany', { count: created.maxUses })} ·{' '}
-        {created.expiresAt ? t('invites', 'admin.expiresOn', { date: date(created.expiresAt) }) : t('invites', 'admin.noExpiry')}
+        {created.expiresAt ? rich(t('invites', 'admin.expiresOn'), { date: date(created.expiresAt) }) : t('invites', 'admin.noExpiry')}
       </Text>
       <Text as="p" size="sm" className="adm-break">
         <Link href={link}>{link}</Link>
@@ -307,7 +308,7 @@ function InvitesList({ invites, open }: { invites: InviteRow[]; open: string | u
               ) : null,
               t('invites', 'admin.usesOf', { uses: invite.uses, max: invite.maxUses }),
               invite.expiresAt
-                ? t('invites', invite.status === 'expired' ? 'admin.expiredOn' : 'admin.expiresOn', { date: date(invite.expiresAt) })
+                ? rich(t('invites', invite.status === 'expired' ? 'admin.expiredOn' : 'admin.expiresOn'), { date: date(invite.expiresAt) })
                 : t('invites', 'admin.noExpiry'),
               invite.usedBy.length === 0 ? t('invites', 'admin.usedByNobody') : null,
             ]}

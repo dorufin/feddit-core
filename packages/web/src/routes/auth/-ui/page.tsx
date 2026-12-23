@@ -1,3 +1,4 @@
+import { Time } from '@feddit-core/ui/components/time';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { PageHeader } from '../../../shell/view-header.tsx';
@@ -34,9 +35,8 @@ export function FormActions({ aside, lead, children }: { aside?: ReactNode; lead
   );
 }
 
-/** Day and month, in the request's locale and in UTC, so server and client render the same text. */
+/** A moment's date as a `<time>`, in the visitor's zone (inside a message, through `rich`). */
 export function useDate() {
   const { locale } = useTranslate();
-  const format = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  return (iso: string) => format.format(new Date(iso));
+  return (iso: string) => <Time iso={iso} locale={locale} format="date" />;
 }

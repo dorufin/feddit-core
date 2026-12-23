@@ -6,13 +6,10 @@ import type { Authority } from '@feddit-core/schema/authz';
 import { Uuid } from '@feddit-core/schema/ids';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { createServerFn } from '@tanstack/react-start';
-import { getRequestHeader, setResponseStatus } from '@tanstack/react-start/server';
+import { setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
-import { negotiateLocale } from '../../i18n/negotiate.ts';
-import { translate } from '../../i18n/translate.ts';
 import { pageSession, principalOf } from '../../server/auth.ts';
 import { input } from '../../server/input.ts';
-import { dateText } from './-format.ts';
 
 // /c/<handle>/mods's data (a server function): who moderates a community this server hosts, for its
 // moderators, owners and site admins, and whether the viewer may add and remove them (an owner or a site admin,
@@ -24,8 +21,8 @@ export type ModeratorRow = {
   initial: string;
   owner: boolean;
   you: boolean;
-  /** "Added 2 Jun 2025" (a moderator) or "Since 2 Jun 2025" (an owner), in the request's locale. */
-  note: string;
+  /** When they were given the role, ISO. */
+  since: string;
   /** Whether the viewer may remove them: a manager, and the row neither an owner's nor their own (core's rule). */
   removable: boolean;
 };
@@ -64,10 +61,7 @@ export const loadModerators = createServerFn({ method: 'GET' })
     const decision = await authorize('community.update', principalOf(session.view), { communityId: id });
     if (!decision.ok) return refused(decision.reason);
     const canManage = managesModerators(decision.grant.authority);
-    const locale = negotiateLocale(getRequestHeader('accept-language'));
-    const moderators = moderatorRows(page.moderators, viewer.actorId, canManage, (owner, since) =>
-      translate(locale, 'communities', owner ? 'mods.since' : 'mods.addedOn', { date: dateText(locale, since) }),
-    );
+    const moderators = moderatorRows(page.moderators, viewer.actorId, canManage);
     return { status: 'ok', handle: data.handle, canManage, moderators, done: await doneOf(data, moderators) };
   });
 
@@ -80,7 +74,6 @@ export function moderatorRows(
   list: readonly Pick<PageModerator, 'actor' | 'role' | 'since'>[],
   viewerId: string,
   canManage: boolean,
-  note: (owner: boolean, since: string) => string,
 ): ModeratorRow[] {
   return list.map(({ actor, role, since }) => {
     const owner = role === 'owner';
@@ -91,7 +84,7 @@ export function moderatorRows(
       initial: avatarInitial(actor.handle, '?'),
       owner,
       you,
-      note: note(owner, since),
+      since,
       removable: canManage && !owner && !you,
     };
   });
