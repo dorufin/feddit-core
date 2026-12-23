@@ -149,6 +149,16 @@
     block-size: auto;
   }
 
+  /* A picture that opens in the viewer (Prose makes it a button once the page has hydrated). */
+  .pb-prose img[role='button'] {
+    cursor: zoom-in;
+  }
+
+  .pb-prose img[role='button']:focus-visible {
+    outline: 2px solid var(--muxui-semantic-focus-ring);
+    outline-offset: 2px;
+  }
+
   /* Custom emoji sit in the line of text. */
   .pb-prose img.emoji {
     inline-size: auto;
@@ -178,6 +188,12 @@
   .pb-prose span.spoiler:has(a:focus-visible) {
     background: var(--muxui-semantic-surface-subtle);
     color: inherit;
+  }
+
+  /* A picture in one is covered as its words are: the spoiler's fill in its box, and the picture itself moved out of it. */
+  .pb-prose span.spoiler:not([data-revealed], :has(a:focus-visible)) img {
+    object-position: -200vmax;
+    background: var(--muxui-semantic-content-default);
   }
 
   /* The reveal control before a compound spoiler: a small target of its own, pressed while the spoiler shows.
@@ -217,6 +233,11 @@
     .pb-prose span.spoiler:hover {
       background: var(--muxui-semantic-surface-subtle);
       color: inherit;
+    }
+
+    .pb-prose span.spoiler:not([data-revealed], :has(a:focus-visible)):hover img {
+      object-position: initial;
+      background: none;
     }
   }
 

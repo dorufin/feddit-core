@@ -1,8 +1,9 @@
 import { animate, cancelFrame, frame, motionValue } from 'motion';
 import { reducedMotion } from '../motion/core.ts';
+import { pictureOf } from './picture-of.ts';
 
-// A feed picture's way to the middle of the window and back, and what a hand does to it there. One number, `away`, goes
-// from 0 (in the feed) to 1 (open) and every pose is worked out from it, so closing half way through opening runs the
+// A picture's way from its place in the page to the middle of the window and back, and what a hand does to it there. One
+// number, `away`, goes from 0 (in the page) to 1 (open) and every pose is worked out from it, so closing half way through opening runs the
 // spring the other way from where it is, at the speed it has. Zoom, pan and swipe are numbers of their own over the open
 // pose, which `away` weighs out on the way home. A frame writes transforms, opacities and the picture's clip, and reads
 // nothing but the window's scroll.
@@ -42,16 +43,16 @@ const soft = (value: number, low: number, high: number, give: number) => {
 };
 
 export interface FlightParts {
-  /** The feed's link around the picture. */
-  link: HTMLElement;
+  /** A link around the picture, or the picture itself. */
+  from: HTMLElement;
   root: HTMLElement;
   dim: HTMLElement;
   picture: HTMLElement;
-  /** Holds Close's corner and the bar, which fade together. */
+  /** Holds Close's corner and the bar, if there is one, which fade together. */
   controls: HTMLElement;
   corner: HTMLElement;
-  bar: HTMLElement;
-  /** Whether a larger picture than the feed's copy is coming, whose size is not known yet. */
+  bar: HTMLElement | null;
+  /** Whether a larger picture than the page's copy is coming, whose size is not known yet. */
   larger: boolean;
 }
 
@@ -66,21 +67,21 @@ export class Flight {
   /** How wide the picture shown is in its own pixels: a press zooms to those, within reason. */
   detail: number;
   private open: Box = { left: 0, top: 0, width: 1, height: 1 };
-  /** Where the bar under the picture begins. */
+  /** Where the bar under the picture begins, or the window ends. */
   private floor = 0;
-  /** In the feed: the picture as drawn, what its box shows of it, and the box's corner, square where a bar covers the edge. */
+  /** In the page: the picture as drawn, what its box shows of it, and the box's corner, square where a bar covers the edge. */
   private place!: { picture: Box; shown: Box; radius: number; topRadius: number; bottomRadius: number; scrollY: number };
   private readonly parts: FlightParts;
   private readonly image: HTMLImageElement;
   private readonly reduced: boolean;
   private readonly values = [this.away, this.fade, this.zoom, this.pan.x, this.pan.y, this.swipe.x, this.swipe.y];
 
-  /** Lives until `signal`, when the feed has its picture back whatever was under way. */
+  /** Lives until `signal`, when the page has its picture back whatever was under way. */
   constructor(parts: FlightParts, signal: AbortSignal) {
     this.parts = parts;
-    this.image = parts.link.querySelector('img')!;
+    this.image = pictureOf(parts.from)!;
     this.detail = this.image.naturalWidth;
-    this.reduced = reducedMotion(parts.link);
+    this.reduced = reducedMotion(parts.from);
     this.layout();
     for (const value of this.values) value.on('change', this.later);
     addEventListener('resize', this.layout, { signal });
@@ -88,29 +89,35 @@ export class Flight {
     signal.addEventListener('abort', () => {
       for (const value of this.values) value.destroy();
       cancelFrame(this.draw);
-      this.image.style.visibility = '';
+      this.image.style.opacity = '';
     });
   }
 
   private readonly later = () => frame.render(this.draw);
 
-  /** Reads the picture's place in the feed: when it leaves, when it goes back and when the window changes size. */
+  /** Reads the picture's place in the page: when it leaves, when it goes back and when the window changes size. */
   private measure() {
-    const { link } = this.parts;
+    const { from } = this.parts;
     const { naturalWidth, naturalHeight } = this.image;
-    const box = link.getBoundingClientRect();
+    const box = from.getBoundingClientRect();
     // The image can run past its link's box, which cuts it: a tall picture in Compact shows its top.
     const own = this.image.getBoundingClientRect();
     const fit = getComputedStyle(this.image).objectFit === 'contain' ? Math.min : Math.max;
     const scale = fit(own.width / naturalWidth, own.height / naturalHeight);
     const width = naturalWidth * scale;
     const height = naturalHeight * scale;
-    // The bars over the feed at the window's edges cover some of it: the header and the page's bar, a phone's tabs.
+    // The bars over the page at the window's edges cover some of it: the header and the page's bar, a phone's tabs and
+    // the docked reply.
     const edges = (selector: string) =>
       [...document.querySelectorAll(selector)].filter((bar) => bar.checkVisibility()).map((bar) => bar.getBoundingClientRect());
     const top = clamp(Math.max(0, ...edges('.pb-top, .pb-frame-vh').map((bar) => bar.bottom)), box.top, box.bottom);
-    const bottom = clamp(Math.min(innerHeight, ...edges('.pb-app__tabs').map((bar) => bar.top)), top, box.bottom);
-    const radius = Number.parseFloat(getComputedStyle(link).borderTopLeftRadius) || 0;
+    const bottom = clamp(
+      Math.min(innerHeight, ...edges('.pb-app__tabs, .pb-reply:not(.pb-reply--inline)').map((bar) => bar.top)),
+      top,
+      box.bottom,
+    );
+    const corner = (el: Element) => Number.parseFloat(getComputedStyle(el).borderTopLeftRadius);
+    const radius = corner(from) || corner(this.image) || 0;
     this.place = {
       picture: { left: own.left + (own.width - width) / 2, top: own.top + (own.height - height) / 2, width, height },
       shown: { left: box.left, top, width: box.width, height: bottom - top },
@@ -122,14 +129,14 @@ export class Flight {
   }
 
   /**
-   * The open size: the room over the bar, but a picture keeps its own size, or the feed's if that is more. The larger
+   * The open size: the room over the bar, but a picture keeps its own size, or the page's if that is more. The larger
    * one's is not known before it loads, and the picture never changes size under the reader: four times the copy's.
    */
   private readonly layout = () => {
     this.measure();
     const { picture, corner, bar, larger } = this.parts;
     const { naturalWidth, naturalHeight } = this.image;
-    this.floor = innerHeight - bar.offsetHeight;
+    this.floor = innerHeight - (bar?.offsetHeight ?? 0);
     const most = Math.max(larger ? 4 : 1, Math.min(this.place.picture.width, this.place.shown.width) / naturalWidth);
     const under = (ceiling: number): Box => {
       const room = { width: innerWidth - GAP * 2, height: this.floor - ceiling - GAP * 2 };
@@ -164,7 +171,7 @@ export class Flight {
     const x = mix(from.left + from.width / 2, open.left + open.width / 2 + this.pan.x.get() + this.swipe.x.get(), away);
     const y = mix(from.top + from.height / 2 + drift, open.top + open.height / 2 + this.pan.y.get() + swipe, away);
     parts.picture.style.transform = `translate3d(${x - open.width / 2}px, ${y - open.height / 2}px, 0) scale(${scale})`;
-    // The feed's crop and corners, in the picture's own pixels, open as it leaves. A box larger than its picture gives
+    // The page's crop and corners, in the picture's own pixels, open as it leaves. A box larger than its picture gives
     // negative insets, so its corners cut the picture only where the box's did.
     const { shown } = place;
     const insets = [
@@ -184,7 +191,7 @@ export class Flight {
     if (this.closing) parts.root.style.pointerEvents = away < 0.1 ? 'none' : '';
   };
 
-  /** Leaves the feed, its place there left empty (under reduced motion it stays, and the viewer fades in). Resolves at rest. */
+  /** Leaves the page, its place there left empty (under reduced motion it stays, and the viewer fades in). Resolves at rest. */
   async enter() {
     if (this.reduced) {
       this.fade.jump(0);
@@ -192,11 +199,12 @@ export class Flight {
       await animate(this.fade, 1, fading);
       return;
     }
-    this.image.style.visibility = 'hidden';
+    // Not `visibility`, which would keep focus from a picture that is its own button.
+    this.image.style.opacity = '0';
     await animate(this.away, 1, opening);
   }
 
-  /** Goes home from wherever it is: half open, zoomed or in the hand. Resolves once the feed has its picture back. */
+  /** Goes home from wherever it is: half open, zoomed or in the hand. Resolves once the page has its picture back. */
   async leave() {
     this.closing = true;
     if (this.reduced) {
@@ -206,15 +214,15 @@ export class Flight {
     // The page may have moved behind it. A place the window no longer shows is brought back into it first, under the dim.
     // Turning half way, `draw` follows the scroll.
     if (this.away.get() > 0.999) {
-      const box = this.parts.link.getBoundingClientRect();
-      if (box.bottom < 0 || box.top > innerHeight) this.parts.link.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const box = this.parts.from.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) this.parts.from.scrollIntoView({ block: 'center', behavior: 'instant' });
       this.measure();
     }
     for (const value of [this.pan.x, this.pan.y, this.swipe.x, this.swipe.y]) void animate(value, 0, settling);
     void animate(this.zoom, 1, settling);
     await animate(this.away, 0, closing);
-    this.image.style.visibility = '';
-    // The feed's own picture is drawn under this one before this one goes.
+    this.image.style.opacity = '';
+    // The page's own picture is drawn under this one before this one goes.
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   }
 
@@ -232,7 +240,7 @@ export class Flight {
     return { x: this.open.left + this.open.width / 2, y: this.open.top + this.open.height / 2 };
   }
 
-  /** How far the picture pans at a zoom: until its edges meet the window's, or the bar's at the bottom. */
+  /** How far the picture pans at a zoom: until its edges meet the window's, or a bar's at the bottom. */
   private ends(axis: 'x' | 'y', zoom = this.zoom.get()): [number, number] {
     const [middle, size, whole] =
       axis === 'x' ? [this.middle.x, this.open.width, innerWidth] : [this.middle.y, this.open.height, this.floor];

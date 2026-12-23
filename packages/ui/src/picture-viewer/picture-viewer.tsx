@@ -9,57 +9,61 @@ import { Text } from '../components/text.tsx';
 import { onBack } from './back.ts';
 import { Flight } from './flight.ts';
 import { listen } from './gestures.ts';
+import { pictureOf } from './picture-of.ts';
 
 /** Marks the viewer's history entry. */
 const ENTRY = 'pictureViewer';
 
-export interface PictureViewerLabels {
-  /** The link to the post: "Open post". */
-  open: string;
-  close: string;
-}
-
 export interface PictureViewerProps {
-  /** The feed's link around the picture, which is loaded: the picture leaves from there, goes back there, and focus with it. */
-  link: HTMLAnchorElement;
+  /** What was pressed, its picture loaded: a link around it, or the picture itself. The picture leaves from there, goes back there, and focus with it. */
+  from: HTMLElement;
+  /** Names the dialog; drawn only in the bar. */
   title: string;
-  /** The start of the post's text, under the title; nothing is drawn without one. */
-  description?: string | null;
-  /** The post's own picture, where the feed shows a smaller copy; without it the copy is all there is. */
+  /** The picture itself, where the page shows a smaller copy; without it the copy is all there is. */
   src?: string | undefined;
-  labels: PictureViewerLabels;
-  /** Open post was pressed: go to the post. The viewer's own history entry is already gone. */
-  onPost: () => void;
+  /** Close's name. */
+  close: string;
+  /** The bar under the picture, for a feed's: without it there is the picture and Close alone. */
+  bar?: {
+    /** The start of the post's text, under the title; nothing is drawn without one. */
+    description: string | null;
+    /** The link to the post, and its words: "Open post". */
+    href: string;
+    open: string;
+    /** It was pressed: go to the post. The viewer's own history entry is already gone. */
+    onOpen: () => void;
+  };
   onClosed: () => void;
 }
 
 /**
- * An image post's picture, grown out of its place in the feed to fill the window over a bar with the post's title, the
- * start of its text and Open post, with Close in the top right corner. Not Mux's Lightbox, whose popup is a bordered box
- * that slides in by itself and has no zoom.
+ * A picture grown out of its place in the page to fill the window, with Close in the top right corner and, from a feed,
+ * over a bar with the post's title, the start of its text and Open post. Not Mux's Lightbox, whose popup is a bordered
+ * box that slides in by itself and has no zoom.
  *
  * It holds a history entry of its own while it is open, so Back closes it. The router is not told of the entry either
  * way (it watches the page's `history.pushState`, not the prototype's): to it that would be a navigation, which reads the
  * feed again and moves the reader's place.
  */
-export default function PictureViewer({ link, title, description, src, labels, onPost, onClosed }: PictureViewerProps) {
+export default function PictureViewer({ from, title, src, close: closeLabel, bar: post, onClosed }: PictureViewerProps) {
   const titleId = useId();
   const root = useRef<HTMLDivElement>(null);
-  const copy = link.querySelector('img')!.currentSrc;
-  const latest = useRef({ onPost, onClosed });
+  /** What Close does, from the effect: Mux's button sends no `click` for Enter or Space. */
+  const shut = useRef<() => void>(undefined);
+  const copy = pictureOf(from)!.currentSrc;
+  const latest = useRef({ post, onClosed });
   useLayoutEffect(() => {
-    latest.current = { onPost, onClosed };
+    latest.current = { post, onClosed };
   });
 
   useLayoutEffect(() => {
     const el = root.current!;
     const part = (name: string) => el.querySelector<HTMLElement>(`.pb-viewer__${name}`)!;
-    const [picture, controls, corner, bar] = [part('picture'), part('controls'), part('close'), part('bar')];
-    const shut = corner.querySelector('button')!;
-    const open = bar.querySelector('a')!;
+    const [picture, controls, corner] = [part('picture'), part('controls'), part('close')];
+    const bar = el.querySelector<HTMLElement>('.pb-viewer__bar');
     const gone = new AbortController();
     const { signal } = gone;
-    const flight = new Flight({ link, root: el, dim: part('dim'), picture, controls, corner, bar, larger: src !== undefined }, signal);
+    const flight = new Flight({ from, root: el, dim: part('dim'), picture, controls, corner, bar, larger: src !== undefined }, signal);
     // Everything else on the page is out of reach until the picture starts home.
     const behind = [...document.body.children].filter(
       (other) => other instanceof HTMLElement && other !== el && !other.inert,
@@ -72,7 +76,7 @@ export default function PictureViewer({ link, title, description, src, labels, o
       if (flight.closing) return;
       const home = flight.leave();
       release();
-      link.focus({ preventScroll: true });
+      from.focus({ preventScroll: true });
       void home.then(() => latest.current.onClosed());
     };
     // One entry, however often this runs (twice in development) and on a page reloaded with a picture open.
@@ -90,16 +94,16 @@ export default function PictureViewer({ link, title, description, src, labels, o
     // From the browser, or from `back` below.
     onBack(() => {
       if (written) History.prototype.replaceState.apply(history, written);
-      if (toPost) latest.current.onPost();
+      if (toPost) latest.current.post?.onOpen();
       else close();
     }, signal);
     const back = () => {
       if (!flight.closing) history.back();
       close();
     };
-    shut.addEventListener('click', back, { signal });
+    shut.current = back;
     // Open post leaves the entry first, so Back from the post is back in the feed. A new tab is the browser's.
-    open.addEventListener(
+    bar?.querySelector('a')!.addEventListener(
       'click',
       (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -130,12 +134,23 @@ export default function PictureViewer({ link, title, description, src, labels, o
       gone.abort();
       release();
     };
-  }, [link, src]);
+  }, [from, src]);
 
   return createPortal(
-    <div ref={root} className="pb-viewer" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+    // The top layer mark is React Aria's: a dialog or popover the picture was opened from (a community's rules on a phone)
+    // neither hides the viewer, nor takes a press in it for one outside itself, nor takes focus back.
+    <div
+      ref={root}
+      className="pb-viewer"
+      role="dialog"
+      aria-modal="true"
+      {...(post ? { 'aria-labelledby': titleId } : { 'aria-label': title })}
+      tabIndex={-1}
+      data-react-aria-top-layer="true"
+      data-over-dialog={from.closest('[role="dialog"]') ? '' : undefined}
+    >
       <div className="pb-viewer__dim" />
-      {/* The title names the dialog, so the picture has no words of its own to add. */}
+      {/* The title is the dialog's name, so the picture has no words of its own to add. */}
       <div className="pb-viewer__picture">
         <Image src={copy} alt="" fit="contain" decoding="sync" draggable={false} />
         {src && <Image src={src} alt="" fit="contain" draggable={false} className="pb-viewer__full" />}
@@ -144,25 +159,27 @@ export default function PictureViewer({ link, title, description, src, labels, o
           as a picture is looked at, with the page's own theme. */}
       <div className="pb-viewer__controls" data-muxui-theme={document.documentElement.dataset.muxuiTheme} data-muxui-color-scheme="dark">
         <div className="pb-viewer__close">
-          <IconButton variant="ghost" size="sm" aria-label={labels.close}>
+          <IconButton variant="ghost" size="sm" aria-label={closeLabel} onActivate={() => shut.current?.()}>
             <CloseIcon />
           </IconButton>
         </div>
-        <div className="pb-viewer__bar">
-          <div className="pb-viewer__open">
-            <ButtonLink href={link.href} size="sm">
-              {labels.open}
-            </ButtonLink>
-          </div>
-          <Text as="h2" id={titleId} variant="label" size="md" className="pb-viewer__title">
-            <BidiText text={title} />
-          </Text>
-          {description && (
-            <Text as="p" size="sm" color="muted" className="pb-viewer__description">
-              <BidiText text={description} />
+        {post && (
+          <div className="pb-viewer__bar">
+            <div className="pb-viewer__open">
+              <ButtonLink href={post.href} size="sm">
+                {post.open}
+              </ButtonLink>
+            </div>
+            <Text as="h2" id={titleId} variant="label" size="md" className="pb-viewer__title">
+              <BidiText text={title} />
             </Text>
-          )}
-        </div>
+            {post.description && (
+              <Text as="p" size="sm" color="muted" className="pb-viewer__description">
+                <BidiText text={post.description} />
+              </Text>
+            )}
+          </div>
+        )}
       </div>
     </div>,
     document.body,
