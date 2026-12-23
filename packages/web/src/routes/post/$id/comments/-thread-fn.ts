@@ -12,6 +12,7 @@ import { removedData } from '../../../c/-removed.ts';
 import { commentPath } from '../../../../shell/paths.ts';
 import { negotiateLocale } from '../../../../i18n/negotiate.ts';
 import { postCommunity } from '../../-community.ts';
+import { authorAvatar } from '../../-page-data.ts';
 import { postForViewer } from '../../-withheld.ts';
 import { loadThread, threadShown } from './-thread.ts';
 import { input } from '../../../../server/input.ts';
@@ -42,7 +43,7 @@ export const loadThreadFn = createServerFn({ method: 'GET' })
 /**
  * What the permalink page (/post/<id>/comments/<commentId>) shows: the post's title and
  * community for the way back, the thread under the comment, and what the post page's rail draws
- * (post-rail.tsx: the post's community, author, comment count and times, the thread's facts and the community's details,
+ * (post-rail.tsx: the post's community, author with their avatar, and times, the thread's facts and the community's details,
  * as the post page's loader gives them). While the NSFW gate withholds
  * the post the answer is `kind: 'gate'` and nothing of the post or its comments, and it is null
  * when the post or the comment does not exist. A post in a community a site admin removed answers
@@ -85,6 +86,7 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
       thread,
       rail: {
         post: { community, author, publishedAt, editedAt },
+        authorAvatar: authorAvatar(author, page.view.authorIconUrl, renderer),
         withheld,
         facts,
         community: inCommunity,

@@ -39,15 +39,14 @@ async function signedIn(page: Page, name: string) {
   await landed(page, '/');
 }
 
-test('the aside starts with the community: its name with Join at the end of the line, the handle under both, its text and numbers', async ({
-  page,
-}) => {
+test('the aside starts with the community: its name over its address with Join beside both, its text and numbers', async ({ page }) => {
   await gotoHydrated(page, `/post/${seed.posts.remote}`);
   await expect(aside(page).getByRole('heading')).toHaveText(['Lab', 'In this thread', 'Moderators']);
   const lab = aside(page).getByRole('region', { name: 'Lab' });
   await expect(lab).toContainText('The remote lab.');
   await expect(lab.locator('dt')).toHaveText(['Subscribers here']);
-  await expect(lab.getByRole('link', { name: `Open on ${seed.communities.remote.host}` })).toBeVisible();
+  const open = lab.getByRole('link', { name: `Open on ${seed.communities.remote.host}` });
+  await expect(open).toHaveAttribute('data-muxui-variant', 'outline');
   const box = async (locator: ReturnType<typeof lab.locator>) => (await locator.boundingBox())!;
   const [section, picture, name, join, handle] = await Promise.all([
     box(lab),
@@ -56,10 +55,14 @@ test('the aside starts with the community: its name with Join at the end of the 
     box(lab.getByRole('button', { name: 'Join' })),
     box(lab.locator('.post-community__handle')),
   ]);
-  expect(Math.abs(name.y + name.height / 2 - (join.y + join.height / 2))).toBeLessThanOrEqual(1);
+  // The address straight under the name, and the picture and Join on the centre of the two.
+  expect(handle.y).toBeCloseTo(name.y + name.height, 0);
+  const centre = (name.y + handle.y + handle.height) / 2;
+  for (const part of [picture, join]) expect(Math.abs(part.y + part.height / 2 - centre)).toBeLessThanOrEqual(1);
   expect(join.x + join.width).toBeCloseTo(section.x + section.width - 16, 0);
   expect(name.x).toBeGreaterThan(picture.x + picture.width);
-  expect(handle.y).toBeGreaterThanOrEqual(join.y + join.height);
+  const link = await box(lab.getByRole('link').first());
+  expect(link.x + link.width).toBeLessThanOrEqual(join.x);
   expect(handle.x).toBe(name.x);
   // The picture, the name and the handle are one link to the community.
   await expect(lab.getByRole('link').first()).toHaveAttribute('href', `/c/${seed.communities.remote.handle}`);

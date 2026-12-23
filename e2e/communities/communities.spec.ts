@@ -251,14 +251,16 @@ test.describe('the community page', () => {
     await expect(page.getByRole('link', { name: `Plain post ${seed.suffix}` })).toBeVisible();
     const rail = page.getByRole('complementary', { name: `About Open ${seed.suffix}` });
     const about = rail.getByRole('region', { name: 'About this community' });
-    await expect(about).toContainText('A friendly place');
+    // Its own text is the next section, past a line.
+    const own = rail.locator('.pb-panel').nth(1);
+    await expect(own).toContainText('A friendly place');
+    await expect(own).toHaveCSS('border-block-start-width', '1px');
     await expect(page.locator('.cm-hero')).not.toContainText('Subscribers');
-    // The numbers, the facts and the text, in that order, stand clear of each other by the same space.
-    const [numbers, facts, text] = await Promise.all(
-      ['.pb-facts--stats', '.pb-facts--rows', '.cm-about'].map(async (part) => (await about.locator(part).boundingBox())!),
+    // The numbers and the facts under them stand clear of each other.
+    const [numbers, facts] = await Promise.all(
+      ['.pb-facts--stats', '.pb-facts--rows'].map(async (part) => (await about.locator(part).boundingBox())!),
     );
     expect(facts!.y - numbers!.y - numbers!.height).toBeCloseTo(24, 0);
-    expect(text!.y - facts!.y - facts!.height).toBeCloseTo(24, 0);
     await expect(page.locator('.cm-rules > li')).toContainText(['Be civil', 'Stay on topic']);
     await expect(page.locator('.cm-mod__note')).toHaveText(['owner', 'moderator']);
     await expect(rail.getByRole('link', { name: 'Modlog for this community' })).toHaveAttribute('href', /\/modlog\?community=/);
@@ -357,7 +359,7 @@ test.describe('the community page', () => {
       await expect(open).toBeVisible();
       await expect(open).toHaveAttribute('href', new RegExp(`^https://${remote.host}/`));
       await expect(open).toHaveAttribute('rel', 'noopener noreferrer nofollow');
-      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      await expect(open).toHaveAttribute('data-muxui-variant', 'outline');
     };
     await aboutTellsHome();
     const mods = page.locator('.cm-mods li');

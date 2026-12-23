@@ -32,8 +32,11 @@ test('the aside touches the header, and its sections stand evenly about the line
   await landed(page, '/');
   for (const [path, sections] of [
     [`/post/${seed.posts.friend}`, [seed.community.name, 'Moderation', 'In this thread', 'Moderators']],
-    [`/c/${seed.community.name}`, ['About this community', 'Moderation', 'Rules', 'Moderators']],
-    [`/c/${seed.remoteCommunity.handle}`, ['About this community', 'Rules', 'Moderators', 'Modlog for this community']],
+    [`/c/${seed.community.name}`, ['About this community', 'No description yet.', 'Moderation', 'Rules', 'Moderators']],
+    [
+      `/c/${seed.remoteCommunity.handle}`,
+      ['About this community', 'No description yet.', 'Rules', 'Moderators', 'Modlog for this community'],
+    ],
     [`/u/${seed.owner.name}`, ['About', 'Moderation']],
     ['/modlog', ['Community', 'Action']],
     ['/communities', ['The directory']],
