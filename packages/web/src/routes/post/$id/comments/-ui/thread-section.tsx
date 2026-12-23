@@ -1,13 +1,13 @@
 import { commentMaxLength } from '@feddit-core/core/comments/input';
 import { threadDisplayDepth } from '@feddit-core/core/comments/limits';
-import { parseSort, threadSorts } from '@feddit-core/core/comments/sort';
+import { parseSort, type ThreadSort } from '@feddit-core/core/comments/sort';
+import { sorts } from '@feddit-core/core/feeds/input';
 import { CommentThread, type CommentTreeLabels } from '@feddit-core/ui/components/comment-thread';
 import type { Vote } from '@feddit-core/ui/components/vote-control';
 import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { LockIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
-import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { LinkedDisclosure } from '@feddit-core/ui/components/linked-disclosure';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Pager } from '@feddit-core/ui/components/pager';
@@ -24,6 +24,7 @@ import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import { useCommentThreadLabels, useReplyBarLabels } from '../../../../../shell/labels.ts';
 import { useMarkdownHelp } from '../../../../../shell/markdown-help.ts';
 import { commentPath, postPath, userPath } from '../../../../../shell/paths.ts';
+import { SortLinks, SortSwitch, type ListSort } from '../../../../../shell/sort-switch.tsx';
 import { rich } from '../../../../modlog/-ui/rich.tsx';
 import { loadThreadFn } from '../-thread-fn.ts';
 import { CommentBlock } from './actions/block.tsx';
@@ -282,6 +283,9 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
     document.querySelector<HTMLTextAreaElement>('.pb-reply textarea')?.focus({ preventScroll: true });
   };
 
+  // The menu a list of posts has, its sorts in the same order.
+  const sorting: ListSort<ThreadSort> = { sorts, sort: wanted, href: (sort) => `${here}?sort=${sort}#comments` };
+
   // Nothing to count or sort: the empty state stands alone, as the section's heading.
   const none = data.comments.length === 0 && !data.after;
 
@@ -304,16 +308,10 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
           {!data.focus && (
             <NewSince postId={data.postId} viewerId={data.viewerId} newCount={data.newCount} comments={data.comments} drawnAt={data.now} />
           )}
-          <LinkTabs
-            aria-label={t('comments', 'sort.group')}
-            variant="segment"
-            size="sm"
-            items={threadSorts.map((sort) => ({
-              to: `${here}?sort=${sort}#comments`,
-              label: t('comments', `sort.${sort}`),
-              active: sort === wanted,
-            }))}
-          />
+          <SortLinks list={sorting} />
+          <span className="pb-list-menus">
+            <SortSwitch list={sorting} />
+          </span>
         </div>
       )}
       {data.comments.length === 0 ? (

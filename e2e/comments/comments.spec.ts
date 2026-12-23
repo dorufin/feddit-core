@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { expectAccessible, landed, signIn } from '../auth/support.ts';
-import { sortBy } from '../support/kit.ts';
+import { pickSort, sortedBy } from '../support/kit.ts';
 import { postedEarlier } from '../support/posted-earlier.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
 
@@ -115,10 +115,13 @@ test.describe('anyone', () => {
     const comments = page.getByRole('region', { name: 'Comments', exact: true });
     await expect(comments.getByRole('heading', { level: 2, name: 'No comments yet.' })).toBeVisible();
     await expect(comments.getByRole('heading')).toHaveCount(1);
-    await expect(page.getByRole('navigation', { name: 'Sort comments by' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Sort: / })).toHaveCount(0);
   });
 
-  test('the sort is links that work without JavaScript and, hydrated, reorders the thread', async ({ page, browser }) => {
+  test('the sort is links without JavaScript and, hydrated, the menu a list of posts has, and reorders the thread', async ({
+    page,
+    browser,
+  }) => {
     // Without JavaScript the server renders the sort the document asks for.
     const plain = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
     await plain.goto(postUrl(seed.posts.thread));
@@ -127,7 +130,7 @@ test.describe('anyone', () => {
       `Second comment ${seed.suffix}`,
       `Third comment ${seed.suffix}`,
     ]);
-    await sortBy(plain, 'New').click();
+    await plain.getByRole('navigation', { name: 'Sort' }).getByRole('link', { name: 'New', exact: true }).click();
     await expect(plain).toHaveURL(/\?sort=new#comments$/);
     // The address commits before the new document has its thread: read until it does.
     await expect
@@ -136,14 +139,14 @@ test.describe('anyone', () => {
     await plain.close();
 
     await gotoHydrated(page, postUrl(seed.posts.thread));
-    await expect(sortBy(page, 'Hot')).toHaveAttribute('aria-current', 'page');
-    await sortBy(page, 'Old').click();
+    await expect(sortedBy(page, 'Hot')).toBeVisible();
+    await pickSort(page, 'Old');
     await expect(page).toHaveURL(/\?sort=old#comments$/);
-    await expect(sortBy(page, 'Old')).toHaveAttribute('aria-current', 'page');
+    await expect(sortedBy(page, 'Old')).toBeVisible();
     await expect
       .poll(() => topLevel(page))
       .toEqual([`First comment ${seed.suffix}`, `Second comment ${seed.suffix}`, `Third comment ${seed.suffix}`]);
-    await sortBy(page, 'New').click();
+    await pickSort(page, 'New');
     await expect
       .poll(() => topLevel(page))
       .toEqual([`Third comment ${seed.suffix}`, `Second comment ${seed.suffix}`, `First comment ${seed.suffix}`]);
@@ -174,7 +177,7 @@ test.describe('anyone', () => {
     await gotoHydrated(page, second);
     expect(await topLevel(page)).toEqual(['Comment 25', 'Comment 26', 'Comment 27']);
     await expectAccessible(page);
-    await sortBy(page, 'New').click();
+    await pickSort(page, 'New');
     await expect(page).toHaveURL(/\?sort=new#comments$/);
     await expect.poll(() => topLevel(page)).toEqual(Array.from({ length: 25 }, (_, index) => `Comment ${27 - index}`));
     expect(log.hydrationProblems()).toEqual([]);
@@ -273,7 +276,7 @@ test.describe('anyone', () => {
     expect(status).toBe(200);
     expect(text).toContain('Removed by moderators');
     expect(text).not.toContain('Under a removed post');
-    expect(text).not.toContain('Sort comments by');
+    expect(text).not.toContain('Sort: Hot');
     expect((await page.request.get(`/post/${seed.posts.removed}/comments/${seed.comments.first}`)).status()).toBe(404);
   });
 
@@ -408,9 +411,9 @@ test.describe('a signed-in person', () => {
     await signedIn(page, seed.replier.name);
     await gotoHydrated(page, postUrl(seed.posts.thread));
     await page.evaluate(() => Object.assign(window, { loadedOnce: true }));
-    await sortBy(page, 'Old').click();
+    await pickSort(page, 'Old');
     await expect(page).toHaveURL(/\?sort=old#comments$/);
-    await expect(sortBy(page, 'Old')).toHaveAttribute('aria-current', 'page');
+    await expect(sortedBy(page, 'Old')).toBeVisible();
     await replyAtPost(page, `Reply on the old sort ${seed.suffix}`);
     // Oldest first, so the new comment is the last.
     await expect.poll(async () => (await topLevel(page)).at(-1)).toBe(`Reply on the old sort ${seed.suffix}`);
@@ -422,7 +425,7 @@ test.describe('a signed-in person', () => {
     await signedIn(page, seed.replier.name);
     await gotoHydrated(page, postUrl(seed.posts.paged));
     await page.evaluate(() => Object.assign(window, { loadedOnce: true }));
-    await sortBy(page, 'Old').click();
+    await pickSort(page, 'Old');
     // The address changes first; the default view, and its link to the default sort's next page, stay until the Old fetch arrives.
     const more = page.getByRole('link', { name: 'More comments' });
     await expect(more).toHaveAttribute('href', /sort=old/);
@@ -557,7 +560,7 @@ test.describe('a signed-in person', () => {
     await gotoHydrated(page, postUrl(seed.posts.empty));
     // The first reply brings the heading and the sort.
     await expect(page.getByRole('heading', { level: 2, name: /^\d+ comments?$/ })).toBeVisible();
-    await expect(sortBy(page, 'Hot')).toBeVisible();
+    await expect(sortedBy(page, 'Hot')).toBeVisible();
     const row = page.locator(`#comment-${id}`);
     const more = row.getByRole('button', { name: 'More actions' });
     const bar = page.getByRole('form', { name: 'Reply' });

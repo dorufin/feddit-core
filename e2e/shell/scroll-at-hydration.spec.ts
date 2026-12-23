@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { seedWorld, type World } from '../modlog/support.ts';
+import { pickSort } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // Where the page is scrolled. The router restores scroll positions, and a page the server rendered
@@ -173,9 +174,9 @@ test('a link to an anchor lands on it, on the same page, on another address, and
   await expect(page).toHaveURL(/#comments$/);
   await expect.poll(() => onAnchor(page, 'comments')).toBe(true);
 
-  // The thread's sorts are links the router follows, to ?sort=old#comments.
+  // The thread's sorts open through the router, at ?sort=old#comments.
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.getByRole('navigation', { name: 'Sort comments by' }).getByRole('link', { name: 'Old' }).click();
+  await pickSort(page, 'Old');
   await expect(page).toHaveURL(/\?sort=old#comments$/);
   await expect.poll(() => onAnchor(page, 'comments')).toBe(true);
 
