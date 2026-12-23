@@ -182,7 +182,6 @@ describe('folding', () => {
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('text of a');
     expect(html).toContain('text of b');
-    // Why it is folded, and what the fold hides.
   });
 
   test('the comment a permalink page starts from opens unfolded, whatever its score', () => {
