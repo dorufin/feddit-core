@@ -324,6 +324,7 @@
       'actions actions actions';
     column-gap: 0;
     row-gap: var(--muxui-semantic-layout-tight-gap);
+    padding-block: var(--muxui-semantic-layout-inset-small);
   }
 
   .pb-post[data-density='card'] > .pb-post__meta {
