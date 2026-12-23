@@ -105,7 +105,6 @@ test.describe('the comment fold', () => {
     const reply = page.locator('.pb-comment', { hasText: `An arriving reply ${seed.suffix}` }).last();
     await expect(reply).toHaveAttribute('data-arrived', '');
     await expect(reply).not.toHaveAttribute('data-arrived');
-    // The thread alone: the segmented sort above it keeps its slider's place inline.
     expect(await leftInline(page, page.locator('.pb-thread *'))).toEqual([]);
     await expect(reply).toHaveCSS('opacity', '1');
   });

@@ -9,8 +9,12 @@ export async function skipWithoutKit(request: APIRequestContext): Promise<void> 
   test.skip(response.status() === 404, 'the component gallery needs FEDDIT_CORE_UI_KIT=1 on the server');
 }
 
+/** The Sort menu's button (shell/sort-switch.tsx), named for the sort in force. */
+export const sortedBy = (page: Page, sort: 'Hot' | 'New' | 'Old' | 'Top') =>
+  page.getByRole('button', { name: `Sort: ${sort}`, exact: true });
+
 /**
- * Opens the Sort menu over a list of posts (shell/sort-switch.tsx) and picks `sort`; a Top with periods takes one
+ * Opens the Sort menu over a list of posts or a thread and picks `sort`; a Top with periods takes one
  * from its submenu. Mux names a menu by its trigger ("Sort: Hot") and a submenu by its item, so the items are found
  * by their own names.
  */
@@ -36,7 +40,3 @@ export const prefsCookie = (density: 'card' | 'compact', scheme: 'system' | 'lig
   name: 'feddit_core_prefs',
   value: `density=${density}&scheme=${scheme}`,
 });
-
-/** One of the thread's comment sorts: a link, with `aria-current` on the one shown. */
-export const sortBy = (page: Page, name: 'Hot' | 'Top' | 'New' | 'Old') =>
-  page.getByRole('navigation', { name: 'Sort comments by' }).getByRole('link', { name, exact: true });

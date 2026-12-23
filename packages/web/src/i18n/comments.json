@@ -1,11 +1,6 @@
 {
   "en": {
     "heading": "Comments",
-    "sort.group": "Sort comments by",
-    "sort.hot": "Hot",
-    "sort.top": "Top",
-    "sort.new": "New",
-    "sort.old": "Old",
     "empty": "No comments yet.",
     "more.comments": "More comments",
     "more.replies": "More replies",
