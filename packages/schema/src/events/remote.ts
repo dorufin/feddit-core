@@ -25,6 +25,14 @@ export const events = {
   'instance.probed': type({ type: "'instance.probed'", v: '1', instanceId: Uuid, domain: 'string' }),
   /** A run of the backfill of a followed remote community began (attempt counts from 1). */
   'backfill.started': type({ type: "'backfill.started'", v: '1', communityId: Uuid, attempt: 'number.integer' }),
+  /** The source's vote totals raised ours on posts and comments of a backfilled community (how many of each). */
+  'backfill.tallied': type({
+    type: "'backfill.tallied'",
+    v: '1',
+    communityId: Uuid,
+    posts: 'number.integer',
+    comments: 'number.integer',
+  }),
   /** A backfill ended: done (maybe cut short by its caps) or failed for good. */
   'backfill.settled': type({
     type: "'backfill.settled'",

@@ -37,6 +37,8 @@ export type RemotePost = {
   /** The peer's `updated`; null when it sent none. */
   editedAt: Date | null;
   raw: unknown;
+  /** Set when a backfill brings it in from before the community was joined: nobody is told of it (notifications/consumer.ts). */
+  backfill?: true;
 };
 
 /** Longer remote titles are cut (Lemmy allows 200, PieFed and Mbin 255); the page lays out what is stored. */
@@ -119,7 +121,15 @@ export const storeRemotePost = defineMutation({
       publishedAt: post.publishedAt ?? new Date(),
       editedAt: post.editedAt,
     });
-    await t.emit({ type: 'post.created', v: 1, postId: id, communityId: grant.subject.communityId, authorId: grant.actorId, local: false });
+    await t.emit({
+      type: 'post.created',
+      v: 1,
+      postId: id,
+      communityId: grant.subject.communityId,
+      authorId: grant.actorId,
+      local: false,
+      ...(post.backfill && { backfill: true }),
+    });
     return { id, created: true };
   },
 });

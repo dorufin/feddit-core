@@ -35,14 +35,14 @@ import type { NotificationKind } from './view.ts';
 //   community, it is closed, on a peer this server blocks, or sensitive to an undeclared
 //   person, or the accept is stale.
 // - Not for the author themselves, a recipient who is not a live local person, an object over a
-//   week old (a backfill must not flood the inbox), or a recipient who blocks the author.
+//   week old, one a backfill brought in from before the community was joined, or a recipient who blocks the author.
 // - A moderator's removal or restore of someone's content and a ban or unban are told to the
 //   affected local person whatever blocks and age say: they are owed the statement of reasons.
 // - Being made a site admin or removed as one (admin.changed) is told to that person, unless
 //   they stepped down themselves.
 // - A deleted person's notices are purged.
 
-/** Replies and mentions older than this are not news (a backfill or an old edit). */
+/** Replies and mentions older than this are not news (a late delivery or an old edit). */
 const freshWindowMs = 7 * 24 * 60 * 60 * 1000;
 
 const writeNotice = async (
@@ -207,6 +207,7 @@ export const consumer = defineConsumer({
   emits: ['notification.created', 'notification.purged'],
   startAt: 'beginning',
   async handle(event, t) {
+    if ('backfill' in event && event.backfill) return;
     switch (event.type) {
       case 'comment.created':
       case 'comment.updated':
