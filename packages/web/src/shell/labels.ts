@@ -63,8 +63,6 @@ export function useCommentThreadLabels(): CommentThreadLabels {
     section: t('ui', 'thread.section'),
     collapse: (replies) => (replies === 0 ? t('ui', 'thread.collapse') : translatePlural(locale, 'ui', 'thread.collapseReplies', replies)),
     expand: (replies) => (replies === 0 ? t('ui', 'thread.expand') : translatePlural(locale, 'ui', 'thread.expandReplies', replies)),
-    hiddenReplies: (replies) => translatePlural(locale, 'ui', 'thread.hidden', replies),
-    lowScore: (score, threshold) => t('ui', 'thread.lowScore', { score, threshold }),
     show: t('ui', 'thread.show'),
     continueThread: t('ui', 'thread.continue'),
     moreReplies: (replies) => translatePlural(locale, 'ui', 'thread.more', replies),

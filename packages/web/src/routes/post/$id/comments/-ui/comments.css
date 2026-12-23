@@ -20,6 +20,10 @@
     margin: 0 0 var(--muxui-semantic-layout-control-gap);
     overflow-wrap: anywhere;
   }
+  /* Inline, so a long title wraps as text does: Mux's Link is a box of its own. */
+  .th-title > .muxui-link {
+    display: inline;
+  }
   .th-trail {
     margin-block: var(--muxui-semantic-layout-group-gap);
   }
@@ -74,7 +78,16 @@
     padding-inline: var(--muxui-semantic-layout-inset-large);
   }
 
+  /* So does the band behind a linked comment. */
+  .pb-page .th-thread .pb-comment[data-focus] {
+    --pb-comment-side: var(--muxui-semantic-layout-inset-large);
+  }
+
   @media (max-width: 859.98px) {
+    .pb-page .th-thread .pb-comment[data-focus] {
+      --pb-comment-side: var(--muxui-semantic-layout-inset-medium);
+    }
+
     .pb-page .th-thread > :is(.pb-reply:not(.pb-reply--inline), .th-notice) {
       margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-medium));
       padding-inline: var(--muxui-semantic-layout-inset-medium);

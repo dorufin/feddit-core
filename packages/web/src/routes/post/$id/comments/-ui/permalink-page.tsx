@@ -1,12 +1,10 @@
-import { Breadcrumbs } from '@feddit-core/ui/components/breadcrumbs';
-import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { GateNotice } from '../../../../c/-ui/gate.tsx';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../../../shell/hydration.ts';
-import { commentPath, communityPath, postPath } from '../../../../../shell/paths.ts';
+import { commentPath, postPath } from '../../../../../shell/paths.ts';
 import type { loadPermalinkFn } from '../-thread-fn.ts';
 import { NameCardsProvider } from '../../../../-cards/name-cards.tsx';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
@@ -20,7 +18,7 @@ import { GateRail, PostAside, PostInfo } from '../../../-ui/post-rail.tsx';
 import { ThreadSection } from './thread-section.tsx';
 
 // /post/<id>/comments/<commentId>: "Continue this thread". One comment and what is under it,
-// with the way back to the post and to the comment above. The comment it starts from has its
+// with the way back to the post (its title) and to the comment above. The comment it starts from has its
 // author's Edit and Delete in its row, as in the thread (own.tsx). Like the post page it has its own view header, "Post in !community", in every
 // state (the route says `viewHeader: 'own'`), and the post's rail (post-rail.tsx) with, for a moderator, the
 // comment's tools second; where the rail gives way they are the comment's Mod tools, and the header's info
@@ -77,17 +75,10 @@ function PermalinkThread({
     <>
       <PostHeader handle={data.communityHandle} trailing={<PostInfo {...aside} />} />
       <main className="pb-page post-page th-permalink">
-        <Breadcrumbs
-          aria-label={t('comments', 'permalink.trail')}
-          className="th-trail"
-          items={[
-            { id: 'community', label: `!${neutraliseBidi(data.communityHandle)}`, href: communityPath({ handle: data.communityHandle }) },
-            { id: 'post', label: data.postTitle, href: postPath(postId) },
-            { id: 'comment', label: t('comments', 'permalink.crumb') },
-          ]}
-        />
-        <Text as="h1" variant="heading" size="sm" className="th-title">
-          {t('comments', 'permalink.title', { title: data.postTitle })}
+        <Text as="h1" variant="title" size="md" className="th-title">
+          <Link href={postPath(postId)} className="pb-link-quiet">
+            {data.postTitle}
+          </Link>
         </Text>
         {/* The aside's Join refused, without scripts: the page's other forms answer in the thread. */}
         {error && (

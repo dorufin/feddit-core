@@ -241,7 +241,7 @@ test.describe('anyone', () => {
     await expect(page.getByText(`Chain level 8 ${seed.suffix}`)).toBeVisible();
     await expect(page.getByText(`First comment ${seed.suffix}`)).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'View all comments' })).toHaveAttribute('href', `${postUrl(seed.posts.thread)}#comments`);
-    await expect(page.getByRole('link', { name: 'View the comment above' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'View parent comment' })).toHaveAttribute(
       'href',
       commentUrl(seed.posts.thread, seed.comments.chain[4]!),
     );
@@ -444,8 +444,8 @@ test.describe('a signed-in person', () => {
     // Both links go through the router, which reuses the permalink page's component.
     await page.getByRole('link', { name: 'Continue this thread' }).first().click();
     await page.waitForURL(commentUrl(seed.posts.thread, seed.comments.chain[5]!));
-    // The address changes before the page does; the permalink page is the one with its own title.
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Comment on');
+    // The address changes before the page does; the permalink page is the one that says so.
+    await expect(page.getByText('You are viewing one comment and its replies.')).toBeVisible();
     const actions = (id: string) => page.locator(`#comment-${id} > .pb-comment__main > .pb-comment__actions`);
     const voted = page.waitForResponse((response) => response.url().includes('/_serverFn/'));
     await actions(seed.comments.chain[5]!).getByRole('button', { name: 'Upvote' }).click();
@@ -453,7 +453,7 @@ test.describe('a signed-in person', () => {
     await expect(actions(seed.comments.chain[5]!).getByRole('button', { name: 'Upvote' })).toHaveAttribute('aria-pressed', 'true');
     await page.getByRole('textbox', { name: 'Reply' }).fill(`Draft for level 6 ${seed.suffix}`);
 
-    await page.getByRole('link', { name: 'View the comment above' }).click();
+    await page.getByRole('link', { name: 'View parent comment' }).click();
     await page.waitForURL(commentUrl(seed.posts.thread, seed.comments.chain[4]!));
     expect(await page.evaluate(() => 'loadedOnce' in window)).toBe(true);
     // Nothing typed there is here, and the bar answers this page's comment.

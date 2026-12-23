@@ -19,7 +19,6 @@ test('a comment folds and unfolds from the keyboard', async ({ page }) => {
   const expand = thread.getByRole('button', { name: 'Expand comment and 4 replies' });
   await expect(expand).toHaveAttribute('aria-expanded', 'false');
   await expect(thread.getByText('Pinned the test checklist')).toBeHidden();
-  await expect(thread.getByText('4 replies hidden.')).toBeVisible();
 
   await expand.focus();
   await page.keyboard.press('Space');
@@ -48,7 +47,6 @@ test('Tab walks the controls in reading order', async ({ page }) => {
 test('a low-score comment starts folded, a removed one shows a note, and badges name who is who', async ({ page }) => {
   await gotoHydrated(page, '/kit');
   const thread = page.getByTestId('kit-thread');
-  await expect(thread.getByText('Collapsed, score -9 is below -5. 1 reply hidden.')).toBeVisible();
   await expect(thread.getByText('Buy followers cheap.')).toBeHidden();
   await thread.getByRole('button', { name: 'Expand comment and 1 reply' }).click();
   await expect(thread.getByText('Buy followers cheap.')).toBeVisible();
