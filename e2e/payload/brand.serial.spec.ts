@@ -6,9 +6,9 @@ import type { SiteBrand } from '../../packages/schema/src/site-settings.ts';
 import { checkFirstVisit } from './check.ts';
 import { routes } from './routes.ts';
 
-// The payload budget under the feddit brand pack: its sheet, its icons and, in the desktop header, its wordmark's
-// face on top of each page's own payload. The pack adds the same files to every page, so this measures the page
-// with the most fonts (the gallery) and the home page. Run against the production build, like budget.spec.ts.
+// The payload budget under the feddit brand pack: its theme and sheet, and, in the desktop header, Feddit's wordmark's
+// face (a site named so has it without the pack too) on top of each page's own payload. They are the same on every
+// page, so this measures the page with the most fonts (the gallery) and the home page. Run against the production build, like budget.spec.ts.
 // It saves site.brand and site.name (the wordmark shows only beside a name that holds it), which every page reads,
 // so it is a serial spec, and it puts both back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to set site.brand (DATABASE_URL)');

@@ -72,6 +72,7 @@ describe('who the cap counts', () => {
       '/healthz',
       '/readyz',
       '/media/0190',
+      '/media/site/0190',
       '/media/proxy/sig/target',
     ]) {
       expect(isSignedOutPageRender(page(path))).toBe(false);

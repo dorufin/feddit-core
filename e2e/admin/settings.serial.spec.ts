@@ -75,7 +75,7 @@ test('the saved name is the sidebar brand and the title suffix, and the software
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForURL(/saved=/);
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
-  await expect(page.locator('.pb-brand')).toHaveText('Test Feddit');
+  await expect(page.locator('.pb-brand')).toHaveAccessibleName('Test Feddit');
   await expect(page).toHaveTitle(/· Test Feddit$/);
   expect(await page.locator('.pb-brand').textContent()).not.toMatch(/feddit-core/i);
   await expect(page.getByLabel('Site name')).toHaveValue('Test Feddit');

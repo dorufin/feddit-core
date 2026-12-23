@@ -12,8 +12,8 @@
 // anywhere under packages/* and tools/*, except node_modules, build output, generated *.gen.ts files,
 // tests, fixtures and pure wrapper modules (a file whose only statements re-export @muxui/react).
 // packages/ui/src/styles.css, which imports Mux's own stylesheet, may hold only @import and @layer. A brand pack's
-// sheet (packages/ui/src/brand/<id>/pack.css) is checked by its own rule, css-brand-pack (see packViolations). A
-// pack's theme (packages/ui/src/brand/<id>/theme.css) is Mux UI's compiler output: css-theme-sheet checks its header
+// sheets (packages/ui/src/brand/<id>/, pack.css and wordmark.css) are checked by their own rule, css-brand-pack (see
+// packViolations). A pack's theme (packages/ui/src/brand/<id>/theme.css) is Mux UI's compiler output: css-theme-sheet checks its header
 // against the installed Mux UI, and only a sheet that passes skips the other CSS rules (see themeSheetProblems).
 // Surfaces, colours and component states are Mux's: css-mux-colour-token fails any sheet that sets a Mux colour
 // token (see muxColourTokens).
@@ -71,8 +71,8 @@ const frameFile = 'packages/web/src/shell/shell.css';
 const muxStylesheet = 'packages/ui/src/styles.css';
 // The only files that may render a raw <time> and a raw <svg>.
 const timeModule = 'packages/ui/src/components/time.tsx';
-/** A brand pack's stylesheet (packages/ui/src/brand/pack.ts describes a pack). */
-export const isPackSheet = (file: string) => /^packages\/ui\/src\/brand\/[a-z0-9-]+\/pack\.css$/.test(file);
+/** A brand pack's own stylesheets (packages/ui/src/brand/pack.ts describes a pack). */
+export const isPackSheet = (file: string) => /^packages\/ui\/src\/brand\/[a-z0-9-]+\/(pack|wordmark)\.css$/.test(file);
 /** A brand pack's Mux-compiled theme, generated from theme.json beside it; its folder names the pack. */
 const themeSheet = /^packages\/ui\/src\/brand\/([a-z0-9-]+)\/theme\.css$/;
 export const isThemeSheet = (file: string) => themeSheet.test(file);

@@ -66,4 +66,152 @@
     gap: var(--muxui-semantic-layout-group-gap);
     margin-inline-start: auto;
   }
+
+  /* Logo and favicon (-site-images.tsx): the two logos side by side, the favicon under them. */
+  .adm-images {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--muxui-semantic-layout-inset-xlarge) var(--muxui-semantic-layout-inset-large);
+  }
+
+  .adm-image {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-inset-tiny);
+    align-content: start;
+    scroll-margin-block-start: var(--muxui-semantic-layout-inset-large);
+  }
+
+  .adm-image:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .adm-image__words {
+    display: grid;
+    gap: var(--muxui-semantic-layout-description-gap);
+  }
+
+  .adm-image__error.muxui-text {
+    color: var(--pb-error);
+  }
+
+  .adm-image__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  /* The grounds a picture really stands on, in one scheme whatever the page's own is. */
+  .adm-ground {
+    overflow: hidden;
+    min-inline-size: 0;
+    border: 1px solid var(--muxui-semantic-border-subtle);
+    border-radius: var(--muxui-semantic-control-radius);
+    background: var(--muxui-semantic-surface-background);
+    color: var(--muxui-semantic-content-default);
+  }
+
+  /* So Feddit's icon, which has its own dark colours, takes the ground's and not the page's. */
+  .adm-ground[data-muxui-color-scheme='light'] {
+    color-scheme: light;
+  }
+
+  .adm-ground--logo {
+    display: grid;
+    place-items: center;
+    min-block-size: 7.5rem;
+    padding: var(--muxui-semantic-layout-inset-small);
+  }
+
+  /* The mark's shadow (ui brand.css) at its light strength on a light ground of a dark page. */
+  .adm-ground[data-muxui-color-scheme='light'] .pb-brand-lockup__mark > image {
+    opacity: 0.56;
+  }
+
+  .adm-grounds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--muxui-semantic-layout-inset-large);
+  }
+
+  /* A browser's tab: the page's own ground, on the strip behind it. */
+  .adm-tabs {
+    display: flex;
+    padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-tiny) 0;
+    background: var(--muxui-semantic-border-subtle);
+  }
+
+  .adm-tab {
+    display: flex;
+    flex: 0 1 11rem;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-inset-tiny);
+    min-inline-size: 0;
+    padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-tiny);
+    border-start-start-radius: var(--muxui-semantic-shape-indicator-radius);
+    border-start-end-radius: var(--muxui-semantic-shape-indicator-radius);
+    background: var(--muxui-semantic-surface-background);
+  }
+
+  .adm-tab__icon {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+
+  .adm-tab > .muxui-text {
+    flex: 1;
+  }
+
+  .adm-tab > svg {
+    flex: none;
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+  }
+
+  /* The phone's top bar. */
+  .adm-phone-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-group-gap);
+    min-block-size: 3rem;
+    padding-inline: var(--muxui-semantic-layout-inset-small);
+  }
+
+  .adm-phone-bar__start {
+    display: flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-inset-tiny);
+    min-inline-size: 0;
+  }
+
+  .adm-phone-bar svg:not(.pb-brand-lockup__mark) {
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  /* The file field where scripts are off, as the composer's (submit.css). */
+  .adm-image__file::file-selector-button {
+    margin-inline-end: var(--muxui-semantic-layout-control-gap);
+    padding: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-inset-small);
+    border: 0;
+    border-radius: var(--muxui-semantic-control-radius);
+    background: var(--muxui-semantic-action-neutral-background);
+    color: var(--muxui-semantic-content-default);
+    font: inherit;
+  }
+
+  @media (max-width: 859.98px) {
+    .adm-images,
+    .adm-grounds {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .adm-grounds {
+      gap: var(--muxui-semantic-layout-inset-tiny);
+    }
+  }
 }

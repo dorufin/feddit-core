@@ -8,6 +8,7 @@ import fedditIcon32 from '@feddit-core/ui/brand/feddit/icon-32.png?url&no-inline
 import fedditIcon from '@feddit-core/ui/brand/feddit/icon.svg?url&no-inline';
 import fedditMarkShadow from '@feddit-core/ui/brand/feddit/mark-shadow.svg?url&no-inline';
 import fedditTouchIcon from '@feddit-core/ui/brand/feddit/touch-icon.png?url&no-inline';
+import type { ShellImage } from './data.ts';
 
 // Each pack's files as the app serves them (packages/ui/src/brand/pack.ts describes a pack). The icons stay
 // files: below Vite's inline limit they would otherwise ride in the root route's script as data URLs. The mark's
@@ -25,11 +26,14 @@ const files = {
   },
 } satisfies Record<Exclude<SiteBrand, ''>, Record<string, string>>;
 
-/** The site's brand pack (`site.brand`) as the shell draws it: with its mark's shadow file served. None without one. */
-export function servedBrandPack(brand: SiteBrand): BrandPack | null {
-  if (brand === '') return null;
-  const pack = brandPack(brand);
-  return pack && { ...pack, mark: { ...pack.mark, shadow: files[brand].markShadow } };
+/** The pack whose logo and icons a site has where it has none of its own: Feddit's without a pack. */
+const logoPack = (brand: SiteBrand) => brand || 'feddit';
+
+/** That pack as the shell draws it: with its mark's shadow file served. */
+export function servedBrandPack(brand: SiteBrand): BrandPack {
+  const id = logoPack(brand);
+  const pack = brandPack(id);
+  return { ...pack, mark: { ...pack.mark, shadow: files[id].markShadow } };
 }
 
 /**
@@ -48,16 +52,30 @@ export function brandMeta(brand: SiteBrand, scheme: Prefs['scheme']): { name: st
 }
 
 /**
- * The root head's links for the site's brand pack (`site.brand`): after the app's sheet, the pack's Mux-compiled
- * theme (which paints under the `data-muxui-theme` that `rootThemeAttributes` puts on <html>), then its own sheet;
- * and its icons. None without one.
+ * The root head's links for the site's brand: after the app's sheet, its pack's (`site.brand`) Mux-compiled theme
+ * (which paints under the `data-muxui-theme` that `rootThemeAttributes` puts on <html>), then the pack's own sheet,
+ * neither without a pack; and its icons: its own favicon for both, a PNG, else the pack's, else Feddit's.
  */
-export function brandLinks(brand: SiteBrand) {
+export function brandLinks(brand: SiteBrand, favicon: ShellImage | null) {
+  return [...sheetLinks(brand), ...iconLinks(brand, favicon)];
+}
+
+function sheetLinks(brand: SiteBrand) {
   if (brand === '') return [];
-  const { theme, sheet, icon, icon32, touchIcon } = files[brand];
   return [
-    { rel: 'stylesheet', href: theme, id: 'pb-brand-theme-css' },
-    { rel: 'stylesheet', href: sheet, id: 'pb-brand-css' },
+    { rel: 'stylesheet', href: files[brand].theme, id: 'pb-brand-theme-css' },
+    { rel: 'stylesheet', href: files[brand].sheet, id: 'pb-brand-css' },
+  ];
+}
+
+function iconLinks(brand: SiteBrand, favicon: ShellImage | null) {
+  if (favicon)
+    return [
+      { rel: 'icon', href: favicon.src, type: 'image/png', sizes: `${favicon.width}x${favicon.height}` },
+      { rel: 'apple-touch-icon', href: favicon.src },
+    ];
+  const { icon, icon32, touchIcon } = files[logoPack(brand)];
+  return [
     { rel: 'icon', href: icon, type: 'image/svg+xml' },
     { rel: 'icon', href: icon32, type: 'image/png', sizes: '32x32' },
     { rel: 'apple-touch-icon', href: touchIcon },

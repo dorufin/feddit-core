@@ -22,14 +22,16 @@ import { adminHead } from './-head.ts';
 import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { SaveForm } from './-save-form.tsx';
+import { SiteImageForms, SiteImagesSection } from './-site-images.tsx';
 import settingsCss from './-settings.css?url';
 import { AccessNotice } from './-ui.tsx';
 
 // /admin/settings (R2 pick admin-tabs, its Site tab): identity, the operator's details that fill
 // the legal pages, the registration cap, whether members create communities, the post limit and the
 // federation settings in one form (-save-form.tsx), then the site banner in its own form (-banner.tsx), then one
-// kill switch per row with its own POST (an emergency needs no form edit). The switches sit below the
-// form because a form cannot hold another and Mux's fields take no `form` attribute. Plain forms: 303 to
+// kill switch per row with its own POST (an emergency needs no form edit). The logo and favicon sit in the Save form after
+// Identity and post by themselves (-site-images.tsx, images/$slot.ts). The switches sit below the
+// form because a form cannot hold another. Plain forms: 303 to
 // ?saved=<intent>, or back with ?error=<reason>, `form` naming the form where it is not Save's and `field` the
 // field to mark, where the page opens. For the disallowed names ?names= brings back what was typed, so the page
 // can name its wrong lines with scripts off.
@@ -62,8 +64,8 @@ const loadSettings = createServerFn({ method: 'GET' }).handler(async () => {
     setResponseStatus(403);
     return { access: 'not-admin' } as const;
   }
-  const { values, unreadable, accounts, host } = overview;
-  return { access, values, unreadable, accounts, host } as const;
+  const { values, unreadable, images, accounts, host } = overview;
+  return { access, values, unreadable, images, accounts, host } as const;
 });
 
 export const Route = createFileRoute('/admin/settings/')({
@@ -122,7 +124,7 @@ function Settings() {
   const search = Route.useSearch();
   useRouteHydrated();
   if (data.access !== 'ok') return <AccessNotice access={data.access} />;
-  const { values, accounts, host, unreadable } = data;
+  const { values, images, accounts, host, unreadable } = data;
   const invalid = search.error === 'settings.invalid' ? search.field : undefined;
   const form = search.form ?? 'save';
   /** What the server said to a form's last post. */
@@ -130,6 +132,7 @@ function Settings() {
     search.saved === which ? 'saved' : search.error && form === which ? 'failed' : null;
   return (
     <div className="pb-sections">
+      <SiteImageForms />
       <SaveForm
         values={values}
         accounts={accounts}
@@ -138,6 +141,9 @@ function Settings() {
         refused={form === 'save' ? invalid : undefined}
         // Only a list with something wrong in it: a link to this page cannot put one in the box that Save would take.
         typedNames={invalid === namesKey && search.names && namesProblems(search.names).length > 0 ? search.names : undefined}
+        siteImages={
+          <SiteImagesSection images={images} saved={search.saved} refused={search.error && { slot: form, reason: search.error }} />
+        }
       />
       <BannerSection
         banner={values['site.banner']}

@@ -44,11 +44,11 @@ export const Route = createRootRoute({
     ],
     // Mux UI's stylesheet is its own file so the payload budget can measure it alone
     // (e2e/payload); the app's styles come after it and share its layer order, and the site's
-    // brand pack, if it has one, after those (its compiled theme, then its own sheet).
+    // brand pack, if it has one, after those (its compiled theme, then its own sheet). Then the site's icons.
     links: [
       { rel: 'stylesheet', href: muxCss, id: 'pb-mux-css' },
       { rel: 'stylesheet', href: appCss },
-      ...brandLinks(loaderData?.shell.brand ?? ''),
+      ...brandLinks(loaderData?.shell.brand ?? '', loaderData?.shell.siteImages?.favicon ?? null),
     ],
   }),
   shellComponent: RootDocument,
