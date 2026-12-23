@@ -1,11 +1,10 @@
-import { unreadCap } from '@feddit-core/core/notifications/view';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { BrandPack } from '@feddit-core/ui/brand/pack.ts';
-import { CountBadge } from '@feddit-core/ui/components/count-badge';
 import { HeaderNav } from '@feddit-core/ui/components/header-nav';
 import { InboxIcon, SearchIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { Text } from '@feddit-core/ui/components/text';
+import { UnreadIcon } from '@feddit-core/ui/components/unread-dot';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { getRouteApi } from '@tanstack/react-router';
 import { useId, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from 'react';
@@ -109,16 +108,18 @@ export function FindLink({ compact = false }: { compact?: boolean }) {
 }
 
 /**
- * The inbox in the desktop header: its icon and name, and the unread count after the name, a CountBadge
- * read as "3 unread" (so the link reads "Inbox 3 unread"), current on the inbox's page.
+ * The inbox in the desktop header: its icon, with a dot while anything is unread, and its name. The count
+ * is said to assistive technology only ("Inbox 3 unread"). Current on the inbox's page.
  */
 export function InboxLink({ unread, current }: { unread: number; current: boolean }) {
-  const { t, locale } = useTranslate();
+  const { t } = useTranslate();
   return (
     <HeaderNav.NavButton className="pb-top__link" href={inboxPath} current={current}>
-      <InboxIcon className="pb-top__icon" />
+      <UnreadIcon unread={unread > 0}>
+        <InboxIcon className="pb-top__icon" />
+      </UnreadIcon>
       <Text className="pb-top__label">{t('shell', 'you.inbox')}</Text>
-      <CountBadge count={unread} max={unreadCap - 1} locale={locale} label={`${badgeText(unread)} ${t('shell', 'you.unread')}`} />
+      {unread > 0 && <Text className="pb-sr">{`${badgeText(unread)} ${t('shell', 'you.unread')}`}</Text>}
     </HeaderNav.NavButton>
   );
 }

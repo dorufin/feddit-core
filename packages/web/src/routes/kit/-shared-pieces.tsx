@@ -1,12 +1,13 @@
 import { CommentRow } from '@feddit-core/ui/components/comment-row';
-import { CountBadge } from '@feddit-core/ui/components/count-badge';
 import { FactList } from '@feddit-core/ui/components/fact-list';
+import { InboxIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkPreview } from '@feddit-core/ui/components/link-preview';
 import { NsfwCover } from '@feddit-core/ui/components/nsfw-cover';
 import { PostRow, type Density, type PostRowCover } from '@feddit-core/ui/components/post-row';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
+import { UnreadIcon } from '@feddit-core/ui/components/unread-dot';
 import { VoteControl, type Vote } from '@feddit-core/ui/components/vote-control';
 import {
   CommentRowsSkeleton,
@@ -170,10 +171,12 @@ function Panel() {
 }
 
 function Inbox({ current }: { current?: boolean }) {
-  const { locale } = useTranslate();
   return (
     <Link href="/inbox" aria-current={current ? 'page' : undefined} className="kit-inbox">
-      Inbox <CountBadge count={3} locale={locale} />
+      <UnreadIcon unread>
+        <InboxIcon />
+      </UnreadIcon>{' '}
+      Inbox
       <Text className="pb-sr">, 3 unread</Text>
     </Link>
   );
@@ -216,7 +219,7 @@ export const sharedPieces: Readonly<Record<string, Composition>> = {
     },
   },
   'rail-panel': { name: 'RailPanel with FactList', states: { rest: Panel } },
-  'count-badge': { name: 'CountBadge on Inbox', states: { rest: () => <Inbox />, selected: () => <Inbox current /> } },
+  'unread-dot': { name: 'UnreadDot on Inbox', states: { rest: () => <Inbox />, selected: () => <Inbox current /> } },
   skeletons: {
     name: 'Skeleton hosts',
     states: {
