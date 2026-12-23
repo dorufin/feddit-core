@@ -1,6 +1,6 @@
 import { NameCardsContext, type NameCardControl, type NameCards, type NameCardTarget } from '@feddit-core/ui/components/name-card';
 import { NameCardMessage, NameCardSkeleton } from '@feddit-core/ui/components/name-card-skeleton';
-import { neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { getRouteApi } from '@tanstack/react-router';
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
@@ -69,7 +69,7 @@ function Card({ target, control }: { target: NameCardTarget; control: NameCardCo
     );
   if (!module) {
     const label = target.kind === 'community' ? t('communities', 'page.loading') : t('cards', 'loading.person');
-    return <NameCardSkeleton kind={target.kind} label={label} actions={viewer !== null} />;
+    return <NameCardSkeleton kind={target.kind} remote={handleHost(target.handle) !== ''} label={label} actions={viewer !== null} />;
   }
   const Host = module.default;
   const placed = target.kind === 'person' && !target.community && community ? { ...target, community } : target;

@@ -169,7 +169,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
         )}
         <PostMedia data={data} />
         {/* The HTML comes from the Markdown renderer or the sanitiser (-load.ts), never from anywhere else. */}
-        {post.contentHtml && <Prose className="post-text" html={post.contentHtml} />}
+        {post.contentHtml && <Prose className="post-text" size="sm" html={post.contentHtml} />}
       </div>
     );
   }

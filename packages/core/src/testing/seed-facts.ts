@@ -50,8 +50,7 @@ async function peers() {
 
 /**
  * `profile`: a local person who moderates an open community, a removed one and a sensitive one;
- * and a post in German in the open community with comments by two people of a peer (three people in
- * the thread).
+ * and a post in the open community with a comment by a person of a peer.
  */
 async function profile() {
   const suffix = Math.random().toString(36).slice(2, 8);
@@ -65,10 +64,9 @@ async function profile() {
   for (const community of [open, removed, sensitive]) await seedModerator(community, subject);
   await seedCommunityRemoval(removed);
   const peer = await seedInstance(`far-${suffix}.peers.example`, false);
-  const first = await seedActor(peer, 'Person', `e2f_first_${suffix}`);
-  const second = await seedActor(peer, 'Person', `e2f_second_${suffix}`);
-  const post = await seedPost(here, open, subject, { title: `Facts thread ${suffix}`, language: 'de' });
-  for (const author of [first, second, first]) await seedComment(here, post, author);
+  const commenter = await seedActor(peer, 'Person', `e2f_commenter_${suffix}`);
+  const post = await seedPost(here, open, subject, { title: `Facts thread ${suffix}` });
+  await seedComment(here, post, commenter);
   return {
     subject: subject.name,
     open: open.name,

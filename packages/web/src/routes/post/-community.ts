@@ -28,7 +28,7 @@ export async function postCommunity(
     follow: community.follow,
     signedIn: viewer !== null,
     indexable: community.indexable,
-    ...communityDetails(community, { renderer, locale, now: new Date() }),
+    ...communityDetails(community, { renderer, locale }),
   };
 }
 

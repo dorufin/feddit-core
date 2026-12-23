@@ -132,7 +132,7 @@ export function CommentRow({
                 {excerpt}
               </Text>
             )
-          : comment.contentHtml && <Prose html={comment.contentHtml} />}
+          : comment.contentHtml && <Prose html={comment.contentHtml} size="sm" />}
       </div>
       <div className="pb-post__actions">
         <VoteControl

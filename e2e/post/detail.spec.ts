@@ -57,7 +57,7 @@ test('where the rail gives way, the info button beside the bell opens the railâ€
   await page.getByRole('button', { name: 'About this post', exact: true }).click();
   const facts = page.getByRole('dialog', { name: 'About this post', exact: true });
   await expect(facts.getByRole('heading', { name: 'In this thread' })).toBeVisible();
-  for (const label of ['Posted', 'People', 'Last activity', 'Language']) await expect(facts).toContainText(label);
+  for (const label of ['Started by', 'Posted', 'Last activity']) await expect(facts).toContainText(label);
   await expect(facts.locator('time').first()).toHaveText(/ UTC$/);
 });
 

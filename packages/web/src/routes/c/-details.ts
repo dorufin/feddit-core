@@ -2,21 +2,20 @@ import type { CommunityPage } from '@feddit-core/core/communities/page';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { translate, type MessageKey } from '../../i18n/translate.ts';
 import type { MarkdownRenderer } from '../../server/markdown.ts';
-import { agoText, dateText } from './-format.ts';
 
 /** What core reads of a community for its page and for its posts' pages (communities/page.ts, communities/aside.ts). */
-type Held = Pick<CommunityPage, 'actor' | 'home' | 'subscribers' | 'postCount' | 'createdAt' | 'fetchedAt' | 'rules' | 'moderators'>;
+type Held = Pick<CommunityPage, 'actor' | 'home' | 'subscribers' | 'rules' | 'moderators'> & { postCount: number | null };
 
 /**
- * What a community's page and its posts' pages both say of it in the aside: its name, its numbers as this server holds
- * them, where it lives, its rules rendered once and its moderators with how far to trust each. Numbers, dates and ages
- * are text made here, in the request's locale, so hydration formats nothing.
+ * What a community's page and its posts' pages both say of it in the aside: its name, its numbers (of one from another
+ * server, its subscribers here alone), its home, its rules rendered once and its moderators with how far to trust each.
+ * Numbers are text made here, in the request's locale, so hydration formats nothing.
  */
 export function communityDetails(
-  { actor, home, subscribers, postCount, createdAt, fetchedAt, rules, moderators }: Held,
-  { renderer, locale, now }: { renderer: Pick<MarkdownRenderer, 'render'>; locale: string; now: Date },
+  { actor, home, subscribers, postCount, rules, moderators }: Held,
+  { renderer, locale }: { renderer: Pick<MarkdownRenderer, 'render'>; locale: string },
 ) {
-  const text = (key: MessageKey<'communities'>, params?: Record<string, string | number>) => translate(locale, 'communities', key, params);
+  const text = (key: MessageKey<'communities'>) => translate(locale, 'communities', key);
   const count = new Intl.NumberFormat(locale);
   const remote = !actor.local;
   const title = actor.displayName ?? actor.name;
@@ -24,19 +23,16 @@ export function communityDetails(
     title,
     /** The avatar's initial without an icon, and each moderator's below: made here, never in the browser (avatar-initial.ts). */
     initial: avatarInitial(title, '?'),
-    stats: {
-      subscribers: { label: text(remote ? 'page.stat.subscribersHere' : 'page.stat.subscribers'), value: count.format(subscribers) },
-      posts: { label: text(remote ? 'page.stat.postsHeld' : 'page.stat.posts'), value: count.format(postCount) },
-      created: { label: text('page.stat.created'), value: dateText(locale, createdAt) },
-    },
-    /** Of a community from another server, its home and the copy held here. */
-    remote: remote
-      ? {
-          home,
-          refreshed: fetchedAt ? text('strip.refreshed', { ago: agoText(locale, fetchedAt, now) }) : text('strip.neverRefreshed'),
-          open: /^https?:\/\//.test(actor.apId) ? actor.apId : null,
-        }
-      : null,
+    stats: [
+      {
+        key: 'subscribers',
+        label: text(remote ? 'page.stat.subscribersHere' : 'page.stat.subscribers'),
+        value: count.format(subscribers),
+      },
+      ...(remote || postCount === null ? [] : [{ key: 'posts', label: text('page.stat.posts'), value: count.format(postCount) }]),
+    ],
+    /** Of a community from another server, its home and its page there. */
+    remote: remote ? { home, open: /^https?:\/\//.test(actor.apId) ? actor.apId : null } : null,
     rules: rules.map((rule) => ({
       title: rule.title,
       html: rule.bodyMd

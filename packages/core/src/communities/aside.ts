@@ -6,7 +6,7 @@ import { actors } from '../db/tables/actors.ts';
 import { instances } from '../db/tables/instances.ts';
 import { followState, type FollowState } from '../follows/read.ts';
 import type { PostBody, PostPage, Viewer } from '../posts/read.ts';
-import { bannedFrom, held, heldDates, pageModerators, type PageModerator } from './page.ts';
+import { bannedFrom, pageModerators, postCountOf, type PageModerator } from './page.ts';
 import { actorRef, communityRulesOf, liveCommunity, refColumns, subscriberCount, type CommunityRule } from './read.ts';
 
 // The community a post is in, for the aside beside the post and its comments' pages: what the community page's own
@@ -23,10 +23,8 @@ export type CommunityAside =
       /** The stored picture address, raw: a page loads it only through the renderer's image() (CommunityDetail.iconUrl). */
       iconUrl: string | null;
       subscribers: number;
-      /** CommunityPage's: the posts its feed lists for this viewer. */
-      postCount: number;
-      createdAt: string;
-      fetchedAt: string | null;
+      /** CommunityPage's: the posts its feed lists for this viewer. Null for a remote community, whose total only its home knows. */
+      postCount: number | null;
       home: string;
       /** False when the community asks search engines to leave it and its posts out: their pages are then `noindex`. */
       indexable: boolean;
@@ -47,12 +45,12 @@ export async function readCommunityAside(
   q: Queryable = readDb(),
 ): Promise<CommunityAside | null> {
   if (gate !== 'none') return null;
-  const { id } = view.community;
+  const { id, local } = view.community;
   const [[row], rules, moderators, banned, follow] = await Promise.all([
     q
       .select({
         ...refColumns,
-        ...held(id, viewer),
+        postCount: local ? postCountOf(id, viewer) : sql<null>`null`,
         summaryMd: actors.summaryMd,
         summaryHtml: actors.summaryHtml,
         iconUrl: actors.iconUrl,
@@ -82,7 +80,6 @@ export async function readCommunityAside(
     iconUrl: row.iconUrl,
     subscribers: row.subscribers,
     postCount: row.postCount,
-    ...heldDates(row),
     home: row.host,
     indexable: row.indexable,
     rules,

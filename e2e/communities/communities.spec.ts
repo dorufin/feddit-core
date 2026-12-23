@@ -334,7 +334,7 @@ test.describe('the community page', () => {
     await expect(page.getByRole('button', { name: 'Join', exact: true })).toHaveCount(0);
   });
 
-  test('a remote community: its home and local copy in the About card, every moderator state and Pending, which a click cancels', async ({
+  test('a remote community: its subscribers here and the way to its home in the About card, every moderator state and Pending, which a click cancels', async ({
     page,
   }) => {
     // Axe reads colours mid-transition otherwise, as the Join button changes state.
@@ -353,10 +353,7 @@ test.describe('the community page', () => {
     const about = page.locator('.cm-rail').getByRole('region', { name: 'About this community' });
     const open = about.getByRole('link', { name: `Open on ${remote.host}` });
     const aboutTellsHome = async () => {
-      await expect(about.locator('.pb-facts--rows dt').first()).toHaveText('Home');
-      await expect(about.locator('.pb-facts--rows dd').first()).toHaveText(remote.host);
-      await expect(about.locator('.pb-facts--rows dt').nth(1)).toHaveText('Local copy');
-      await expect(about.locator('.pb-facts--rows dd').nth(1)).toHaveText('Refreshed yesterday');
+      await expect(about.locator('dt')).toHaveText(['Subscribers here', 'Posting']);
       await expect(open).toBeVisible();
       await expect(open).toHaveAttribute('href', new RegExp(`^https://${remote.host}/`));
       await expect(open).toHaveAttribute('rel', 'noopener noreferrer nofollow');
@@ -390,7 +387,6 @@ test.describe('the community page', () => {
     }
     await page.setViewportSize({ width: 1440, height: 900 });
     await gotoHydrated(page, community(remote.handle));
-    await expect(stat(page, 'Posts held locally')).toHaveText('1');
     await page.getByRole('button', { name: 'Join', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Pending' })).toBeVisible();
     await page.getByRole('button', { name: 'Pending' }).click();

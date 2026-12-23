@@ -45,7 +45,7 @@
     line-height: var(--muxui-semantic-typography-heading-s-line-height);
   }
 
-  /* A card's excerpt (Text/S). */
+  /* A card's excerpt, a post's text or a comment's (Text/S). */
   .pb-skel-line[data-kind='excerpt'] {
     font-size: var(--muxui-semantic-typography-text-s-font-size);
     line-height: var(--muxui-semantic-typography-text-s-line-height);
