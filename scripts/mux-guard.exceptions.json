@@ -35,10 +35,17 @@
     "reason": "A leaf spoiler inside the sanitised HTML becomes its own reveal button; no React component can be rendered there."
   },
   {
+    "file": "packages/ui/src/components/prose.tsx",
+    "rule": "widget-role",
+    "match": "setAttribute('role', 'button')",
+    "anchor": "dressPictures",
+    "reason": "A picture inside the sanitised HTML becomes the button that opens it in the viewer; no React component can be rendered there."
+  },
+  {
     "file": "packages/ui/src/components/prose.css",
     "rule": "css-element-selector",
     "match": ".pb-prose ",
-    "count": 25,
+    "count": 29,
     "reason": "Prose's stylesheet styles the elements of the sanitised Markdown HTML, which are plain HTML by design (see the prose.tsx exceptions)."
   },
   {

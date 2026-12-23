@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Card } from '@feddit-core/ui/components/card';
@@ -14,6 +14,8 @@ import { Prose } from '@feddit-core/ui/components/prose';
 import { useSaveConfirm } from '@feddit-core/ui/components/save-confirm.ts';
 import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
 import { Text } from '@feddit-core/ui/components/text';
+import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { readyViewer, usePictureViewer } from '@feddit-core/ui/picture-viewer/open-picture.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
@@ -61,22 +63,49 @@ export function PostPage({ data, error }: { data: PostPageData; error?: string |
   );
 }
 
-/** Where a link post goes: its picture, or its card. Both open the address in a new tab. */
+/** A link post's picture, or its card. */
 function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) {
-  const { post } = data;
-  if (data.image) {
-    const picture = (
-      <Image src={data.image} alt={neutraliseBidi(post.title)} loading="lazy" radius="md" fit="contain" className="post-image__img" />
-    );
-    return post.url ? (
-      <Link className="post-image" href={post.url} target="_blank" rel="noopener noreferrer nofollow ugc">
-        {picture}
+  const { url, title } = data.post;
+  if (!url) return null;
+  return data.image ? (
+    <PostPicture url={url} src={data.image} title={title} />
+  ) : (
+    <LinkCard url={url} domain={data.domain} thumbnail={data.thumbnail} />
+  );
+}
+
+/**
+ * An image post's picture. A plain press opens it in the viewer, as in the feed, once the page has hydrated; until then,
+ * without scripts, with a modifier key and when the viewer does not load it is a link to the picture's address, in a new
+ * tab. `src` is the picture itself, not a smaller copy, so the viewer has nothing larger to load.
+ */
+function PostPicture({ url, src, title }: { url: string; src: string; title: string }) {
+  const { t } = useTranslate();
+  const hydrated = useHydrated();
+  const { viewer, open, close } = usePictureViewer<HTMLAnchorElement>();
+  const name = neutraliseBidi(title);
+  return (
+    <>
+      <Link
+        className="post-image"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer nofollow ugc"
+        {...(hydrated && {
+          'aria-label': t('ui', 'post.picture.view', { title: name }),
+          'aria-haspopup': 'dialog' as const,
+          onClick: (event: MouseEvent<HTMLAnchorElement>) =>
+            open(event, event.currentTarget, () => window.open(url, '_blank', 'noopener,noreferrer')),
+          onPointerEnter: readyViewer,
+          onPointerDown: readyViewer,
+          onFocus: readyViewer,
+        })}
+      >
+        <Image src={src} alt={name} loading="lazy" radius="md" fit="contain" className="post-image__img" />
       </Link>
-    ) : (
-      <div className="post-image">{picture}</div>
-    );
-  }
-  return post.url ? <LinkCard url={post.url} domain={data.domain} thumbnail={data.thumbnail} /> : null;
+      {viewer && <viewer.View from={viewer.from} title={name} close={t('ui', 'post.picture.close')} onClosed={close} />}
+    </>
+  );
 }
 
 /** A link post's card: its picture over the domain and the address. One link, Open, whose area is the whole card (post.css). */

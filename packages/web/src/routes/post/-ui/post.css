@@ -36,8 +36,10 @@
     margin: 0;
   }
 
+  /* As wide as its picture, so a press beside a narrow one is not on it. */
   .post-image {
     display: block;
+    inline-size: fit-content;
     max-inline-size: 100%;
   }
 
