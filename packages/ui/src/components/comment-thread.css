@@ -284,14 +284,14 @@
     }
   }
 
-  /* The phone: a narrower text indent, and past the third level the replies stop stepping in (each names the
-     comment it answers instead), so a deep branch keeps a readable measure. */
+  /* The phone: a narrower text indent, still clear of the spine, and past the third level the replies stop stepping in
+     (each names the comment it answers instead), so a deep branch keeps a readable measure. */
   @media (max-width: 859.98px) {
     .pb-comment__text,
     .pb-comment__note,
     .pb-comment__actions,
     .pb-comment__editor {
-      margin-inline-start: calc(var(--pb-comment-rail) / 2 + var(--muxui-semantic-layout-tight-gap));
+      margin-inline-start: calc(var(--pb-comment-rail) / 2 + var(--muxui-semantic-layout-inset-small));
     }
 
     .pb-comment:is(
