@@ -121,8 +121,8 @@
   .pb-name__host {
     display: inline-block;
     /* The faintest content token that keeps 4.5:1 on the page and on the hover fill in every theme: in light, faint and
-       secondary fall under it on Mux's own hover fill. */
-    color: var(--muxui-semantic-content-muted-dim);
+       secondary fall under it on Mux's own hover fill. A brand pack whose neutrals allow a fainter one names it. */
+    color: var(--pb-brand-name-host, var(--muxui-semantic-content-muted-dim));
     font-weight: var(--muxui-semantic-typography-text-font-weight);
   }
 
@@ -230,8 +230,10 @@
   }
 
   /* An image post's picture across the row. A post carries no picture size, so its box is set before the picture
-     loads, as the thumbnails' are, and a late picture moves nothing below it; the whole picture shows in it. */
+     loads, as the thumbnails' are, and a late picture moves nothing below it; the whole picture shows in it. As wide as
+     the row also where the height stops at its limit, which would narrow the box with it. */
   .pb-post__media .pb-post__thumb {
+    inline-size: 100%;
     aspect-ratio: 16 / 9;
     max-block-size: 32rem;
     border-radius: var(--muxui-semantic-shape-container-radius);

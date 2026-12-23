@@ -1329,7 +1329,11 @@ export function scanCss(
 
 const fontDescriptors = new Set(['font-family', 'font-style', 'font-weight', 'font-stretch', 'font-display', 'src', 'unicode-range']);
 /** What a pack may set beside Mux tokens, for packages/ui/src/brand/brand.css to read: its wordmark's face and weight. */
-export const brandProperties: ReadonlySet<string> = new Set(['--pb-brand-wordmark-font', '--pb-brand-wordmark-weight']);
+export const brandProperties: ReadonlySet<string> = new Set([
+  '--pb-brand-wordmark-font',
+  '--pb-brand-wordmark-weight',
+  '--pb-brand-name-host',
+]);
 
 /** Why a pack sheet may not hold a declaration, or undefined when it may (see packViolations). */
 function packProblem(
