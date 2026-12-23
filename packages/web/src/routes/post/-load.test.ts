@@ -75,7 +75,7 @@ function page(moderator: boolean): PostPage {
     counts: { upvotes: 0, downvotes: 0, comments: 0 },
     myVote: 0,
   };
-  return { view, body: null, gate: 'none', moderator };
+  return { view, body: null, altText: null, gate: 'none', moderator };
 }
 
 const load = async (viewer: string, moderator: boolean) => {

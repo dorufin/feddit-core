@@ -133,15 +133,18 @@ test('with uploads on a picture is chosen, refused by its reason or posted, with
   await expect(page.locator('.post-image img')).toHaveAttribute('src', /\/media\/[0-9a-f-]{36}$/);
   await expect(page.locator('.post-text')).toHaveText('And what it is of');
 
-  // The edit shows it, and changes the title alone.
+  // The edit shows it, and changes the title and the words beside it.
   await gotoHydrated(page, `/submit?edit=${page.url().split('/').at(-1)}`);
   await expect(picture(page)).toBeAttached();
-  await expect(page.getByText('The text that goes with a picture cannot be changed.')).toBeVisible();
-  await expect(remove(page).or(alt(page)).or(text(page))).toHaveCount(0);
+  await expect(remove(page).or(alt(page))).toHaveCount(0);
+  await expect(text(page)).toHaveValue('And what it is of');
+  await text(page).fill('Said another way');
   await title(page).fill('An image, renamed');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForURL(published);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('An image, renamed');
+  await expect(page.locator('.post-text')).toHaveText('Said another way');
+  await expect(page.locator('.post-image img')).toHaveAttribute('alt', 'A single red pixel');
   await expect(page.locator('.post-image img')).toHaveAttribute('src', /\/media\/[0-9a-f-]{36}$/);
   await page.close();
 });

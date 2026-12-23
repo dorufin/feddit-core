@@ -239,8 +239,8 @@ async function edit(who: Who, postId: string, input: Submission, deps: Deps): Pr
   if (denied !== null) return refused(denied);
   const current = await deps.current(postId, who.viewer);
   if (current === null) return refused('target.not_found');
-  // The saved post decides what an edit can change, not the form's type field: a link post keeps a link, and core
-  // takes no change of its text (posts/edit.ts); a text post the reverse. A picture post is one with its picture's address.
+  // The saved post decides what an edit can change, not the form's type field: a link post keeps a link and a text post
+  // takes none (core posts/edit.ts). A picture post is one with its picture's address.
   const kind: PostType = current.url === null ? 'text' : 'link';
   const problem = firstProblem({
     creating: false,
@@ -248,7 +248,7 @@ async function edit(who: Who, postId: string, input: Submission, deps: Deps): Pr
     type: kind,
     title: input.title,
     url: input.url,
-    body: kind === 'text' ? input.body : '',
+    body: input.body,
     hasImage: false,
   });
   if (problem !== null) return { ok: false, error: problem };
@@ -263,7 +263,7 @@ async function edit(who: Who, postId: string, input: Submission, deps: Deps): Pr
   const checked = PostEdit({
     title: input.title,
     sensitive: input.nsfw,
-    ...(kind === 'text' && { bodyMd: input.body }),
+    bodyMd: input.body,
     ...(kind === 'link' && { url: input.url }),
     ...(moved && { thumbnailUrl: preview?.thumbnailUrl ?? null, urlContentType: preview?.urlContentType ?? null }),
   });

@@ -243,15 +243,15 @@ test('editing: the same page without a chooser or drafts, Preview already as it 
   await page.close();
 });
 
-test('editing a link post changes its title and its link; its text stays, and the page says so', async () => {
+test('editing a link post changes its link and the text beside it, which can also be emptied', async () => {
   const page = await start(poster);
   await page.getByRole('button', { name: 'Link', exact: true }).click();
   await page.keyboard.type('https://example.test/first');
   await page.keyboard.press('Enter');
   const id = await publish(page, 'A link to edit', 'Why it matters');
   await gotoHydrated(page, `/submit?edit=${id}`);
-  await expect(page.getByText('The text that goes with a link cannot be changed.')).toBeVisible();
-  await expect(text(page)).toHaveCount(0);
+  await expect(text(page)).toHaveValue('Why it matters');
+  await text(page).fill('Why it **still** matters');
   await page.getByRole('button', { name: 'Remove the link' }).click();
   // A link post keeps a link: the field stands open for another.
   await expect(page.getByRole('textbox', { name: 'Link' })).toBeFocused();
@@ -262,7 +262,13 @@ test('editing a link post changes its title and its link; its text stays, and th
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForURL(published);
   await expect(page.getByRole('link', { name: 'example.test' })).toHaveAttribute('href', 'https://example.test/second');
-  await expect(page.locator('.post-text')).toHaveText('Why it matters');
+  await expect(page.locator('.post-text strong')).toHaveText('still');
+  await gotoHydrated(page, `/submit?edit=${id}`);
+  await text(page).fill('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.waitForURL(published);
+  await expect(page.getByRole('link', { name: 'example.test' })).toHaveAttribute('href', 'https://example.test/second');
+  await expect(page.locator('.post-text')).toHaveCount(0);
   await page.close();
 });
 

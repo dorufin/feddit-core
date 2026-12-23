@@ -204,8 +204,6 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
   /** Whether anything was typed: text typed before the page hydrated reaches change() before the effect below runs. */
   const typed = useRef(false);
 
-  // An edit of a link or a picture changes no text (core posts/edit.ts).
-  const wordless = edit !== null && edit.url !== null;
   const editsPicture = edit?.image ?? null;
 
   function change(patch: Partial<Form>) {
@@ -484,7 +482,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
       type: kind,
       title: form.title,
       url,
-      body: wordless ? '' : form.body,
+      body: form.body,
       alt: form.alt,
       hasImage: form.picture !== null,
     });
@@ -494,7 +492,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     body.set('type', kind);
     body.set('title', form.title);
     if (kind === 'link') body.set('url', url);
-    if (!wordless) body.set('body', form.body);
+    body.set('body', form.body);
     if (form.nsfw || panel?.sensitive) body.set('nsfw', 'on');
     if (form.picture) {
       body.set('alt', form.alt);
@@ -719,42 +717,32 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                   alt={kept?.alt ?? ''}
                   editing={edit !== null}
                   picture={editsPicture !== null}
-                  text={edit !== null && !wordless}
+                  text={edit !== null && edit.url === null}
                   uploads={data.uploads}
                   urlError={says('url')}
                   imageError={says('image')}
                   altError={says('alt')}
                 />
               )}
-              {wordless ? (
-                edit.bodyMd !== '' && (
-                  <Text as="p" size="sm" color="muted" className="cmp__flat">
-                    {t('composer', editsPicture ? 'edit.words.picture' : 'edit.words.link')}
-                  </Text>
-                )
-              ) : (
-                <>
-                  {/* It stays mounted while previewing, so its text and its undo do. */}
-                  <div hidden={text.view === 'preview'}>
-                    <BareTextArea
-                      ref={text.textArea}
-                      look="text"
-                      name="body"
-                      className="cmp__body"
-                      label={t('composer', 'body.label')}
-                      placeholder={t('composer', 'body.placeholder')}
-                      value={form.body}
-                      onChange={(body) => change({ body })}
-                      onKeyDown={text.onKeyDown}
-                      error={bodyError}
-                    />
-                  </div>
-                  {text.view === 'preview' && (
-                    <div className="cmp__body cmp__preview" role="region" aria-label={labels.preview} aria-live="polite">
-                      <PreviewText preview={text.preview} labels={labels} size="sm" />
-                    </div>
-                  )}
-                </>
+              {/* It stays mounted while previewing, so its text and its undo do. */}
+              <div hidden={text.view === 'preview'}>
+                <BareTextArea
+                  ref={text.textArea}
+                  look="text"
+                  name="body"
+                  className="cmp__body"
+                  label={t('composer', 'body.label')}
+                  placeholder={t('composer', 'body.placeholder')}
+                  value={form.body}
+                  onChange={(body) => change({ body })}
+                  onKeyDown={text.onKeyDown}
+                  error={bodyError}
+                />
+              </div>
+              {text.view === 'preview' && (
+                <div className="cmp__body cmp__preview" role="region" aria-label={labels.preview} aria-live="polite">
+                  <PreviewText preview={text.preview} labels={labels} size="sm" />
+                </div>
               )}
               {dropping && !edit && data.uploads && form.link === null && (
                 <div className="cmp__drop" aria-hidden="true">
@@ -772,40 +760,38 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                 {t('composer', 'picture.off')}
               </Text>
             )}
-            {!wordless && (
-              <div className="cmp__tools cmp-scripted" data-formatting={formatting || undefined}>
-                {!edit && (
-                  <AttachButtons
-                    ref={attachButton}
-                    taken={taken}
-                    linking={form.linking !== null}
-                    uploads={data.uploads}
-                    disabled={!hydrated}
-                    onLink={() => change({ linking: '' })}
-                    onPicture={(files) => attach(pictureAmong(files))}
-                  />
-                )}
-                <span className="cmp__phone">
-                  <ToggleButton size="sm" aria-label={labels.toolbar} selected={formatting} onChange={setFormatting} disabled={!hydrated}>
-                    <TypeIcon />
-                  </ToggleButton>
-                </span>
-                <MarkdownBar
-                  labels={labels}
-                  insertSpoiler={(value, start, end) => insertSpoiler(value, start, end, t('composer', 'editor.spoilerTitle'))}
-                  view={text.view}
-                  apply={text.apply}
+            <div className="cmp__tools cmp-scripted" data-formatting={formatting || undefined}>
+              {!edit && (
+                <AttachButtons
+                  ref={attachButton}
+                  taken={taken}
+                  linking={form.linking !== null}
+                  uploads={data.uploads}
                   disabled={!hydrated}
-                  readOnly={false}
-                  heading
-                  plain
-                  className="cmp__format"
+                  onLink={() => change({ linking: '' })}
+                  onPicture={(files) => attach(pictureAmong(files))}
                 />
-                <span className="cmp__views">
-                  <MarkdownViews labels={labels} view={text.view} onView={(view) => void text.show(view)} disabled={!hydrated} />
-                </span>
-              </div>
-            )}
+              )}
+              <span className="cmp__phone">
+                <ToggleButton size="sm" aria-label={labels.toolbar} selected={formatting} onChange={setFormatting} disabled={!hydrated}>
+                  <TypeIcon />
+                </ToggleButton>
+              </span>
+              <MarkdownBar
+                labels={labels}
+                insertSpoiler={(value, start, end) => insertSpoiler(value, start, end, t('composer', 'editor.spoilerTitle'))}
+                view={text.view}
+                apply={text.apply}
+                disabled={!hydrated}
+                readOnly={false}
+                heading
+                plain
+                className="cmp__format"
+              />
+              <span className="cmp__views">
+                <MarkdownViews labels={labels} view={text.view} onView={(view) => void text.show(view)} disabled={!hydrated} />
+              </span>
+            </div>
             <div className="cmp__end">
               <span className="cmp__nsfw cmp-scripted">
                 <ToggleButton size="sm" selected={form.nsfw || forced} disabled={!hydrated || forced} onChange={(nsfw) => change({ nsfw })}>

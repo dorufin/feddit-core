@@ -78,6 +78,8 @@ export const loadPost = createServerFn({ method: 'GET' })
       viewerAdmin: session?.view.siteRole === 'admin',
       thumbnail,
       image,
+      /** What the author says the picture shows. */
+      imageAlt: (image && page.altText?.trim()) || null,
       /** The byline's avatars, the author's in the aside too: a picture's resolved address or null, and the initial shown without one. None for a withheld author. */
       avatars: {
         community: actorAvatar(community, view.communityIconUrl, renderer),

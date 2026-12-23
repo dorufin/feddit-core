@@ -66,7 +66,7 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
   const { url, title } = data.post;
   if (!url) return null;
   return data.image ? (
-    <PostPicture url={url} src={data.image} title={title} />
+    <PostPicture url={url} src={data.image} name={data.imageAlt ?? title} />
   ) : (
     <LinkCard url={url} domain={data.domain} thumbnail={data.thumbnail} />
   );
@@ -75,13 +75,14 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
 /**
  * An image post's picture. A plain press opens it in the viewer, as in the feed, once the page has hydrated; until then,
  * without scripts, with a modifier key and when the viewer does not load it is a link to the picture's address, in a new
- * tab. `src` is the picture itself, not a smaller copy, so the viewer has nothing larger to load.
+ * tab. `src` is the picture itself, not a smaller copy, so the viewer has nothing larger to load; `name` is the author's
+ * alt text, or the post's title without one.
  */
-function PostPicture({ url, src, title }: { url: string; src: string; title: string }) {
+function PostPicture({ url, src, name: raw }: { url: string; src: string; name: string }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
   const { viewer, open, close } = usePictureViewer<HTMLAnchorElement>();
-  const name = neutraliseBidi(title);
+  const name = neutraliseBidi(raw);
   return (
     <>
       <Link

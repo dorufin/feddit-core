@@ -129,6 +129,22 @@ test('a refused edit comes back with what was typed over the saved post', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saved title');
 });
 
+test('the text beside a link is edited in the same form', async ({ page }) => {
+  await signIn(page, world.people.poster);
+  await page.goto(composeIn(world.communities.open.handle));
+  await page.getByLabel('Title').fill('A link to edit');
+  await link(page).fill('https://example.test/no-js-edit');
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await page.goto(`/submit?edit=${page.url().split('/').at(-1)}`);
+  await expect(link(page)).toHaveValue('https://example.test/no-js-edit');
+  await text(page).fill('Written afterwards');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await expect(page.locator('.post-text')).toHaveText('Written afterwards');
+  await expect(page.getByRole('link', { name: 'example.test' })).toHaveAttribute('href', 'https://example.test/no-js-edit');
+});
+
 test('someone else does not get the words from a refusal link', async ({ page, browser, baseURL }) => {
   await signIn(page, world.people.banned);
   // The list keeps it closed to someone it banned; the one a form starts in can be sent, and is refused.

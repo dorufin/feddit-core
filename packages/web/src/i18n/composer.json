@@ -83,8 +83,6 @@
     "leave.lost.title": "Leave without saving?",
     "leave.keeps.nothing": "This browser would not keep a draft, so what you wrote will be lost.",
     "edit.in": "Editing a post in {community}",
-    "edit.words.link": "The text that goes with a link cannot be changed.",
-    "edit.words.picture": "The text that goes with a picture cannot be changed.",
     "panel.label": "Community rules",
     "panel.loading": "Loading the community.",
     "panel.failed": "The community could not be loaded.",

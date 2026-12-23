@@ -32,6 +32,12 @@ try {
     urlContentType: 'image/png',
     bodyMd: 'A line of the text around it.\n\n'.repeat(30),
   });
+  const described = await seedPost(instance, community, author, {
+    title: `Described ${suffix}`,
+    url: picture('wide'),
+    urlContentType: 'image/png',
+    altText: 'A road across the plain',
+  });
   const text = await seedPost(instance, community, author, {
     title: `Pictures in text ${suffix}`,
     ...html(
@@ -52,7 +58,9 @@ try {
         index === 6 ? { bodyMd: `Look at this.\n\n![A tower](${picture('tall')})` } : { bodyMd: `Comment ${index}` },
       ),
     );
-  console.log(JSON.stringify({ suffix, image: image.id, text: text.id, thread: thread.id, comment: comments[6]!.id }));
+  console.log(
+    JSON.stringify({ suffix, image: image.id, described: described.id, text: text.id, thread: thread.id, comment: comments[6]!.id }),
+  );
 } finally {
   await closePools();
 }

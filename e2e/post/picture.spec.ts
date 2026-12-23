@@ -93,6 +93,25 @@ test('an image post’s picture is still a link to its address: with a modifier 
   await plain.close();
 });
 
+test('an image post’s picture is named by the author’s alt text where there is one, on the page and in the viewer', async ({
+  page,
+  browser,
+}) => {
+  const alt = 'A road across the plain';
+  await openPost(page, seed.described);
+  const link = page.getByRole('link', { name: `View picture: ${alt}` });
+  await expect(link.locator('img')).toHaveAttribute('alt', alt);
+  await reach(link);
+  await link.click();
+  await expect(viewer(page)).toHaveAccessibleName(alt);
+
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const bare = await plain.newPage();
+  await bare.goto(`/post/${seed.described}`);
+  await expect(bare.locator('.post-image')).toHaveAccessibleName(alt);
+  await plain.close();
+});
+
 test('an emoji, a picture in the author’s link and one that did not load are not buttons', async ({ page }) => {
   await openPost(page, seed.text);
   const lost = text(page).getByAltText('Lost');

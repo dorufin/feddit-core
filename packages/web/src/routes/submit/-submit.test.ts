@@ -245,15 +245,14 @@ test('an edit changes what the saved post has, whatever type the form says', asy
   expect(text.calls).toEqual(['precheck', 'update']);
   expect(text.edited[0]).toEqual({ title: 'T', sensitive: false, bodyMd: 'new words' });
 
-  // A link post: a forged text type changes the address (with a new preview) and never the body.
+  // A link post: a forged text type changes the address (with a new preview) and the words beside it.
   const saved = fakes();
   await submit(
     who,
-    { ...parsed({ community, title: 'T', body: 'smuggled', url: 'https://example.org/a' }), editing: community },
+    { ...parsed({ community, title: 'T', body: 'other words', url: 'https://example.org/a' }), editing: community },
     saved.deps,
   );
-  expect(saved.edited[0]).not.toHaveProperty('bodyMd');
-  expect(saved.edited[0]).toMatchObject({ url: 'https://example.org/a' });
+  expect(saved.edited[0]).toMatchObject({ url: 'https://example.org/a', bodyMd: 'other words' });
 
   // The saved type's own checks apply: a link post cannot lose its address, a post that is gone is gone.
   const bare = fakes();
