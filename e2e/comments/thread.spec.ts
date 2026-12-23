@@ -95,7 +95,7 @@ test('where a reply is refused, the dock’s place says why and no comment offer
   const notice = page.locator('.th-notice');
   const replies = page.locator('.pb-comment__reply');
   await gotoHydrated(page, postUrl(seed.posts.thread));
-  await expect(notice).toHaveText('Sign in to comment. Sign in');
+  await expect(notice).toHaveText('Sign in to join the discussion');
   await expect(notice.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
     'href',
     `/auth/sign-in?redirect=${encodeURIComponent(postUrl(seed.posts.thread))}`,
