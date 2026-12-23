@@ -65,8 +65,8 @@ function Hero() {
             </ButtonLink>
             <FeedRowActions
               size="md"
-              labels={{ more: 'More actions for Mira', list: 'Profile actions', copy: 'Copy link' }}
-              onCopy={() => undefined}
+              labels={{ more: 'More actions for Mira', list: 'Profile actions' }}
+              link={{ copy: { label: 'Copy link', run: () => undefined } }}
               settings={{ label: 'Settings', run: () => undefined }}
             />
           </>

@@ -2,15 +2,15 @@ import type { ActorRef, CommentView } from '@feddit-core/schema/views';
 import { useId, type ReactNode } from 'react';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Badge, type BadgeLabels } from './badge.tsx';
-import { Button } from './button.tsx';
 import { ButtonLink } from './button-link.tsx';
 import { CommunityLink } from './community-link.tsx';
 import { ActorName, BidiText, neutraliseBidi } from './handle.tsx';
-import { CommentsIcon, ShareIcon } from './icons.tsx';
+import { CommentsIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { NameCard } from './name-card.tsx';
-import type { Density } from './post-row.tsx';
+import type { Density, RowShare } from './post-row.tsx';
 import { Prose } from './prose.tsx';
+import { ShareMenu } from './share-menu.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
@@ -46,7 +46,8 @@ export interface CommentRowProps {
   communityInitial: string;
   onVote?: (value: Vote) => void | Promise<void>;
   voteDisabled?: boolean;
-  onShare?: () => void;
+  /** Shows Share when given, as PostRow's. */
+  share?: RowShare;
   /** The row's menu, in its top right corner as PostRow's. */
   corner?: ReactNode;
   now?: Date;
@@ -74,7 +75,7 @@ export function CommentRow({
   communityInitial,
   onVote,
   voteDisabled,
-  onShare,
+  share,
   corner,
   now,
 }: CommentRowProps) {
@@ -151,19 +152,19 @@ export function CommentRow({
           <CommentsIcon />
           {labels.reply}
         </ButtonLink>
-        {onShare && (
-          // As PostRow's: disabled until the page has hydrated, gone without scripts, and in the menu in Compact on a phone.
-          <Button
+        {share && (
+          // As PostRow's: disabled until the page has hydrated, gone without scripts, and in the More menu in Compact on a phone.
+          <ShareMenu
+            label={labels.share}
+            name={share.name}
+            choices={share}
             variant={variant}
-            size="sm"
-            className="pb-post__action pb-post__share"
-            aria-label={labels.share}
-            onActivate={onShare}
             disabled={!hydrated}
+            className="pb-post__share"
+            triggerClassName="pb-post__action"
           >
-            <ShareIcon />
             <span className="pb-post__action-label">{labels.share}</span>
-          </Button>
+          </ShareMenu>
         )}
       </div>
     </article>

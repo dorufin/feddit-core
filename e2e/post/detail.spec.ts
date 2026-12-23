@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { SUPPORTED_LOCALES } from '../../packages/web/src/i18n/negotiate.ts';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The Commons post page on the lane database: its view header, a feed row's age in the meta line and the exact
-// date and time in the rail (or the info button's panel), Share and Copy link, the spoiler badge, and the gate standing in for a sensitive post. The thread under it
+// date and time in the rail (or the info button's panel), Share and its menu, the spoiler badge, and the gate standing in for a sensitive post. The thread under it
 // is e2e/comments' (thread.spec.ts); the page's reading, voting and the author's actions are post.spec.ts's.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -129,19 +129,29 @@ for (const locale of SUPPORTED_LOCALES) {
   });
 }
 
-test.describe('Share and Copy link', () => {
+test.describe('Share', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
   const status = '.post-share__status';
+  const share = (page: Page) => page.getByRole('button', { name: 'Share', exact: true });
 
-  test('Copy link puts the post’s address on the clipboard and says so in a toast', async ({ page, baseURL }) => {
+  test('its menu’s Copy post link puts the post’s address on the clipboard, says so in a toast and gives focus back', async ({
+    page,
+    baseURL,
+  }) => {
     await gotoHydrated(page, url(seed.posts.plain));
-    await page.getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
+    await share(page).click();
+    await page
+      .getByRole('menu', { name: /^Share ./ })
+      .getByRole('menuitem', { name: 'Copy post link' })
+      .click();
+    await expect(share(page)).toBeFocused();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(url(seed.posts.plain), baseURL).href);
     await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
     await expect(page.locator(status)).toHaveText('');
   });
 
-  test('Share gives the share sheet the address and the title, and says nothing after', async ({ page, baseURL }) => {
+  test('Share via… gives the share sheet the address and the title, and says nothing after', async ({ page, baseURL }) => {
     await page.addInitScript(() => {
       const shared: unknown[] = [];
       Object.assign(window, { shared });
@@ -149,20 +159,30 @@ test.describe('Share and Copy link', () => {
     });
     await gotoHydrated(page, url(seed.posts.plain));
     const title = await page.locator('#post-title').textContent();
-    await page.getByRole('button', { name: 'Share' }).click();
+    await share(page).click();
+    await page.getByRole('menuitem', { name: 'Share via…' }).click();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared))
       .toEqual([{ url: new URL(url(seed.posts.plain), baseURL).href, title }]);
     await expect(page.locator(status)).toHaveText('');
     await expect(page.locator('.muxui-toast')).toHaveCount(0);
+    await expect(share(page)).toBeFocused();
   });
 
-  test('without a share sheet, Share copies the address instead', async ({ page, baseURL }) => {
-    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined }));
+  test('without a share sheet the menu has Copy post link alone, and a refused clipboard shows the link to copy by hand', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined });
+      Object.defineProperty(navigator.clipboard, 'writeText', { value: () => Promise.reject(new Error('refused')) });
+    });
     await gotoHydrated(page, url(seed.posts.plain));
-    await page.getByRole('button', { name: 'Share' }).click();
-    await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(url(seed.posts.plain), baseURL).href);
+    await share(page).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Copy post link']);
+    await page.getByRole('menuitem').click();
+    await expect(page.locator(status)).toHaveText(`Copy this link: ${new URL(url(seed.posts.plain), baseURL).href}`);
+    await expect(page.locator('.muxui-toast')).toHaveCount(0);
   });
 });
 

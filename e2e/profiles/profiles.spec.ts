@@ -412,7 +412,17 @@ test.describe('signed in', () => {
       .first()
       .getByRole('button', { name: /^More actions for the comment on / })
       .click();
-    await expect(items(page)).toHaveText(['Copy link', 'Report', 'Block']);
+    await expect(items(page)).toHaveText(['Report', 'Block']);
+    // Its link is in Share's menu, a post row's.
+    await page.keyboard.press('Escape');
+    await page.locator('.pb-said').first().getByRole('button', { name: 'Share', exact: true }).click();
+    await expect(
+      page
+        .getByRole('menu', { name: /^Share the comment on / })
+        .getByRole('menuitem')
+        .first(),
+    ).toHaveText('Copy link to comment');
+    await page.keyboard.press('Escape');
     expect(log.hydrationProblems()).toEqual([]);
   });
 
@@ -680,7 +690,8 @@ test.describe('review cases', () => {
         'href',
         `/post/${talker.replied.id}/comments/${talker.comments.reply}`,
       );
-      // Signed out: the arrows rest, as in a thread, and the menu has Copy link alone.
+      // Signed out: the arrows rest, as in a thread, and there is no More menu; the link is in Share's.
+      await expect(reply.getByRole('button', { name: /^More actions for / })).toHaveCount(0);
       await expect(reply.getByRole('button', { name: 'Upvote' })).toBeDisabled();
       await expectAccessible(page);
     }
@@ -694,7 +705,7 @@ test.describe('review cases', () => {
     await signedIn(page, review.visitor.name);
     await gotoHydrated(page, profile(review.talker.name));
     await page.getByRole('button', { name: `More actions for ${review.talker.post.title}`, exact: true }).click();
-    await expect(items(page)).toHaveText(['Save', 'Copy link', 'Report', 'Block']);
+    await expect(items(page)).toHaveText(['Save', 'Report', 'Block']);
     await page.keyboard.press('Escape');
     // Card shows the whole comment, the quote it starts with too. Compact shows two whole lines of the person's own words.
     const comment = page.locator(`#comment-${review.talker.comments.reply}`);
