@@ -49,7 +49,7 @@ function Moderates({ more = false }: { more?: boolean }) {
 function Facts({ facts }: { facts: ThreadFacts }) {
   return (
     <div className="kit-rail pb-panels">
-      <ThreadPanel post={posts.text} facts={facts} />
+      <ThreadPanel post={posts.text} authorAvatar={{ src: null, initial: 'M' }} facts={facts} />
     </div>
   );
 }

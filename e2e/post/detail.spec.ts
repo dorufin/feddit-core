@@ -43,7 +43,14 @@ test('the view header names the community, the meta line gives the age as a feed
   const rail = page.getByRole('complementary', { name: 'About this post' });
   await expect(rail.getByRole('link', { name: new RegExp(`!${seed.community.handle}`) }).first()).toBeVisible();
   await expect(rail).toContainText('In this thread');
-  await expect(rail.getByRole('link', { name: `@${seed.author.name}` })).toBeVisible();
+  // Whoever started it as the byline names them: their avatar and name in one link, level with its label.
+  const author = rail.getByRole('link', { name: seed.author.name, exact: true });
+  await expect(author).toHaveAttribute('href', `/u/${seed.author.name}`);
+  const [label, avatar] = await Promise.all(
+    [rail.getByText('Started by'), author.locator('.muxui-avatar')].map(async (part) => (await part.boundingBox())!),
+  );
+  expect(avatar!.height).toBe(24);
+  expect(Math.abs(avatar!.y - label!.y)).toBeLessThanOrEqual(1);
   // The first of the rail's times is the post's own, the meta line's title; the thread's last activity follows it.
   const posted = rail.locator('time').first();
   await expect(posted).toHaveText(/^[A-Z][a-z]{2} \d{1,2}, \d{4}, \d{2}:\d{2} [AP]M UTC$/);

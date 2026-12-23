@@ -283,9 +283,13 @@ test('each fact’s label sits on its value’s baseline in the rows layout', as
     const { context, page } = await open(browser, '/kit/thread-facts', width, 'light');
     const offsets = await page.locator('dl.pb-facts--rows .pb-facts__item').evaluateAll((items) =>
       items.map((item) => {
-        // A zero-size inline-block set before a cell's first text sits on that line's baseline.
+        // A zero-size inline-block set before a cell's first text sits on that line's baseline. An avatar's initial is
+        // decoration, not the value's text.
         const baseline = (cell: Element) => {
-          const accept = (node: Node) => (node.textContent!.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
+          const accept = (node: Node) =>
+            node.textContent!.trim() && !node.parentElement!.closest('[aria-hidden="true"]')
+              ? NodeFilter.FILTER_ACCEPT
+              : NodeFilter.FILTER_SKIP;
           const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, { acceptNode: accept }).nextNode()!;
           const probe = document.createElement('span');
           probe.style.cssText = 'display: inline-block; inline-size: 0; block-size: 0';

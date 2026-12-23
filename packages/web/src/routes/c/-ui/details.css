@@ -8,10 +8,16 @@
   .cm-join {
     margin: 0;
   }
-  /* The way to a remote community's home server, between its numbers or facts and its text: as far from the text
-     as rail-panel.css sets it from what is above. */
+  /* The way to a remote community's home server, under its numbers or facts: at its own width, a host too long for the
+     aside ending in an ellipsis, and as far from what follows as rail-panel.css sets it from what is above. */
   .cm-open {
-    overflow-wrap: anywhere;
+    align-self: flex-start;
+    max-inline-size: 100%;
+  }
+  .cm-open > .muxui-button__label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .cm-rail .cm-open + * {
     margin-block-start: var(--muxui-semantic-layout-group-gap);

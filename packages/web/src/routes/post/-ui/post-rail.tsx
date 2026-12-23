@@ -1,6 +1,8 @@
 import type { ThreadFacts } from '@feddit-core/core/posts/facts';
 import type { ActorRef, PostView } from '@feddit-core/schema/views';
+import { AuthorLink, type ResolvedAvatar } from '@feddit-core/ui/components/author-link';
 import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
+import { shownEdit } from '@feddit-core/ui/components/edited.ts';
 import { FactList, type Fact } from '@feddit-core/ui/components/fact-list';
 import { BidiText, Handle } from '@feddit-core/ui/components/handle';
 import { Link } from '@feddit-core/ui/components/link';
@@ -20,6 +22,8 @@ type Named = Pick<ActorRef, 'handle'> & Partial<Pick<ActorRef, 'name' | 'display
 interface AsideProps {
   /** What it shows of the post: the comment page passes these alone. */
   post: Pick<PostView, 'author' | 'publishedAt' | 'editedAt'>;
+  /** The author's avatar as the loader resolved it; null for one withheld from this reader. */
+  authorAvatar: ResolvedAvatar | null;
   community: PostCommunity;
   /** A deleted post, or one removed to a reader who does not moderate: its community stays, In this thread does not. */
   withheld: boolean;
@@ -54,6 +58,7 @@ export function PostInfo(aside: AsideProps) {
 
 function Sections({
   post,
+  authorAvatar,
   community,
   withheld,
   facts,
@@ -65,7 +70,7 @@ function Sections({
     <>
       <CommunityPanel community={community} back={back} />
       {moderation}
-      {!withheld && <ThreadPanel post={post} facts={facts} />}
+      {!withheld && <ThreadPanel post={post} authorAvatar={authorAvatar} facts={facts} />}
       {!community.blocked && (
         <>
           {community.rules.length > 0 && <RulesPanel rules={community.rules} idPrefix={idPrefix} />}
@@ -77,8 +82,7 @@ function Sections({
 }
 
 /**
- * The community the post is in: its picture or initial, its name with Join at the end of the line, its handle under
- * both, then its description, its numbers and, for one from another server, the way there. One the viewer blocks is its
+ * The community the post is in: its picture or initial, its name over its address, Join beside both, then its description, its numbers and, for one from another server, the way there. One the viewer blocks is its
  * name and handle alone, and one they are banned from has no Join.
  */
 function CommunityPanel({ community, back }: { community: PostCommunity; back: string }) {
@@ -143,23 +147,24 @@ function CommunityName({ community }: { community: Named }) {
   );
 }
 
-/** The thread's facts: who started it, when it was posted and edited, and when it last moved ("Unknown" where this server cannot say). */
-export function ThreadPanel({ post, facts }: Pick<AsideProps, 'post' | 'facts'>) {
+/** The thread's facts: who started it, as the byline names them, when it was posted and edited (but for a quick fix, edited.ts), and when it last moved ("Unknown" where this server cannot say). */
+export function ThreadPanel({ post, authorAvatar, facts }: Pick<AsideProps, 'post' | 'authorAvatar' | 'facts'>) {
   const { t, locale } = useTranslate();
   // To the minute: the meta line gives only the age, as a feed row's does (its exact time only in a title a pointer reaches).
   const time = (iso: string) => <Time iso={iso} locale={locale} format="date-time" />;
+  const editedAt = shownEdit(post);
   const items: Fact[] = [
-    {
-      key: 'author',
-      label: t('posts', 'rail.startedBy'),
-      value: (
-        <Link href={userPath(post.author)}>
-          <Handle prefix="@" handle={post.author.handle} />
-        </Link>
-      ),
-    },
+    ...(authorAvatar
+      ? [
+          {
+            key: 'author',
+            label: t('posts', 'rail.startedBy'),
+            value: <AuthorLink author={post.author} href={userPath(post.author)} avatar={authorAvatar} />,
+          },
+        ]
+      : []),
     { key: 'posted', label: t('posts', 'rail.posted'), value: time(post.publishedAt) },
-    ...(post.editedAt ? [{ key: 'edited', label: t('posts', 'rail.edited'), value: time(post.editedAt) }] : []),
+    ...(editedAt ? [{ key: 'edited', label: t('posts', 'rail.edited'), value: time(editedAt) }] : []),
     ...(facts
       ? [
           {
