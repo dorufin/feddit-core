@@ -686,8 +686,13 @@ const pack = 'packages/ui/src/brand/acme/pack.css';
 
 test('a brand pack sets only its --pb-brand-* properties on :root and adds faces; its Mux tokens are its compiled theme', () => {
   expect(
-    ['packages/ui/src/brand/acme/pack.css', 'packages/ui/src/brand/pack.css', 'packages/web/src/brand/acme/pack.css'].map(isPackSheet),
-  ).toEqual([true, false, false]);
+    [
+      'packages/ui/src/brand/acme/pack.css',
+      'packages/ui/src/brand/acme/wordmark.css',
+      'packages/ui/src/brand/pack.css',
+      'packages/web/src/brand/acme/pack.css',
+    ].map(isPackSheet),
+  ).toEqual([true, true, false, false]);
   const sheet = lines(
     '@layer app {', // 1
     '  :root {', // 2

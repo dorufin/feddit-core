@@ -20,7 +20,6 @@ import { useTranslate } from '../i18n/use-translate.ts';
 import { AccountLinks, accountPages, signOutFormId } from './account.tsx';
 import { ShellBanner } from './banner.tsx';
 import { useSiteLook } from './site-look.ts';
-import { servedBrandPack } from './brand-head.ts';
 import { Brand } from './brand.tsx';
 import type { ShellData } from './data.ts';
 import { TopHeader } from './header.tsx';
@@ -178,7 +177,7 @@ function Drawer({ session, shell, pathname }: { session: SessionView | null; she
   );
   return (
     <Sidebar.MobileTrigger>
-      <Brand siteName={shell.siteName} pack={servedBrandPack(shell.brand)} className="pb-drawer-brand" />
+      <Brand shell={shell} className="pb-drawer-brand" />
       <Navigation session={session} shell={shell} pathname={pathname} extra={account} />
       <div className="pb-app__drawer-foot">
         {/* No room for the editor in the drawer: Edit sidebar opens the settings page. */}
@@ -238,11 +237,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const admin = session?.siteRole === 'admin';
   const editing = useSidebarEditing();
   const inPlace = admin && editing && !fold.collapsed;
-  const pack = servedBrandPack(shell.brand);
   // The banner, rechecked when a tab comes back after a while (site-look.ts).
   const look = useSiteLook(useMemo(() => ({ banner: shell.banner }), [shell.banner]));
   const parts = {
-    brand: <Brand siteName={shell.siteName} pack={pack} className="pb-bar-brand" />,
+    brand: <Brand shell={shell} className="pb-bar-brand" />,
     drawer: <Drawer key={`${pathname}#${drawer.key}`} session={session} shell={shell} pathname={pathname} />,
     banner: <ShellBanner banner={look.banner} cookieRevision={bannerDismissed} placement="view" />,
   };
@@ -255,7 +253,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link className="pb-skip pb-link-quiet" href="#pb-main">
             {t('shell', 'skip')}
           </Link>
-          <TopHeader session={session} shell={shell} pack={pack} pathname={pathname} />
+          <TopHeader session={session} shell={shell} pathname={pathname} />
           <ShellBanner banner={look.banner} cookieRevision={bannerDismissed} placement="frame" />
           <div className="pb-app__side">
             <EdgeToggle

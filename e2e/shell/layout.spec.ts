@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { barPaths, bars, expectBarsFit, signedInPage } from './phone-bars.ts';
 
-// The frame's geometry: the phone's two bars at 320 and 360 px, the header and the sidebar on a page
+// The frame's geometry: the phone's two bars at 320 and 360 px (with the site's name in the top one:
+// bar-name.serial.spec.ts), the header and the sidebar on a page
 // longer than the screen, and the sidebar's community rows with long or unusual names.
 
 /** Mux Sidebar's open width, its 1px edge left out, from the custom property Mux declares for layouts beside it. */
@@ -18,47 +20,6 @@ const openSize = (page: Page) =>
     return width;
   });
 
-/** The phone's bars, measured in the page. */
-const bars = (page: Page) =>
-  page.evaluate(() => {
-    const box = (element: Element) => element.getBoundingClientRect().toJSON() as DOMRect;
-    const top = document.querySelector('.pb-frame-vh')!;
-    const name = top.querySelector<HTMLElement>('.pb-bar-brand > .muxui-text');
-    return {
-      page: document.documentElement.scrollWidth,
-      brand: box(top.querySelector('.pb-bar-brand')!),
-      finder: box(top.querySelector('.pb-find')!),
-      menu: box(top.querySelector('.muxui-sidebar__mobile-trigger')!),
-      /** The bar shows the site's name (not a brand pack's mark). */
-      named: name !== null,
-      nameCut: name ? name.scrollWidth > name.clientWidth : false,
-      /** The page's heading where it is in the bar (a feed's, a PageHeader's): cut short, or whole. */
-      headingCut: ((heading) => (heading ? heading.scrollWidth > heading.clientWidth : null))(top.querySelector<HTMLElement>('h1')),
-      /** How many lines that heading takes; null where the bar has no title showing. */
-      headingLines: ((heading) =>
-        heading ? Math.round(heading.getBoundingClientRect().height / parseFloat(getComputedStyle(heading).lineHeight)) : null)(
-        top.querySelector<HTMLElement>('.pb-vh__title:not([data-quiet]) h1'),
-      ),
-      ellipsis: name ? getComputedStyle(name).textOverflow : '',
-      tabs: [...document.querySelectorAll('.pb-tabbar__tab')].map(box),
-    };
-  });
-
-async function signedInPage(browser: Browser): Promise<Page> {
-  const { password, people } = JSON.parse(
-    execFileSync('node', ['e2e/shell/seed.ts'], { cwd: join(import.meta.dirname, '../..'), encoding: 'utf8' }),
-  ) as { password: string; people: [string, string] };
-  const page = await (await browser.newContext({ viewport: { width: 360, height: 700 } })).newPage();
-  await gotoHydrated(page, '/auth/sign-in');
-  await signIn(page, `@${people[0]}`, password);
-  await landed(page, '/');
-  return page;
-}
-
-/** Site names set in the bar on purpose, so the result does not hang on the test host's length: a short one, one as
- *  long as a test instance's host (CI's), and one too long for any phone. */
-const siteNames = { short: 'Feddit', host: 'ci.feddit-core.test', long: 'A community site with a very long name indeed' };
-
 for (const signedIn of [false, true]) {
   test(`the phone's bars at 320 and 360 px, signed ${signedIn ? 'in' : 'out'}: everything fits, in order, at 24px or more`, async ({
     page,
@@ -68,80 +29,13 @@ for (const signedIn of [false, true]) {
     const viewer = signedIn ? await signedInPage(browser) : page;
     for (const width of [320, 360]) {
       await viewer.setViewportSize({ width, height: 700 });
-      // Bars with the page's title in them (a feed's, the sign-in form's, the directory's, the inbox's: its bar once cut
-      // the instance's name short, "e2.peb...") and one without (a missing page's, whose heading is in view).
-      for (const path of ['/', '/auth/sign-in', '/communities', '/no-such-page', ...(signedIn ? ['/notifications'] : [])]) {
+      for (const path of barPaths(signedIn)) {
         await gotoHydrated(viewer, path);
-        const brandText = viewer.locator('.pb-frame-vh .pb-bar-brand > .muxui-text');
-        // A brand pack shows its mark, not the name: the bar is measured as it is.
-        const named = (await brandText.count()) > 0;
-        let short: Awaited<ReturnType<typeof bars>> | undefined;
-        for (const [label, name] of named ? Object.entries(siteNames) : ([['mark', '']] as const)) {
-          if (named) await brandText.evaluate((element, text) => (element.textContent = text), name);
-          const at = `${width} px ${path}, ${label}`;
-          const measured = await bars(viewer);
-          if (label === 'short') short = measured;
-          const { page: pageWidth, brand, finder, menu, nameCut, headingCut, headingLines, ellipsis, tabs } = measured;
-          expect(pageWidth, at).toBe(width);
-          // The mark or name, the finder and the menu button in that order, none overlapping, inside the bar.
-          expect(brand.right, at).toBeLessThanOrEqual(finder.left);
-          expect(finder.right, at).toBeLessThanOrEqual(menu.left);
-          expect(menu.right, at).toBeLessThanOrEqual(width);
-          for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);
-          // The page's title in the bar stays whole on one line; the site's name gives way to it.
-          if (headingLines !== null) {
-            expect(headingCut, at).toBe(false);
-            expect(headingLines, at).toBe(1);
-          }
-          // A short name fits whole everywhere, and a host's name where the bar has no title; a long one ends in an
-          // ellipsis, and the finder and the menu keep the size they have beside a short one.
-          if (label === 'short' || (label === 'host' && headingLines === null)) expect(nameCut, at).toBe(false);
-          if (label === 'long') {
-            expect(nameCut, at).toBe(true);
-            expect(ellipsis, at).toBe('ellipsis');
-            expect(finder.width, at).toBe(short!.finder.width);
-            expect(menu.width, at).toBe(short!.menu.width);
-            await expect(viewer.getByRole('navigation', { name: 'Page', exact: true }).getByRole('link', { name }), at).toBeVisible();
-          }
-          // Five tabs side by side across the width, each at least a 24px target.
-          expect(tabs, at).toHaveLength(5);
-          for (const [index, tab] of tabs.entries()) {
-            expect(Math.min(tab.width, tab.height), `${at} tab ${index}`).toBeGreaterThanOrEqual(24);
-            if (index > 0) expect(tab.left, `${at} tab ${index}`).toBeGreaterThanOrEqual(tabs[index - 1]!.right - 0.5);
-          }
-          expect(tabs.at(-1)!.right, at).toBeLessThanOrEqual(width + 0.5);
-        }
+        expectBarsFit(await bars(viewer), width, `${width} px ${path}`);
       }
     }
   });
 }
-
-test("a feed's heading in the phone's bar stays whole at 320 and 360 px: the site's name gives way to it", async ({ page }) => {
-  const long = 'A community site with a very long name indeed';
-  for (const width of [320, 360]) {
-    await page.setViewportSize({ width, height: 700 });
-    for (const path of ['/', '/moderating']) {
-      await gotoHydrated(page, path);
-      const name = page.locator('.pb-frame-vh .pb-bar-brand > .muxui-text');
-      test.skip((await name.count()) === 0, 'a brand pack shows its mark, not the name, on the phone');
-      for (const text of [null, long]) {
-        if (text) await name.evaluate((element, value) => (element.textContent = value), text);
-        const at = `${width} px ${path}${text ? ', a long name' : ''}`;
-        const { page: pageWidth, brand, finder, menu, headingCut, headingLines } = await bars(page);
-        expect(headingCut, at).toBe(false);
-        expect(headingLines, at).toBe(1);
-        expect(pageWidth, at).toBe(width);
-        // The brand gives way down to its control size; the finder, the menus and the drawer's button keep theirs.
-        for (const target of [brand, finder, menu]) expect(Math.min(target.width, target.height), at).toBeGreaterThanOrEqual(24);
-        expect(brand.right, at).toBeLessThanOrEqual(finder.left);
-        const heading = (await page.locator('.pb-frame-vh h1').boundingBox())!;
-        const sort = (await page.locator('.pb-frame-vh .feed-menus button:visible').first().boundingBox())!;
-        expect(finder.right, at).toBeLessThanOrEqual(heading.x + 0.5);
-        expect(heading.x + heading.width, at).toBeLessThanOrEqual(sort.x + 0.5);
-      }
-    }
-  }
-});
 
 test('on a long page the header stays at the top and the sidebar under it, and the centre column runs the page height', async ({
   page,

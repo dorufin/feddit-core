@@ -1,7 +1,22 @@
-/* A brand pack's lockup (brand.tsx). The mark is as tall as a small control, its width from its own
-   proportions (the svg's viewBox), in the brand's action colour; the wordmark is in the pack's face
-   and weight (--pb-brand-*, set by the pack's pack.css), lowercase. */
+/* The site's brand (brand.tsx): its own pictures, or a pack's lockup. The mark is as tall as a small control, its
+   width from its own proportions (the svg's viewBox), in the theme's action colour; the wordmark is in the pack's
+   face and weight (--pb-brand-*, set by the pack's wordmark.css), lowercase. */
 @layer app {
+  /* A brand that differs by scheme is drawn for both, and only the page's own shows. */
+  .pb-brand-scheme {
+    display: contents;
+  }
+
+  :root[data-muxui-color-scheme='dark'] .pb-brand-scheme[data-for='light'],
+  :root:not([data-muxui-color-scheme='dark']) .pb-brand-scheme[data-for='dark'] {
+    display: none;
+  }
+
+  /* The favicon in the phone's bar. */
+  .pb-brand-icon {
+    border-radius: var(--muxui-semantic-shape-indicator-radius);
+  }
+
   .pb-brand-lockup {
     display: inline-flex;
     align-items: center;

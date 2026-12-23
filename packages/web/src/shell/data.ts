@@ -50,7 +50,7 @@ export interface ShellData {
   siteName: string;
   /** The site's own address (the host of PUBLIC_ORIGIN), whatever its name: every message's `{siteHost}` (i18n/use-translate.ts). */
   siteHost: string;
-  /** The instance's brand pack (site setting site.brand), '' for none: the root head links its sheet and icons, and the brand shows its mark. */
+  /** The instance's brand pack (site setting site.brand), '' for none: its theme and colours, and with no pictures of the site's own its logo and icons (Feddit's without a pack). */
   brand: SiteBrand;
   /**
    * The site's own logo, dark logo and favicon (core settings/site-images.ts), each null for none: the browser caches

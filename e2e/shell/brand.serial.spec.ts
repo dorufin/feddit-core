@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { closePools } from '../../packages/core/src/db/pools.ts';
 import { readSetting } from '../../packages/core/src/settings/read.ts';
 import { seedSetting } from '../../packages/core/src/testing/seed-a.ts';
@@ -7,10 +7,11 @@ import { expectAccessible, expectAccessibleOnPhone } from '../auth/support.ts';
 import { prefsCookie } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { siteName } from '../support/site-name.ts';
+import { png, setSitePictures } from '../support/site-pictures.ts';
 
-// The instance brand layer (site.brand, packages/ui/src/brand): with no pack the shell is as before packs; with the
-// feddit pack, its mark and wordmark, its theme, its icons and its theme colour. It saves site settings every page
-// reads, so it is a serial spec, and it puts them back after.
+// The site's brand: with no pack (site.brand, packages/ui/src/brand) Mux UI's own theme and Feddit's logo and icons;
+// with the feddit pack, its theme and theme colour too; and the site's own logo, dark logo and favicon in their place.
+// It saves site settings every page reads, so it is a serial spec, and it puts them back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to set site.brand (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -22,11 +23,19 @@ const brand = async (pack: SiteBrand, name: string) => {
 };
 test.beforeAll(async () => {
   saved = { brand: await readSetting('site.brand'), name: await readSetting('site.name') };
+  await setSitePictures({});
 });
 test.afterAll(async () => {
+  await setSitePictures({});
   if (saved) await brand(saved.brand, saved.name);
   await closePools();
 });
+
+/** The head's icon links. */
+const icons = (page: Page) =>
+  page
+    .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+    .evaluateAll((nodes) => nodes.map((node) => ({ rel: node.getAttribute('rel')!, href: node.getAttribute('href')! })));
 
 /** The wordmark face's load states (one per @font-face of that family), once the page's fonts have settled. */
 const wordmarkFaces = (page: Page) =>
@@ -35,16 +44,25 @@ const wordmarkFaces = (page: Page) =>
     return [...document.fonts].filter((face) => face.family.replace(/"/g, '') === 'Feddit Wordmark').map((face) => face.status);
   });
 
-test('with no pack the brand is the site name as text, and the head has no pack sheets, icons or theme colour', async ({ page }) => {
+test("with no pack and no pictures the brand is Feddit's mark beside the site's name, with Feddit's icons and no pack sheet or theme colour", async ({
+  page,
+}) => {
   await brand('', 'Brand Test');
   await gotoHydrated(page, '/');
-  await expect(page.locator('.pb-brand')).toHaveText('Brand Test');
-  await expect(page.locator('.pb-brand')).not.toHaveAttribute('aria-label');
-  await expect(page.locator('.pb-brand-lockup')).toHaveCount(0);
-  await expect(
-    page.locator('link#pb-brand-theme-css, link#pb-brand-css, link[rel="icon"], link[rel="apple-touch-icon"], meta[name="theme-color"]'),
-  ).toHaveCount(0);
+  const home = page.locator('.pb-brand');
+  await expect(home).toHaveText('Brand Test');
+  await expect(home).toHaveAccessibleName('Brand Test');
+  await expect(home.locator('.pb-brand-lockup__mark')).toBeVisible();
+  expect(await wordmarkFaces(page)).toEqual(['unloaded']);
+  await expect(page.locator('link#pb-brand-theme-css, link#pb-brand-css, meta[name="theme-color"]')).toHaveCount(0);
+  expect((await icons(page)).map(({ rel }) => rel)).toEqual(['icon', 'icon', 'apple-touch-icon']);
   expect(await siteName(page)).toBe('Brand Test');
+  // A name that holds the wordmark shows it, in its own face, as under the pack.
+  await brand('', 'Brand Feddit');
+  await gotoHydrated(page, '/');
+  await expect(home.locator('.pb-brand-lockup__wordmark')).toHaveCSS('font-family', /^"Feddit Wordmark",/);
+  expect(await wordmarkFaces(page)).toEqual(['loaded']);
+  await expect(home).toHaveAccessibleName('Brand Feddit');
 });
 
 test("site.brand names the pack's Mux-compiled theme on <html> and links its sheet first; with no pack, neither", async ({ page }) => {
@@ -169,4 +187,170 @@ test('in dark, the pack keeps the brand and the page accessible', async ({ page,
   await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');
   await expect(page.getByRole('link', { name: 'Feddit', exact: true }).locator('.pb-brand-lockup__wordmark')).toHaveText('feddit');
   await expectAccessible(page);
+});
+
+const pictures = {
+  logo: png(400, 64, [18, 48, 61]),
+  dark: png(300, 80, [238, 246, 247]),
+  favicon: png(256, 256, [23, 105, 125]),
+};
+/** Each of the site's pictures the page asks for, in order. */
+const fetched = (page: Page) => {
+  const paths: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/media/site/')) paths.push(pathname);
+  });
+  return paths;
+};
+/** The address and shown size of the one picture `link` shows, once it has loaded. */
+const shownPicture = async (link: Locator) => {
+  const picture = link.locator('img:visible');
+  await expect(picture).toHaveCount(1);
+  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const box = (await picture.boundingBox())!;
+  return { src: await picture.getAttribute('src'), width: box.width, height: box.height };
+};
+
+test('the site’s logo takes the place of the mark and the wordmark, the dark one in dark; only the one shown is fetched, and a change of scheme needs no reload', async ({
+  browser,
+  baseURL,
+}) => {
+  await brand('feddit', 'Harbour Lane');
+  await setSitePictures({ logo: pictures.logo, logo_dark: pictures.dark });
+  const sizes = { light: { width: 200, height: 32 }, dark: { width: 120, height: 32 } };
+  const sources: Record<string, string | null> = {};
+  for (const [chosen, system, shows] of [
+    ['light', 'dark', 'light'],
+    ['dark', 'light', 'dark'],
+    ['system', 'light', 'light'],
+    ['system', 'dark', 'dark'],
+  ] as const) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: system });
+    const at = `${chosen}, the system ${system}`;
+    try {
+      await context.addCookies([{ ...prefsCookie('card', chosen), url: baseURL! }]);
+      const page = await context.newPage();
+      const asked = fetched(page);
+      await gotoHydrated(page, '/');
+      const home = page.locator('.pb-brand');
+      const { src, ...size } = await shownPicture(home);
+      expect(size, at).toEqual(sizes[shows]);
+      await expect(home.locator('svg'), at).toHaveCount(0);
+      await expect(home, at).toHaveAccessibleName('Harbour Lane');
+      expect(src, at).toBe((sources[shows] ??= src));
+      expect([...new Set(asked)], at).toEqual([src]);
+      if (chosen !== 'system') continue;
+      const other = shows === 'light' ? 'dark' : 'light';
+      await page.emulateMedia({ colorScheme: other });
+      expect(await shownPicture(home), at).toMatchObject(sizes[other]);
+    } finally {
+      await context.close();
+    }
+  }
+  expect(sources.light).not.toBe(sources.dark);
+});
+
+test('the logo’s space is kept before it loads, and a small one is not enlarged', async ({ page }) => {
+  await brand('feddit', 'Harbour Lane');
+  const box = () =>
+    page.locator('.pb-brand img').evaluate((img) => (({ width, height }) => ({ width, height }))(img.getBoundingClientRect()));
+  await page.route('**/media/site/*', () => undefined); // never answered
+  await setSitePictures({ logo: pictures.logo });
+  await gotoHydrated(page, '/');
+  expect(await box()).toEqual({ width: 200, height: 32 });
+  await setSitePictures({ logo: png(60, 20, [18, 48, 61]) });
+  await gotoHydrated(page, '/');
+  expect(await box()).toEqual({ width: 60, height: 20 });
+});
+
+test('a light logo alone shows in both schemes; a dark one alone leaves Feddit’s logo in light', async ({ page }) => {
+  await brand('feddit', 'Harbour Lane');
+  const home = page.locator('.pb-brand');
+  await setSitePictures({ logo: pictures.logo });
+  await gotoHydrated(page, '/');
+  const light = await shownPicture(home);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('html')).toHaveAttribute('data-muxui-color-scheme', 'dark');
+  expect(await shownPicture(home)).toEqual(light);
+
+  await setSitePictures({ logo_dark: pictures.dark });
+  await page.emulateMedia({ colorScheme: 'light' });
+  const asked = fetched(page);
+  await gotoHydrated(page, '/');
+  await expect(home.locator('svg')).toBeVisible();
+  await expect(home.locator('img:visible')).toHaveCount(0);
+  expect(asked).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await shownPicture(home)).toMatchObject({ width: 120, height: 32 });
+  await expect(home.locator('svg')).toBeHidden();
+});
+
+test('on a phone the bar shows the favicon, or beside a logo without one the site’s name; the drawer shows the logo, fetched when it opens', async ({
+  browser,
+}) => {
+  await brand('feddit', 'Harbour Lane');
+  await setSitePictures({ logo: pictures.logo, favicon: pictures.favicon });
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 800 } })).newPage();
+  try {
+    const asked = fetched(page);
+    await gotoHydrated(page, '/');
+    const bar = page.locator('.pb-bar-brand');
+    const favicon = await shownPicture(bar);
+    expect(favicon).toMatchObject({ width: 32, height: 32 });
+    await expect(bar).toHaveAccessibleName('Harbour Lane');
+    await expect(bar).toHaveText('');
+    expect([...new Set(asked)]).toEqual([favicon.src]);
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const drawn = page.locator('.pb-drawer-brand');
+    // In proportion in the room beside the close button, which is a little less than the logo's 200px.
+    const logo = await shownPicture(drawn);
+    expect(logo.width).toBeLessThanOrEqual(200);
+    expect(logo.width).toBeGreaterThan(180);
+    expect(logo.width / logo.height).toBeCloseTo(400 / 64, 1);
+    const [link, close] = [(await drawn.boundingBox())!, (await page.getByRole('button', { name: 'Close navigation' }).boundingBox())!];
+    expect(link.x + link.width).toBeLessThanOrEqual(close.x);
+    await expect(drawn).toHaveAccessibleName('Harbour Lane');
+    await expectAccessibleOnPhone(page);
+
+    await setSitePictures({ logo: pictures.logo });
+    await gotoHydrated(page, '/');
+    await expect(bar).toHaveText('Harbour Lane');
+    await expect(bar.locator('img, svg')).toHaveCount(0);
+  } finally {
+    await page.context().close();
+  }
+});
+
+test('the favicon is the one icon and the one touch icon, with a pack or without, and a change shows without a reload', async ({
+  page,
+  request,
+}) => {
+  await setSitePictures({ favicon: pictures.favicon });
+  for (const pack of ['feddit', ''] as const) {
+    await brand(pack, 'Harbour Lane');
+    await gotoHydrated(page, '/');
+    const links = await icons(page);
+    expect(links.map(({ rel }) => rel)).toEqual(['icon', 'apple-touch-icon']);
+    expect(links[0]!.href).toBe(links[1]!.href);
+    const response = await request.get(links[0]!.href);
+    expect([response.status(), response.headers()['content-type']]).toEqual([200, 'image/png']);
+    // A favicon alone leaves Feddit's logo in the header.
+    await expect(page.locator('.pb-brand svg')).toBeVisible();
+  }
+  // As the settings page does after a change: the root loader runs again, in the same document.
+  const refresh = () =>
+    page.evaluate(() => (window as unknown as { __TSR_ROUTER__: { invalidate(): Promise<void> } }).__TSR_ROUTER__.invalidate());
+  await page.evaluate(() => (document.documentElement.dataset.same = '1'));
+  const [before] = await icons(page);
+  await setSitePictures({ logo: pictures.logo, favicon: png(180, 180, [226, 112, 58]) });
+  await refresh();
+  expect(await shownPicture(page.locator('.pb-brand'))).toMatchObject({ width: 200, height: 32 });
+  await expect.poll(async () => (await icons(page)).map(({ rel }) => rel)).toEqual(['icon', 'apple-touch-icon']);
+  expect((await icons(page))[0]!.href).not.toBe(before!.href);
+  await setSitePictures({});
+  await refresh();
+  await expect(page.locator('.pb-brand svg')).toBeVisible();
+  await expect.poll(async () => (await icons(page)).map(({ rel }) => rel)).toEqual(['icon', 'icon', 'apple-touch-icon']);
+  await expect(page.locator('html')).toHaveAttribute('data-same', '1');
 });
