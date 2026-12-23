@@ -744,6 +744,8 @@ test('a reload when brought forward keeps the reader’s scroll, focus, folds an
   await row(tab, seed.comments.first).locator('> .pb-comment__main .pb-comment__reply').click();
   const field = tab.getByRole('form', { name: 'Reply' }).getByRole('textbox', { name: 'Reply' });
   await field.fill('A draft in waiting');
+  // The bar is at rest: as it opens the page brings the comment clear of it.
+  await expect(tab.locator('.pb-reply__to')).not.toHaveAttribute('style');
   await tab.evaluate(() => window.scrollTo(0, 200));
   const scrolled = await tab.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(0);

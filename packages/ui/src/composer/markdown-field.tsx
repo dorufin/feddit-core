@@ -69,6 +69,10 @@ export interface CompactForm {
   actions: ReactNode;
   /** False while the box is closed to a line: no tools, and nothing said of its text. */
   open: boolean;
+  /** On its way closed: its row is still there, over the text rather than its preview. */
+  closing?: boolean;
+  /** Ends a motion of the box, so the text has its own height. */
+  settle?: () => void;
 }
 
 type Preview = { status: 'idle' } | { status: 'loading' } | { status: 'ready'; html: string } | { status: 'failed' };
@@ -143,7 +147,7 @@ export function MarkdownField({
   const wrong = message !== undefined;
   const [wasWrong, setWasWrong] = useState(wrong);
   if (wrong !== wasWrong) setWasWrong(wrong);
-  if (view === 'preview' && (closed || (wrong && !wasWrong))) setView('write');
+  if (view === 'preview' && (closed || compact?.closing || (wrong && !wasWrong))) setView('write');
 
   const shortcuts: Record<string, Insert | undefined> = {
     b: wrap('**'),
@@ -165,7 +169,10 @@ export function MarkdownField({
   }
 
   async function show(next: 'write' | 'preview') {
-    if (next === 'preview') setHeight(textArea.current?.offsetHeight ?? 0);
+    if (next === 'preview') {
+      compact?.settle?.();
+      setHeight(textArea.current?.offsetHeight ?? 0);
+    }
     setView(next);
     if (next === 'write') return;
     const mine = ++requested.current;

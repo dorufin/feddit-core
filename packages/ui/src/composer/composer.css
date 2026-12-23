@@ -75,10 +75,16 @@
     }
   }
 
-  /* Where the tools will be, while their script loads. */
+  /* Where the tools, and Write and Preview, will be while their script loads. */
   .pb-md__waiting {
     block-size: var(--muxui-semantic-control-size-sm);
     inline-size: min(20rem, 100%);
+  }
+
+  /* The pair has a border around its buttons. */
+  .pb-md__waiting--view {
+    block-size: calc(var(--muxui-semantic-control-size-sm) + 2px);
+    inline-size: 8.75rem;
   }
 
   .pb-md__actions {

@@ -89,3 +89,52 @@ test('Reply opens the bar; a tool, Preview, Cancel and back, and Send; then the 
   await own.getByRole('button', { name: 'Save' }).click();
   await expect(mine.locator('.pb-comment__text').first()).toHaveText(`Changed ${seed.suffix}`);
 });
+
+test('the bar opens in one motion, takes typing during it, turns back on Escape, and opens at once under reduced motion', async ({
+  page,
+}) => {
+  await gotoHydrated(page, '/auth/sign-in');
+  await signIn(page, `@${seed.replier.name}`, seed.password);
+  await landed(page, '/');
+  await gotoHydrated(page, `/post/${seed.posts.thread}`);
+  const bar = page.getByRole('form', { name: 'Reply' });
+  const field = bar.getByRole('textbox', { name: 'Reply' });
+  const look = () =>
+    bar.evaluate((form: HTMLElement) => {
+      const row = form.querySelector<HTMLElement>('.pb-md__foot')!;
+      return {
+        height: form.offsetHeight,
+        shown: row.checkVisibility() ? Number(getComputedStyle(row).opacity) : 0,
+        // Everything in the row, which fades as one.
+        parts: ['.pb-md__bar', '[role="radiogroup"]', '.pb-md__actions'].filter((part) => row.querySelector(part)).length,
+        inline: [form, ...form.querySelectorAll<HTMLElement>('textarea, .pb-md, .pb-md__foot')].some((el) => el.style.length > 0),
+      };
+    });
+  const closed = await look();
+  // The tools' script is there before the press; and an opening slow enough to look at.
+  await field.hover();
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => {
+    for (const part of ['duration', 'spring-visual-duration'])
+      document.documentElement.style.setProperty(`--muxui-semantic-motion-reveal-transition-${part}`, '4s');
+  });
+
+  await field.click();
+  await expect.poll(async () => (await look()).shown).toBeGreaterThan(0.05);
+  const part = await look();
+  expect(part).toMatchObject({ parts: 3, inline: true });
+  expect(part.shown).toBeLessThan(1);
+  await page.keyboard.type('One\nTwo\nThree\nFour');
+  await expect(field).toHaveValue('One\nTwo\nThree\nFour');
+  expect((await look()).shown).toBeLessThan(1);
+  await page.keyboard.press('Escape');
+  await expect.poll(look).toEqual({ ...closed, inline: false });
+  await expect(field).toHaveValue('One\nTwo\nThree\nFour');
+  await expect(field).toBeFocused();
+
+  // At once, and as tall as the draft.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await field.click();
+  expect(await look()).toMatchObject({ shown: 1, parts: 3, inline: false });
+  expect(await field.evaluate((text) => text.scrollHeight - text.clientHeight)).toBe(0);
+});

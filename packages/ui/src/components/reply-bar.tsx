@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { CompactMarkdownEditor, type MarkdownHelp } from '../composer/compact-markdown-editor.tsx';
+import { flushSync } from 'react-dom';
+import { CompactMarkdownEditor, loadTools, type MarkdownHelp } from '../composer/compact-markdown-editor.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
+import { useOpening } from '../motion/open.ts';
 import { Button } from './button.tsx';
 import { Text } from './text.tsx';
 
@@ -58,6 +60,7 @@ function withFields(action: string | undefined, fields: Readonly<Record<string, 
  * and comes to rest under the last one. It rests closed to one quiet line, and opens on a press, focus,
  * typing or a comment's Reply (which focuses its text): who is being answered, with "post instead", then
  * the compact Markdown editor with Cancel and Reply. Cancel and Escape close it and keep what was written.
+ * It opens and closes in place (motion/open.ts), and is written in from the first frame.
  * A plain form, so it posts without JavaScript when given an `action`, open from the start there; once
  * hydrated it calls `onSubmit` instead. Closed by CSS alone (reply-bar.css), so a text typed before the page
  * hydrates stays where it is.
@@ -96,13 +99,31 @@ export function ReplyBar({
   const opener = useRef<HTMLElement | null>(null);
   /** Focus put back in the closed line, which does not open it. */
   const quietly = useRef(false);
+  const box = useOpening(form, open, '.muxui-text-area__error, .pb-md__foot', 'textarea');
+  // The line that says who is being answered comes and goes with the box, and by itself while the box is open.
+  const to = useOpening(form, open && target !== null, '.pb-reply__to');
+  // What it says while it goes, once there is no target.
+  const [lastTarget, setLastTarget] = useState(target);
+  if (target && target !== lastTarget) setLastTarget(target);
+  const answered = target ?? (to.there ? lastTarget : null);
 
-  // Written in or focused before the page hydrated: open from then on.
-  useEffect(() => {
+  // Written in or focused before the page hydrated: open from then on, as it is drawn already (reply-bar.css).
+  useLayoutEffect(() => {
     const text = field();
+    if (!text || (text.value === '' && text !== document.activeElement)) return;
+    box.skip();
+    if (target) to.skip();
     // What the person did to the server's markup is only known here.
     // oxlint-disable-next-line react/set-state-in-effect
-    if (text && (text.value !== '' || text === document.activeElement)) setState('open');
+    setState('open');
+    // Only what the page started with.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, []);
+
+  // The tools' script, once the page has nothing better to do (Safari has no idle callback).
+  useEffect(() => {
+    if ('requestIdleCallback' in window) window.requestIdleCallback(() => void loadTools());
+    else setTimeout(() => void loadTools(), 1000);
   }, []);
 
   function close(back: HTMLElement | null) {
@@ -128,11 +149,12 @@ export function ReplyBar({
     if (over > 0) return;
     try {
       await onSubmit(body);
-      setBody('');
       opener.current = null;
-      // A reader who went on elsewhere meanwhile keeps their place.
-      if (form.current?.contains(document.activeElement) || document.activeElement === document.body) close(null);
-      else setState('closed');
+      // Closing before it is emptied, so the field sets out from the height it has. A reader who went on elsewhere
+      // meanwhile keeps their place.
+      const here = form.current?.contains(document.activeElement) || document.activeElement === document.body;
+      flushSync(() => (here ? close(null) : setState('closed')));
+      setBody('');
     } catch {
       // The caller shows the refusal (the `error` prop) under the text, which stays: a bar closed meanwhile opens on it.
       setState('open');
@@ -194,29 +216,44 @@ export function ReplyBar({
     const shown = window.visualViewport;
     const opened = performance.now();
     let covered = 0;
+    let told: ReturnType<typeof setTimeout>;
+    // A reader who scrolls as it opens is no longer brought to the comment.
+    let led = true;
+    const scrolls = () => {
+      led = false;
+    };
     // A phone's address bar changes the window too, as the reader scrolls, and they may go up to read the post again: the
     // page moves only as the box opens or grows and as the keyboard comes up, which covers far more than that bar.
     const settle = (grown: boolean) => {
       // A pinch zoom makes the visual viewport smaller too, and is no keyboard.
       const keyboard = shown && shown.scale === 1 ? Math.max(0, window.innerHeight - shown.height - shown.offsetTop) : 0;
       tell('--pb-keyboard', keyboard);
-      tell('--pb-reply-height', bar.offsetHeight);
+      // Once it is at rest: on the root it has the whole page's styles read again, too much for each frame of an opening.
+      clearTimeout(told);
+      told = setTimeout(() => tell('--pb-reply-height', bar.offsetHeight), 100);
       const box = bar.getBoundingClientRect();
       const below = box.bottom - (window.innerHeight - parseFloat(getComputedStyle(bar).insetBlockEnd));
       const opening = performance.now() - opened < 800;
-      const answered = opening && opener.current?.isConnected ? opener.current.getBoundingClientRect().bottom - box.top : 0;
+      // Whole pixels, as it is followed frame by frame: the last part of one would stay under the bar.
+      const covering =
+        led && opening && opener.current?.isConnected ? Math.ceil(opener.current.getBoundingClientRect().bottom - box.top) : 0;
       const moves = grown || opening || keyboard - covered > 100;
       covered = moves ? keyboard : Math.min(covered, keyboard);
-      if (moves && (below > 1 || answered > 1)) window.scrollBy(0, Math.max(below, answered));
+      if (moves && (below > 1 || covering > 0)) window.scrollBy(0, Math.max(below, covering));
     };
     const viewed = () => settle(false);
     const sized = new ResizeObserver(() => settle(true));
     sized.observe(bar);
+    window.addEventListener('wheel', scrolls, { passive: true });
+    window.addEventListener('touchmove', scrolls, { passive: true });
     // A phone with its keyboard up also pans what it shows, without changing its size.
     shown?.addEventListener('resize', viewed);
     shown?.addEventListener('scroll', viewed);
     return () => {
       sized.disconnect();
+      clearTimeout(told);
+      window.removeEventListener('wheel', scrolls);
+      window.removeEventListener('touchmove', scrolls);
       shown?.removeEventListener('resize', viewed);
       shown?.removeEventListener('scroll', viewed);
       tell('--pb-keyboard', 0);
@@ -225,6 +262,7 @@ export function ReplyBar({
   }, [docked, open]);
 
   function focused(event: FocusEvent<HTMLFormElement>) {
+    void loadTools();
     keepPlace(event);
     if (quietly.current || !(event.target instanceof HTMLTextAreaElement)) return;
     const from = event.relatedTarget;
@@ -247,7 +285,7 @@ export function ReplyBar({
     <form
       ref={form}
       className={docked ? 'pb-reply' : 'pb-reply pb-reply--inline'}
-      data-state={state}
+      data-state={box.there ? 'open' : state}
       method="post"
       action={withFields(action, fields)}
       aria-label={labels.region}
@@ -256,20 +294,23 @@ export function ReplyBar({
       onSubmit={submit}
       onFocus={focused}
       onKeyDown={keys}
+      // On its way to being pressed: the tools' script is asked for at once.
+      onPointerEnter={() => void loadTools()}
+      onTouchStart={() => void loadTools()}
       // The line may have focus already, after Cancel.
       onClick={(event) => event.target instanceof HTMLTextAreaElement && setState('open')}
     >
-      {target && (
+      {answered && (to.there || state === 'idle') && (
         <div className="pb-reply__to">
           <Text size="sm" truncate className="pb-reply__who">
             <Text size="sm" color="muted">
               {labels.replyingTo}
             </Text>{' '}
             <Text size="sm" variant="label">
-              {target.handle}
+              {answered.handle}
             </Text>{' '}
             <Text size="sm" color="muted">
-              {target.excerpt}
+              {answered.excerpt}
             </Text>
           </Text>
           {hydrated && onPostInstead && (
@@ -302,7 +343,9 @@ export function ReplyBar({
         required
         invalid={problem !== undefined}
         errorMessage={problem}
-        open={open}
+        open={box.there}
+        closing={!open}
+        settle={box.finish}
         actions={
           <>
             {hydrated && (
