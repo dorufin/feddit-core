@@ -26,6 +26,7 @@ type Seed = {
     sensitive: string;
     deleted: string;
     longThumbnail: string;
+    picture: string;
     inRemovedCommunity: string;
     inDeletedCommunity: string;
   };
@@ -165,12 +166,67 @@ test.describe('anyone', () => {
     const { status, text } = await html(page, seed.posts.longThumbnail);
     expect(status).toBe(200);
     expect(text).toContain('Long thumbnail post');
-    expect(text).toMatch(/<a class="[^"]*\bpost-link\b[^"]*"[^>]* href="https:\/\/example\.test\/long"/);
+    // The card's one link, Open, to the address.
+    const card = /<div class="post-link">[^]*?<\/a>/.exec(text)?.[0];
+    expect(card).toMatch(/<a [^>]*href="https:\/\/example\.test\/long"/);
+    expect(card).toContain('aria-label="Open example.test in a new tab"');
     // No picture: the thumbnail could not be signed, so the post loads nothing from img.example. Its own part of the page
     // only: the sidebar has the pictures of whichever communities other specs have seeded.
     const main = /<main[^]*<\/main>/.exec(text)?.[0];
     expect(main).toContain('Long thumbnail post');
     expect(main).not.toContain('<img');
+  });
+
+  test('a link post’s card is one link, Open, whose area is the whole card, over a picture that leaves no box when it fails', async ({
+    page,
+  }) => {
+    let fails = false;
+    await page.route('**/media/e2e-*.svg', (route) =>
+      fails
+        ? route.fulfill({ status: 404 })
+        : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1200"/>' }),
+    );
+    await page.context().route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'There' }));
+    const card = page.locator('.post-link');
+    const picture = card.locator('.post-link__picture');
+    const open = card.getByRole('link');
+    // The link at a point of the card's box, given as fractions of it; past its edges, whatever else is there.
+    const covered = (points: [number, number][]) =>
+      card.evaluate((element, at) => {
+        const { left, top, width, height } = element.getBoundingClientRect();
+        return at.map(
+          ([x, y]) => document.elementFromPoint(left + width * x, top + height * y)?.closest('a') === element.querySelector('a'),
+        );
+      }, points);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      fails = false;
+      await gotoHydrated(page, url(seed.posts.picture));
+      await expect(open).toHaveCount(1);
+      await expect(open).toHaveAccessibleName('Open example.test in a new tab');
+      await expect(open).toHaveAttribute('rel', 'noopener noreferrer nofollow ugc');
+      const [box, column, shown] = await Promise.all(
+        [card, page.locator('.post-content'), picture].map(async (part) => (await part.boundingBox())!),
+      );
+      // A 512px picture and the frame's two lines, or a phone's whole column.
+      expect(box!.width).toBeCloseTo(width === 390 ? column!.width : 514, 0);
+      expect(shown!.width / shown!.height).toBeCloseTo(1.91, 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      // The picture, the address and the corner of the bar are Open; just outside the card is not.
+      expect(await covered([[0.5, 0.2], [0.1, 0.9], [0.95, 0.95], [0.5, -0.02], [0.5, 1.02]])).toEqual([true, true, true, false, false]); // prettier-ignore
+      await expectAccessible(page);
+      // On the picture; a page opened without an opener is the context's to report.
+      const [opened] = await Promise.all([page.context().waitForEvent('page'), card.click({ position: { x: 60, y: 30 } })]);
+      await expect(opened).toHaveURL(/^https:\/\/example\.test\/long-address\//);
+      await opened.close();
+      // A picture that failed before the page hydrated: the bar alone.
+      fails = true;
+      await gotoHydrated(page, url(seed.posts.picture));
+      await expect(picture).toBeHidden();
+      const [alone, bar] = await Promise.all([card, card.locator('.post-link__bar')].map(async (part) => (await part.boundingBox())!));
+      expect(alone!.height - bar!.height).toBe(2);
+      expect(await covered([[0.1, 0.5]])).toEqual([true]);
+    }
   });
 
   test('a post in a deleted community is a 404 and one in a removed community a 410, with none of its text', async ({ page }) => {

@@ -163,6 +163,14 @@ async function e2e() {
           thumbnailUrl: `https://img.example/${'x'.repeat(3_000)}`,
         }),
       ),
+      // A link with a picture of this instance's own, which the spec answers (or fails) itself.
+      picture: row(
+        await post({
+          title: `Picture post ${suffix}`,
+          url: `https://example.test/${'long-address/'.repeat(12)}`,
+          thumbnailUrl: `/media/e2e-${suffix}.svg`,
+        }),
+      ),
       inRemovedCommunity: row(await inClosed(removedCommunity)),
       inDeletedCommunity: row(await inClosed(deletedCommunity)),
     },

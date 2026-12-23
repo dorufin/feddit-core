@@ -46,29 +46,47 @@
     block-size: auto;
   }
 
-  /* A link post's box: its thumbnail, the domain over the address, and the external mark. */
+  /* A link post's card: the picture over one bar, in one frame. A 512px picture shows at its own size, inside the
+     frame's two lines. Its layout containment makes it what Open's area below is placed against. */
   .post-link {
+    contain: layout;
     box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-action-gap);
-    max-inline-size: 100%;
-    padding: var(--muxui-semantic-layout-inset-small);
+    max-inline-size: calc(32rem + 2px);
+    overflow: hidden;
     border: 1px solid var(--muxui-semantic-border-subtle);
     border-radius: var(--muxui-semantic-shape-container-radius);
     color: var(--muxui-semantic-content-default);
-    text-decoration: none;
   }
 
   .post-link:hover {
     background: var(--muxui-semantic-surface-hover);
-    text-decoration: none;
   }
 
-  .post-link__thumb {
-    flex: none;
-    inline-size: 64px;
-    block-size: 64px;
+  /* What link pictures are drawn at, held while one loads. One that fails (Mux's Image marks it) takes its space with it. */
+  .post-link__picture {
+    position: relative;
+    aspect-ratio: 1.91;
+    background: var(--muxui-semantic-surface-subtle);
+  }
+
+  .post-link__picture:has([data-muxui-error]) {
+    display: none;
+  }
+
+  /* A tall picture shows its upper part: a face or a roof is seldom at its middle. */
+  .post-link__image {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-position: 50% 25%;
+  }
+
+  .post-link__bar {
+    display: flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-action-gap);
+    padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-medium);
   }
 
   .post-link__text {
@@ -78,15 +96,22 @@
     min-inline-size: 0;
   }
 
+  /* The host is how a reader judges where the link goes: shown whole, broken anywhere if it must. */
+  .post-link__domain {
+    overflow-wrap: anywhere;
+  }
+
   .post-link__url {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .post-link__icon {
-    flex: none;
-    color: var(--muxui-semantic-content-muted);
+  /* Open's area is the whole card. Fixed, so it is placed against the card (contained, above) and not against Mux's
+     button, which is relative: the button itself stays as it comes. */
+  .post-link__area {
+    position: fixed;
+    inset: 0;
   }
 
   /* With the post's own gap, the text stands twice as far from the actions as the post's other parts do. */

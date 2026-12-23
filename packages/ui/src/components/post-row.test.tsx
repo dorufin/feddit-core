@@ -303,6 +303,7 @@ test('a post’s own byline names the community and the author with their sites,
       }}
       hrefs={{ community: '/c/news', author: '/u/jun' }}
       badges={{ admin: 'Admin', moderator: 'Mod', op: 'OP' }}
+      postedBy="posted by"
       locale="en-US"
       communityAvatarSrc={null}
       communityInitial="N"
@@ -318,6 +319,9 @@ test('a post’s own byline names the community and the author with their sites,
     /<a [^>]*href="\/u\/jun"[^>]*><span aria-hidden="true"[^]*?<img [^>]*src="\/media\/proxy\/signed\/avatar"[^]*?Jun Sample/,
   );
   expect(html).toContain('Mod');
+  // A sentence: no dot is drawn between its parts, only before what follows the age.
+  expect(html.replace(/<[^>]+>/g, '|')).toMatch(/Global News[^]*posted by[^]*Jun Sample[^]*Mod/);
+  expect(html.match(/pb-meta-part/g)).toHaveLength(1);
 });
 
 test('a failed avatar address is kept for half a minute, and rows are told', () => {
