@@ -176,6 +176,16 @@ const asAdmin = async (options: BrowserContextOptions) =>
     .browser()!
     .newContext({ ...options, storageState: await page.context().storageState() });
 
+test('an upload that never arrives says so at its field, and what is typed around it stays', async () => {
+  await gotoHydrated(page, '/admin/settings');
+  await page.getByLabel('Description').fill('Typed before the connection went.');
+  await page.context().setOffline(true);
+  await choose(page, 'Upload logo', png(200, 200));
+  await expect(field(page, 'Logo').getByRole('alert')).toHaveText('Nothing was saved. Try again.');
+  await page.context().setOffline(false);
+  await expect(page.getByLabel('Description')).toHaveValue('Typed before the connection went.');
+});
+
 test('with scripts off, on a phone, the same fields post plainly and the page comes back at them', async () => {
   const context = await asAdmin({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   const plain = await context.newPage();

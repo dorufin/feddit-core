@@ -85,8 +85,9 @@ function Field({ slot, images, saved, refused }: { slot: SiteImageSlot; images: 
     if (picture) body.set('picture', picture);
     const answer = await postFields(address(slot), body);
     // The page, the header and the tab all follow. So does a refusal that is not about the picture: the page says why
-    // this person may not change the settings any more, or asks them to sign in.
-    if (answer.ok || !isSiteImageRefusal(answer.error)) await router.invalidate();
+    // this person may not change the settings any more, or asks them to sign in. Not when nothing came back (`generic`):
+    // reading the page again over the same dead connection would put the error page over what is typed in the form.
+    if (answer.ok || (answer.error !== 'generic' && !isSiteImageRefusal(answer.error))) await router.invalidate();
     setPending(null);
     if (!answer.ok) return refuse(answer.error);
     toast.add(t('admin', `settings.images.${intent === 'set' ? 'saved' : 'removed'}.${slot}`), { variant: 'success' });
