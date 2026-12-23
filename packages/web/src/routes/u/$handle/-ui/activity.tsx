@@ -48,7 +48,7 @@ function slotOf({ view, community }: Comment, data: ProfileData, path: string): 
 
 /**
  * A comment in the list: CommentRow with the thread's vote, Reply to the comment's own page, and a post row's Share
- * and menu (Copy link, Report, Block), whose Mod tools are a thread row's (row-mod.tsx). Without scripts Report, Block
+ * and More menu (Report, Block), whose Mod tools are a thread row's (row-mod.tsx). Without scripts Report, Block
  * and the moderator's forms are in place under the row. The author's own Edit and Delete are not here: they open in
  * the thread, on the comment's page.
  */
@@ -74,7 +74,7 @@ function ProfileComment({
   const { view, post, community, replyTo } = entry;
   const slot = slotOf(entry, data, path);
   const href = commentPath(post.id, view.id);
-  const { copy, share, shareInMenu } = useRowShare(href, post.title, density);
+  const { share, more: link } = useRowShare(href, post.title, density, true);
   const more = useReportBlock(
     { target: { kind: 'comment', id: view.id }, author: data.person, removed: false, deleted: false },
     `${path}#comment-${view.id}`,
@@ -109,18 +109,16 @@ function ProfileComment({
           }
         }}
         voteDisabled={!data.viewer}
-        onShare={share}
+        share={share}
         corner={
           <>
             <FeedRowActions
               labels={{
                 more: t('profiles', 'comment.more', { title: post.title }),
                 list: t('comments', 'action.menu'),
-                copy: t('feeds', 'row.copy'),
               }}
-              onCopy={copy}
+              {...link}
               disabled={!hydrated}
-              share={shareInMenu ? { label: shareLabel, run: share } : undefined}
               report={more.report}
               block={more.block}
               sections={slot ? mod.sectionsOf(slot) : []}

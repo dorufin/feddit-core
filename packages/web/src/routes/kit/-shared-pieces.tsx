@@ -4,7 +4,7 @@ import { InboxIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkPreview } from '@feddit-core/ui/components/link-preview';
 import { NsfwCover } from '@feddit-core/ui/components/nsfw-cover';
-import { PostRow, type Density, type PostRowCover } from '@feddit-core/ui/components/post-row';
+import { PostRow, type Density, type PostRowCover, type RowShare } from '@feddit-core/ui/components/post-row';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
 import { UnreadIcon } from '@feddit-core/ui/components/unread-dot';
@@ -29,6 +29,13 @@ import type { Composition } from './-states.tsx';
 // The Commons shared pieces' state pages (/kit/<key>), registered in -states.tsx. Sample content is
 // invented; the pieces' own words come from the ui catalogue.
 
+/** Share's menu, whose items do nothing here. */
+const rowShare: RowShare = {
+  name: 'Share this sample',
+  copy: { label: 'Copy post link', run: () => undefined },
+  via: { label: 'Share via…', run: () => undefined },
+};
+
 function Row({ post, density, voteDisabled, cover }: { post: PostView; density: Density; voteDisabled?: boolean; cover?: PostRowCover }) {
   const { locale } = useTranslate();
   return (
@@ -43,7 +50,7 @@ function Row({ post, density, voteDisabled, cover }: { post: PostView; density: 
       communityInitial={communityInitial(post)}
       voteDisabled={voteDisabled}
       cover={cover}
-      onShare={() => undefined}
+      share={rowShare}
       headingLevel={3}
       now={now}
     />
@@ -104,7 +111,7 @@ function Said({
       communityAvatarSrc={communityAvatarSrc(post)}
       communityInitial={communityInitial(post)}
       voteDisabled={voteDisabled}
-      onShare={() => undefined}
+      share={rowShare}
       now={now}
     />
   );

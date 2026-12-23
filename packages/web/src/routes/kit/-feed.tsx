@@ -9,7 +9,7 @@ import { useDensityLabels } from '../../shell/labels.ts';
 import type { Composition } from './-states.tsx';
 
 // The feed lane's state pages (/kit/<key>), registered in -states.tsx: the header's Sort and View menus, a
-// row's menu (Copy link, Report, Block), and the ends of a list that loads by itself (Retry,
+// row's More menu (Report, Block), and the ends of a list that loads by itself (Retry,
 // pending, the end line) with Skip past the posts. The words come from the feeds catalogue.
 
 function Sort({ top = false, disabled }: { top?: boolean; disabled?: boolean }) {
@@ -63,9 +63,7 @@ function RowActions({ disabled }: { disabled?: boolean }) {
         labels={{
           more: t('feeds', 'row.more', { title: 'Which sort do you leave your home feed on?' }),
           list: t('feeds', 'row.list'),
-          copy: t('feeds', 'row.copy'),
         }}
-        onCopy={() => undefined}
         disabled={disabled}
         report={{ label: t('reports', 'form.open'), run: () => undefined }}
         block={{ label: t('blocks', 'action.person'), run: () => undefined }}

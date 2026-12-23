@@ -1,5 +1,5 @@
 import type { ReportBlock } from '@feddit-core/ui/components/feed-row-actions';
-import type { Density } from '@feddit-core/ui/components/post-row';
+import type { Density, RowShare } from '@feddit-core/ui/components/post-row';
 import { absoluteUrl, copyLink, shareLink, type ShareOutcome } from '@feddit-core/ui/components/share-link.ts';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { getRouteApi, useRouter } from '@tanstack/react-router';
@@ -105,11 +105,12 @@ export const usePhone = () =>
   );
 
 /**
- * A row's Copy link and Share (the system's share sheet where there is one, else the link is copied) for the page at
- * `path`. What they did is said in a toast: the link copied, or that it could not be. `shareInMenu`: Compact on a
- * phone draws no Share in the row (post-row.css), so it is in the menu, after Copy link.
+ * A row's Share menu for the page at `path`, a post's or (`comment`) a comment's under the post `title`: copy its link,
+ * or hand it to the browser's share sheet. What they did is said in a toast: the link copied, or that it could not be.
+ * Compact on a phone draws no Share in the row (post-row.css), so its More menu has the same two: `more` is for
+ * FeedRowActions, hidden there wherever the row has the button.
  */
-export function useRowShare(path: string, title: string, density: Density) {
+export function useRowShare(path: string, title: string, density: Density, comment = false) {
   const { t } = useTranslate();
   const toast = useToast();
   const phone = usePhone();
@@ -118,6 +119,11 @@ export function useRowShare(path: string, title: string, density: Density) {
     else if (result === 'failed') toast.add(t('feeds', 'row.copyFailed'), { variant: 'danger' });
   };
   const copy = async () => tell(await copyLink(absoluteUrl(path)));
-  const share = async () => tell(await shareLink(absoluteUrl(path), title));
-  return { copy: () => void copy(), share: () => void share(), shareInMenu: phone && density === 'compact' };
+  const via = async () => tell(await shareLink(absoluteUrl(path), title));
+  const share: RowShare = {
+    name: comment ? t('profiles', 'comment.share', { title }) : t('posts', 'share.menu', { title }),
+    copy: { label: comment ? t('comments', 'share.copy') : t('posts', 'share.copy'), run: () => void copy() },
+    via: { label: t('posts', 'share.via'), run: () => void via() },
+  };
+  return { share, more: { link: density === 'compact' ? share : undefined, linkHidden: !phone } };
 }

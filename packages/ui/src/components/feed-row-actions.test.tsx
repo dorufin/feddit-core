@@ -10,14 +10,7 @@ const save: FeedRowSave = {
   form: { action: '/saved', fields: { intent: 'save', postId: 'p1', back: '/local?sort=new&cursor=abc' }, label: 'Save Tea' },
 };
 const row = (disabled: boolean) =>
-  renderToStaticMarkup(
-    <FeedRowActions
-      labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
-      onCopy={() => undefined}
-      disabled={disabled}
-      save={save}
-    />,
-  );
+  renderToStaticMarkup(<FeedRowActions labels={{ more: 'More actions for Tea', list: 'Post actions' }} disabled={disabled} save={save} />);
 
 // The server sends the menu's trigger, disabled, and Save as a plain form for a browser without scripts, which
 // feed-menus.css shows only there.
@@ -38,8 +31,7 @@ test('a save’s answer: the trigger’s bookmark and a polite status; Saved is 
   const answered = (mark: FeedRowSave['mark'], said: string) =>
     renderToStaticMarkup(
       <FeedRowActions
-        labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
-        onCopy={() => undefined}
+        labels={{ more: 'More actions for Tea', list: 'Post actions' }}
         save={{ ...save, label: 'Saved', saved: true, name: 'Saved, Unsave', mark, said }}
       />,
     );
@@ -70,12 +62,21 @@ test('Open at source is a link in the menu', () => {
   expect(item).toContain('rel="noopener noreferrer nofollow ugc"');
 });
 
+// A row's Share button holds the link, so with nothing else to do there is no More; in Compact the button is still sent,
+// for post-row.css to draw on a phone, where the row has no Share.
+test('a row with nothing but its link has no menu, or one marked for a phone alone', () => {
+  const labels = { more: 'More actions for Tea', list: 'Post actions' };
+  const link = { copy: { label: 'Copy post link', run: () => undefined } };
+  expect(renderToStaticMarkup(<FeedRowActions labels={labels} linkHidden />)).toBe('');
+  expect(renderToStaticMarkup(<FeedRowActions labels={labels} link={link} linkHidden />)).toContain('pb-post__link-menu');
+  expect(renderToStaticMarkup(<FeedRowActions labels={labels} link={link} linkHidden save={save} />)).not.toContain('pb-post__link-menu');
+});
+
 // A report dialog on its way or a block in flight makes the trigger busy, as a save does.
 test('busy makes the trigger busy without a save', () => {
   const html = renderToStaticMarkup(
     <FeedRowActions
-      labels={{ more: 'More actions for Tea', list: 'Post actions', copy: 'Copy link' }}
-      onCopy={() => undefined}
+      labels={{ more: 'More actions for Tea', list: 'Post actions' }}
       report={{ label: 'Report', run: () => undefined }}
       block={{ label: 'Block', run: () => undefined }}
       busy

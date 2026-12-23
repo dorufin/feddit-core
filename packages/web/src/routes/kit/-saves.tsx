@@ -45,8 +45,7 @@ function RowMenu({ saved = false, pending }: { saved?: boolean; pending?: boolea
   return (
     <span className="pb-post__actions">
       <FeedRowActions
-        labels={{ more: t('feeds', 'row.more', { title: sample.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
-        onCopy={() => undefined}
+        labels={{ more: t('feeds', 'row.more', { title: sample.title }), list: t('feeds', 'row.list') }}
         save={{
           label: t('saves', saved ? 'action.saved' : 'action.save'),
           saved,
@@ -65,8 +64,7 @@ function RowStarting() {
   return (
     <span className="pb-post__actions">
       <FeedRowActions
-        labels={{ more: t('feeds', 'row.more', { title: sample.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
-        onCopy={() => undefined}
+        labels={{ more: t('feeds', 'row.more', { title: sample.title }), list: t('feeds', 'row.list') }}
         disabled
         save={{
           label: t('saves', 'action.save'),

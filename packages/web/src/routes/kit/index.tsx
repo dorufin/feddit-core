@@ -145,7 +145,11 @@ function KitPage() {
               communityInitial={communityInitial(post)}
               headingLevel={3}
               now={now}
-              onShare={() => toast.add(t('feeds', 'row.copied'), { variant: 'success' })}
+              share={{
+                name: t('posts', 'share.menu', { title: post.title }),
+                copy: { label: t('posts', 'share.copy'), run: () => toast.add(t('feeds', 'row.copied'), { variant: 'success' }) },
+                via: { label: t('posts', 'share.via'), run: () => undefined },
+              }}
             />
           ))}
         </div>

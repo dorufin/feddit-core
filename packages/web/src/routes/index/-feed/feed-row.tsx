@@ -22,8 +22,8 @@ export type Row = FeedItem & { now: string };
 
 /**
  * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
- * arrows and the score back), Share, and the menu with Open at source (a post from another
- * server), Save, Copy link, Report and Block (row-menu.ts), what Copy link (or a Share that fell back to it) did said in a toast.
+ * arrows and the score back), Share and its menu, and the More menu with Open at source (a post from another
+ * server), Save, Report and Block (row-menu.ts). With none of these (signed out, a post of this site) there is no More.
  */
 export function FeedRow({
   row: { post, thumbnailSrc, pictureSrc, communityAvatarSrc, communityInitial, now, standing },
@@ -45,7 +45,7 @@ export function FeedRow({
   const save = useRowSave(post);
   const more = useReportBlock({ target: { kind: 'post', id: post.id }, author: post.author, removed: post.removed, deleted: post.deleted });
   const source = sourceOf(post, post.deleted || post.removed);
-  const { copy, share, shareInMenu } = useRowShare(postPath(post.id), post.title, density);
+  const { share, more: link } = useRowShare(postPath(post.id), post.title, density);
   return (
     <PostRow
       post={post}
@@ -70,18 +70,17 @@ export function FeedRow({
       communityAvatarSrc={communityAvatarSrc}
       communityInitial={communityInitial}
       savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}
-      onShare={share}
+      share={share}
       // Only where the page sent a standing: signed in, and not Subscribed, Moderating or the community's own page.
       join={standing && <RowJoin community={post.community} standing={standing} />}
       corner={
         <>
           <FeedRowActions
-            labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list'), copy: t('feeds', 'row.copy') }}
-            onCopy={copy}
+            labels={{ more: t('feeds', 'row.more', { title: post.title }), list: t('feeds', 'row.list') }}
+            {...link}
             disabled={!hydrated}
             source={source ? { label: t('posts', 'action.source'), href: source } : undefined}
             save={signedIn && !post.deleted ? save : undefined}
-            share={shareInMenu ? { label: postLabels.share, run: share } : undefined}
             report={more.report}
             block={more.block}
             busy={more.busy}

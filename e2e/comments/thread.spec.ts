@@ -147,7 +147,7 @@ for (const [where, options] of [
 test.describe('the comment menu', () => {
   test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-  test('Copy link puts the comment’s address on the clipboard and says so in a toast, and focus goes back to More actions', async ({
+  test('Copy link to comment puts the comment’s address on the clipboard and says so in a toast, and focus goes back to More actions', async ({
     page,
     baseURL,
   }) => {
@@ -155,7 +155,7 @@ test.describe('the comment menu', () => {
     const more = actions(page, seed.comments.third).getByRole('button', { name: 'More actions' });
     await more.click();
     const menu = page.getByRole('menu', { name: 'Comment actions' });
-    await menu.getByRole('menuitem', { name: 'Copy link' }).click();
+    await menu.getByRole('menuitem', { name: 'Copy link to comment' }).click();
     await expect(menu).toBeHidden();
     await expect(more).toBeFocused();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
@@ -166,7 +166,7 @@ test.describe('the comment menu', () => {
     await expect(actions(page, seed.comments.third).locator('.pb-comment__notice')).toHaveCount(0);
   });
 
-  test('Share hands the comment’s address to the share sheet, and closing the sheet is no failure', async ({ page, baseURL }) => {
+  test('Share via… hands the comment’s address to the share sheet, and closing the sheet is no failure', async ({ page, baseURL }) => {
     await page.addInitScript(() => {
       const shared: unknown[] = [];
       Object.assign(window, { shared });
@@ -183,7 +183,7 @@ test.describe('the comment menu', () => {
     const more = actions(page, seed.comments.third).getByRole('button', { name: 'More actions' });
     for (let time = 0; time < 2; time += 1) {
       await more.click();
-      await page.getByRole('menu', { name: 'Comment actions' }).getByRole('menuitem', { name: 'Share' }).click();
+      await page.getByRole('menu', { name: 'Comment actions' }).getByRole('menuitem', { name: 'Share via…' }).click();
       await expect(more).toBeFocused();
     }
     const url = new URL(commentUrl(seed.posts.thread, seed.comments.third), baseURL).href;
@@ -224,8 +224,8 @@ test('without scripts the controls that need them are gone, and the reply form s
   await expect(fold(page, seed.comments.first)).toBeHidden();
   await expect(actions(page, seed.comments.first).getByRole('button', { name: 'Reply' })).toBeHidden();
   await expect(actions(page, seed.comments.first).getByRole('button', { name: 'More actions' })).toBeHidden();
-  await expect(page.locator('.post-share')).toHaveCount(2);
-  await expect(page.locator('.post-share').first()).toBeHidden();
+  await expect(page.locator('.post-share')).toHaveCount(1);
+  await expect(page.locator('.post-share')).toBeHidden();
   const form = page.getByRole('form', { name: 'Reply' });
   await expect(form).toHaveAttribute('method', 'post');
   await expect(form.getByRole('textbox', { name: 'Reply' })).toBeEditable();
