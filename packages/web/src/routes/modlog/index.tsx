@@ -8,7 +8,7 @@ import { Pager } from '@feddit-core/ui/components/pager';
 import { RailLinks } from '@feddit-core/ui/components/rail-links';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
-import { Time, TimeZoneNote, timeText, useTimeZone } from '@feddit-core/ui/components/time';
+import { DayHeading, Time, TimeZoneNote } from '@feddit-core/ui/components/time';
 import { ListSkeleton, RailSkeleton } from '@feddit-core/ui/skeleton/skeletons';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { Fragment } from 'react';
@@ -106,8 +106,6 @@ function ModlogPage() {
   const number = new Intl.NumberFormat(locale);
   const filtered = Boolean(chosen.communityHandle || chosen.group || chosen.remote || chosen.entry);
   const keep = { community: chosen.communityHandle ?? undefined, action: chosen.group ?? undefined, remote: chosen.remote || undefined };
-  const zone = useTimeZone();
-  const days = groupByDay(data.lines, (iso) => timeText(iso, 'day', locale, zone));
   return (
     <>
       <main className="modlog-main">
@@ -139,15 +137,16 @@ function ModlogPage() {
                 data-testid="modlog-empty"
               />
             ) : (
-              days.map(({ day, lines }) => (
-                <section key={day} aria-label={day}>
-                  <Text as="h2" variant="title" size="sm" className="modlog-day">
-                    <Time iso={lines[0]!.entry.createdAt} locale={locale} format="day" />
-                  </Text>
-                  {lines.map((line) => (
-                    <Entry key={line.entry.id} line={line} />
-                  ))}
-                </section>
+              data.lines.map((line, index) => (
+                <Fragment key={line.entry.id}>
+                  <DayHeading
+                    className="modlog-day"
+                    iso={line.entry.createdAt}
+                    previous={data.lines[index - 1]?.entry.createdAt}
+                    locale={locale}
+                  />
+                  <Entry line={line} />
+                </Fragment>
               ))
             )}
             {data.lines.length > 0 && (
@@ -469,15 +468,3 @@ const Marker = ({ children }: { children: React.ReactNode }) => (
     {children}
   </Text>
 );
-
-/** Day by day in the order given (newest first), each `day` as its heading names it, so in the zone the times show in. */
-function groupByDay(lines: LineView[], dayOf: (iso: string) => string) {
-  const days: { day: string; lines: LineView[] }[] = [];
-  for (const line of lines) {
-    const day = dayOf(line.entry.createdAt);
-    const last = days.at(-1);
-    if (last?.day === day) last.lines.push(line);
-    else days.push({ day, lines: [line] });
-  }
-  return days;
-}

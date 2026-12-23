@@ -6,8 +6,8 @@ import { writer } from '../../packages/core/src/db/write.ts';
 import { seedPost } from '../../packages/core/src/testing/seed-az.ts';
 import { seedActor } from '../../packages/core/src/testing/seed.ts';
 
-// e2e/shell/local-times.spec.ts's seed: a community with a post, and three lines in its modlog around Tokyo's
-// midnight, each at a known time. Every run uses fresh names. `node e2e/shell/seed-times.ts` prints them as JSON.
+// e2e/shell/local-times.spec.ts's seed: a community with a post, and four lines in its modlog, each at a known
+// time, whose days fall differently in Tokyo, UTC and Los Angeles. Every run uses fresh names. `node e2e/shell/seed-times.ts` prints them as JSON.
 try {
   const suffix = Math.random().toString(36).slice(2, 8);
   const here = await localInstance(db());
@@ -19,7 +19,7 @@ try {
   await writer()
     .insert(modlog)
     .values(
-      ['2026-11-03T15:30:00.000Z', '2026-11-03T14:30:00.000Z', '2026-11-02T20:00:00.000Z'].map((at) => ({
+      ['2026-11-03T15:30:00.000Z', '2026-11-03T14:30:00.000Z', '2026-11-03T02:00:00.000Z', '2026-11-02T20:00:00.000Z'].map((at) => ({
         action: 'mod.lock',
         actorId: author.id,
         actorApId: author.apId,

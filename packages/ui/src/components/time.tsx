@@ -47,7 +47,7 @@ const shapes = {
   'date-time': { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' },
   /** "23:30": a row under a day's heading. */
   time: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
-  /** "Tue, Nov 3, 2026": a day's heading. */
+  /** "Tue, Nov 3, 2026": only in a `DayHeading`, which the script hides or shows by it. */
   day: { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' },
   /** "Nov 2026" */
   month: { year: 'numeric', month: 'short' },
@@ -57,7 +57,7 @@ export type TimeShape = keyof typeof shapes;
 
 const formats = new Map<string, Intl.DateTimeFormat>();
 
-/** `iso` in one of the shapes, in `zone`: an element cannot be used (else `<Time>`), so pass `useTimeZone()`. */
+/** `iso` in one of the shapes, in `zone`. */
 export function timeText(iso: string, shape: TimeShape, locale: string, zone: string): string {
   const key = `${locale}/${shape}/${zone}`;
   let format = formats.get(key);
@@ -85,15 +85,16 @@ const zoneOnServer = () => 'UTC';
 const never = () => () => {};
 
 /** The zone times show in: the visitor's own, and UTC on the server and while the page hydrates. */
-export const useTimeZone = () => useSyncExternalStore(never, zoneInBrowser, zoneOnServer);
+const useTimeZone = () => useSyncExternalStore(never, zoneInBrowser, zoneOnServer);
 
 /**
  * The inline script in every page's head (`__root.tsx`): puts each date and clock time the server printed
- * (`data-time` names its shape) in the browser's zone as the parser adds it, since a mutation observer runs
- * before the next paint. It stops once the document is parsed, and does nothing in UTC. A `<time>` can arrive
- * before its text, or the text in two parts, so any whose text is not what was last written is written again.
+ * (`data-pb-time` names its shape) in the browser's zone as the parser adds it, since a mutation observer runs
+ * before the next paint, and hides and shows the day headings to match (`DayHeading`). It stops once the document is
+ * parsed, and does nothing in UTC. A `<time>` can arrive before its text, or the text in two parts, so any whose
+ * text is not what was last written is written again. An element it cannot read is left as it is.
  */
-export const localTimesScript = `(function(d){try{var F=Intl.DateTimeFormat,z=F().resolvedOptions().timeZone,s=${JSON.stringify(shapes)},c={};if(!z||z==='UTC')return;new F('en',{timeZone:z});function f(k,e){return(c[k]=c[k]||new F(d.documentElement.lang,Object.assign({timeZone:z},s[k]))).format(new Date(e.dateTime))}function r(){try{d.querySelectorAll('[data-time]').forEach(function(e){if(e.__pbTime&&e.__pbTime===e.textContent)return;var k=e.dataset.time;if(s[k])e.title=f('date-time',e);e.textContent=e.__pbTime=s[k]?f(k,e):e.dataset.local})}catch(_){}}var o=new MutationObserver(r);o.observe(d,{childList:true,subtree:true,characterData:true});d.addEventListener('DOMContentLoaded',function(){r();o.disconnect()})}catch(_){}})(document)`;
+export const localTimesScript = `(function(d){try{var F=Intl.DateTimeFormat,z=F().resolvedOptions().timeZone,s=${JSON.stringify(shapes)},c={};if(!z||z==='UTC')return;new F('en',{timeZone:z});function f(k,e){return(c[k]=c[k]||new F(d.documentElement.lang,Object.assign({timeZone:z},s[k]))).format(new Date(e.dateTime))}function r(){var p;d.querySelectorAll('[data-pb-time]').forEach(function(e){try{var k=e.dataset.pbTime,l=e.dataset.pbLocal,t=e.__pbTime;if(!s[k]&&!l)return;if(!t||t!==e.textContent){t=s[k]?f(k,e):l;if(s[k])e.title=f('date-time',e);e.textContent=e.__pbTime=t}if(k==='day'){e.parentNode.hidden=t===p;p=t}}catch(_){}})}var o=new MutationObserver(r);o.observe(d,{childList:true,subtree:true,characterData:true});d.addEventListener('DOMContentLoaded',function(){r();o.disconnect()})}catch(_){}})(document)`;
 
 const clock = () => new Date();
 
@@ -113,10 +114,8 @@ export interface TimeProps {
 /**
  * A <time> for `iso`. The age depends on the clock, so the server's text can differ from the
  * browser's by a unit; the browser keeps the server's until the next render. A date or a time was put in the
- * visitor's zone by `localTimesScript`, which React does not know: it leaves that text alone as it hydrates
- * (suppressHydrationWarning), and the render in the visitor's zone that follows makes the element anew (its key), or
- * React would compare with the server's text and could keep the script's where they agree.
- * An age also carries the exact date as hidden text, so it is
+ * visitor's zone by `localTimesScript`: React leaves that text alone as it hydrates (suppressHydrationWarning), then
+ * renders again in the same zone. An age also carries the exact date as hidden text, so it is
  * in what assistive technology reads ("3 weeks ago, Nov 3, 2026, 11:30 PM UTC"), which `title` is not;
  * the title stays for a pointer's hover.
  */
@@ -131,16 +130,62 @@ export function Time({ iso, locale, format = 'age', now }: TimeProps) {
       </time>
     );
   return (
-    <time key={zone} dateTime={iso} title={title} data-time={format} suppressHydrationWarning>
+    <time dateTime={iso} title={title} data-pb-time={format} suppressHydrationWarning>
       {timeText(iso, format, locale, zone)}
     </time>
+  );
+}
+
+/**
+ * When a person joined. Some servers send only the day, as its midnight in UTC: that is a calendar date, not a moment,
+ * so it shows the same in every zone, with no time. Any other joined time is a `date` like the rest.
+ */
+export function JoinedDate({ iso, locale }: { iso: string; locale: string }) {
+  if (!iso.endsWith('T00:00:00.000Z')) return <Time iso={iso} locale={locale} format="date" />;
+  const day = timeText(iso, 'date', locale, 'UTC');
+  return (
+    <time dateTime={iso.slice(0, 10)} title={day}>
+      {day}
+    </time>
+  );
+}
+
+/**
+ * The heading of `iso`'s day, before a row of a list in time order. Every row has one, hidden where `previous`, the row
+ * before it, is of the same day in the visitor's zone: `localTimesScript` hides and shows the same ones before the
+ * page is painted, so no row moves as it hydrates.
+ */
+export function DayHeading({
+  iso,
+  previous,
+  locale,
+  className,
+}: {
+  iso: string;
+  previous: string | undefined;
+  locale: string;
+  className?: string;
+}) {
+  const zone = useTimeZone();
+  const day = (at: string) => timeText(at, 'day', locale, zone);
+  return (
+    <Text
+      as="h2"
+      variant="title"
+      size="sm"
+      className={className}
+      hidden={previous !== undefined && day(previous) === day(iso)}
+      suppressHydrationWarning
+    >
+      <Time iso={iso} locale={locale} format="day" />
+    </Text>
   );
 }
 
 /** Words about the zone the page's times are in: `utc` in UTC, else `local`, changed with the times themselves. */
 export function TimeZoneNote({ utc, local }: { utc: string; local: string }) {
   return (
-    <span data-time="zone" data-local={local} suppressHydrationWarning>
+    <span data-pb-time="zone" data-pb-local={local} suppressHydrationWarning>
       {useTimeZone() === 'UTC' ? utc : local}
     </span>
   );

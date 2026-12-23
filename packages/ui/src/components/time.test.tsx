@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { ageInWords, localTimesScript, Time, timeText, TimeZoneNote, type TimeShape } from './time.tsx';
+import { ageInWords, DayHeading, JoinedDate, localTimesScript, Time, timeText, TimeZoneNote, type TimeShape } from './time.tsx';
 
 const now = new Date('2026-11-09T12:00:00Z');
 
@@ -37,10 +37,10 @@ test('another zone moves the day, the month and the year with the time, and foll
 
 test('the server prints UTC, marked with its shape for the script', () => {
   expect(renderToStaticMarkup(<Time iso={iso} locale="en-US" format="date" />)).toBe(
-    '<time dateTime="2026-11-03T23:30:00Z" title="Nov 3, 2026, 11:30 PM UTC" data-time="date">Nov 3, 2026</time>',
+    '<time dateTime="2026-11-03T23:30:00Z" title="Nov 3, 2026, 11:30 PM UTC" data-pb-time="date">Nov 3, 2026</time>',
   );
   expect(renderToStaticMarkup(<TimeZoneNote utc="In UTC." local="In yours." />)).toBe(
-    '<span data-time="zone" data-local="In yours.">In UTC.</span>',
+    '<span data-pb-time="zone" data-pb-local="In yours.">In UTC.</span>',
   );
 });
 
@@ -78,7 +78,24 @@ const element = (format: string, textContent: string) => ({
   dateTime: iso,
   title: '',
   textContent,
-  dataset: { time: format, local: 'Yours' },
+  dataset: { pbTime: format, ...(format === 'zone' && { pbLocal: 'Yours' }) },
+  parentNode: { hidden: false },
+});
+
+test('a joined time that is a midnight in UTC is a calendar date, the same everywhere; any other is a moment', () => {
+  const joined = (at: string) => renderToStaticMarkup(<JoinedDate iso={at} locale="en-US" />);
+  // Nothing for the script to change, and no time that nobody sent.
+  expect(joined('2022-09-19T00:00:00.000Z')).toBe('<time dateTime="2022-09-19" title="Sep 19, 2022">Sep 19, 2022</time>');
+  expect(joined('2022-09-19T00:00:01.000Z')).toBe(
+    '<time dateTime="2022-09-19T00:00:01.000Z" title="Sep 19, 2022, 12:00 AM UTC" data-pb-time="date">Sep 19, 2022</time>',
+  );
+});
+
+test('a day heading is hidden under a row of the same day', () => {
+  const heading = (previous?: string) => renderToStaticMarkup(<DayHeading iso={iso} previous={previous} locale="en-US" />);
+  expect(heading()).not.toMatch(/<h2[^>]*hidden/);
+  expect(heading('2026-11-03T23:59:00Z')).toMatch(/<h2[^>]*hidden/);
+  expect(heading('2026-11-04T00:01:00Z')).not.toMatch(/<h2[^>]*hidden/);
 });
 
 test('the head script writes the text the component then renders, for every shape', () => {
@@ -103,4 +120,34 @@ test('the head script writes a time again when the rest of its text arrives afte
 
 test('the head script leaves UTC alone, and a zone the browser will not name or its formatter refuses', () => {
   for (const zone of ['UTC', undefined, 'Etc/Unknown']) expect(runScript(zone, []).watching).toBe(false);
+});
+
+test('the head script shows a day heading where the day changes in the visitor’s zone, and still does as more rows arrive', () => {
+  // Tokyo: 4 November, then 3 November twice. The server hid the second, which UTC has on the first one's day.
+  const rows = ['2026-11-03T15:30:00Z', '2026-11-03T14:30:00Z', '2026-11-02T20:00:00Z'].map((dateTime, index) => ({
+    ...element('day', timeText(dateTime, 'day', 'en-US', 'UTC')),
+    dateTime,
+    parentNode: { hidden: index === 1 },
+  }));
+  const page = rows.slice(0, 2);
+  const { parsed } = runScript('Asia/Tokyo', page);
+  parsed();
+  expect(page.map(({ parentNode }) => parentNode.hidden)).toEqual([false, false]);
+  page.push(rows[2]!);
+  parsed();
+  expect(page.map(({ parentNode }) => parentNode.hidden)).toEqual([false, false, true]);
+});
+
+test('the head script leaves what is not its own, and a time it cannot read, and goes on to the rest', () => {
+  const foreign = { ...element('countdown', 'soon'), dataset: { pbTime: 'countdown' } };
+  const bad = { ...element('date', 'someday'), dateTime: 'someday' };
+  const time = element('date', 'Nov 3, 2026');
+  runScript('Asia/Tokyo', [foreign, bad, time]).parsed();
+  expect([foreign, bad, time].map(({ textContent, title }) => [textContent, title])).toEqual([
+    ['soon', ''],
+    ['someday', ''],
+    ['Nov 4, 2026', timeText(iso, 'date-time', 'en-US', 'Asia/Tokyo')],
+  ]);
+  // Another script's own data-time is not even looked at.
+  expect(localTimesScript).toContain("querySelectorAll('[data-pb-time]')");
 });

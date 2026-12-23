@@ -3,7 +3,7 @@ import type { NameCardControl, NameCardTarget } from '@feddit-core/ui/components
 import { CommunityCardBody, NameCardMenu, PersonCardBody } from '@feddit-core/ui/components/name-card-body';
 import { NameCardMessage, NameCardSkeleton } from '@feddit-core/ui/components/name-card-skeleton';
 import { JoinButton } from '@feddit-core/ui/components/join-button';
-import { ageInWords, Time } from '@feddit-core/ui/components/time';
+import { ageInWords, JoinedDate } from '@feddit-core/ui/components/time';
 import { handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts';
 import { useToast } from '@feddit-core/ui/components/toast';
@@ -338,7 +338,7 @@ function PersonHost({
         home: t('profiles', 'card.home'),
       }}
       facts={{
-        joined: <Time iso={card.joinedAt} locale={locale} format="date" />,
+        joined: <JoinedDate iso={card.joinedAt} locale={locale} />,
         posts: count.format(card.posts),
         comments: count.format(card.comments),
       }}
