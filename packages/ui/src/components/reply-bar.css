@@ -55,10 +55,12 @@
   .pb-reply-notice {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: var(--muxui-semantic-layout-tight-gap);
     margin-block: var(--muxui-semantic-layout-group-gap) 0;
     padding-block: var(--muxui-semantic-layout-inset-small);
     border-block-start: 1px solid var(--muxui-semantic-border-faint);
+    text-align: center;
   }
 
   .pb-reply-notice svg {

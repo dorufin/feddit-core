@@ -37,7 +37,7 @@ test('the aside touches the header, and its sections stand evenly about the line
       `/c/${seed.remoteCommunity.handle}`,
       ['About this community', 'No description yet.', 'Rules', 'Moderators', 'Modlog for this community'],
     ],
-    [`/u/${seed.owner.name}`, ['About', 'Moderation']],
+    [`/u/${seed.owner.name}`, ['About this user', 'Moderation']],
     ['/modlog', ['Community', 'Action']],
     ['/communities', ['The directory']],
   ] as const)

@@ -13,7 +13,7 @@
     "first.replies": "Back to the first replies",
     "pager.comments": "Comment pages",
     "pager.replies": "Reply pages",
-    "reply.signIn": "Sign in to comment.",
+    "reply.signIn": "{signIn} to join the discussion",
     "reply.signInLink": "Sign in",
     "reply.verify": "Verify your email address to comment. The sign-up mail has the link.",
     "reply.locked": "This post is locked. It takes no new comments.",

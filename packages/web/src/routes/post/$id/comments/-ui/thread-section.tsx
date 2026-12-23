@@ -24,6 +24,7 @@ import composerCss from '@feddit-core/ui/composer/composer.css?url';
 import { useCommentThreadLabels, useReplyBarLabels } from '../../../../../shell/labels.ts';
 import { useMarkdownHelp } from '../../../../../shell/markdown-help.ts';
 import { commentPath, postPath, userPath } from '../../../../../shell/paths.ts';
+import { rich } from '../../../../modlog/-ui/rich.tsx';
 import { loadThreadFn } from '../-thread-fn.ts';
 import { CommentBlock } from './actions/block.tsx';
 import { CommentModerate } from './actions/moderate.tsx';
@@ -398,18 +399,17 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
         />
       ) : (
         <ReplyNotice className="th-notice" icon={data.reply === 'locked' && <LockIcon />}>
-          {data.reply === 'sign-in' ? (
-            <>
-              {t('comments', 'reply.signIn')}{' '}
-              <Link
-                href={`/auth/sign-in?redirect=${encodeURIComponent(data.focus ? commentPath(data.postId, data.focus.id) : postPath(data.postId))}`}
-              >
-                {t('comments', 'reply.signInLink')}
-              </Link>
-            </>
-          ) : (
-            t('comments', `reply.${data.reply}`)
-          )}
+          {data.reply === 'sign-in'
+            ? rich(t('comments', 'reply.signIn'), {
+                signIn: (
+                  <Link
+                    href={`/auth/sign-in?redirect=${encodeURIComponent(data.focus ? commentPath(data.postId, data.focus.id) : postPath(data.postId))}`}
+                  >
+                    {t('comments', 'reply.signInLink')}
+                  </Link>
+                ),
+              })
+            : t('comments', `reply.${data.reply}`)}
         </ReplyNotice>
       )}
       {data.reply === 'yes' && (
