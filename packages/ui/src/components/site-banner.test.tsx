@@ -5,7 +5,7 @@ import { muxTone, SiteBanner, type SiteBannerContent } from './site-banner.tsx';
 
 const content: SiteBannerContent = { ...defaultBanner, message: 'Posting pauses tonight.' };
 const draw = (banner: Partial<SiteBannerContent>) =>
-  renderToStaticMarkup(<SiteBanner banner={{ ...content, ...banner }} label="Site notice" dismissLabel="Dismiss notice" />);
+  renderToStaticMarkup(<SiteBanner banner={{ ...content, ...banner }} label="Site notice" dismissLabel="Dismiss" />);
 
 test('every tone of the setting draws, Accent as Mux brand and Custom as its colour', () => {
   for (const tone of bannerTones) expect(() => draw({ tone }), tone).not.toThrow();
@@ -14,6 +14,11 @@ test('every tone of the setting draws, Accent as Mux brand and Custom as its col
   expect(draw({ tone: 'custom', colour: '#6e4bd8' })).toContain('data-muxui-tone="custom"');
   // Mux falls back to the tone given for a colour that is not opaque.
   expect(draw({ tone: 'custom', colour: 'rgba(110, 75, 216, 0.5)' })).toContain('data-muxui-tone="neutral"');
+});
+
+test('Striped draws on a tone and on a custom colour', () => {
+  expect(draw({ tone: 'warning', emphasis: 'striped' })).toContain('data-muxui-tone="warning" data-muxui-emphasis="striped"');
+  expect(draw({ tone: 'custom', colour: '#6e4bd8', emphasis: 'striped' })).toContain('data-muxui-tone="custom"');
 });
 
 test('the text is plain: markup in the message or the title is shown as text', () => {
@@ -36,9 +41,11 @@ test('a named region with its button, link and dismiss, each only when set', () 
   expect(html).toMatch(
     /<a [^>]*class="[^"]*muxui-button[^"]*muxui-banner__action[^"]*"[^>]*href="\/about"|<a [^>]*href="\/about"[^>]*class="[^"]*muxui-button[^"]*muxui-banner__action/,
   );
-  expect(html).not.toContain('<button class="muxui-button muxui-banner__action');
   expect(html).toMatch(/<a [^>]*href="\/rules"[^>]*>Rules<\/a>/);
-  expect(html).toContain('aria-label="Dismiss notice"');
+  // Dismiss is the one button, with its word on it, and no icon stands in for it.
+  expect(html.match(/<button/g)).toHaveLength(1);
+  expect(html).toMatch(/<button [^>]*pb-banner__dismiss.*?Dismiss/);
+  expect(html).not.toContain('muxui-banner__dismiss');
   expect(html).toContain('muxui-banner__icon');
   const bare = draw({ dismissible: false });
   expect(bare).not.toContain('<button');

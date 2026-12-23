@@ -48,6 +48,8 @@ export const shownImages = ({ logo, logo_dark, favicon }: SiteImages): Pick<Shel
 export interface ShellData {
   /** The instance's name (site setting site.name), else its host: the sidebar brand and the end of every page title. */
   siteName: string;
+  /** Set while the site has no name of its own, so `siteName` is its host. */
+  unnamed?: true;
   /** The site's own address (the host of PUBLIC_ORIGIN), whatever its name: every message's `{siteHost}` (i18n/use-translate.ts). */
   siteHost: string;
   /** The instance's brand pack (site setting site.brand), '' for none: its theme and colours, and with no pictures of the site's own its logo and icons (Feddit's without a pack). */
@@ -144,6 +146,7 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
   });
   return {
     siteName: name || host(),
+    ...(!name && { unnamed: true as const }),
     siteHost: host(),
     brand,
     ...shownImages(images),

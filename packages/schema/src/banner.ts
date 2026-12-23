@@ -43,7 +43,7 @@ export const SiteBanner = type({
   tone: type.enumerated(...bannerTones),
   /** Used when `tone` is 'custom'; checked for contrast in both schemes before it is saved. */
   colour: /^#[0-9a-fA-F]{6}$/,
-  emphasis: "'subtle' | 'solid'",
+  emphasis: "'subtle' | 'solid' | 'striped'",
   align: "'start' | 'center'",
   dismissible: 'boolean',
   /** Shown as a button. */
@@ -81,7 +81,8 @@ const channel = (value: number) => {
 /**
  * How a custom colour reads as a banner, by Mux UI's Banner rule: the solid fill is the colour itself in both
  * schemes, its text, link, controls and their focus ring are white or black, whichever contrasts more, and a
- * subtle banner lays at most a quarter of the colour over the page under the page's own text. So the lowest
+ * subtle banner lays at most a quarter of the colour over the page under the page's own text. A striped banner
+ * keeps only the colour's hue, at fixed depths far apart, under a light tint of it. So the lowest
  * ratio is the solid fill's against its text: the WCAG 2 ratio returned here, which must reach 4.5 (text; the
  * focus ring, 3, then holds too). Null for a colour that is not #RRGGBB.
  */

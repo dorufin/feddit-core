@@ -108,9 +108,7 @@ export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: s
                   {t('saves', 'empty.home')}
                 </ButtonLink>
               }
-            >
-              {t('saves', 'empty.body')}
-            </EmptyState>
+            />
           ) : (
             <ul className="saved-list feed-list pb-rows" aria-label={t('saves', 'list.label')}>
               {rows.map((item) => (

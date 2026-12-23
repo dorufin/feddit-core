@@ -1,9 +1,9 @@
 /* @generated-from: muxui:theme:feddit
- * @generated-content-sha256: sha256:45d048350a509ae76f6fbe2ce89e22506a789919d3be3864761c5834bb64a618
+ * @generated-content-sha256: sha256:ea9268dc8b49391f89dfd5c39dcb593b54b934acf71b07aa1af381a8fb3afcd4
  * token-contract: 10.0.0
- * token-source-sha256: 59f39d7742eee7b9a9177aa2e66215f8c0e26ea5e4a544e53e592cc4a281ff48
+ * token-source-sha256: 6ae9d3ccc86e041adc003d1333955007aed3eb464305777258ef1ff8f2bfd696
  * document-sha256: efc4d3ce3f6b73bf63d95bc7333dc3532157745c820bdbe3bb3f0f91d6b9f176
- * muxui-commit: 8d04fd82e9b11f5d5d67a2507da58783e0aebb06
+ * muxui-commit: 45d8716c69410b37e30ee1e8e58678b3d1843cdc
  * Do not edit: regenerate from the document on every Mux UI upgrade.
  */
 @layer muxui.tokens, muxui.components, muxui.utilities;
@@ -12,6 +12,14 @@
 [data-muxui-theme='feddit']:where(:not([data-muxui-color-scheme='dark'])):not([data-muxui-contrast='more']) {
   --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
   --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
+  --muxui-component-banner-striped-brand-deep: #00445e;
+  --muxui-component-banner-striped-brand-deepest: #002b3d;
+  --muxui-component-banner-striped-brand-foreground: #bad6e5;
+  --muxui-component-banner-striped-brand-icon: #95bfd6;
+  --muxui-component-banner-striped-neutral-deep: #2c3439;
+  --muxui-component-banner-striped-neutral-deepest: #181e22;
+  --muxui-component-banner-striped-neutral-foreground: #e2e7eb;
+  --muxui-component-banner-striped-neutral-icon: #c9d0d6;
   --muxui-component-button-background: #007ba7;
   --muxui-component-button-foreground: #f7fbfd;
   --muxui-component-button-outline-border: #5b6770;
@@ -305,6 +313,14 @@
 [data-muxui-theme='feddit']:where(:not([data-muxui-color-scheme='dark']))[data-muxui-contrast='more'] {
   --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
   --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
+  --muxui-component-banner-striped-brand-deep: #00445e;
+  --muxui-component-banner-striped-brand-deepest: #002b3d;
+  --muxui-component-banner-striped-brand-foreground: #bad6e5;
+  --muxui-component-banner-striped-brand-icon: #95bfd6;
+  --muxui-component-banner-striped-neutral-deep: #2c3439;
+  --muxui-component-banner-striped-neutral-deepest: #181e22;
+  --muxui-component-banner-striped-neutral-foreground: #e2e7eb;
+  --muxui-component-banner-striped-neutral-icon: #c9d0d6;
   --muxui-component-button-background: #007ba7;
   --muxui-component-button-foreground: #f7fbfd;
   --muxui-component-button-outline-border: #5b6770;
@@ -599,6 +615,14 @@
   [data-muxui-theme='feddit']:where(:scope, :not([data-muxui-color-scheme])):not([data-muxui-contrast='more']) {
     --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
     --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
+    --muxui-component-banner-striped-brand-deep: #00445e;
+    --muxui-component-banner-striped-brand-deepest: #002b3d;
+    --muxui-component-banner-striped-brand-foreground: #bad6e5;
+    --muxui-component-banner-striped-brand-icon: #95bfd6;
+    --muxui-component-banner-striped-neutral-deep: #2c3439;
+    --muxui-component-banner-striped-neutral-deepest: #181e22;
+    --muxui-component-banner-striped-neutral-foreground: #e2e7eb;
+    --muxui-component-banner-striped-neutral-icon: #c9d0d6;
     --muxui-component-button-background: #6199b7;
     --muxui-component-button-foreground: #002b3d;
     --muxui-component-button-outline-border: #88939b;
@@ -892,6 +916,14 @@
   [data-muxui-theme='feddit']:where(:scope, :not([data-muxui-color-scheme]))[data-muxui-contrast='more'] {
     --muxui-component-banner-brand-edge: color-mix(in srgb, var(--muxui-component-taggroup-brand-foreground) 20%, #00000000);
     --muxui-component-banner-neutral-edge: color-mix(in srgb, var(--muxui-semantic-content-secondary) 20%, #00000000);
+    --muxui-component-banner-striped-brand-deep: #00445e;
+    --muxui-component-banner-striped-brand-deepest: #002b3d;
+    --muxui-component-banner-striped-brand-foreground: #bad6e5;
+    --muxui-component-banner-striped-brand-icon: #95bfd6;
+    --muxui-component-banner-striped-neutral-deep: #2c3439;
+    --muxui-component-banner-striped-neutral-deepest: #181e22;
+    --muxui-component-banner-striped-neutral-foreground: #e2e7eb;
+    --muxui-component-banner-striped-neutral-icon: #c9d0d6;
     --muxui-component-button-background: #6199b7;
     --muxui-component-button-foreground: #002b3d;
     --muxui-component-button-outline-border: #88939b;

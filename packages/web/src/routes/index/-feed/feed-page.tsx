@@ -641,10 +641,11 @@ function FeedPanel({ feed }: { feed: Exclude<FeedRoute, 'home'> }) {
 
 /**
  * Nothing to show: an empty Subscribed says how to fill it, an empty Local on a server with no posts of its own
- * yet points to Home, and the others say that it is quiet. The ways on are links drawn as buttons.
+ * yet says so and leads to Home, and the others say that it is quiet. The ways on are links drawn as buttons.
  */
 function Empty({ feed, noLocalPosts, homeUnfilled, admin }: Pick<FeedData, 'feed' | 'noLocalPosts' | 'homeUnfilled' | 'admin'>) {
   const { t } = useTranslate();
+  const { siteName, unnamed } = root.useLoaderData().shell;
   const home = (
     <ButtonLink href={feedPaths.home} variant="neutral" size="sm">
       {t('feeds', 'empty.home')}
@@ -681,9 +682,7 @@ function Empty({ feed, noLocalPosts, homeUnfilled, admin }: Pick<FeedData, 'feed
     );
   if (feed === 'local' && noLocalPosts)
     return (
-      <EmptyState title={t('feeds', 'empty.title')} action={home}>
-        {t('feeds', 'empty.local.new.body')}
-      </EmptyState>
+      <EmptyState title={unnamed ? t('feeds', 'empty.local.unnamed') : t('feeds', 'empty.local.new', { site: siteName })} action={home} />
     );
   return (
     <EmptyState title={t('feeds', 'empty.title')}>{t('feeds', feed === 'moderating' ? 'moderating.empty.body' : 'empty.body')}</EmptyState>
