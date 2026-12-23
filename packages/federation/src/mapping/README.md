@@ -18,13 +18,20 @@ A document the mapping cannot read throws `MappingError` naming the field or the
 Besides a wrong shape, it refuses:
 
 - **A URL scheme other than https** in an IRI: ids, inboxes, outboxes, collections, key ids
-  and owners, references and addressing (`Iri` in `wire.ts`). Plain http passes only in local
+  and owners, references and `audience` (`Iri` in `wire.ts`). Plain http passes only in local
   development, under the instance origin's rule: `FEDDIT_CORE_ALLOW_HTTP_ORIGIN=1` and a
   localhost or `*.test` host. Actor icons and banners may be http or https. A post's link or
   preview image in another scheme (`javascript:`, `data:`, `file:`) maps to `null` instead,
-  so the post still arrives without it (`webUrl()`).
+  so the post still arrives without it (`webUrl()`). Any other address in `to` or `cc` is
+  skipped, since a Block has arrived with an http address in `cc` (`communityOf()`); a Page without
+  `audience` is still refused when the skipped address comes before its community.
 - **Activities nested more than three levels** below the top-level one; Announce(Undo(Like))
   uses two (`activityFromWire()`).
+
+An optional display field that is `null` reads as if it were absent (Lemmy sends `mediaType: null`
+for a link whose type it could not tell), and a `source` that is not Markdown with its media type,
+such as a bare string, as no source: the HTML `content` is used (`markdownOf()` in `wire.ts`).
+An NSFW mark (`sensitive`, `nsfl`) is no display field: `null` is refused, so it cannot clear one.
 
 A moderation or report reason (the `summary` of a Delete, Block or Flag) is mapped without its
 NUL characters, which the database cannot store and core's validators refuse, so the action is
@@ -95,7 +102,8 @@ Each item: the difference, who shows it, and where the mapping deals with it.
   `posts.nsfl` and, for a Group, `actors.nsfl`. Outbound sends it on every Page and Group.
 - **Search consent.** `discoverable` and `indexable` (Mastodon, PieFed Persons). Absent reads
   as true, the columns' default, because Lemmy never sends them; outbound sends both on every
-  actor, because Mastodon reads an absent flag as an opt-out.
+  actor, because Mastodon reads an absent flag as an opt-out. A `null` flag gives no consent
+  and reads as false.
 - **Community languages.** A Group's `language` array (Lemmy, PieFed) maps to the record's
   `languages` codes, for `community_languages`; outbound sends it back with the native names.
 - **Posting warning.** PieFed's `postingWarning` on a Group: `actors.posting_warning`.

@@ -8,6 +8,7 @@ import { activities, inboxDedupe, inboxRaw } from '@feddit-core/core/db/tables/f
 import { follows } from '@feddit-core/core/db/tables/follows';
 import { deliveries } from '@feddit-core/core/delivery/tables';
 import { outbox } from '@feddit-core/core/db/tables/outbox';
+import { communityBans } from '@feddit-core/core/moderation/tables';
 import { writer } from '@feddit-core/core/db/write';
 import { storeRemoteActor } from '@feddit-core/core/remote/actors';
 import { tx } from '@feddit-core/core/tx/tx';
@@ -275,6 +276,59 @@ async function truncateVotes() {
   await writer().delete(votes);
   await writer().delete(inboxDedupe);
 }
+
+describe('harmless fields that well-behaved servers send differently', () => {
+  const http = 'http://shore.example/c/harbour';
+  const stored = async (id: string) =>
+    (
+      await db()
+        .select()
+        .from(posts)
+        .where(eq(posts.apId, `${lemmy}/post/${id}`))
+    )[0];
+
+  test('a link whose mediaType is null, or a source that is a plain string, does not lose the post', async () => {
+    const link = { type: 'Link', href: 'https://shore.example/tides', mediaType: null };
+    expect((await deliver(createPage('l1', spike, { attachment: [link] }))).stored).toEqual({ state: 'applied', error: null });
+    expect(await stored('l1')).toMatchObject({ url: link.href, urlContentType: null });
+
+    expect((await deliver(createPage('l2', spike, { source: 'body' }))).stored).toEqual({ state: 'applied', error: null });
+    expect(await stored('l2')).toMatchObject({ bodyMd: null, contentHtml: '<p>body</p>' });
+    const note = { ...page('n1', { source: 'reply' }), type: 'Note', inReplyTo: t1, to: [PUBLIC], cc: [spike] };
+    const comment = { ...createPage('n1', spike), object: note };
+    expect((await deliver(comment)).stored).toEqual({ state: 'applied', error: null });
+  });
+
+  test('a ban that also names an http address applies to the community it targets, and to no other', async () => {
+    const block = (target: string, cc: string[]) => ({
+      id: activityId(lemmy, 'block'),
+      type: 'Block',
+      actor: `${lemmy}/u/lemmyadmin`,
+      object: hosts.pfuser,
+      target,
+      to: [PUBLIC],
+      cc,
+    });
+    const bans = () => db().select({ communityId: communityBans.communityId }).from(communityBans);
+    // Only the target decides: one that is not https, or not the announcer's, is refused as before.
+    expect((await deliver(announceBy(lab, block(http, [lab])))).stored?.state).toBe('failed');
+    expect((await deliver(announceBy(lab, block(spike, [http])))).stored?.error).toMatch(/^mod\.announce_mismatch/);
+    expect(await bans()).toEqual([]);
+    expect((await deliver(announceBy(lab, block(lab, [http])))).stored).toEqual({ state: 'applied', error: null });
+    expect(await bans()).toEqual([{ communityId: world.peers.lab.id }]);
+  });
+
+  test('an actor, author or audience that is not https still fails, and an http Public is not public', async () => {
+    const before = await postCount();
+    const actor = 'http://shore.example/u/pearl';
+    expect((await deliver({ ...createPage('h1', spike), actor })).stored?.state).toBe('failed');
+    expect((await deliver(createPage('h2', spike, { attributedTo: actor }))).stored?.state).toBe('failed');
+    expect((await deliver(createPage('h3', spike, { audience: http }))).stored?.state).toBe('failed');
+    const hidden = await deliver(createPage('h4', spike, { to: [spike, PUBLIC.replace('https:', 'http:')] }));
+    expect(hidden.stored?.error).toMatch(/^content\.not_public/);
+    expect(await postCount()).toBe(before);
+  });
+});
 
 describe('rows that cannot be applied', () => {
   test('a document the mapping cannot read fails once and is never tried again', async () => {

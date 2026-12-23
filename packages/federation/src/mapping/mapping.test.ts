@@ -253,6 +253,76 @@ describe('the fields of migration 0002', () => {
   });
 });
 
+describe('optional fields sent as null', () => {
+  const author = 'https://shore.example/u/pearl';
+  const content = {
+    attributedTo: author,
+    audience: 'https://shore.example/c/harbour',
+    content: '<p>hi</p>',
+    mediaType: null,
+    source: { content: 'hi', mediaType: null },
+    language: { identifier: 'en', name: null },
+    contentMap: null,
+    published: null,
+    updated: null,
+  };
+
+  it('reads a post as if they were absent', () => {
+    const page = {
+      ...content,
+      type: 'Page',
+      id: 'https://shore.example/post/1',
+      name: 'Tides',
+      attachment: [
+        { type: 'Link', href: 'https://example.org/tides', url: null, name: null, mediaType: null, width: null, blurhash: null },
+      ],
+      image: { type: 'Image', url: null, name: null },
+      commentsEnabled: null,
+      stickied: null,
+    };
+    expect(postFromPage(page)).toMatchObject({
+      url: 'https://example.org/tides',
+      urlContentType: null,
+      thumbnailUrl: null,
+      bodyMd: null,
+      contentHtml: '<p>hi</p>',
+      language: 'en',
+      locked: null,
+      featuredCommunity: null,
+      publishedAt: null,
+      editedAt: null,
+    });
+    expect(postFromPage({ ...page, attachment: null })).toMatchObject({ url: null });
+    // An NSFW mark says yes or no: null would read as no, and clear the mark on an update.
+    expect(() => postFromPage({ ...page, sensitive: null })).toThrow(/sensitive must be boolean/);
+  });
+
+  it('reads a comment and an actor as if they were absent, and search consent as not given', () => {
+    const note = { ...content, type: 'Note', id: 'https://shore.example/comment/1', inReplyTo: 'https://shore.example/post/1' };
+    expect(commentFromNote({ ...note, distinguished: null })).toMatchObject({ bodyMd: null, distinguished: false, editedAt: null });
+    const person = {
+      type: 'Person',
+      id: author,
+      preferredUsername: 'pearl',
+      inbox: `${author}/inbox`,
+      source: 'plain',
+      icon: { type: 'Image', url: null },
+      published: null,
+      updated: null,
+      discoverable: null,
+      indexable: null,
+    };
+    expect(actorFromWire(person)).toMatchObject({
+      summaryMd: null,
+      iconUrl: null,
+      publishedAt: null,
+      updatedAt: null,
+      discoverable: false,
+      indexable: false,
+    });
+  });
+});
+
 describe('text the database cannot store', () => {
   const nul = (text: string) => text.replace('|', '\u0000');
   const hasNul = (value: unknown) => JSON.stringify(value).includes('\\u0000');
@@ -366,16 +436,43 @@ describe('URL schemes', () => {
   const page = { type: 'Page', id: 'https://x.test/post/1', attributedTo: person.id, name: 'x', audience: 'https://x.test/c/lab' };
   const unsafe = ['javascript:alert(1)', 'data:text/html,<b>x</b>', 'file:///etc/passwd'];
 
-  it('accepts only https ids, inboxes, collections and addresses', () => {
+  it('accepts only https ids, inboxes, collections, authors and audiences', () => {
     for (const value of [...unsafe, 'http://x.test/u/a']) {
       expect(() => actorFromWire({ ...person, id: value })).toThrow(/actor: id must be an https URL/);
       expect(() => actorFromWire({ ...person, inbox: value })).toThrow(/actor: inbox must be an https URL/);
       expect(() => actorFromWire({ ...person, followers: value })).toThrow(/actor: followers must be an https URL/);
-      expect(() => postFromPage({ ...page, cc: [value] })).toThrow(/Page: cc.* must be an https URL/);
+      expect(() => postFromPage({ ...page, attributedTo: value })).toThrow(/Page: attributedTo must be .*an https URL/);
+      expect(() => postFromPage({ ...page, audience: value })).toThrow(/Page: audience must be an https URL/);
       expect(() => fromWire({ type: 'Like', id: 'https://x.test/like/1', actor: value, object: page.id })).toThrow(MappingError);
     }
     const { audience, ...addressedByTo } = page;
     expect(postFromPage({ ...addressedByTo, to: ['as:Public', audience] }).communityApId).toBe(audience);
+  });
+
+  it('skips an address in to or cc that is not https, unless that would change the community of a post', () => {
+    const { audience, ...bare } = page;
+    const http = 'http://shore.example/c/harbour';
+    expect(postFromPage({ ...page, to: http, cc: [http] }).communityApId).toBe(audience);
+    expect(postFromPage({ ...bare, to: [PUBLIC, audience], cc: [http] }).communityApId).toBe(audience);
+    expect(() => postFromPage({ ...bare, to: [PUBLIC], cc: [http] })).toThrow(/names no community/);
+    expect(() => postFromPage({ ...bare, to: [http, audience] })).toThrow(/first community it names must be an https URL/);
+    const envelope = { id: 'https://x.test/activity/1', actor: person.id, to: [PUBLIC], cc: [http] };
+    for (const activity of [
+      { type: 'Create', object: page },
+      { type: 'Update', object: page },
+      { type: 'Announce', object: page },
+      { type: 'Delete', object: page.id },
+      { type: 'Lock', object: page.id },
+      { type: 'Flag', object: page.id },
+      { type: 'Add', object: page.id, target: `${audience}/featured` },
+      { type: 'Remove', object: page.id, target: `${audience}/featured` },
+      { type: 'Block', object: person.id, target: audience },
+      { type: 'Undo', object: { ...envelope, type: 'Lock', object: page.id } },
+    ]) {
+      // An Announce is its actor's; the others name no community, as with an empty cc.
+      const communityApId = activity.type === 'Announce' ? person.id : null;
+      expect(fromWire({ ...envelope, ...activity })).toMatchObject({ activity: { type: activity.type, communityApId } });
+    }
   });
 
   it('accepts http only in local development, for a localhost or .test host', () => {
