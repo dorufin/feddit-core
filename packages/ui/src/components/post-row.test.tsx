@@ -244,12 +244,18 @@ test('Share needs scripts: the server draws it disabled and marked to give way w
         communityAvatarSrc={null}
         communityInitial="N"
         now={new Date('2026-11-09T12:00:00Z')}
-        onShare={() => undefined}
+        share={{
+          name: 'Share A link post',
+          copy: { label: 'Copy post link', run: () => undefined },
+          via: { label: 'Share via…', run: () => undefined },
+        }}
       />,
     );
     const share = /<button[^>]*aria-label="Share"[^>]*>/.exec(html)?.[0] ?? '';
     expect(share, density).toMatch(/\sdisabled=""/);
-    expect(share, density).toMatch(/class="[^"]*\bpb-post__share\b/);
+    // The menu's own box gives way, so no gap is left in the row; closed, the menu itself is not drawn.
+    expect(html, density).toMatch(/<div[^>]*class="[^"]*\bpb-post__share\b[^"]*"[^>]*><button[^>]*aria-label="Share"/);
+    expect(html, density).not.toContain('Copy post link');
   }
 });
 

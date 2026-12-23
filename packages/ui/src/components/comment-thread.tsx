@@ -26,12 +26,13 @@ import { shownEdit } from './edited.ts';
 import { ReportBlockItems, type ReportBlock } from './feed-row-actions.tsx';
 import { ActorName } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
-import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon, ShieldIcon } from './icons.tsx';
+import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, ShieldIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { Menu } from './menu.tsx';
 import { NameCard } from './name-card.tsx';
 import { Prose } from './prose.tsx';
-import { canShareNatively, copyLink, shareLink } from './share-link.ts';
+import { copyLink, shareLink } from './share-link.ts';
+import { ShareItems } from './share-menu.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { useToast } from './toast.tsx';
@@ -58,7 +59,7 @@ export interface CommentThreadLabels {
   blocked: string;
   edited: string;
   reply: string;
-  /** The comment menu's Share, where the browser has a share sheet. */
+  /** The comment menu's "Share via…", where the browser has a share sheet. */
   share: string;
 }
 
@@ -71,7 +72,7 @@ export interface CommentTreeLabels extends CommentThreadLabels {
   more?: string;
   /** The comment menu's name: "Comment actions". */
   menu?: string;
-  /** The comment menu's Copy link. */
+  /** The comment menu's first item: "Copy link to comment". */
   copyLink?: string;
   /** The toast once a comment's link is on the clipboard: "Link copied". */
   linkCopied?: string;
@@ -808,18 +809,10 @@ export const CommentThread = memo(function CommentThread({
           own={
             hasMenu &&
             !isQuiet(menu.value) && (
-              <>
-                {canCopy && (
-                  <Menu.Item id="copy" icon={<LinkIcon />} textValue={labels.copyLink} onAction={() => void run('copy')}>
-                    {labels.copyLink}
-                  </Menu.Item>
-                )}
-                {canShare && canShareNatively() && (
-                  <Menu.Item id="share" icon={<ShareIcon />} textValue={labels.share} onAction={() => void run('share')}>
-                    {labels.share}
-                  </Menu.Item>
-                )}
-              </>
+              <ShareItems
+                copy={canCopy && labels.copyLink ? { label: labels.copyLink, run: () => void run('copy') } : undefined}
+                via={canShare ? { label: labels.share, run: () => void run('share') } : undefined}
+              />
             )
           }
         />

@@ -39,9 +39,9 @@ test('Tab walks the controls in reading order', async ({ page }) => {
   // The author link, the vote arrows, Reply and the comment's menu, then the next comment's fold button.
   expect(order.slice(0, 5)).toEqual(['jun (lemmy.world)', 'Upvote', 'Downvote', 'Reply', 'More actions']);
   expect(order[5]).toMatch(/^Collapse comment/);
-  // The menu holds Copy link (and Share where the browser has a share sheet), as the thread page's does.
+  // The menu holds Copy link to comment (and Share via… where the browser has a share sheet), as the thread page's does.
   await thread.getByRole('button', { name: 'More actions' }).first().click();
-  await expect(page.getByRole('menu', { name: 'Comment actions' }).getByRole('menuitem', { name: 'Copy link' })).toBeVisible();
+  await expect(page.getByRole('menu', { name: 'Comment actions' }).getByRole('menuitem', { name: 'Copy link to comment' })).toBeVisible();
 });
 
 test('a low-score comment starts folded, a removed one shows a note, and badges name who is who', async ({ page }) => {

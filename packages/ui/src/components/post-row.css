@@ -308,8 +308,8 @@
     border-radius: var(--muxui-semantic-shape-pill-radius);
   }
 
-  /* Share is a script's (the share sheet, or the copied link): disabled until the page has hydrated, and
-     gone without scripts, where the post's own link is the way to it. */
+  /* Share is a script's (its menu, share-menu.tsx): disabled until the page has hydrated, and gone without scripts,
+     where the post's own link is the way to it. */
   @media (scripting: none) {
     .pb-post__share {
       display: none;
@@ -329,15 +329,26 @@
     margin-inline-start: var(--muxui-semantic-layout-dense-gap);
   }
 
+  /* A menu that only holds what the Share button's does (a post of this site, signed out): it stands in for that button
+     where Compact has none, on a phone, so elsewhere the row has no More button. */
+  @media not (max-width: 859.98px) {
+    .pb-post__corner > .pb-post__link-menu {
+      display: none;
+    }
+  }
+
   .pb-post__corner > .pb-post__join {
     grid-area: join;
     margin-inline-start: var(--muxui-semantic-layout-tight-gap);
   }
 
   /* The meta line's first line is level with the corner, however many lines follow it: half of what the corner's
-     buttons are taller than a 24px line, above it. */
+     buttons are taller than a 24px line, above it. One line is as tall as the buttons, so a row without any is laid
+     out as its neighbours are. */
   .pb-post:has(> .pb-post__corner) > .pb-post__meta {
+    box-sizing: border-box;
     align-self: start;
+    min-block-size: var(--muxui-semantic-control-size-sm);
     padding-block-start: calc((var(--muxui-semantic-control-size-sm) - 24px) / 2); /* layout */
   }
 

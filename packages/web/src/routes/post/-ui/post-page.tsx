@@ -40,7 +40,7 @@ import { PostPills } from './post-pills.tsx';
 import { RemovedPost } from './removed-post.tsx';
 import { isWithheld } from '../-withheld.ts';
 
-// The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
+// The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments and Share, then
 // the author's Restore on their deleted post and the moderate slot for MODF, for a signed-in viewer; a moderator's
 // tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series.
 // Follow thread is the view header's bell (follow-thread.tsx), and Open at source (a post from another server, signed out
