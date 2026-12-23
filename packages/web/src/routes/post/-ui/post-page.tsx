@@ -8,6 +8,7 @@ import { ExternalLinkIcon } from '@feddit-core/ui/components/icons';
 import { Image } from '@feddit-core/ui/components/image';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
+import { postLink } from '@feddit-core/ui/components/post-link.ts';
 import { PostMeta } from '@feddit-core/ui/components/post-row';
 import { Prose } from '@feddit-core/ui/components/prose';
 import { useSaveConfirm } from '@feddit-core/ui/components/save-confirm.ts';
@@ -101,14 +102,7 @@ function LinkCard({ url, domain, thumbnail }: { url: string; domain: string | nu
             <bdi dir="ltr">{address}</bdi>
           </Text>
         </div>
-        <ButtonLink
-          href={url}
-          variant="outline"
-          size="sm"
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          aria-label={t('posts', 'link.openLabel', { domain: host })}
-        >
+        <ButtonLink href={url} variant="outline" size="sm" {...postLink} aria-label={t('posts', 'link.openLabel', { domain: host })}>
           {t('posts', 'link.open')}
           <ExternalLinkIcon />
           <span className="post-link__area" />

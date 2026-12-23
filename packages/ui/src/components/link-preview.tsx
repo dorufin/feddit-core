@@ -1,6 +1,7 @@
 import { neutraliseBidi } from './handle.tsx';
 import { ExternalLinkIcon } from './icons.tsx';
 import { Link } from './link.tsx';
+import { postLink } from './post-link.ts';
 import { Text } from './text.tsx';
 
 export interface LinkPreviewProps {
@@ -27,7 +28,7 @@ export function LinkPreview({ href, domain, className }: LinkPreviewProps) {
     </>
   );
   return href ? (
-    <Link className={classes} href={href} target="_blank" rel="noopener noreferrer nofollow ugc">
+    <Link className={classes} href={href} {...postLink}>
       {content}
     </Link>
   ) : (

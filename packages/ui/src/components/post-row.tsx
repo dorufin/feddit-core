@@ -15,6 +15,7 @@ import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { LinkPreview } from './link-preview.tsx';
 import { NsfwCover, type NsfwCoverLabels } from './nsfw-cover.tsx';
+import { postLink } from './post-link.ts';
 import { rowPress } from './row-press.ts';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
@@ -329,12 +330,7 @@ export function PostRow({
   function thumbnail(href: string, fit: 'cover' | 'contain' = 'cover') {
     return (
       // A link post's picture opens its address in a new tab, as its domain does.
-      <Link
-        className="pb-post__thumb"
-        href={href}
-        {...(kind === 'link' && href === post.url && { target: '_blank', rel: 'noopener noreferrer nofollow ugc' })}
-        {...thumbProps()}
-      >
+      <Link className="pb-post__thumb" href={href} {...(kind === 'link' && href === post.url && postLink)} {...thumbProps()}>
         <Image src={picture!} alt="" loading="lazy" decoding="async" fit={fit} className="pb-post__picture" />
       </Link>
     );
