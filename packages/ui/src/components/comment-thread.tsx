@@ -1,8 +1,10 @@
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
 import {
+  createContext,
   Fragment,
   memo,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -19,6 +21,7 @@ import { Button } from './button.tsx';
 import { useFold, setFold } from './comment-folds.ts';
 import { buildCommentTree, type CommentNode } from './comment-tree.ts';
 import { shownEdit } from './edited.ts';
+import { ReportBlockItems, type ReportBlock } from './feed-row-actions.tsx';
 import { ActorName } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
 import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon, ShieldIcon } from './icons.tsx';
@@ -124,11 +127,18 @@ export interface CommentThreadProps {
    * the browser has a share sheet. What happened shows in the comment's row and is read out politely.
    */
   linkOf?: (comment: CommentView) => string;
-  /** More actions after the built-in ones, per comment: the page's report, block and moderate slots. */
+  /** More actions after the built-in ones, per comment: the author's Restore, a linked comment's Mod tools, and the forms for a browser without scripts. */
   renderActions?: (comment: CommentView) => ReactNode;
   /**
-   * Sections of items for a comment's menu after Copy link and Share, each apart under its title. A comment with any
-   * item has a More actions button, a removed, deleted or blocked one too (whose menu then holds only these).
+   * Report and Block in a comment's menu, after Copy link and Share, as a feed row's menu has them. A removed or blocked
+   * comment with either has a More actions button too.
+   */
+  reportBlock?: (comment: CommentView) => ReportBlock;
+  /** The comment whose Report or Block is on its way: its More actions button is busy, and no menu's Block can be chosen. */
+  busyId?: string | null;
+  /**
+   * Sections of items for a comment's menu after those, each apart under its title. A comment with any
+   * item has a More actions button, a removed, deleted or blocked one too (whose menu then holds only the page's items).
    */
   moreItems?: (comment: CommentView) => readonly CommentMenuSection[];
   /**
@@ -212,6 +222,7 @@ interface RowContext {
   locale: string;
   voteDisabled: boolean | undefined;
   renderActions: CommentThreadProps['renderActions'];
+  reportBlock: CommentThreadProps['reportBlock'];
   moreItems: CommentThreadProps['moreItems'];
   editing: CommentThreadProps['editing'];
   focusId: string | null;
@@ -258,9 +269,13 @@ function RowNote({ id, notes }: { id: string; notes: RowNotes }) {
   );
 }
 
+/** CommentThread's `busyId`, which only the More actions buttons read: in RowContext it would re-render every row. */
+const BusyComment = createContext<string | null>(null);
+
 /** The More actions button that opens a comment's menu beside itself. */
-function MoreButton({ label, onOpen }: { label: string; onOpen: (opener: HTMLElement) => void }) {
+function MoreButton({ id, label, onOpen }: { id: string; label: string; onOpen: (opener: HTMLElement) => void }) {
   const button = useRef<HTMLButtonElement>(null);
+  const busy = useContext(BusyComment) === id;
   return (
     <IconButton
       ref={button}
@@ -269,6 +284,8 @@ function MoreButton({ label, onOpen }: { label: string; onOpen: (opener: HTMLEle
       className="pb-comment__menu"
       aria-label={label}
       aria-haspopup="menu"
+      pending={busy}
+      aria-busy={busy || undefined}
       onActivate={() => button.current && onOpen(button.current)}
     >
       <EllipsisIcon />
@@ -307,34 +324,42 @@ function useCommentMenu<T>() {
 
 /**
  * A comment's menu, open beside `anchor` until it closes (`onClose`, with what to do once it has). The comment's own items
- * (`own`: the thread's Copy link and Share) come first; the page's `sections` follow, each apart under its title.
+ * (`own`: the thread's Copy link and Share) come first, then Report and Block; the page's `sections` follow, each apart
+ * under its title.
  */
 function CommentMenu({
   anchor,
   onClose,
   labels,
   own,
+  reportBlock,
+  busy,
   sections,
 }: {
   anchor: { readonly current: HTMLElement | null };
   onClose: (after?: () => void) => void;
   labels: CommentMenuLabels;
   own?: ReactNode;
+  reportBlock: ReportBlock;
+  busy: boolean;
   sections: readonly CommentMenuSection[];
 }) {
   const shown = sections.filter((section) => section.items.length > 0);
+  const above = Boolean(own || reportBlock.report || reportBlock.block);
+  // Once the menu has closed and focus is back on its button, so a dialog an item opens gives it back there.
+  const choose = (run: () => void) => () => onClose(run);
   return (
     <Menu.Root open onOpenChange={(open) => !open && onClose()}>
       <Menu.Popup anchorRef={anchor} placement="bottom-end">
         <Menu.List aria-label={labels.menu ?? labels.more}>
           {own}
+          <ReportBlockItems {...reportBlock} busy={busy} apart={Boolean(own)} choose={choose} />
           {shown.map((section, index) => (
             <Fragment key={section.id}>
-              {(own || index > 0) && <Menu.Separator />}
+              {(above || index > 0) && <Menu.Separator />}
               <Menu.Section title={section.title}>
                 {section.items.map((item) => (
-                  // Once the menu has closed and focus is back on its button, so a dialog the item opens gives it back there.
-                  <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={() => onClose(item.onAction)}>
+                  <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={choose(item.onAction)}>
                     {item.label}
                   </Menu.Item>
                 ))}
@@ -379,7 +404,8 @@ const CommentRow = memo(function CommentRowBody({
   const quiet = isQuiet(comment);
   const lowScore = !quiet && !focus && scoreOf(comment) < ctx.lowScoreThreshold;
   // The menu: its own items on a comment shown, the page's on any (a moderator restores a removed one from it).
-  const menu = (ctx.hasMenu && !quiet) || itemCount(ctx.moreItems?.(comment)) > 0;
+  const { report, block } = ctx.reportBlock?.(comment) ?? {};
+  const menu = (ctx.hasMenu && !quiet) || Boolean(report || block) || itemCount(ctx.moreItems?.(comment)) > 0;
   // The page's editor in place of the text and the action row (never on a tombstone, which has no text to edit).
   const editor = !gone && ctx.editing?.id === comment.id ? ctx.editing.editor : null;
   const isFolded = toggled ?? lowScore;
@@ -561,7 +587,7 @@ const CommentRow = memo(function CommentRowBody({
                   {labels.reply}
                 </Button>
               )}
-              {menu && labels.more && <MoreButton label={labels.more} onOpen={(opener) => ctx.openMenu(comment, opener)} />}
+              {menu && labels.more && <MoreButton id={comment.id} label={labels.more} onOpen={(opener) => ctx.openMenu(comment, opener)} />}
               {ctx.renderActions?.(comment)}
               {ctx.hasMenu && !quiet && <RowNote id={comment.id} notes={ctx.notes} />}
             </div>
@@ -601,15 +627,15 @@ const CommentRow = memo(function CommentRowBody({
  * comment by someone the viewer blocks as a note under its author line (its replies stay), past the third
  * level the name each reply answers, and a "Continue this thread" link wherever the list leaves replies
  * out, because the depth cap cuts the branch or the server cut a branch it only partly sent. Each comment
- * shown has its vote, Reply and a More actions button for the thread's one menu (Copy link, Share, then the
- * page's `moreItems` sections, which a tombstone's menu holds alone), and the comment being `editing` the page's
+ * shown has its vote, Reply and a More actions button for the thread's one menu (Copy link, Share, then the page's
+ * Report and Block and its `moreItems` sections, which a tombstone's menu holds alone), and the comment being `editing` the page's
  * editor in place of its text and actions. It fetches nothing: the page passes the list and
  * the callbacks.
  *
  * Pass `now` (the server's clock, sent with the data) so the server and the browser print the same ages.
  * Each comment is a memoised row. The event callbacks (onVote, onReply, onShare) and `linkOf` may change
- * identity freely; the functions called while rendering (continueHref, authorHref, renderActions, moreItems,
- * the labels) re-render every row when their identity changes, so a page keeps them stable.
+ * identity freely; the functions called while rendering (continueHref, authorHref, renderActions, reportBlock,
+ * moreItems, the labels) re-render every row when their identity changes, so a page keeps them stable.
  */
 export const CommentThread = memo(function CommentThread({
   comments,
@@ -624,6 +650,8 @@ export const CommentThread = memo(function CommentThread({
   onShare,
   linkOf,
   renderActions,
+  reportBlock,
+  busyId = null,
   moreItems,
   editing = null,
   focusId = null,
@@ -671,6 +699,7 @@ export const CommentThread = memo(function CommentThread({
       locale,
       voteDisabled,
       renderActions,
+      reportBlock,
       moreItems,
       editing,
       focusId,
@@ -692,6 +721,7 @@ export const CommentThread = memo(function CommentThread({
       locale,
       voteDisabled,
       renderActions,
+      reportBlock,
       moreItems,
       editing,
       focusId,
@@ -736,15 +766,19 @@ export const CommentThread = memo(function CommentThread({
   return (
     <div ref={box} className="pb-thread">
       <ul className="pb-comment__list" aria-label={labels.section}>
-        {roots.map((root) => (
-          <CommentRow key={root.comment.id} node={root} level={0} parentAuthor={null} ctx={ctx} />
-        ))}
+        <BusyComment value={busyId}>
+          {roots.map((root) => (
+            <CommentRow key={root.comment.id} node={root} level={0} parentAuthor={null} ctx={ctx} />
+          ))}
+        </BusyComment>
       </ul>
       {/* Mounted only while open, so a thread at rest renders no menu; whether there is a share sheet is the browser's to say. */}
       {menu && (
         <CommentMenu
           anchor={anchor}
           labels={labels}
+          reportBlock={reportBlock?.(menu.value) ?? {}}
+          busy={busyId !== null}
           sections={moreItems?.(menu.value) ?? []}
           onClose={closeMenu}
           own={

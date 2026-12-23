@@ -288,6 +288,13 @@
     color: var(--muxui-semantic-content-muted);
   }
 
+  /* Mux gap: its smallest control has 14px words. A thread has a row of these under every comment, so theirs are 12px,
+     in Mux's own step, at the same height. */
+  .pb-comment__actions :is(.muxui-button, .pb-vote__score) {
+    font-size: var(--muxui-semantic-typography-label-xs-font-size);
+    line-height: var(--muxui-semantic-typography-label-xs-line-height);
+  }
+
   /* A tombstone's row holds only what the page adds for a moderator (restore); for anyone else it is empty. */
   .pb-comment__actions:empty {
     display: none;

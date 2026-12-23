@@ -1,8 +1,9 @@
 import { BlockAction } from '../../../../../settings/blocks/-ui/block-action.tsx';
 import type { ContentActionProps } from '../../../../../-actions/props.ts';
+import { blockable } from '../../../../-ui/actions/menu-actions.ts';
 
-/** Block the comment's author. Hidden on the viewer's own comment and on a deleted one (no one to block). */
-export function CommentBlock({ author, viewer, deleted, back }: ContentActionProps) {
-  if (author.id === viewer.actorId || deleted || author.kind === 'Group') return null;
-  return <BlockAction kind="person" target={author.id} back={back} />;
+/** Block the comment's author, as a plain form for a browser without scripts (the row's menu has it with them). Hidden where `blockable` says. */
+export function CommentBlock(props: ContentActionProps) {
+  if (!blockable(props)) return null;
+  return <BlockAction kind="person" target={props.author.id} back={props.back} />;
 }

@@ -778,7 +778,7 @@ test.describe('a moderator', () => {
 });
 
 test.describe('the hydrated thread', () => {
-  test('folding a comment re-renders that comment alone, and choosing one to answer re-renders none', async ({ page }) => {
+  test('folding a comment re-renders that comment alone, and choosing one to answer or report re-renders none', async ({ page }) => {
     // A stand-in for React DevTools' hook, installed before React loads, so each commit can be
     // read. A function component that renders gets new hook objects (its fiber's memoizedState);
     // one that skips rendering keeps them. So a comment row rendered in a commit exactly when
@@ -863,6 +863,18 @@ test.describe('the hydrated thread', () => {
       await renderedAfter(async () => {
         await row(seed.comments.first).locator('> .pb-comment__main > .pb-comment__actions').getByRole('button', { name: 'Reply' }).click();
         await expect(page.getByText('Replying to')).toBeVisible();
+      }),
+    ).toEqual([]);
+
+    // Nor does Report in a comment's menu, whose button alone is busy until the dialog is there.
+    expect(
+      await renderedAfter(async () => {
+        await row(seed.comments.second)
+          .locator('> .pb-comment__main > .pb-comment__actions')
+          .getByRole('button', { name: 'More actions' })
+          .click();
+        await page.getByRole('menuitem', { name: 'Report', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'Report this comment' })).toBeVisible();
       }),
     ).toEqual([]);
   });

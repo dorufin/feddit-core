@@ -14,6 +14,7 @@ import { Pager } from '@feddit-core/ui/components/pager';
 import { ReplyBar, ReplyNotice } from '@feddit-core/ui/components/reply-bar';
 import { absoluteUrl } from '@feddit-core/ui/components/share-link.ts';
 import { Text } from '@feddit-core/ui/components/text';
+import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { type } from 'arktype';
@@ -31,6 +32,8 @@ import { CommentBlock } from './actions/block.tsx';
 import { CommentModerate } from './actions/moderate.tsx';
 import { CommentReport } from './actions/report.tsx';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
+import { useReportBlockChoices } from '../../../../index/-feed/row-menu.ts';
+import { hereNow } from '../../../../settings/blocks/-ui/block-form.tsx';
 import type { ThreadData } from '../-thread.ts';
 import { shownLongEnough } from '../../../-ui/held.ts';
 import { replyTargetName } from '../../../-withheld.ts';
@@ -42,8 +45,8 @@ import { useRowMod } from './row-mod.tsx';
 import { voteOnComment } from './vote.ts';
 
 // The thread under a post, and the whole of a permalink page (Commons' Comments.tsx): the heading
-// with the sort choice, the comment tree (CommentThread, with Copy link and Share in its menu, and a
-// moderator's tools after them, row-mod.tsx), and
+// with the sort choice, the comment tree (CommentThread, with Copy link, Share, Report and Block in its menu, then the
+// viewer's own Edit and Delete or a moderator's tools, row-mod.tsx), and
 // the docked reply bar, or where it would be, why there is none. It draws the data it was given. A
 // sort or a page (?after=) other than the one the page was loaded with is fetched once the page
 // has hydrated; before that (and without JavaScript) the sort choice is a plain GET form, the
@@ -229,6 +232,7 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
   );
   const own = useOwnComments({ data, here, search: { edit: openedEdit, delete: openedDelete } });
   const { rowActions, sectionOf: ownSection } = own;
+  const hydrated = useHydrated();
   const renderActions = useMemo(
     () =>
       actions &&
@@ -239,8 +243,13 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
             {rowActions(comment)}
             {props && (
               <>
-                <CommentReport {...props} />
-                <CommentBlock {...props} />
+                {/* Without scripts the menu cannot open: Report and Block in place, hidden while scripts run and gone once hydrated. */}
+                {!hydrated && (
+                  <div className="th-row-fallback">
+                    <CommentReport {...props} />
+                    <CommentBlock {...props} />
+                  </div>
+                )}
                 {comment.id === focusId && focusActions}
                 <CommentModerate {...props} />
               </>
@@ -248,7 +257,33 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
           </>
         );
       }),
-    [actions, propsOf, focusId, focusActions, rowActions],
+    [actions, propsOf, focusId, focusActions, rowActions, hydrated],
+  );
+  // Report and Block in the menu, for the whole thread at once, and the comment they were last chosen on. Both come back
+  // to this page as the reader has it, at the comment. The rows call this while they render, so it calls the latest
+  // `choicesOf` and keeps its identity.
+  const { choicesOf, busy, dialog: reportDialog } = useReportBlockChoices();
+  const [acting, setActing] = useState<string | null>(null);
+  const latestChoices = useRef(choicesOf);
+  latestChoices.current = choicesOf;
+  const reportBlock = useCallback(
+    (comment: CommentView) => {
+      const props = propsOf(comment);
+      if (!props) return {};
+      const { report, block } = latestChoices.current(props, () => `${hereNow()}#comment-${comment.id}`);
+      const from = (choice: typeof report) =>
+        choice && {
+          ...choice,
+          run: () => {
+            setActing(comment.id);
+            choice.run();
+          },
+        };
+      return { report: from(report), block: from(block) };
+    },
+    // The words are the locale's.
+    // oxlint-disable-next-line react/exhaustive-deps
+    [propsOf, locale],
   );
   // The menu's sections: the viewer's own Edit and Delete under "Your comment", then a moderator's tools (which the
   // comment a permalink page starts from has in the page's aside instead).
@@ -333,11 +368,14 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
           arrivingId={arrivingId}
           {...(data.reply === 'yes' && { onReply: startReply })}
           {...(renderActions && { renderActions })}
+          reportBlock={reportBlock}
+          busyId={busy ? acting : null}
           {...(moreItems && { moreItems })}
           editing={own.editing}
         />
       )}
       {moderates && mod.dialogs(modTarget ? propsOf(modTarget) : null)}
+      {reportDialog}
       {actions && own.overlays}
       {urlError && (
         <Notice tone="danger" role="alert" className="th-error">

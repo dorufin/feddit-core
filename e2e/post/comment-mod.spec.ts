@@ -3,7 +3,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 import { commentRow, rowTool, seedWorld, signedIn, type World } from '../modlog/support.ts';
 
 // A moderator's tools for a comment: in a thread (the post page's, the comment page's) and in a profile's comments,
-// after Copy link and Share in the row's More actions menu, under Mod tools, each opening its form in a dialog; a
+// after Copy link, Share, Report and Block in the row's More actions menu, under Mod tools, each opening its form in a dialog; a
 // removed comment's row keeps the menu for Restore. The comment's own page has the post's aside, with the comment's
 // Moderation panel for a moderator, and Mod tools in the comment's action row where the aside gives way. Without
 // scripts the forms stay in the row. On the modlog world (seed-modf.ts): the spammer's comment under the author's post.
@@ -24,7 +24,7 @@ const modTools = (page: Page) => page.getByRole('button', { name: 'Mod tools' })
 const place = () => world.community.handle;
 const banTitle = () => `Ban @${world.spammer.name} from !${world.community.handle}`;
 
-test('a thread row’s menu has Copy link, then Mod tools: Remove comment opens a dialog, removes, and the menu then offers Restore', async ({
+test('a thread row’s menu has Copy link, Report and Block, then Mod tools: Remove comment opens a dialog, removes, and the menu then offers Restore', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -36,9 +36,15 @@ test('a thread row’s menu has Copy link, then Mod tools: Remove comment opens 
   await more(page).click();
   const menu = page.getByRole('menu');
   await expect(menu.getByRole('menuitem').first()).toHaveText('Copy link');
-  await expect(menu.getByRole('separator')).toHaveCount(1);
+  // Block is apart, and so are the tools.
+  await expect(menu.getByRole('separator')).toHaveCount(2);
   await expect(menu.getByText('Mod tools', { exact: true })).toBeVisible();
-  await expect(menu.getByRole('menuitem').filter({ hasNotText: /Copy link|Share/ })).toHaveText(['Remove comment', 'Ban author']);
+  await expect(menu.getByRole('menuitem').filter({ hasNotText: /Copy link|Share/ })).toHaveText([
+    'Report',
+    'Block',
+    'Remove comment',
+    'Ban author',
+  ]);
   await page.keyboard.press('Escape');
   await expect(more(page)).toBeFocused();
 
@@ -55,9 +61,9 @@ test('a thread row’s menu has Copy link, then Mod tools: Remove comment opens 
   await dialog.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row).toContainText('Removed by moderators');
-  // The removed row is quiet (no vote, no Copy link), and its menu holds the tools alone.
+  // The removed row is quiet (no vote, no Copy link, nothing to report); its author can still be blocked.
   await more(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Restore comment', 'Ban author']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Block', 'Restore comment', 'Ban author']);
   await page.getByRole('menuitem', { name: 'Restore comment' }).click();
   dialog = page.getByRole('dialog', { name: 'Restore comment' });
   await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
@@ -65,11 +71,16 @@ test('a thread row’s menu has Copy link, then Mod tools: Remove comment opens 
   await expect(row).toContainText(`Buy now ${world.suffix}`);
 });
 
-test('a member who moderates nothing has Copy link alone in a row’s menu', async ({ page }) => {
+test('a member who moderates nothing has Copy link, Report and Block in a row’s menu, and no buttons for them in the row', async ({
+  page,
+}) => {
   await signedIn(page, world, world.bystander.name);
   await gotoHydrated(page, post());
+  const row = commentRow(page, world.comments.spam);
+  await expect(row.getByRole('link', { name: 'Report', exact: true })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Block', exact: true })).toHaveCount(0);
   await more(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Copy link']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Copy link', 'Report', 'Block']);
   await expect(page.getByRole('menu').getByText('Mod tools')).toHaveCount(0);
 });
 
@@ -120,9 +131,9 @@ test('the comment page has the post’s aside for every reader; a moderator’s 
   const moderation = rail(page).getByRole('region', { name: 'Moderation' });
   await expect(moderation.getByRole('button')).toHaveText(['Remove comment', 'Ban author']);
   await expect(modTools(page)).toBeHidden();
-  // The comment's own row leaves them to the aside: its menu has Copy link alone.
+  // The comment's own row leaves them to the aside: its menu has what any member's has.
   await more(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Copy link']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Copy link', 'Report', 'Block']);
   await page.keyboard.press('Escape');
   await moderation.getByRole('button', { name: 'Ban author' }).click();
   const dialog = page.getByRole('dialog', { name: banTitle() });
@@ -173,6 +184,8 @@ test('without scripts a thread row keeps its forms in place, and the menu is not
   const row = commentRow(page, world.comments.spam);
   await expect(row.getByTestId('comment-moderate').getByRole('link', { name: 'Remove comment', exact: true })).toBeVisible();
   await expect(row.getByTestId('comment-moderate').getByRole('link', { name: /^Ban from !/ })).toBeVisible();
+  await expect(row.getByRole('link', { name: 'Report', exact: true })).toHaveAttribute('href', /^\/report\?kind=comment/);
+  await expect(row.getByRole('button', { name: 'Block', exact: true })).toBeVisible();
   await expect(row.getByRole('button', { name: 'More actions' })).toBeHidden();
   await context.close();
 });
