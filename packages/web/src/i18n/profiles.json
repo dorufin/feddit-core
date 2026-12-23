@@ -33,6 +33,7 @@
     "comment.repliedTo": "Replied to",
     "comment.commented": "Commented",
     "comment.more": "More actions for the comment on {title}",
+    "comment.share": "Share the comment on {title}",
     "deleted": "This account was deleted.",
     "blocked.actor": "You blocked this person. Their posts and comments are hidden from you, and they are not told.",
     "blocked.instance": "You blocked {host}, the instance this person is on. Their posts and comments are hidden from you.",

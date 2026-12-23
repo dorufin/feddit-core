@@ -235,7 +235,9 @@ test.describe('anyone', () => {
         outside,
         // The meta line gives way before the row's menu.
         underMenu: pieces.slice(0, 2).some((piece) => {
-          const menu = article.querySelector('.pb-post__corner > *')!.getBoundingClientRect();
+          // None on a post of this site, signed out.
+          const menu = article.querySelector('.pb-post__corner > *')?.getBoundingClientRect();
+          if (!menu?.width) return false;
           const text = piece.getBoundingClientRect();
           return text.right > menu.left && text.bottom > menu.top && text.top < menu.bottom;
         }),
@@ -526,30 +528,40 @@ test.describe('a viewer', () => {
     await expect(page.locator('.pb-feed-end')).toBeFocused();
   });
 
-  test('Share copies the link where the system has no share sheet, and says so in a toast', async ({ page, context, baseURL }) => {
+  test('Share opens a menu whose Copy post link copies the address, says so in a toast and gives focus back; without a share sheet it is alone', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL });
     await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }));
     await signedIn(page, seed.viewer.name);
     await gotoHydrated(page, '/subscribed?sort=new');
     const card = page.locator('.feed-list article', { hasText: `Followed ${seed.suffix} 01` });
     const href = await card.locator('.pb-post__title a').getAttribute('href');
-    await card.getByRole('button', { name: 'Share' }).click();
+    const share = card.getByRole('button', { name: 'Share', exact: true });
+    await share.click();
+    const menu = page.getByRole('menu', { name: `Share Followed ${seed.suffix} 01` });
+    await expect(menu.getByRole('menuitem')).toHaveText(['Copy post link']);
+    await menu.getByRole('menuitem', { name: 'Copy post link' }).click();
     await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
+    await expect(share).toBeFocused();
+    // The press did not open the post, whose row it is in.
+    expect(new URL(page.url()).pathname).toBe('/subscribed');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href!, baseURL).href);
-    // Copy link, in the row's menu, does the same.
-    await page.evaluate(() => navigator.clipboard.writeText(''));
+    // One place to copy it: the More menu has no link.
     await card.getByRole('button', { name: `More actions for Followed ${seed.suffix} 01` }).click();
-    await page.getByRole('menuitem', { name: 'Copy link' }).click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(href!, baseURL).href);
+    await expect(page.getByRole('menuitem', { name: /link/i })).toHaveCount(0);
   });
 
-  test('Share opens the system share sheet where there is one, and a cancel says nothing', async ({ page, baseURL }) => {
+  test('Share via… opens the system share sheet within the press, and a cancel says nothing', async ({ page, baseURL }) => {
     await page.addInitScript(() => {
       const shared: unknown[] = [];
       Object.assign(window, { shared });
       Object.defineProperty(navigator, 'share', {
         value: async (data: unknown) => {
-          shared.push(data);
+          // A browser refuses the sheet once the press is over (its user activation), so the call must come inside it.
+          shared.push({ ...(data as object), during: window.event?.type });
           throw new DOMException('cancelled', 'AbortError');
         },
       });
@@ -558,23 +570,33 @@ test.describe('a viewer', () => {
     await gotoHydrated(page, '/subscribed?sort=new');
     const card = page.locator('.feed-list article', { hasText: `Followed ${seed.suffix} 02` });
     const href = await card.locator('.pb-post__title a').getAttribute('href');
-    await card.getByRole('button', { name: 'Share' }).click();
-    await expect
-      .poll(() => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared))
-      .toEqual([{ title: `Followed ${seed.suffix} 02`, url: new URL(href!, baseURL).href }]);
+    const share = card.getByRole('button', { name: 'Share', exact: true });
+    const sheets = () => page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
+    const sheet = { title: `Followed ${seed.suffix} 02`, url: new URL(href!, baseURL).href };
+    const press = expect.stringMatching(/^(click|pointerup|mouseup)$/);
+    await share.click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Copy post link', 'Share via…']);
+    await page.getByRole('menuitem', { name: 'Share via…' }).click();
+    await expect.poll(sheets).toEqual([{ ...sheet, during: press }]);
+    await expect(share).toBeFocused();
+    // The keyboard's press too.
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Copy post link' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect.poll(sheets).toEqual([
+      { ...sheet, during: press },
+      { ...sheet, during: expect.stringMatching(/^(keydown|keyup|click)$/) },
+    ]);
+    await expect(share).toBeFocused();
     await expect(page.locator('.muxui-toast')).toHaveCount(0);
   });
 
-  test('on a narrow phone the views are a menu away, one with the sorts beside the site name, and nothing scrolls sideways', async ({
-    page,
-  }) => {
+  test('on a narrow phone the views are a menu away, and nothing scrolls sideways', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await gotoHydrated(page, '/');
-    // The site's name leaves the bar room for one menu, Sort holding the views; a brand pack's mark leaves room for
-    // both (feed.css).
-    const named = (await page.locator('.pb-frame-vh .pb-bar-brand > .muxui-text').count()) > 0;
-    if (named) await expect(page.getByRole('button', { name: /^View: / })).toHaveCount(0);
-    const menu = page.getByRole('button', { name: named ? 'Sort: Hot; View: Card' : 'View: Card' });
+    // Beside the site's name the sorts and views are one menu (e2e/shell/bar-name.serial.spec.ts).
+    const menu = page.getByRole('button', { name: 'View: Card' });
     const box = (await menu.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     await menu.click();

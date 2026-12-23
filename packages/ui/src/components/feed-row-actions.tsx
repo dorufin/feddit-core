@@ -1,19 +1,10 @@
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CommentMenuSection } from './comment-thread.tsx';
 import { IconButton } from './icon-button.tsx';
-import {
-  BanIcon,
-  BookmarkIcon,
-  CopyLinkIcon,
-  EllipsisIcon,
-  ExternalLinkIcon,
-  FlagIcon,
-  SettingsIcon,
-  ShareIcon,
-  UserXIcon,
-} from './icons.tsx';
+import { BanIcon, BookmarkIcon, EllipsisIcon, ExternalLinkIcon, FlagIcon, SettingsIcon, UserXIcon } from './icons.tsx';
 import { Menu } from './menu.tsx';
 import { markConfirm, type SaveMark } from './save-confirm.ts';
+import { ShareItems, type ShareChoices } from './share-menu.tsx';
 import { Text } from './text.tsx';
 
 export interface FeedRowActionsLabels {
@@ -21,7 +12,6 @@ export interface FeedRowActionsLabels {
   more: string;
   /** The list's name: "Post actions". */
   list: string;
-  copy: string;
 }
 
 /**
@@ -126,11 +116,13 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
 
 /**
  * A row's menu of more actions (PostRow's and CommentRow's `corner`), and a profile's or a community's (`size` md), in the post page's
- * More menu's order and look: Open at source (`source`, a post from another server), Save (when `save` is given), Copy link, Share (when given: Compact on a phone, whose row
- * has none), Settings (one's own profile), Report and, apart, Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
+ * More menu's order and look: Open at source (`source`, a post from another server), Save (when `save` is given), the `link` to copy (a page's
+ * header) or to share (Compact on a phone, whose row has no Share button), Settings (one's own profile), Report and, apart, Block (each when given; the web app decides who has them; `blocks` picks Block's glyph, a name card's), then
  * the page's `sections`, each apart under its title (a moderator's tools). Choosing an item closes the menu, gives
  * focus back to the trigger, and only then runs the item, so a dialog it opens gives focus back to the trigger too. `busy` (a report dialog on its way, a block in flight) makes
- * the trigger busy as a save does. What Share or Copy link did is the page's to say (a toast). Beside the menu is
+ * the trigger busy as a save does. `link`'s items alone run at once (ShareItems); what they did is the page's to say (a
+ * toast). `linkHidden`: the row shows its Share button, so the menu leaves them out; with nothing
+ * else in it, a row draws the menu's button on a phone alone (post-row.css). With nothing at all there is no menu. Beside the menu is
  * Save's polite status, for screen readers only, as the trigger shows what it did (the post page's More menu answers
  * alike); it is always in the page, so a change to it is read out. The trigger needs scripts: disabled until
  * the page has hydrated, and gone without them. The server also sends a `save`'s `form`, a one-button form (a bookmark
@@ -139,11 +131,11 @@ export function MoreTriggerIcon({ mark }: { mark: SaveMark | undefined }) {
  */
 export function FeedRowActions({
   labels,
-  onCopy,
+  link,
+  linkHidden,
   disabled,
   source,
   save,
-  share,
   settings,
   report,
   block,
@@ -156,11 +148,11 @@ export function FeedRowActions({
   triggerRef,
 }: ReportBlock & {
   labels: FeedRowActionsLabels;
-  onCopy: () => void;
+  link?: Partial<ShareChoices> | undefined;
+  linkHidden?: boolean;
   disabled?: boolean;
   source?: PostSource | undefined;
   save?: FeedRowSave;
-  share?: FeedRowChoice;
   settings?: FeedRowChoice;
   blocks?: 'person' | 'community';
   sections?: readonly CommentMenuSection[];
@@ -189,6 +181,12 @@ export function FeedRowActions({
     after.current = run;
     setOpen(false);
   };
+  const shown = sections.filter((section) => section.items.length > 0);
+  const extra = Boolean(source || save || settings);
+  const linkOnly = !extra && !report && !block && shown.length === 0;
+  if (linkOnly && !link) return null;
+  /** Something stands above Report and Block. */
+  const above = extra || Boolean(link && !linkHidden);
   const form = disabled ? save?.form : undefined;
   const pending = save?.pending || busy;
   return (
@@ -204,6 +202,7 @@ export function FeedRowActions({
         </form>
       )}
       <Menu.Root
+        className={linkOnly ? 'pb-post__link-menu' : undefined}
         open={open}
         onOpenChange={(next) => {
           if (next) onOpen?.();
@@ -239,34 +238,25 @@ export function FeedRowActions({
                 {save.label}
               </Menu.Item>
             )}
-            <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={labels.copy} onAction={choose(onCopy)}>
-              {labels.copy}
-            </Menu.Item>
-            {share && (
-              <Menu.Item id="share" icon={<ShareIcon />} textValue={share.label} onAction={choose(share.run)}>
-                {share.label}
-              </Menu.Item>
-            )}
+            {!linkHidden && <ShareItems {...link} />}
             {settings && (
               <Menu.Item id="settings" icon={<SettingsIcon />} textValue={settings.label} onAction={choose(settings.run)}>
                 {settings.label}
               </Menu.Item>
             )}
-            <ReportBlockItems report={report} block={block} blocks={blocks} busy={busy} apart choose={choose} />
-            {sections
-              .filter((section) => section.items.length > 0)
-              .map((section) => (
-                <Fragment key={section.id}>
-                  <Menu.Separator />
-                  <Menu.Section title={section.title}>
-                    {section.items.map((item) => (
-                      <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={choose(item.onAction)}>
-                        {item.label}
-                      </Menu.Item>
-                    ))}
-                  </Menu.Section>
-                </Fragment>
-              ))}
+            <ReportBlockItems report={report} block={block} blocks={blocks} busy={busy} apart={above} choose={choose} />
+            {shown.map((section, index) => (
+              <Fragment key={section.id}>
+                {(above || report || block || index > 0) && <Menu.Separator />}
+                <Menu.Section title={section.title}>
+                  {section.items.map((item) => (
+                    <Menu.Item key={item.id} id={item.id} variant={item.variant} onAction={choose(item.onAction)}>
+                      {item.label}
+                    </Menu.Item>
+                  ))}
+                </Menu.Section>
+              </Fragment>
+            ))}
           </Menu.List>
         </Menu.Popup>
       </Menu.Root>

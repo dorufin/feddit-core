@@ -14,6 +14,7 @@ import { readSetting } from '@feddit-core/core/settings/read';
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
 import { Uuid } from '@feddit-core/schema/ids';
 import { type } from 'arktype';
+import { readCappedForm } from '../../server/capped-form.ts';
 import { firstProblem } from './-fields.ts';
 import { keepFlash } from './-flash.ts';
 import { asComposerError, type ComposerError, type Kept, type PostType } from './-types.ts';
@@ -98,44 +99,23 @@ export function parseSubmission(raw: Record<string, string>, image: Uint8Array |
 export type Read = { ok: true; fields: Record<string, string>; image: Uint8Array | null } | { ok: false; error: ComposerError };
 
 /**
- * The form of a request. The body is read in pieces and dropped at the limit, so nobody can
- * make the server buffer more than a megabyte for text, plus the upload limit while uploads are
+ * The form of a request, capped (server/capped-form.ts) at a megabyte for text, plus the upload limit while uploads are
  * switched on: `media.too_large` past it, `generic` for a body that is no form at all.
  */
 export async function readSubmission(request: Request): Promise<Read> {
   const limit = ((await readSetting('uploads.enabled')) ? maxUploadBytes : 0) + fieldsBytes;
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > limit) return { ok: false, error: 'media.too_large' };
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  while (reader) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return { ok: false, error: 'media.too_large' };
-    }
-    chunks.push(value);
+  const read = await readCappedForm(request, limit);
+  if (!read.ok) return { ok: false, error: read.reason === 'too_large' ? 'media.too_large' : 'generic' };
+  const fields: Record<string, string> = {};
+  let image: Uint8Array | null = null;
+  for (const [name, value] of read.form) {
+    if (typeof value === 'string') fields[name] ??= value;
+    else if (name === 'image' && value.size > 0) image = new Uint8Array(await value.arrayBuffer());
   }
-  try {
-    const form = await new Response(Buffer.concat(chunks), {
-      headers: { 'content-type': request.headers.get('content-type') ?? '' },
-    }).formData();
-    const fields: Record<string, string> = {};
-    let image: Uint8Array | null = null;
-    for (const [name, value] of form) {
-      if (typeof value === 'string') fields[name] ??= value;
-      else if (name === 'image' && value.size > 0) image = new Uint8Array(await value.arrayBuffer());
-    }
-    // The edit form names its post in its address (/submit?edit=<id>) rather than in a hidden field.
-    const edit = new URL(request.url).searchParams.get('edit');
-    if (edit !== null) fields.edit ??= edit;
-    return { ok: true, fields, image };
-  } catch {
-    return { ok: false, error: 'generic' };
-  }
+  // The edit form names its post in its address (/submit?edit=<id>) rather than in a hidden field.
+  const edit = new URL(request.url).searchParams.get('edit');
+  if (edit !== null) fields.edit ??= edit;
+  return { ok: true, fields, image };
 }
 
 /** A refusal by the post limit carries the whole minutes until the next post can be made. */

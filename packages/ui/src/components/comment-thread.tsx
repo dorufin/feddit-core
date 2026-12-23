@@ -16,20 +16,23 @@ import {
 import { flushSync } from 'react-dom';
 import { arrive, useFadeOut } from '../motion/arrive.ts';
 import { following, glide, play, settle, timing } from '../motion/core.ts';
+import { keepInView } from '../motion/mark.ts';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
 import { forgetFold, pageFold, setFold, useFold } from './comment-folds.ts';
+import { createCommentTaps, fingerOnPhone, type CommentTaps } from './comment-taps.ts';
 import { buildCommentTree, type CommentNode } from './comment-tree.ts';
 import { shownEdit } from './edited.ts';
 import { ReportBlockItems, type ReportBlock } from './feed-row-actions.tsx';
 import { ActorName } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
-import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, LinkIcon, ShareIcon, ShieldIcon } from './icons.tsx';
+import { ChevronDown, ChevronRight, CommentsIcon, CornerDownRightIcon, EllipsisIcon, ShieldIcon } from './icons.tsx';
 import { Link } from './link.tsx';
 import { Menu } from './menu.tsx';
 import { NameCard } from './name-card.tsx';
 import { Prose } from './prose.tsx';
-import { canShareNatively, copyLink, shareLink } from './share-link.ts';
+import { copyLink, shareLink } from './share-link.ts';
+import { ShareItems } from './share-menu.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { useToast } from './toast.tsx';
@@ -56,7 +59,7 @@ export interface CommentThreadLabels {
   blocked: string;
   edited: string;
   reply: string;
-  /** The comment menu's Share, where the browser has a share sheet. */
+  /** The comment menu's "Share via…", where the browser has a share sheet. */
   share: string;
 }
 
@@ -69,7 +72,7 @@ export interface CommentTreeLabels extends CommentThreadLabels {
   more?: string;
   /** The comment menu's name: "Comment actions". */
   menu?: string;
-  /** The comment menu's Copy link. */
+  /** The comment menu's first item: "Copy link to comment". */
   copyLink?: string;
   /** The toast once a comment's link is on the clipboard: "Link copied". */
   linkCopied?: string;
@@ -238,6 +241,8 @@ interface RowContext {
   /** Opens the thread's one comment menu for `comment`, beside `opener`, which takes focus back when it closes. */
   openMenu: (comment: CommentView, opener: HTMLElement) => void;
   notes: RowNotes;
+  /** What a tap on each row does (comment-taps.ts). */
+  folds: CommentTaps['folds'];
 }
 
 /** The note a comment's row shows after its Copy link failed: the words and the link, which the thread's status also reads out. */
@@ -422,25 +427,36 @@ const CommentRow = memo(function CommentRowBody({
   // The fold (5B): its state changes at the press. Folding, the main part fades, then goes and what
   // follows glides up; opening, what follows glides down to make room, then the main part fades in. A press
   // midway turns it back from where it is. Under reduced motion it goes and comes at once, as before.
-  const toggle = () => {
+  // By a finger on a phone (`tapped`), which may be far down a long comment, a fold ends with the author line in view.
+  const toggle = (tapped: boolean) => {
     const fold = !isFolded;
     const write = () => setFold(foldKey, fold);
     const press = ++pressed.current;
     const li = row.current;
     const part = main.current;
-    if (part?.contains(document.activeElement)) foldButton.current?.focus();
+    const land = () => {
+      if (tapped && fold && li) keepInView(li);
+    };
+    if (part?.contains(document.activeElement)) foldButton.current?.focus({ preventScroll: tapped });
     const fade = li && timing(fold ? 'dismiss' : 'reveal', li);
     if (!li || !fade) {
       if (part) settle(part);
-      setClosing(false);
-      return write();
+      flushSync(() => {
+        setClosing(false);
+        write();
+      });
+      return land();
     }
     if (fold && part) {
       setClosing(true);
       write();
       const from = Number(getComputedStyle(part).opacity);
       void play(part, { opacity: [from, 0] }, fade.tween, fade.settle, true).then(() => {
-        if (press === pressed.current) void glide(following(li), () => flushSync(() => setClosing(false)));
+        if (press !== pressed.current) return;
+        void glide(following(li), () => {
+          flushSync(() => setClosing(false));
+          land();
+        });
       });
     } else if (closing && part) {
       // Back before it went: in again from where it is.
@@ -454,6 +470,10 @@ const CommentRow = memo(function CommentRowBody({
         void play(main.current, { opacity: [0, 1] }, { ...fade.tween, delay: room.spring.visualDuration }, fade.settle + room.settle);
     }
   };
+  const { folds } = ctx;
+  useLayoutEffect(() => {
+    if (row.current) folds.set(row.current, () => toggle(true));
+  });
   // Both flags show one label, removed: a shield and the words, in the label weight. A deleted one is a quiet line,
   // which tells the viewer when it is their own.
   const tombstone = comment.removed ? (
@@ -503,7 +523,7 @@ const CommentRow = memo(function CommentRowBody({
           className="pb-comment__fold"
           aria-expanded={!isFolded}
           aria-label={isFolded ? labels.expand(replies) : labels.collapse(replies)}
-          onActivate={toggle}
+          onActivate={({ pointerType }) => toggle(fingerOnPhone(pointerType))}
         >
           {/* One chevron, turned by the stylesheet while folded. */}
           <ChevronDown />
@@ -621,7 +641,8 @@ const CommentRow = memo(function CommentRowBody({
 /**
  * The comment tree (Commons), from Mux UI parts: indented levels with a thread line in Mux tokens, a fold
  * IconButton per comment that stays where it is folded or open (its target runs down that line, so a click
- * on the line folds: comment-thread.css), low-score comments folded, removed and deleted comments as a
+ * on the line folds: comment-thread.css; on a phone a tap on the comment does too: comment-taps.ts),
+ * low-score comments folded, removed and deleted comments as a
  * tombstone (their label, never their author or text, one label for a comment that is both: removed, with the reason
  * for those the page was given it), a
  * comment by someone the viewer blocks as a note under its author line (its replies stay), past the third
@@ -670,6 +691,7 @@ export const CommentThread = memo(function CommentThread({
   const canShare = Boolean(onShare || linkOf);
   const hasMenu = Boolean(labels.more) && (canCopy || canShare);
   const [notes] = useState(createRowNotes);
+  const [{ folds, onPointerDown, onClick }] = useState(createCommentTaps);
   // A failed Copy link, read out politely from one place (a row's own note is not a live region).
   const [status, setStatus] = useState('');
   const toast = useToast();
@@ -712,6 +734,7 @@ export const CommentThread = memo(function CommentThread({
       events,
       openMenu,
       notes,
+      folds,
     }),
     [
       postAuthorId,
@@ -733,6 +756,7 @@ export const CommentThread = memo(function CommentThread({
       hasMenu,
       openMenu,
       notes,
+      folds,
     ],
   );
 
@@ -764,7 +788,8 @@ export const CommentThread = memo(function CommentThread({
   };
 
   return (
-    <div ref={box} className="pb-thread">
+    // A tap is a finger's shortcut to the fold button, which stays the control; one pair of handlers for every comment.
+    <div ref={box} className="pb-thread" onPointerDown={onPointerDown} onClick={onClick}>
       <ul className="pb-comment__list" aria-label={labels.section}>
         <BusyComment value={busyId}>
           {roots.map((root) => (
@@ -784,18 +809,10 @@ export const CommentThread = memo(function CommentThread({
           own={
             hasMenu &&
             !isQuiet(menu.value) && (
-              <>
-                {canCopy && (
-                  <Menu.Item id="copy" icon={<LinkIcon />} textValue={labels.copyLink} onAction={() => void run('copy')}>
-                    {labels.copyLink}
-                  </Menu.Item>
-                )}
-                {canShare && canShareNatively() && (
-                  <Menu.Item id="share" icon={<ShareIcon />} textValue={labels.share} onAction={() => void run('share')}>
-                    {labels.share}
-                  </Menu.Item>
-                )}
-              </>
+              <ShareItems
+                copy={canCopy && labels.copyLink ? { label: labels.copyLink, run: () => void run('copy') } : undefined}
+                via={canShare ? { label: labels.share, run: () => void run('share') } : undefined}
+              />
             )
           }
         />

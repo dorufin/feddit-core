@@ -7,7 +7,8 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // A feed row's More menu holds Report and Block, as the post page's More menu does, in Card and Compact: Report
 // opens the same dialog and gives focus back to the menu's trigger; Block posts the same request and the feed
-// comes back without the author's posts. Signed out, the menu has Copy link alone. Viewers v5 and v6 are this
+// comes back without the author's posts. Copying the link is the Share button's. Signed out, a post of this site has no
+// More menu but in Compact on a phone, whose row has no Share. Viewers v5 and v6 are this
 // file's (slots.spec.ts takes v1 to v4); each joins the seed's community, so its Subscribed feed has the rows (a
 // community page's rows carry no menu).
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -55,8 +56,8 @@ for (const density of ['card', 'compact'] as const) {
     const page = await signedIn(browser, seed.viewers[4]!, density, baseURL!);
     await expect(row(page)).toHaveAttribute('data-density', density);
     await more(page).click();
-    // The post page's order: Save, then Copy link (a feed row's own), Report and Block.
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([/^Save/, /^Copy link/, /^Report/, /^Block/]);
+    // The post page's order. The link is in the Share button's menu.
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([/^Save/, /^Report/, /^Block/]);
     await page.getByRole('menuitem', { name: 'Report', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Report this post' });
     await expect(dialog).toBeVisible();
@@ -81,33 +82,52 @@ test("Block from a feed row's menu blocks the author and the feed comes back wit
   await page.context().close();
 });
 
-test('signed out, a feed row’s menu has Copy link alone', async ({ page }) => {
-  await gotoHydrated(page, '/local?sort=new');
-  await page
-    .locator('.feed-list article')
-    .first()
-    .getByRole('button', { name: /^More actions for / })
-    .click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([/^Copy link/]);
+test('signed out, a post of this site has Share and no More, before scripts run and after, and its lines keep their place', async ({
+  browser,
+  baseURL,
+}) => {
+  for (const density of ['card', 'compact'] as const) {
+    const places = [];
+    for (const javaScriptEnabled of [false, true]) {
+      const context = await browser.newContext({ baseURL, javaScriptEnabled });
+      await context.addCookies([{ name: 'feddit_core_prefs', value: `density=${density}&scheme=system`, url: baseURL! }]);
+      const page = await context.newPage();
+      if (javaScriptEnabled) await gotoHydrated(page, '/local?sort=new');
+      else await page.goto('/local?sort=new');
+      const first = page.locator('.feed-list article').first();
+      await expect(first).toHaveAttribute('data-density', density);
+      await expect(first.getByRole('button', { name: /^More actions for / })).toHaveCount(0);
+      await expect(first.getByRole('button', { name: 'Share' })).toHaveCount(javaScriptEnabled ? 1 : 0);
+      const tops = await first.evaluate((row) =>
+        ['.pb-post__meta', '.pb-post__title', '.pb-post__actions'].map((part) =>
+          Math.round(row.querySelector(part)!.getBoundingClientRect().top - row.getBoundingClientRect().top),
+        ),
+      );
+      places.push(tops);
+      await context.close();
+    }
+    expect(places[1], density).toEqual(places[0]);
+  }
 });
 
-// On a phone Compact's row has no Share: it is in the menu, after Copy link. The menu sits in the row's top right
+// On a phone Compact's row has no Share: its items are in the More menu. The menu sits in the row's top right
 // corner, on the meta line, and the
 // action row (expand, the vote, comments) keeps one line.
 for (const locale of SUPPORTED_LOCALES) {
   test.describe(locale, () => {
     test.use({ locale, extraHTTPHeaders: { 'Accept-Language': locale } });
-    test(`on a phone Compact puts Share in the row's menu and keeps the action row on one line (${locale})`, async ({
+    test(`on a phone Compact puts Share's items in the row's menu and keeps the action row on one line (${locale})`, async ({
       page,
       context,
       baseURL,
     }) => {
       await context.addCookies([{ name: 'feddit_core_prefs', value: 'density=compact&scheme=system', url: baseURL! }]);
+      await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async () => undefined }));
       for (const width of [320, 360]) {
         await page.setViewportSize({ width, height: 800 });
         await gotoHydrated(page, '/local?sort=new');
         const first = page.locator('.feed-list article').first();
-        await expect(first.locator('.pb-post__share')).toBeHidden();
+        await expect(first.getByRole('button', { name: 'Share' })).toHaveCount(0);
         const layout = await first.evaluate((row) => {
           const box = (selector: string) => row.querySelector(selector)!.getBoundingClientRect();
           const tops = [...row.querySelectorAll('.pb-post__actions > *')]
@@ -129,7 +149,7 @@ for (const locale of SUPPORTED_LOCALES) {
         .first()
         .getByRole('button', { name: /^More actions for / })
         .click();
-      await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([/^Copy link/, /^Share/]);
+      await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Copy post link', 'Share via…']);
     });
   });
 }

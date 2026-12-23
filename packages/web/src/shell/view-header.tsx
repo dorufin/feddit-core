@@ -22,7 +22,7 @@ declare module '@tanstack/react-router' {
 }
 
 /**
- * What the shell gives every view header: the site's mark for the phone's top bar, the phone drawer's button, and
+ * What the shell gives every view header: the site's brand for the phone's top bar, the phone drawer's button, and
  * the site banner as a phone shows it, under the top bar (banner.tsx; a computer shows it under the header).
  */
 export interface FrameParts {

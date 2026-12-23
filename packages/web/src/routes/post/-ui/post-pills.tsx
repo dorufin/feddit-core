@@ -10,7 +10,7 @@ import { PostShare } from './share.tsx';
 
 /**
  * The post's pill row (Commons' PostActions): the vote on its pill, the comments count (a link to the
- * thread, named by its count), and Share and Copy link while the post is shown.
+ * thread, named by its count), and Share while the post is shown.
  */
 export function PostPills({
   post,
@@ -21,7 +21,7 @@ export function PostPills({
   post: PostView;
   onVote?: (value: Vote) => void | Promise<void>;
   voteDisabled: boolean;
-  /** Share and Copy link: not for a withheld post. */
+  /** Share: not for a withheld post. */
   share: boolean;
 }) {
   const { t, locale } = useTranslate();

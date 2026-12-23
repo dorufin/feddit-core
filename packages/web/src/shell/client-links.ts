@@ -19,12 +19,14 @@ export function openInRouter(router: AnyRouter, href: string): void {
   else void router.navigate({ href: url.pathname + url.search + url.hash });
 }
 
+/** Whether a link to a page of this site opens a new tab: one that asks for it, except a link post's own (ui post-link.ts). */
+export const opensNewTab = (link: HTMLAnchorElement) => link.target !== '' && link.target !== '_self' && !('postLink' in link.dataset);
+
 /** The app's own link under `target`, one the router opens: not a new tab's, a download's or a same-page `#` link. */
 function appLink(target: EventTarget | null): HTMLAnchorElement | null {
   const link = target instanceof Element ? target.closest('a[href]') : null;
   if (!(link instanceof HTMLAnchorElement)) return null;
-  const opens = link.getAttribute('target');
-  if (link.getAttribute('href')?.startsWith('#') || (opens && opens !== '_self') || link.hasAttribute('download')) return null;
+  if (link.getAttribute('href')?.startsWith('#') || opensNewTab(link) || link.hasAttribute('download')) return null;
   return link.origin === window.location.origin ? link : null;
 }
 

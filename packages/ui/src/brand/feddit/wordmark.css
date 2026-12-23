@@ -1,0 +1,23 @@
+/* Feddit's wordmark: its face and weight, which the lockup reads (../brand.tsx, ../brand.css). In the app's stylesheet,
+   not pack.css, as Feddit's logo is also the logo of a site with no pack and no logo of its own. The guard's
+   css-brand-pack rule reads this sheet as it does pack.css (scripts/mux-guard.ts). */
+@layer app {
+  :root {
+    /* Quicksand at 700, the face below. */
+    --pb-brand-wordmark-font: 'Feddit Wordmark', var(--muxui-semantic-typography-title-font-family);
+    --pb-brand-wordmark-weight: 700;
+  }
+}
+
+/* The wordmark's face: Quicksand Bold 3.000 cut down to the letters of "feddit" (with its kerning and hinting)
+   and renamed Feddit Wordmark, since its licence (OFL-Quicksand.txt, which stays beside it) reserves the name
+   Quicksand for unmodified copies. Made with fonttools: subset with --text=feddit --layout-features=kern
+   --flavor=woff, then name IDs 1 to 4, 6, 16 and 17 rewritten. It loads only where the wordmark shows. */
+@font-face {
+  font-family: 'Feddit Wordmark';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./wordmark.woff') format('woff');
+  unicode-range: U+64-66, U+69, U+74;
+}

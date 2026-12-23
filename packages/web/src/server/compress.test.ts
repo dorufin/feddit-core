@@ -45,6 +45,7 @@ test('small bodies, images, the media routes, no-transform and HEAD go as they a
   for (const response of [
     await answer('/_serverFn/x', '{"ok":true}', plain),
     await answer('/media/a.png', text(4000), { 'content-type': 'text/plain' }),
+    await answer('/media/site/ab', text(4000), { 'content-type': 'text/plain' }),
     await answer('/logo.png', text(4000), { 'content-type': 'image/png' }),
     await answer('/local', text(4000), { 'content-type': 'text/html', 'cache-control': 'no-transform' }),
     await answer('/local', '', { 'content-type': 'text/html' }, 'HEAD'),

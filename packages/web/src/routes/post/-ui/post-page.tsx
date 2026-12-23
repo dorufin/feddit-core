@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Badge } from '@feddit-core/ui/components/badge';
 import { Card } from '@feddit-core/ui/components/card';
 import { Group } from '@feddit-core/ui/components/group';
@@ -11,6 +11,8 @@ import { Prose } from '@feddit-core/ui/components/prose';
 import { useSaveConfirm } from '@feddit-core/ui/components/save-confirm.ts';
 import { SavedMarker } from '@feddit-core/ui/components/saved-marker';
 import { Text } from '@feddit-core/ui/components/text';
+import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { readyViewer, usePictureViewer } from '@feddit-core/ui/picture-viewer/open-picture.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
@@ -36,7 +38,7 @@ import { PostPills } from './post-pills.tsx';
 import { RemovedPost } from './removed-post.tsx';
 import { isWithheld } from '../-withheld.ts';
 
-// The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments, Share and Copy link, then
+// The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments and Share, then
 // the author's Restore on their deleted post and the moderate slot for MODF, for a signed-in viewer; a moderator's
 // tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series.
 // Follow thread is the view header's bell (follow-thread.tsx), and Open at source (a post from another server, signed out
@@ -59,22 +61,49 @@ export function PostPage({ data, error }: { data: PostPageData; error?: string |
   );
 }
 
-/** Where a link post goes: its picture, or its card. Both open the address in a new tab. */
+/** A link post's picture, or its card. */
 function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) {
-  const { post } = data;
-  if (data.image) {
-    const picture = (
-      <Image src={data.image} alt={neutraliseBidi(post.title)} loading="lazy" radius="md" fit="contain" className="post-image__img" />
-    );
-    return post.url ? (
-      <Link className="post-image" href={post.url} target="_blank" rel="noopener noreferrer nofollow ugc">
-        {picture}
+  const { url, title } = data.post;
+  if (!url) return null;
+  return data.image ? (
+    <PostPicture url={url} src={data.image} title={title} />
+  ) : (
+    <LinkCard url={url} domain={data.domain} thumbnail={data.thumbnail} />
+  );
+}
+
+/**
+ * An image post's picture. A plain press opens it in the viewer, as in the feed, once the page has hydrated; until then,
+ * without scripts, with a modifier key and when the viewer does not load it is a link to the picture's address, in a new
+ * tab. `src` is the picture itself, not a smaller copy, so the viewer has nothing larger to load.
+ */
+function PostPicture({ url, src, title }: { url: string; src: string; title: string }) {
+  const { t } = useTranslate();
+  const hydrated = useHydrated();
+  const { viewer, open, close } = usePictureViewer<HTMLAnchorElement>();
+  const name = neutraliseBidi(title);
+  return (
+    <>
+      <Link
+        className="post-image"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer nofollow ugc"
+        {...(hydrated && {
+          'aria-label': t('ui', 'post.picture.view', { title: name }),
+          'aria-haspopup': 'dialog' as const,
+          onClick: (event: MouseEvent<HTMLAnchorElement>) =>
+            open(event, event.currentTarget, () => window.open(url, '_blank', 'noopener,noreferrer')),
+          onPointerEnter: readyViewer,
+          onPointerDown: readyViewer,
+          onFocus: readyViewer,
+        })}
+      >
+        <Image src={src} alt={name} loading="lazy" radius="md" fit="contain" className="post-image__img" />
       </Link>
-    ) : (
-      <div className="post-image">{picture}</div>
-    );
-  }
-  return post.url ? <LinkCard url={post.url} domain={data.domain} thumbnail={data.thumbnail} /> : null;
+      {viewer && <viewer.View from={viewer.from} title={name} close={t('ui', 'post.picture.close')} onClosed={close} />}
+    </>
+  );
 }
 
 function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'post' }>; error?: string | undefined }) {

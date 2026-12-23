@@ -4,7 +4,7 @@ import { Button } from '@feddit-core/ui/components/button';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { Input } from '@feddit-core/ui/components/input';
 import { TextField } from '@feddit-core/ui/components/text-field';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { PageSection } from '../../../shell/page-section.tsx';
@@ -33,6 +33,7 @@ export function SaveForm({
   answered,
   refused,
   typedNames,
+  siteImages,
 }: {
   values: { [K in SiteSettingKey]: SiteSettingValue<K> };
   accounts: number;
@@ -43,6 +44,8 @@ export function SaveForm({
   refused: string | undefined;
   /** The disallowed names it refused, when the address could carry them. */
   typedNames: string | undefined;
+  /** The Logo and favicon section, which stands after Identity and is not part of what Save posts. */
+  siteImages: ReactNode;
 }) {
   const { t } = useTranslate();
   const [answer, setAnswer] = useState(answered);
@@ -108,6 +111,7 @@ export function SaveForm({
           rows={3}
         />
       </PageSection>
+      {siteImages}
       <PageSection title={t('admin', 'settings.operator')} hint={t('admin', 'settings.operator.hint')}>
         <TextField
           label={t('admin', 'settings.operator.name')}

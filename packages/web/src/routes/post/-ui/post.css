@@ -36,8 +36,10 @@
     margin: 0;
   }
 
+  /* As wide as its picture, so a press beside a narrow one is not on it. */
   .post-image {
     display: block;
+    inline-size: fit-content;
     max-inline-size: 100%;
   }
 
@@ -52,7 +54,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* The pill row: the vote, the comments count, Share and Copy link, then what Share or Copy link did. */
+  /* The pill row: the vote, the comments count, Share, then the link it could not copy. */
   .post-actions {
     display: flex;
     flex-wrap: wrap;
@@ -214,7 +216,7 @@
     min-block-size: 0;
   }
 
-  /* Share and Copy link need scripts, as does the header's More menu (post-menu.tsx), whose forms stand in for it. */
+  /* Share needs scripts, as does the header's More menu (post-menu.tsx), whose forms stand in for it. */
   @media (scripting: none) {
     .post-share,
     .post-menu {

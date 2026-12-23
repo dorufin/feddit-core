@@ -14,7 +14,7 @@ export function listen(root: HTMLElement, picture: HTMLElement, flight: Flight, 
   const fingers = new Map<number, Point>();
   let mode: 'press' | 'swipe' | 'drag' | 'pinch' = 'press';
   let start = { at: { x: 0, y: 0 }, pan: { x: 0, y: 0 }, zoom: 1, middle: { x: 0, y: 0 }, apart: 1 };
-  // The second press of a double press on the feed's picture is not one on the open picture.
+  // The second press of a double press on the page's picture is not one on the open picture.
   let pressed = { time: performance.now(), x: 0, y: 0 };
 
   const between = () => {
@@ -147,6 +147,8 @@ export function listen(root: HTMLElement, picture: HTMLElement, flight: Flight, 
       // The keys that would scroll the page behind; on a button Space presses it.
       if (act || ['PageUp', 'PageDown', 'Home', 'End'].includes(event.key) || (event.key === ' ' && event.target === root))
         event.preventDefault();
+      // Nor is a key the viewer answers one for a dialog the picture was opened from, which hears it through React.
+      if (act) event.stopPropagation();
       act?.();
     },
     { signal },

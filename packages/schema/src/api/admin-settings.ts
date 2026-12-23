@@ -1,5 +1,6 @@
 import { type } from 'arktype';
 import { bannerIcons, bannerTones } from '../banner.ts';
+import { SiteImagesView } from './admin-site-images.ts';
 import { siteSettings, type SiteSettingKey } from '../site-settings.ts';
 
 // /api/v1/admin/settings: every site setting, its default, and a change to any of them. The
@@ -70,6 +71,8 @@ export const SiteSettingsView = type({
   defaults: SettingValues,
   /** Keys whose stored value could not be read; each shows its default. */
   unreadable: SettingKey.array(),
+  /** The site's logo, dark logo and favicon, which are changed one by one (/admin/settings/images/{slot}), not with the settings. */
+  images: SiteImagesView,
 });
 
 /** Any of the settings, each checked against its own shape; the switches are settings like any other. */

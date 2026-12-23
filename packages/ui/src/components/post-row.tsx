@@ -1,8 +1,8 @@
 import type { PostView } from '@feddit-core/schema/views';
 import { AuthorLink, type ResolvedAvatar } from './author-link.tsx';
 import { Badge as MuxBadge } from '@muxui/react';
-import { useId, useState, type ComponentType, type MouseEvent, type ReactNode } from 'react';
-import type { PictureViewerLabels, PictureViewerProps } from '../picture-viewer/picture-viewer.tsx';
+import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { readyViewer, usePictureViewer } from '../picture-viewer/open-picture.ts';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { useHydrated } from '../composer/use-hydrated.ts';
 import { Button } from './button.tsx';
@@ -10,17 +10,22 @@ import { ButtonLink } from './button-link.tsx';
 import { CommunityLink } from './community-link.tsx';
 import { BidiText, neutraliseBidi } from './handle.tsx';
 import { IconButton } from './icon-button.tsx';
-import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, ShareIcon, TextIcon } from './icons.tsx';
+import { CollapseIcon, CommentsIcon, ExpandIcon, ExternalLinkIcon, ImageIcon, LinkIcon, TextIcon } from './icons.tsx';
 import { Image } from './image.tsx';
 import { Link } from './link.tsx';
 import { LinkPreview } from './link-preview.tsx';
 import { NsfwCover, type NsfwCoverLabels } from './nsfw-cover.tsx';
+import { postLink } from './post-link.ts';
 import { rowPress } from './row-press.ts';
+import { ShareMenu, type ShareChoices } from './share-menu.tsx';
 import { Text } from './text.tsx';
 import { Time } from './time.tsx';
 import { VoteControl, type Vote, type VoteControlLabels } from './vote-control.tsx';
 
 export type Density = 'card' | 'compact';
+
+/** What a row's Share menu offers, and the menu's name. */
+export type RowShare = ShareChoices & { name: string };
 
 export interface PostRowLabels {
   vote: VoteControlLabels;
@@ -46,7 +51,7 @@ export interface PostRowLabels {
   /** Compact's expand toggle, named for what it does: open or close the post's picture or text, or nothing to open. */
   expand: { showPicture: string; hidePicture: string; showText: string; hideText: string; none: string };
   /** An image post's picture as the way to its viewer, "View picture: <title>", and the viewer's own buttons. */
-  picture: PictureViewerLabels & { view: (title: string) => string };
+  picture: { view: (title: string) => string; open: string; close: string };
 }
 
 export interface PostRowHrefs {
@@ -96,8 +101,8 @@ export interface PostRowProps {
   onVote?: (value: Vote) => void | Promise<void>;
   /** The viewer cannot vote on this post. */
   voteDisabled?: boolean;
-  /** Shows the share action when given. */
-  onShare?: () => void;
+  /** Shows Share when given, whose menu has these: `name` is the menu's, with the post in it. */
+  share?: RowShare;
   /** More controls at the end of the action row (a Saved row's Unsave). */
   actions?: ReactNode;
   /** The row's menu, in its top right corner at the meta line's end. */
@@ -222,10 +227,6 @@ export function PostMeta({
 
 type Kind = 'text' | 'link' | 'image';
 
-// The viewer's code comes when a reader is about to open a picture, not with the feed.
-const loadViewer = () => import('../picture-viewer/picture-viewer.tsx');
-const readyViewer = () => void loadViewer().catch(() => undefined);
-
 const titleLink = (inRow: Element) => inRow.closest('.pb-post')?.querySelector<HTMLAnchorElement>('.pb-post__title a');
 
 const kindOf = (post: PostView): Kind => (post.url === null ? 'text' : post.urlContentType?.startsWith('image/') ? 'image' : 'link');
@@ -267,7 +268,7 @@ export function PostRow({
   communityInitial,
   onVote,
   voteDisabled,
-  onShare,
+  share,
   actions,
   corner,
   join,
@@ -279,7 +280,7 @@ export function PostRow({
   const [ownRevealed, setOwnRevealed] = useState(cover.revealed ?? false);
   const [expanded, setExpanded] = useState(false);
   const hydrated = useHydrated();
-  const [viewer, setViewer] = useState<{ View: ComponentType<PictureViewerProps>; link: HTMLAnchorElement } | null>(null);
+  const { viewer, open: view, close } = usePictureViewer<HTMLAnchorElement>();
   const revealed = cover.onRevealedChange ? (cover.revealed ?? false) : ownRevealed;
   const setRevealed = cover.onRevealedChange ?? setOwnRevealed;
   const kind = kindOf(post);
@@ -298,19 +299,6 @@ export function PostRow({
   const media = card ? cardMedia() : null;
   const hidden = sensitive && !revealed && (card ? media !== null : picture !== null || opens !== null);
 
-  /** Opens the picture in the viewer. A picture not there yet, or a viewer that does not load, opens the post. */
-  function view(event: MouseEvent<HTMLAnchorElement>) {
-    const link = event.currentTarget;
-    const image = link.querySelector('img');
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !image?.complete || image.naturalWidth === 0) return;
-    event.preventDefault();
-    if (!viewer)
-      loadViewer().then(
-        ({ default: View }) => setViewer({ View, link }),
-        () => titleLink(link)?.click(),
-      );
-  }
-
   // A second way in for pointer users: out of the tab order and hidden from assistive technology, which reach the post
   // (or its link) by the title and the link line. An image post's opens the viewer instead, so everyone can reach it.
   function thumbProps() {
@@ -318,7 +306,11 @@ export function PostRow({
       ? {
           'aria-label': labels.picture.view(neutraliseBidi(title)),
           'aria-haspopup': 'dialog' as const,
-          onClick: view,
+          // A picture not there yet, or a viewer that does not load, opens the post.
+          onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+            const link = event.currentTarget;
+            view(event, link, () => titleLink(link)?.click());
+          },
           onPointerEnter: readyViewer,
           onPointerDown: readyViewer,
           onFocus: readyViewer,
@@ -329,12 +321,7 @@ export function PostRow({
   function thumbnail(href: string, fit: 'cover' | 'contain' = 'cover') {
     return (
       // A link post's picture opens its address in a new tab, as its domain does.
-      <Link
-        className="pb-post__thumb"
-        href={href}
-        {...(kind === 'link' && href === post.url && { target: '_blank', rel: 'noopener noreferrer nofollow ugc' })}
-        {...thumbProps()}
-      >
+      <Link className="pb-post__thumb" href={href} {...(kind === 'link' && href === post.url && postLink)} {...thumbProps()}>
         <Image src={picture!} alt="" loading="lazy" decoding="async" fit={fit} className="pb-post__picture" />
       </Link>
     );
@@ -582,32 +569,36 @@ export function PostRow({
             {labels.hide}
           </Button>
         )}
-        {onShare && (
+        {share && (
           // A script's action: disabled until the page has hydrated, and gone without scripts (post-row.css).
-          <Button
+          <ShareMenu
+            label={labels.share}
+            name={share.name}
+            choices={share}
             variant={card ? 'neutral' : 'ghost'}
-            size="sm"
-            className="pb-post__action pb-post__share"
-            aria-label={labels.share}
-            onActivate={onShare}
             disabled={!hydrated}
+            className="pb-post__share"
+            triggerClassName="pb-post__action"
           >
-            <ShareIcon />
             <span className="pb-post__action-label">{labels.share}</span>
-          </Button>
+          </ShareMenu>
         )}
         {actions}
       </div>
       {viewer && (
         <viewer.View
-          link={viewer.link}
+          from={viewer.from}
           title={title}
-          description={post.excerpt}
           src={pictureSrc}
-          labels={labels.picture}
-          // Through the row's own title link, so Back returns the reader to this row.
-          onPost={() => titleLink(viewer.link)?.click()}
-          onClosed={() => setViewer(null)}
+          close={labels.picture.close}
+          bar={{
+            description: post.excerpt,
+            href: viewer.from.href,
+            open: labels.picture.open,
+            // Through the row's own title link, so Back returns the reader to this row.
+            onOpen: () => titleLink(viewer.from)?.click(),
+          }}
+          onClosed={close}
         />
       )}
       {compact && (

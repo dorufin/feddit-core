@@ -35,11 +35,11 @@ test('a thread row’s menu has Copy link, Report and Block, then Mod tools: Rem
   await expect(row.getByTestId('comment-moderate')).toHaveCount(0);
   await more(page).click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem').first()).toHaveText('Copy link');
+  await expect(menu.getByRole('menuitem').first()).toHaveText('Copy link to comment');
   // Block is apart, and so are the tools.
   await expect(menu.getByRole('separator')).toHaveCount(2);
   await expect(menu.getByText('Mod tools', { exact: true })).toBeVisible();
-  await expect(menu.getByRole('menuitem').filter({ hasNotText: /Copy link|Share/ })).toHaveText([
+  await expect(menu.getByRole('menuitem').filter({ hasNotText: /^Copy link to comment$|^Share via…$/ })).toHaveText([
     'Report',
     'Block',
     'Remove comment',
@@ -80,7 +80,7 @@ test('a member who moderates nothing has Copy link, Report and Block in a row’
   await expect(row.getByRole('link', { name: 'Report', exact: true })).toHaveCount(0);
   await expect(row.getByRole('button', { name: 'Block', exact: true })).toHaveCount(0);
   await more(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Copy link', 'Report', 'Block']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Copy link to comment', 'Report', 'Block']);
   await expect(page.getByRole('menu').getByText('Mod tools')).toHaveCount(0);
 });
 
@@ -102,7 +102,7 @@ test('a profile’s comment row has Reply, and in its menu Report, Block and the
     }
     await button.click();
     await expect(page.getByRole('menu').getByText('Mod tools', { exact: true })).toBeVisible();
-    await expect(page.getByRole('menuitem')).toHaveText(['Copy link', 'Report', 'Block', 'Remove comment', 'Ban author']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Report', 'Block', 'Remove comment', 'Ban author']);
     await page.getByRole('menuitem', { name: 'Ban author' }).click();
     const dialog = page.getByRole('dialog', { name: banTitle() });
     await expect(dialog.getByRole('button', { name: 'Ban', exact: true })).toBeInViewport();
@@ -133,7 +133,7 @@ test('the comment page has the post’s aside for every reader; a moderator’s 
   await expect(modTools(page)).toBeHidden();
   // The comment's own row leaves them to the aside: its menu has what any member's has.
   await more(page).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Copy link', 'Report', 'Block']);
+  await expect(page.getByRole('menuitem')).toHaveText(['Copy link to comment', 'Report', 'Block']);
   await page.keyboard.press('Escape');
   await moderation.getByRole('button', { name: 'Ban author' }).click();
   const dialog = page.getByRole('dialog', { name: banTitle() });

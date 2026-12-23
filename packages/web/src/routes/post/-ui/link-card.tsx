@@ -2,6 +2,7 @@ import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { ExternalLinkIcon } from '@feddit-core/ui/components/icons';
 import { Image } from '@feddit-core/ui/components/image';
+import { postLink } from '@feddit-core/ui/components/post-link.ts';
 import { Text } from '@feddit-core/ui/components/text';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -55,8 +56,7 @@ export function LinkCard(link: Linked) {
           href={link.url}
           variant="outline"
           size="sm"
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
+          {...postLink}
           aria-label={t('posts', 'link.openLabel', { domain: names(link).host })}
         >
           {t('posts', 'link.open')}

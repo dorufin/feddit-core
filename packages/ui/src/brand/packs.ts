@@ -6,4 +6,8 @@ import type { BrandPack } from './pack.ts';
 const packs = { feddit } satisfies Record<Exclude<SiteBrand, ''>, BrandPack>;
 
 /** The pack a `site.brand` value names, or null for none. */
-export const brandPack = (id: SiteBrand): BrandPack | null => (id === '' ? null : packs[id]);
+export function brandPack(id: Exclude<SiteBrand, ''>): BrandPack;
+export function brandPack(id: SiteBrand): BrandPack | null;
+export function brandPack(id: SiteBrand): BrandPack | null {
+  return id === '' ? null : packs[id];
+}

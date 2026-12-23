@@ -49,10 +49,17 @@
     "reason": "A leaf spoiler inside the sanitised HTML becomes its own reveal button; no React component can be rendered there."
   },
   {
+    "file": "packages/ui/src/components/prose.tsx",
+    "rule": "widget-role",
+    "match": "setAttribute('role', 'button')",
+    "anchor": "dressPictures",
+    "reason": "A picture inside the sanitised HTML becomes the button that opens it in the viewer; no React component can be rendered there."
+  },
+  {
     "file": "packages/ui/src/components/prose.css",
     "rule": "css-element-selector",
     "match": ".pb-prose ",
-    "count": 25,
+    "count": 29,
     "reason": "Prose's stylesheet styles the elements of the sanitised Markdown HTML, which are plain HTML by design (see the prose.tsx exceptions)."
   },
   {
@@ -75,6 +82,13 @@
     "match": "<li onClick>",
     "anchor": "InboxRow",
     "reason": "A press on the row's own space follows its context link, a pointer shortcut; the link is the keyboard path."
+  },
+  {
+    "file": "packages/ui/src/components/comment-thread.tsx",
+    "rule": "widget-handler",
+    "match": "<div onClick>",
+    "anchor": "CommentThread",
+    "reason": "A finger's tap on a comment folds it on a phone, a shortcut to the comment's fold button, which is the control and the keyboard path."
   },
   {
     "file": "packages/web/src/routes/admin/reports/-ui/queue.css",
