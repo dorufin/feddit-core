@@ -74,7 +74,16 @@
     padding-inline: var(--muxui-semantic-layout-inset-large);
   }
 
+  /* So does the band behind a linked comment. */
+  .pb-page .th-thread .pb-comment[data-focus] {
+    --pb-comment-side: var(--muxui-semantic-layout-inset-large);
+  }
+
   @media (max-width: 859.98px) {
+    .pb-page .th-thread .pb-comment[data-focus] {
+      --pb-comment-side: var(--muxui-semantic-layout-inset-medium);
+    }
+
     .pb-page .th-thread > :is(.pb-reply:not(.pb-reply--inline), .th-notice) {
       margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-medium));
       padding-inline: var(--muxui-semantic-layout-inset-medium);

@@ -189,16 +189,54 @@
     line-height: inherit;
   }
 
-  /* The comment a permalink page starts from, in the selection's tint. */
-  .pb-comment[data-focus] > .pb-comment__head,
-  .pb-comment[data-focus] > .pb-comment__main > .pb-comment__text {
-    border-radius: var(--muxui-semantic-control-radius);
-    background: var(--muxui-semantic-selection-background);
+  /* The comment a permalink page starts from: a band behind its author line, text and actions, which the page widens to its
+     column (comments.css). No box wraps those three, so it is two that meet. The selection's tint, half of it on a light page. */
+  .pb-comment[data-focus] {
+    --pb-comment-band: color-mix(in srgb, var(--muxui-semantic-selection-background) 50%, transparent);
+    --pb-comment-side: var(--muxui-semantic-layout-inset-tiny);
+
+    > .pb-comment__head {
+      margin: calc(-1 * var(--muxui-semantic-layout-tight-gap)) calc(-1 * var(--pb-comment-side)) 0;
+      padding: var(--muxui-semantic-layout-tight-gap) var(--pb-comment-side) 0;
+      background: var(--pb-comment-band);
+    }
+
+    /* Folded, the author line is all there is. */
+    &[data-folded] > .pb-comment__head {
+      margin-block-end: calc(-1 * var(--muxui-semantic-layout-tight-gap));
+      padding-block-end: var(--muxui-semantic-layout-tight-gap);
+    }
+
+    /* The hover fill meets the author line with no corners of its own. */
+    > .pb-comment__main {
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+
+    /* The band takes both columns of rows 1 and 2, so what stands on it is put in its row by name. */
+    > .pb-comment__main > :is(.pb-comment__text, .pb-comment__note, .pb-comment__editor) {
+      grid-row: 1;
+    }
+
+    > .pb-comment__main > .pb-comment__actions {
+      grid-row: 2;
+    }
+
+    > .pb-comment__main::before {
+      grid-area: 1 / 1 / 3 / -1;
+      margin: 0 calc(-1 * var(--pb-comment-side)) calc(-1 * var(--muxui-semantic-layout-tight-gap));
+      background: var(--pb-comment-band);
+      content: '';
+    }
+  }
+
+  [data-muxui-color-scheme='dark'] .pb-comment[data-focus] {
+    --pb-comment-band: var(--muxui-semantic-selection-background);
   }
 
   /* New since the viewer's last visit: the "New" badge says it; a stripe down the text's start edge shows it at a glance. A border, so forced colours keep it,
      and an item of the grid: a positioned parent would lie over the fold button's target on the line. */
-  .pb-comment[data-new] > .pb-comment__main::before {
+  .pb-comment[data-new]:not([data-focus]) > .pb-comment__main::before {
     grid-area: 1 / 1 / 3;
     justify-self: end;
     margin-inline-end: var(--muxui-semantic-layout-tight-gap);
