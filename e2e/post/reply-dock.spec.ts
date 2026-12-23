@@ -140,7 +140,8 @@ test('an on-screen keyboard does not cover the open dock: it stands on the keybo
   await reply.click();
   await expect(dock.getByRole('button', { name: 'Bold' })).toBeVisible();
   await expect.poll(async () => Math.round((await dock.boundingBox())!.y + (await dock.boundingBox())!.height)).toBe(508);
-  // The comment being answered stays in view, above it.
+  // The comment being answered stays in view, above it, once the dock has its height.
+  await expect(dock.locator('.pb-md__foot')).not.toHaveAttribute('style');
   expect((await reply.boundingBox())!.y + (await reply.boundingBox())!.height).toBeLessThanOrEqual((await dock.boundingBox())!.y + 1);
   expect((await reply.boundingBox())!.y).toBeGreaterThan(0);
   await context.close();

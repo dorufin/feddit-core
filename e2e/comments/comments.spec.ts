@@ -365,12 +365,16 @@ test.describe('a signed-in person', () => {
       .locator(`#comment-${seed.comments.first} > .pb-comment__main > .pb-comment__actions`)
       .getByRole('button', { name: 'reply' })
       .click();
+    // Once the bar is at rest: until then the page is still bringing the comment clear of it.
+    await expect(bar.locator('.pb-reply__to')).not.toHaveAttribute('style');
     await bar.getByRole('button', { name: 'post instead' }).click();
     await expect(bar.getByText('Replying to')).toHaveCount(0);
     await text.fill(`A top-level comment ${seed.suffix}`);
     await bar.getByRole('button', { name: 'Reply', exact: true }).click();
     await expect(page.getByRole('link', { name: '13 comments' })).toBeVisible();
     expect(await topLevel(page)).toContain(`A top-level comment ${seed.suffix}`);
+    // Closed, and at rest.
+    await expect(bar.getByRole('button')).toHaveCount(0);
     await expectAccessible(page);
   });
 

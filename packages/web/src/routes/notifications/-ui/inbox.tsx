@@ -14,6 +14,7 @@ import { Pager } from '@feddit-core/ui/components/pager';
 import { Quote } from '@feddit-core/ui/components/quote';
 import { Text } from '@feddit-core/ui/components/text';
 import { Time } from '@feddit-core/ui/components/time';
+import { loadTools } from '@feddit-core/ui/composer/compact-markdown-editor';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { leave, useGone } from '@feddit-core/ui/motion/leave.ts';
 import { getRouteApi, rootRouteId, useLocation, useRouter } from '@tanstack/react-router';
@@ -522,6 +523,10 @@ export function NoticeRow({
         aria-label={replyName}
         aria-expanded={open}
         aria-controls={formId}
+        // On its way to being pressed: the field's tools are there as it opens.
+        onPointerEnter={() => void loadTools()}
+        onTouchStart={() => void loadTools()}
+        onFocus={() => void loadTools()}
         onActivate={() => {
           // Open and empty, Reply closes the field again; holding text, it stays open and takes focus.
           if (open && text.trim() === '') return reply.change({ posted: null, open: false });

@@ -189,6 +189,13 @@
     "reason": "Google's unchanged G mark, decorative (alt empty) beside the label, as the branding guidelines require; Mux Image would restyle it."
   },
   {
+    "file": "packages/ui/src/motion/open.ts",
+    "rule": "inline-style",
+    "match": ".style.setProperty(...)",
+    "anchor": "inlineStyles",
+    "reason": "The comment box's opening: the field's and its row's height and the row's opacity are worked out each frame from the text's own height, which no stylesheet can hold; they are taken off at rest."
+  },
+  {
     "file": "packages/ui/src/picture-viewer/flight.ts",
     "rule": "inline-style",
     "match": ".style.",
