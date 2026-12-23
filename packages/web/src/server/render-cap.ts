@@ -52,12 +52,19 @@ export function hasSessionCookie(header: string | null): boolean {
 /**
  * Paths that never render a page: server functions (TanStack Start's /_serverFn/<id>, whose
  * callers already hold a page), the JSON API (routes/api/$.ts), the liveness and readiness probes,
- * and the two media routes (routes/media/$id.ts and the image proxy, which has its own bound in
+ * and the media routes (routes/media/$id.ts, the site's own pictures, and the image proxy, which has its own bound in
  * core/media/proxy.ts), exactly: any other path below /media renders the not-found page. Built and
  * public files never get here: Nitro's static handler answers them before the server entry, and a
  * missing one is the not-found page, so it is counted.
  */
-const ungatedPaths = [/^\/_serverFn\//, /^\/api\//, /^\/(healthz|readyz)$/, /^\/media\/[^/]+$/, /^\/media\/proxy\/[^/]+\/[^/]+$/];
+const ungatedPaths = [
+  /^\/_serverFn\//,
+  /^\/api\//,
+  /^\/(healthz|readyz)$/,
+  /^\/media\/[^/]+$/,
+  /^\/media\/site\/[^/]+$/,
+  /^\/media\/proxy\/[^/]+\/[^/]+$/,
+];
 
 /**
  * The Atom feeds (routes/-atom; shell/paths.ts atomPath): the site's, the local one, a community's and a person's.

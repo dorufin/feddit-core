@@ -5,12 +5,14 @@ import { openReportCount } from '@feddit-core/core/reports/count';
 import { customCodeOn, customCodeSet } from '@feddit-core/core/settings/custom-code';
 import { readSetting } from '@feddit-core/core/settings/read';
 import { readSidebarLayout } from '@feddit-core/core/settings/sidebar';
+import { readSiteImages } from '@feddit-core/core/settings/site-images';
 import { sidebarFor, type ShownSidebar } from '@feddit-core/schema/sidebar';
 import type { SidebarIconName } from '@feddit-core/schema/sidebar-icons';
 import { sidebarIconData } from '@feddit-core/ui/components/icons-sidebar-data.ts';
 import type { SidebarGlyphData } from '@feddit-core/ui/components/sidebar-glyph';
 import type { SessionView } from '@feddit-core/schema/session';
 import type { SiteBanner } from '@feddit-core/schema/banner';
+import { siteImagePath, type SiteImage, type SiteImages } from '@feddit-core/schema/site-images';
 import type { SiteBrand } from '@feddit-core/schema/site-settings';
 import type { ShellCommunity } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
@@ -25,6 +27,19 @@ import { shippedSidebarIcons } from './sidebar-icons.ts';
  */
 export type SidebarCommunity = Omit<ShellCommunity, 'iconUrl'> & { initial: string; iconSrc: string | null };
 
+/** One of the site's own pictures: its address on this site and its size in pixels. */
+export type ShellImage = { src: string; width: number; height: number };
+export type ShellImages = { logo: ShellImage | null; logoDark: ShellImage | null; favicon: ShellImage | null };
+
+const shellImage = (image: SiteImage | null): ShellImage | null =>
+  image && { src: siteImagePath(image.hash), width: image.width, height: image.height };
+
+/** The shell data's pictures: nothing at all while no slot has one. */
+export const shownImages = ({ logo, logo_dark, favicon }: SiteImages): Pick<ShellData, 'siteImages'> =>
+  logo || logo_dark || favicon
+    ? { siteImages: { logo: shellImage(logo), logoDark: shellImage(logo_dark), favicon: shellImage(favicon) } }
+    : {};
+
 /**
  * What the sidebar shows beyond its fixed links, and the viewer's avatar initial. The root loader fetches it once per
  * document (and again after `router.invalidate()`), so a page that changes it, such as a
@@ -37,6 +52,11 @@ export interface ShellData {
   siteHost: string;
   /** The instance's brand pack (site setting site.brand), '' for none: the root head links its sheet and icons, and the brand shows its mark. */
   brand: SiteBrand;
+  /**
+   * The site's own logo, dark logo and favicon (core settings/site-images.ts), each null for none: the browser caches
+   * them for good by address. Absent while none is set, so such a site sends nothing for them.
+   */
+  siteImages?: ShellImages;
   /**
    * The site banner (site setting site.banner) while it is on, shown across the top of every page (banner.tsx);
    * null while it is off, so none of an unpublished draft reaches a page or its hydration data.
@@ -100,9 +120,10 @@ const host = () => URL.parse(publicOrigin() ?? '')?.host ?? '';
  */
 export async function loadShellData(session: SessionView | null): Promise<ShellData> {
   const viewerId = session?.actorId ?? null;
-  const [name, brand, banner, layout, communities, unread, customCode] = await Promise.all([
+  const [name, brand, images, banner, layout, communities, unread, customCode] = await Promise.all([
     readSetting('site.name'),
     readSetting('site.brand'),
+    readSiteImages(),
     readSetting('site.banner'),
     readSidebarLayout(),
     sidebarCommunities(viewerId),
@@ -125,6 +146,7 @@ export async function loadShellData(session: SessionView | null): Promise<ShellD
     siteName: name || host(),
     siteHost: host(),
     brand,
+    ...shownImages(images),
     banner: banner.enabled ? banner : null,
     ...communities,
     local: communities.local.map(withInitial),

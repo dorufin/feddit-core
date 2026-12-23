@@ -36,7 +36,7 @@ export function compresses(request: Request, response: Response): boolean {
   if (response.status < 200 || response.status === 204 || response.status === 206 || response.status === 304) return false;
   if (!response.body || response.headers.has('content-encoding') || response.headers.has('content-range')) return false;
   if (/(^|,)\s*no-transform\s*(,|$)/i.test(response.headers.get('cache-control') ?? '')) return false;
-  // The media routes serve stored and proxied images as they are.
+  // The media routes (the site's own pictures included) serve stored and proxied images as they are.
   if (new URL(request.url).pathname.startsWith('/media/')) return false;
   if (!compressible(response.headers.get('content-type') ?? '')) return false;
   const length = response.headers.get('content-length');

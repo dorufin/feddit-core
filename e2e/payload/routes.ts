@@ -318,6 +318,7 @@ export const notPages: Readonly<Record<string, string>> = {
   '/media/proxy/$signature/$target': 'an image endpoint, not a page',
   '/modlog/act': 'the POST endpoint of the moderator forms; it answers with a redirect or JSON',
   '/media/$id': 'an uploaded image endpoint, not a page',
+  '/media/site/$hash': "the site's own logo and favicon, an image endpoint, not a page",
   '/api/$': 'the JSON API under /api/v1; every answer is JSON, never a page',
   '/all/': "All's old address, now a permanent redirect to Home (`/`)",
   '/popular/': "Popular's old address, now a permanent redirect to Home (`/`)",

@@ -2,20 +2,32 @@ import { defaultBanner } from '@feddit-core/schema/banner';
 import { siteSettings } from '@feddit-core/schema/site-settings';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { callOperation } from '../testing.ts';
-import { adminCaller, expectScopes, memberCaller, refusal, refusedUnlessAdmin } from './_admin-testing.ts';
+import { adminCaller, expectScopes, localHandlesStub, memberCaller, refusal, refusedUnlessAdmin } from './_admin-testing.ts';
 import { operation as getSettings } from './admin-get-settings.ts';
 import { operation as updateSettings } from './admin-update-settings.ts';
 
 const core = vi.hoisted(() => ({ overview: vi.fn(), update: vi.fn() }));
 vi.mock('@feddit-core/core/settings/overview', () => ({ settingsOverview: core.overview }));
 vi.mock('@feddit-core/core/settings/write', () => ({ updateSettingsAs: core.update }));
+vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: localHandlesStub }));
 
 const values = Object.fromEntries(Object.entries(siteSettings).map(([key, setting]) => [key, setting.default]));
+const images = {
+  logo: null,
+  logo_dark: null,
+  favicon: { hash: 'ab'.repeat(32), type: 'image/png' as const, width: 180, height: 180 },
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
   core.overview.mockImplementation(
-    refusedUnlessAdmin({ values: { ...values, 'api.enabled': true }, unreadable: ['site.banner'], accounts: 3, host: 'feddit.test' }),
+    refusedUnlessAdmin({
+      values: { ...values, 'api.enabled': true },
+      unreadable: ['site.banner'],
+      images,
+      accounts: 3,
+      host: 'feddit.test',
+    }),
   );
   core.update.mockImplementation(refusedUnlessAdmin({ changed: [], modlogId: null }));
 });
@@ -32,6 +44,11 @@ test('every setting with its value and its default', async () => {
       values: { 'api.enabled': true },
       defaults: { 'home.shows': 'everything', 'api.enabled': false, 'registration.cap': 25, 'registration.disallowed_names': [] },
       unreadable: ['site.banner'],
+      images: {
+        logo: null,
+        logo_dark: null,
+        favicon: { url: `https://feddit.test/media/site/${'ab'.repeat(32)}`, width: 180, height: 180 },
+      },
     },
   });
 });
@@ -56,6 +73,8 @@ test("each value is checked against its own setting's shape, and unknown keys ar
     { 'site.colour': 'red' },
     { 'registration.disallowed_names': 'mayor' },
     { 'home.shows': 'some' },
+    // The site's pictures have operations of their own.
+    { 'site.images': { logo: null, logo_dark: null, favicon: null } },
   ]) {
     expect(await callOperation(updateSettings, { caller: adminCaller(), body })).toMatchObject(refusal('form.invalid', 422));
   }

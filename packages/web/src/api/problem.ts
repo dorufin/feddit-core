@@ -135,7 +135,7 @@ const statusTable: [ProblemStatus, readonly ApiCode[]][] = [
     ],
   ],
   [408, ['api.body_timeout']],
-  [413, ['api.body_too_large', 'media.too_large']],
+  [413, ['api.body_too_large', 'media.too_large', 'site_image.too_large']],
   [415, ['api.unsupported_media_type']],
   [429, ['rate.limited', 'community.rate_limited', 'community.attempts_limited']],
   [500, ['api.internal']],
