@@ -35,10 +35,11 @@ const core = vi.hoisted(() => ({
   staffOf: new Set<string>(),
   /** Communities the directory's block rules hide from the person. */
   blocked: new Set<string>(),
-  /** Communities that ban the person: composerCommunity does not ask, post.create refuses (submitDeps). */
+  /** Communities that ban the person: composerCommunity does not ask, the list says so, post.create refuses (submitDeps). */
   bannedFrom: new Set<string>(),
   listLocalCommunities: vi.fn(),
   moderatedAmong: vi.fn(),
+  bannedAmong: vi.fn(),
   followedCommunities: vi.fn(),
   composerCommunity: vi.fn(),
 }));
@@ -46,6 +47,7 @@ vi.mock('@feddit-core/core/communities/read', () => ({
   listLocalCommunities: core.listLocalCommunities,
   moderatedAmong: core.moderatedAmong,
 }));
+vi.mock('@feddit-core/core/communities/page', () => ({ bannedAmong: core.bannedAmong }));
 vi.mock('@feddit-core/core/follows/read', () => ({ followedCommunities: core.followedCommunities }));
 vi.mock('@feddit-core/core/communities/start', () => ({ composerCommunity: core.composerCommunity }));
 const { pickerFor, pickerMax } = await import('./-picker.ts');
@@ -132,6 +134,9 @@ beforeEach(() => {
   core.moderatedAmong
     .mockReset()
     .mockImplementation(async (_actorId: string, ids: string[]) => new Set(ids.filter((id) => core.staffOf.has(id))));
+  core.bannedAmong
+    .mockReset()
+    .mockImplementation(async (_actorId: string, ids: string[]) => new Set(ids.filter((id) => core.bannedFrom.has(id))));
   core.followedCommunities
     .mockReset()
     .mockImplementation(async (_actorId: string, options: { accepted?: boolean; includeSensitive?: boolean; limit?: number } = {}) =>
@@ -166,36 +171,22 @@ describe('a person with a handful of follows', () => {
     ];
     core.staffOf = new Set(['id-announcements']);
     const picker = await pickerFor(person(), start());
+    const row = (handle: string, name: string, extra: object = {}) => ({
+      id: `id-${handle.replace(/@.*/, '')}`,
+      handle,
+      name,
+      initial: name[0]!.toUpperCase(),
+      subscribers: 3,
+      closed: null,
+      ...extra,
+    });
     expect(picker.communities).toEqual([
-      { id: 'id-art', handle: 'art', displayName: 'art in full', local: true, subscribers: 3, restricted: false, canPost: true },
-      {
-        id: 'id-notices',
-        handle: 'notices',
-        displayName: 'notices in full',
-        local: true,
-        subscribers: 3,
-        restricted: true,
-        canPost: false,
-      },
-      { id: 'id-news', handle: 'news', displayName: 'news in full', local: true, subscribers: 3, restricted: false, canPost: true },
-      {
-        id: 'id-technology',
-        handle: 'technology@lemmy.test',
-        displayName: 'Technology',
-        local: false,
-        subscribers: null,
-        restricted: false,
-        canPost: true,
-      },
-      {
-        id: 'id-announcements',
-        handle: 'announcements@lemmy.test',
-        displayName: null,
-        local: false,
-        subscribers: null,
-        restricted: true,
-        canPost: true,
-      },
+      row('art', 'art in full'),
+      row('notices', 'notices in full', { closed: 'mods' }),
+      row('news', 'news in full'),
+      row('technology@lemmy.test', 'Technology', { subscribers: null }),
+      // Without a display name, its short name.
+      row('announcements@lemmy.test', 'announcements', { subscribers: null }),
     ]);
     expect(picker.truncated).toBe(false);
     expect(core.moderatedAmong.mock.calls).toEqual([['me', ['id-notices', 'id-announcements']]]);
@@ -214,7 +205,7 @@ describe('a person with a handful of follows', () => {
   test('a site admin posts anywhere and asks nothing about moderators', async () => {
     core.local = [local('notices', { postingRestrictedToMods: true })];
     const picker = await pickerFor(person({ siteRole: 'admin' }), start());
-    expect(picker.communities.map(({ canPost }) => canPost)).toEqual([true]);
+    expect(picker.communities.map(({ closed }) => closed)).toEqual([null]);
     expect(core.moderatedAmong.mock.calls).toEqual([['me', []]]);
   });
 
@@ -230,7 +221,7 @@ describe('the community the form starts in', () => {
     core.local = [local('art'), local('news'), local('notices', { postingRestrictedToMods: true })];
     const notices = await pickerFor(person(), start('notices'));
     expect(notices.selected).toBe('id-notices');
-    expect(notices.communities.find(({ id }) => id === 'id-notices')?.canPost).toBe(false);
+    expect(notices.communities.find(({ id }) => id === 'id-notices')?.closed).toBe('mods');
     // An unverified person starts there too: the form says why they cannot post.
     expect((await pickerFor(person({ emailVerified: false }), start('news'))).selected).toBe('id-news');
     // One they could not see (age-gated, for someone who has not declared 16+) is skipped, and the next key is tried in turn.
@@ -253,15 +244,15 @@ describe('the community the form starts in', () => {
     expect(picker.communities.find(({ id }) => id === lab)).toEqual({
       id: lab,
       handle: 'lab@lemmy.test',
-      displayName: 'The Lab',
-      local: false,
+      name: 'The Lab',
+      initial: 'T',
       subscribers: null,
-      restricted: false,
-      canPost: true,
+      closed: null,
     });
     expect(await postIn(lab)).toEqual({ ok: true, id: 'p1' });
-    // A ban is the submit's refusal to give: the form starts there, and the post is refused by its reason.
-    expect((await pickerFor(person(), start('!closed@lemmy.test'))).selected).toBe(closed);
+    // One that bans them: the form starts there, the list says why it is closed, and the post is refused by its reason.
+    const banned = await pickerFor(person(), start('!closed@lemmy.test'));
+    expect([banned.selected, banned.communities.find(({ id }) => id === closed)?.closed]).toEqual([closed, 'banned']);
     expect(await postIn(closed)).toEqual({ ok: false, error: 'community.banned' });
   });
 
@@ -302,14 +293,14 @@ describe('past the cap', () => {
     expect(picker.selected).toBe(`id-${name(191)}`);
     expect(handles).not.toContain(name(189));
     // The order is the picker's: local ones by name, then the remote follows.
-    const localOnes = picker.communities.filter((row) => row.local).map(({ handle }) => handle);
+    const localOnes = picker.communities.filter(({ handle }) => !handle.includes('@')).map(({ handle }) => handle);
     expect(localOnes).toEqual(localOnes.toSorted());
     expect(handles.slice(-30)).toEqual(Array.from({ length: 30 }, (_, n) => `r${n}@lemmy.test`));
     // The first page plus the follows it left out: two reads, and one moderator query for every restricted one kept.
     expect(core.listLocalCommunities).toHaveBeenCalledTimes(2);
     expect(core.listLocalCommunities.mock.calls[1]?.[0]).toMatchObject({ ids: [`id-${name(250)}`] });
     expect(core.moderatedAmong).toHaveBeenCalledTimes(1);
-    expect(core.moderatedAmong.mock.calls[0]?.[1]).toEqual(picker.communities.filter((row) => row.restricted).map(({ id }) => id));
+    expect(core.moderatedAmong.mock.calls[0]?.[1]).toEqual(picker.communities.filter(({ closed }) => closed).map(({ id }) => id));
   });
 
   test('the community the form starts in survives the cut', async () => {
@@ -338,11 +329,11 @@ describe('past the cap', () => {
     expect(core.composerCommunity).toHaveBeenLastCalledWith({ actorId: 'me', declared: false }, `!${name(250).toUpperCase()}`);
     // Mods-only starts, staff or not, and says whether they may post; age-gated for them, it is not there.
     const restricted = await ask(name(240));
-    expect([restricted.selected, restricted.communities.find(({ id }) => id === `id-${name(240)}`)?.canPost]).toEqual([
+    expect([restricted.selected, restricted.communities.find(({ id }) => id === `id-${name(240)}`)?.closed]).toEqual([
       `id-${name(240)}`,
-      false,
+      'mods',
     ]);
-    expect((await ask(name(241))).communities.find(({ id }) => id === `id-${name(241)}`)?.canPost).toBe(true);
+    expect((await ask(name(241))).communities.find(({ id }) => id === `id-${name(241)}`)?.closed).toBeNull();
     expect((await ask(name(230))).selected).toBeNull();
     expect((await ask('nowhere')).selected).toBeNull();
     // By id, as a link from the community's page names it.

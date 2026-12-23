@@ -21,7 +21,7 @@ Limits apply to uploads only: 8192 pixels a side and 40 million pixels in all, c
 
 ## Link previews and their budget
 
-`fetchLinkPreview` makes the server fetch an address a person chose, but it does not count attempts itself. The composer's server function calls `attempt('link-preview', { ip, id })` (`identity/throttle.ts`: 30 a client address and 20 an account in ten minutes) first, and only then `fetchLinkPreview`; a caller that skips the throttle gets no protection from this module. What comes back is safe to hand to `createPost`: a thumbnail URL over 2,000 characters or a content type that is not a media type is returned as null, judged by `NewPost`'s own validators.
+`fetchLinkPreview` makes the server fetch an address a person chose, but it does not count attempts itself. The composer's two server functions, the card for an attached link and the post itself, each call `attempt('link-preview', { ip, id })` (`identity/throttle.ts`: 30 a client address and 20 an account in ten minutes) first, and only then `fetchLinkPreview`; a caller that skips the throttle gets no protection from this module. What comes back is safe to hand to `createPost`: a thumbnail URL over 2,000 characters or a content type that is not a media type is returned as null, judged by `NewPost`'s own validators.
 
 ## Rows and serving
 

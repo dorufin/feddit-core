@@ -35,21 +35,35 @@ export interface FieldValues {
   hasImage: boolean;
 }
 
-/** The first problem with the fields, in the order the form shows them, or null. */
-export function firstProblem(values: FieldValues): ComposerError | null {
+/** Everything wrong with the fields, in the order the form shows them. */
+export function problemsOf(values: FieldValues): ComposerError[] {
   const { creating, type } = values;
   const title = normalizeTitle(values.title);
   const url = values.url.trim();
-  if (creating && values.community === null) return 'community.required';
-  // A new link post may leave the title empty: the linked page's title fills it in.
-  if (title === '' && !(type === 'link' && creating)) return 'title.required';
-  if ([...title].length > postTitleMaxLength) return 'title.too_long';
-  if (type === 'link') {
-    if (url === '') return 'url.required';
-    if (!httpUrl(url)) return 'url.invalid';
-  }
-  if (type === 'text' && values.body.length > markdownMaxLength) return 'body.too_long';
-  if (type === 'image' && creating && !values.hasImage) return 'image.required';
-  if (type === 'image' && creating && (values.alt ?? '').length > altTextMaxLength) return 'alt.too_long';
-  return null;
+  const found: (ComposerError | false)[] = [
+    creating && values.community === null && 'community.required',
+    // A new link post may leave the title empty: the linked page's title fills it in.
+    title === '' && !(type === 'link' && creating) && 'title.required',
+    [...title].length > postTitleMaxLength && 'title.too_long',
+    type === 'link' && (url === '' ? 'url.required' : !httpUrl(url) && 'url.invalid'),
+    type === 'image' && creating && !values.hasImage && 'image.required',
+    type === 'image' && creating && (values.alt ?? '').length > altTextMaxLength && 'alt.too_long',
+    values.body.length > markdownMaxLength && 'body.too_long',
+  ];
+  return found.filter((code) => code !== false);
 }
+
+/** The first of them, or null: what the server answers with. */
+export const firstProblem = (values: FieldValues): ComposerError | null => problemsOf(values)[0] ?? null;
+
+/** `text` when it is one whole web address and nothing else, trimmed: what pasting turns into a card. */
+export function wholeAddress(text: string): string | null {
+  const url = text.trim();
+  return !/\s/.test(url) && httpUrl(url) ? url : null;
+}
+
+/** An address without its scheme, as the card and the drafts show it. */
+export const bareAddress = (url: string) => url.replace(/^https?:\/\//i, '');
+
+/** The host a card names, as the post page does. */
+export const domainOf = (url: string) => URL.parse(url)?.hostname.replace(/^www\./, '') ?? null;

@@ -6,12 +6,12 @@ import { readSetting } from '../../packages/core/src/settings/read.ts';
 import { seedSetting } from '../../packages/core/src/testing/seed-a.ts';
 import { defaultBanner, type SiteBanner } from '../../packages/schema/src/banner.ts';
 import { landed, signIn } from '../auth/support.ts';
-import { choose, communityField } from '../composer/support.ts';
+import { choose, pill } from '../composer/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // The finder (shell/finder/) beside the site banner (shell/banner.tsx, site-look.ts): on a phone the finder opens
 // over the top bar and the banner under it, and nothing hides its field; a banner rechecked for the same viewer
-// starts neither an open finder nor Create post's community field over; and on a computer the finder stays in the
+// starts neither an open finder nor Create post's community over; and on a computer the finder stays in the
 // middle of the window. It saves the banner and the brand pack, which every page reads, so it is a serial spec,
 // and it puts them back after.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to set site.banner and site.brand (DATABASE_URL)');
@@ -171,10 +171,8 @@ test('a banner rechecked for the same viewer keeps an open finder’s text and C
 
   await gotoHydrated(page, '/submit');
   await choose(page, cast.communities.bake.handle);
-  const chosen = await communityField(page).inputValue();
-  const posted = await page.locator('form input[name="community"]').inputValue();
+  const chosen = await pill(page).innerText();
   await recheck(102, 'Third notice');
-  await expect(communityField(page)).toHaveValue(chosen);
-  await expect(page.locator('form input[name="community"]')).toHaveValue(posted);
+  await expect(pill(page)).toHaveText(chosen, { useInnerText: true });
   await page.close();
 });

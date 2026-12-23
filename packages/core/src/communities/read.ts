@@ -287,6 +287,39 @@ export async function listLocalCommunities(
   }));
 }
 
+/** Enough of a description to take one line from. */
+const lineSource = 800;
+const lineLength = 100;
+
+/**
+ * What the composer's chooser draws beside a community's name: its stored picture address, raw (a page loads it only
+ * through the renderer's image(), CommunityDetail.iconUrl), and its description as one plain line. For communities the
+ * caller already knows the viewer may see.
+ */
+export async function communityLines(
+  communityIds: readonly Uuid[],
+  q: Queryable = readDb(),
+): Promise<{ id: Uuid; apId: string; iconUrl: string | null; about: string | null }[]> {
+  if (communityIds.length === 0) return [];
+  const rows = await q
+    .select({
+      id: actors.id,
+      apId: actors.apId,
+      iconUrl: actors.iconUrl,
+      summary: sql<string | null>`left(${actors.summaryHtml}, ${lineSource})`,
+    })
+    .from(actors)
+    .where(inArray(actors.id, [...communityIds]));
+  return rows.map(({ summary, ...row }) => ({
+    ...row,
+    about:
+      summary === null
+        ? null
+        : sanitizeRemoteHtml(summary, { baseUrl: row.apId, images: 'link', maxLength: lineSource, excerptLength: lineLength }).excerpt ||
+          null,
+  }));
+}
+
 /**
  * Which of `communityIds` the actor moderates or owns now: listModerators's rule (a live
  * moderator, `freshModerator`), one query for any number of communities.

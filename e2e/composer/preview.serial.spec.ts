@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { choose, chooseType, composeIn, seed, type Seed, signedIn } from './support.ts';
+import { composeIn, paste, seed, type Seed, signedIn, text as body, title } from './support.ts';
 
 // Preview against what is published, byte for byte, for the Markdown corpus. A remote image in
 // the text renders through the proxy only while remote_media.enabled is on, so these cases run
@@ -22,14 +22,13 @@ test.afterAll(async () => {
   await poster.close();
 });
 
-const body = (page: Page) => page.getByRole('textbox', { name: 'Body', exact: true });
 const post = (page: Page) => page.getByRole('button', { name: 'Post', exact: true });
 
 /** What the editor's Preview shows, then what the post page shows for the same text once posted. */
 async function previewThenPublish(page: Page, text: string) {
   await body(page).fill(text);
   await page.getByRole('radio', { name: 'Preview' }).click();
-  const preview = page.locator('.pb-md__preview .pb-prose');
+  const preview = page.locator('.cmp__preview .pb-prose');
   await expect(preview).toBeVisible();
   const previewed = await preview.innerHTML();
   await post(page).click();
@@ -68,8 +67,7 @@ for (const [name, text] of Object.entries(corpus)) {
   test(`what Preview shows is what is published: ${name}`, async () => {
     const page = await poster.newPage();
     await gotoHydrated(page, composeIn(world.communities.open.handle));
-    await choose(page, world.communities.open.handle);
-    await page.getByLabel('Title').fill(`Preview ${name}`);
+    await title(page).fill(`Preview ${name}`);
     const { previewed, published } = await previewThenPublish(page, text);
     expect(previewed.length).toBeGreaterThan(40);
     expect(withoutFootnoteId(published)).toBe(withoutFootnoteId(previewed));
@@ -81,14 +79,22 @@ for (const [name, text] of Object.entries(corpus)) {
 const remoteMedia = (state: 'on' | 'off') =>
   execFileSync('node', ['packages/core/src/testing/seed-safe.ts', 'remote-media', state], { cwd: join(import.meta.dirname, '../..') });
 
-test('with remote media paused, the address field of a link post says link previews are off', async () => {
+test('with remote media paused a link’s card is its address, nothing is asked for it, and it posts', async () => {
   const page = await poster.newPage();
   remoteMedia('off');
   try {
     await gotoHydrated(page, composeIn(world.communities.open.handle));
-    await choose(page, world.communities.open.handle);
-    await chooseType(page, 'Link');
-    await expect(page.getByLabel('URL')).toHaveAccessibleDescription('Link previews are switched off for now.');
+    let asked = 0;
+    page.on('request', (request) => {
+      if (request.url().includes('/_serverFn/') && request.postData()?.includes('example.test')) asked++;
+    });
+    await title(page).fill('Previews are off');
+    await paste(page, 'https://example.test/off');
+    await expect(page.locator('.post-link')).toContainText('example.test/off');
+    await expect(page.locator('.cmp__attached')).toHaveAttribute('aria-busy', 'false');
+    await post(page).click();
+    await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+    expect(asked).toBe(0);
   } finally {
     remoteMedia('on');
     await page.close();

@@ -156,7 +156,7 @@ test('a post edit (a text area that holds saved text, controlled by the composer
   const page = await pageAs(browser, world.author.name);
   const scripts = await hold(page, '**/assets/**/*.js');
   await page.goto(`/submit?edit=${world.posts.author}`, { waitUntil: 'commit' });
-  const body = page.getByRole('textbox', { name: 'Body', exact: true });
+  const body = page.getByRole('textbox', { name: 'Text', exact: true });
   const saved = await body.inputValue();
   expect(saved).not.toBe('');
   await body.press('End');
@@ -171,14 +171,15 @@ test('a post edit (a text area that holds saved text, controlled by the composer
   await page.context().close();
 });
 
-test('a new post title typed before the page hydrates wins over the draft saved for its community', async ({ browser }) => {
+test('a new post title typed before the page hydrates is not written over by the draft Browse had carried', async ({ browser }) => {
   const page = await pageAs(browser, world.author.name);
   const address = `/submit?community=${world.community.handle}`;
   await gotoHydrated(page, address);
   await page.getByLabel('Title').fill('The saved draft');
-  await page.getByRole('textbox', { name: 'Body', exact: true }).fill('Saved words');
-  await page.getByRole('button', { name: 'Save draft' }).click();
-  await expect(page.getByRole('status')).toHaveText('Draft saved in this browser.');
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Saved words');
+  await page.getByRole('button', { name: /^Community: / }).click();
+  await page.getByRole('option', { name: 'Browse all communities' }).click();
+  await page.waitForURL('**/communities');
   const scripts = await hold(page, '**/assets/**/*.js');
   await page.goto(address, { waitUntil: 'commit' });
   const title = page.getByLabel('Title');
@@ -188,7 +189,9 @@ test('a new post title typed before the page hydrates wins over the draft saved 
   await hydrated(page);
   await page.waitForTimeout(300);
   await expect(title).toHaveValue('Typed early');
-  await expect(page.getByRole('status')).not.toHaveText('Your saved draft for this community is back.');
+  // It still waits in the list.
+  await page.getByRole('button', { name: 'Drafts' }).click();
+  await expect(page.getByRole('row', { name: 'The saved draft' })).toBeVisible();
   await page.context().close();
 });
 
@@ -240,7 +243,7 @@ test('a caret placed inside saved text before the page hydrates stays where the 
   const page = await pageAs(browser, world.author.name);
   const scripts = await hold(page, '**/assets/**/*.js');
   await page.goto(`/submit?edit=${world.posts.author}`, { waitUntil: 'commit' });
-  const body = page.getByRole('textbox', { name: 'Body', exact: true });
+  const body = page.getByRole('textbox', { name: 'Text', exact: true });
   await body.waitFor();
   const saved = await typeAcrossHydration(page, body, 2);
   await notHydrated(page);

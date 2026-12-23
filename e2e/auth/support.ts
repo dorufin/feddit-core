@@ -215,13 +215,13 @@ async function settleAnimations(page: Page): Promise<void> {
 /**
  * WCAG 2.2 AA and best practice, as the shell's a11y spec runs it, on every rule and element.
  * Measured once every animation and transition that will end has ended: a panel that is still
- * fading in (Mux's Disclosure) would read as low contrast.
+ * fading in (Mux's Disclosure) would read as low contrast. `within` measures one part of the page alone.
  */
-export async function expectAccessible(page: Page): Promise<void> {
+export async function expectAccessible(page: Page, { within }: { within?: string } = {}): Promise<void> {
   await settleAnimations(page);
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
+  const builder = new AxeBuilder({ page });
+  if (within) builder.include(within);
+  const results = await builder.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
   expect(results.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target.join(' ')) }))).toEqual([]);
 }
 

@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@feddit-core/ui/components/badge';
-import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Card } from '@feddit-core/ui/components/card';
 import { Group } from '@feddit-core/ui/components/group';
 import { BidiText, neutraliseBidi } from '@feddit-core/ui/components/handle';
-import { ExternalLinkIcon } from '@feddit-core/ui/components/icons';
 import { Image } from '@feddit-core/ui/components/image';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
@@ -30,6 +28,7 @@ import { ActionForm } from './action-form.tsx';
 import { useBack } from './back.ts';
 import { refusalText } from './errors.ts';
 import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
+import { LinkCard } from './link-card.tsx';
 import { PostHeader } from './post-header.tsx';
 import { PostMenu, PostMenuFallback } from './post-menu.tsx';
 import { GateRail, PostAside, PostInfo } from './post-rail.tsx';
@@ -76,46 +75,6 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
     );
   }
   return post.url ? <LinkCard url={post.url} domain={data.domain} thumbnail={data.thumbnail} /> : null;
-}
-
-/** A link post's card: its picture over the domain and the address. One link, Open, whose area is the whole card (post.css). */
-function LinkCard({ url, domain, thumbnail }: { url: string; domain: string | null; thumbnail: string | null }) {
-  const { t } = useTranslate();
-  const address = neutraliseBidi(url.replace(/^https?:\/\//, ''));
-  const host = domain ? neutraliseBidi(domain) : address;
-  return (
-    <div className="post-link">
-      {thumbnail && (
-        <div className="post-link__picture">
-          {/* Not lazy: it is in the first screen. Keyed, so the next post never shows this one's picture while its own loads. */}
-          <Image key={thumbnail} src={thumbnail} alt="" className="post-link__image" />
-        </div>
-      )}
-      <div className="post-link__bar">
-        {/* Someone else's address: isolated and left to right, like a handle's host. */}
-        <div className="post-link__text">
-          <Text size="sm" variant="label" className="post-link__domain">
-            <bdi dir="ltr">{host}</bdi>
-          </Text>
-          <Text size="xs" color="muted" className="post-link__url">
-            <bdi dir="ltr">{address}</bdi>
-          </Text>
-        </div>
-        <ButtonLink
-          href={url}
-          variant="outline"
-          size="sm"
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          aria-label={t('posts', 'link.openLabel', { domain: host })}
-        >
-          {t('posts', 'link.open')}
-          <ExternalLinkIcon />
-          <span className="post-link__area" />
-        </ButtonLink>
-      </div>
-    </div>
-  );
 }
 
 function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'post' }>; error?: string | undefined }) {

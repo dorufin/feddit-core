@@ -7,8 +7,8 @@ import { seed, signIn, unique } from './support.ts';
 
 // The account pages in the Commons frame (auth, invite, settings and its Appearance, blocks, Create post's layout): their
 // compositions through the shared state helper, the phone's targets of at least 24px on the pages themselves, a
-// server refusal tied to its field as well as summarised, and Create post's rules in the rail or under
-// the picker. Works with whatever brand pack site.brand names.
+// server refusal tied to its field as well as summarised.
+// Works with whatever brand pack site.brand names.
 
 type Person = { name: string; password: string };
 
@@ -17,7 +17,7 @@ const compositions: Record<string, string[]> = {
   'form-actions': ['rest', 'disabled', 'pending', 'hover', 'focus', 'pressed'],
   'settings-tabs': ['rest', 'selected', 'hover', 'focus', 'pressed'],
   'settings-appearance': ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'],
-  'community-rules': ['rest', 'pending', 'hover', 'focus', 'pressed'],
+  'community-rules': ['selected', 'pending'],
 };
 
 test.describe('gallery', () => {
@@ -118,8 +118,8 @@ test('on a phone the settings tabs, the forms, their rows and Create post have c
   }
   await expect(page.getByRole('button', { name: 'Revoke' })).toBeVisible();
   await gotoHydrated(page, '/submit');
-  // Create post's own controls: the title field and the form's buttons (the editor's toolbar is the composer's).
-  expect(await under24(page, 'main input[name="title"], main .cmp__actions button')).toEqual([]);
+  // Create post's own controls, its tools included.
+  expect(await under24(page, 'main .cmp :is(button, a, textarea)')).toEqual([]);
   await elsewhere.close();
   await page.close();
 });
@@ -187,22 +187,4 @@ test('the page’s name is its one h1, in the page', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(name);
   }
-});
-
-test('Create post shows the rules in the rail beside the form, and under the picker where the rail gives way', async ({
-  browser,
-  baseURL,
-}) => {
-  const { page } = await signedIn(browser, baseURL!);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await gotoHydrated(page, '/submit');
-  const rules = page.getByRole('complementary', { name: 'Community rules' });
-  // One copy in view at a time: the rail's beside the main column, then the one inside the form.
-  await expect(rules).toHaveCount(1);
-  await expect(rules).toHaveClass(/pb-rail/);
-  await expect(rules).toContainText('Choose a community');
-  await page.setViewportSize({ width: 1100, height: 900 });
-  await expect(rules).toHaveCount(1);
-  await expect(page.getByRole('main').getByRole('complementary', { name: 'Community rules' })).toBeVisible();
-  await page.close();
 });

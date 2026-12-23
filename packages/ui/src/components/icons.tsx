@@ -50,6 +50,7 @@ import {
   Sun,
   Text,
   TextQuote,
+  Type,
   UserPlus,
   UserRound,
   Users,
@@ -91,6 +92,8 @@ export const ArrowDown = icon(ArrowBigDown, { fill: 'currentColor' });
 export const TextIcon = icon(Text);
 export const LinkIcon = icon(Link);
 export const ImageIcon = icon(Image);
+/** Formatting, for the row of it a phone shows on demand. */
+export const TypeIcon = icon(Type);
 export const MenuIcon = icon(Menu);
 export const CloseIcon = icon(X);
 export const PlusIcon = icon(Plus);

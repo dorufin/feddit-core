@@ -4,7 +4,7 @@ import { BottomTabBar, type BottomTab } from '@feddit-core/ui/components/bottom-
 import { CompassIcon, HouseIcon, InboxIcon, LogInIcon, SquarePenIcon } from '@feddit-core/ui/components/icons';
 import { useTranslate } from '../i18n/use-translate.ts';
 import type { ShellData } from './data.ts';
-import { createPostPath, directoryPaths, feedPaths, inboxPath, youPath } from './paths.ts';
+import { createPostHref, createPostPath, directoryPaths, feedPaths, inboxPath, youPath } from './paths.ts';
 import { badgeText } from './sidebar.tsx';
 
 const feeds: readonly string[] = Object.values(feedPaths);
@@ -34,7 +34,7 @@ export function PhoneTabs({ session, shell, pathname }: { session: SessionView |
       icon: <CompassIcon />,
       current: at(directoryPaths.browse, pathname.startsWith('/c/')),
     },
-    { id: 'create', href: createPostPath, label: t('shell', 'tab.create'), icon: <SquarePenIcon />, current: at(createPostPath) },
+    { id: 'create', href: createPostHref(pathname), label: t('shell', 'tab.create'), icon: <SquarePenIcon />, current: at(createPostPath) },
     {
       id: 'inbox',
       href: inboxPath,
