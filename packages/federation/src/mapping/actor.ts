@@ -2,18 +2,18 @@ import { withoutNul } from '@feddit-core/core/storable';
 import { compact, jsonWithoutNul, parse, textWithoutNul, type JsonObject } from './json.ts';
 import { languageToWire } from './language.ts';
 import type { ActorRecord, ModeratorsRecord } from './records.ts';
-import { many, WireActor, WireModerators } from './wire.ts';
+import { many, markdownOf, WireActor, WireModerators } from './wire.ts';
 
-const date = (value: string | undefined) => (value === undefined ? null : new Date(value));
-const markdown = (source: { content: string; mediaType: string } | null | undefined) =>
-  source?.mediaType === 'text/markdown' ? withoutNul(source.content) : null;
+const date = (value: string | null | undefined) => (value == null ? null : new Date(value));
+const consent = (value: boolean | null | undefined) => (value === undefined ? true : value === true);
 /** An icon or banner address with a NUL is no address: the actor arrives without the picture. */
-const picture = (url: string | undefined) => (url === undefined || url.includes('\u0000') ? null : url);
+const picture = (url: string | null | undefined) => (url == null || url.includes('\u0000') ? null : url);
 
 /**
  * Person, Group, Application or Service document to an actors row (Group is a community).
  * Absent search consent reads as the columns' default, true: Lemmy never sends it. (Mastodon
- * reads an absent flag as an opt-out, which is why the outbound mapping always sends both.)
+ * reads an absent flag as an opt-out, which is why the outbound mapping always sends both.) A null
+ * one gives no consent, so it reads as false.
  */
 export function actorFromWire(json: unknown): ActorRecord {
   const actor = parse(WireActor, json, 'actor');
@@ -24,7 +24,7 @@ export function actorFromWire(json: unknown): ActorRecord {
     name: actor.preferredUsername,
     displayName: textWithoutNul(actor.name),
     summaryHtml: textWithoutNul(actor.summary),
-    summaryMd: markdown(actor.source),
+    summaryMd: markdownOf(actor.source),
     inboxUrl: actor.inbox,
     sharedInboxUrl: actor.endpoints?.sharedInbox ?? null,
     outboxUrl: actor.outbox ?? null,
@@ -35,8 +35,8 @@ export function actorFromWire(json: unknown): ActorRecord {
     bannerUrl: picture(actor.image?.url),
     sensitive: actor.sensitive ?? false,
     nsfl: group && (actor.nsfl ?? false),
-    discoverable: actor.discoverable ?? true,
-    indexable: actor.indexable ?? true,
+    discoverable: consent(actor.discoverable),
+    indexable: consent(actor.indexable),
     bot: actor.type === 'Service',
     postingRestrictedToMods: actor.postingRestrictedToMods ?? false,
     postingWarning: group ? textWithoutNul(actor.postingWarning) : null,

@@ -3,11 +3,9 @@ import { compact, jsonWithoutNul, MappingError, parse, textWithoutNul, type Json
 import { languageFromWire, languageToWire } from './language.ts';
 import type { CommentRecord, PostRecord } from './records.ts';
 import { isPublic, PUBLIC } from './vocabulary.ts';
-import { many, refId, webUrl, WireNote, WirePage } from './wire.ts';
+import { Iri, many, markdownOf, refId, webUrl, WireNote, WirePage } from './wire.ts';
 
-const date = (value: string | undefined) => (value === undefined ? null : new Date(value));
-const markdown = (source: { content: string; mediaType: string } | null | undefined) =>
-  source?.mediaType === 'text/markdown' ? withoutNul(source.content) : null;
+const date = (value: string | null | undefined) => (value == null ? null : new Date(value));
 
 /** The author: Lemmy sends one IRI; PeerTube-style peers send Person and Group objects, the Person first. */
 function author(attributedTo: WirePage['attributedTo']): string {
@@ -17,14 +15,20 @@ function author(attributedTo: WirePage['attributedTo']): string {
   return refId(person);
 }
 
+type Addressed = Pick<WirePage, 'audience' | 'to' | 'cc'>;
+
+/** The addresses in `to` and `cc` that may name a community: not Public, a followers collection or the author. */
+const candidates = (object: Addressed, authorApId: string): string[] =>
+  [...many(object.to), ...many(object.cc)].filter(
+    (address) => !isPublic(address) && address !== authorApId && !address.endsWith('/followers'),
+  );
+
 /**
  * The community a post or comment belongs to: `audience` (Lemmy, PieFed, Mbin), else the first
- * address in `to` and `cc` that is neither Public, a followers collection nor the author.
+ * candidate in `to` and `cc`. An address that is not an https IRI is skipped.
  */
-export function communityOf(object: { audience?: string | null; to?: unknown; cc?: unknown }, authorApId: string): string | null {
-  if (object.audience) return object.audience;
-  const addresses = [...many(object.to), ...many(object.cc)].filter((value): value is string => typeof value === 'string');
-  return addresses.find((address) => !isPublic(address) && address !== authorApId && !address.endsWith('/followers')) ?? null;
+export function communityOf(object: Addressed, authorApId: string): string | null {
+  return object.audience ?? candidates(object, authorApId).find((address) => Iri.allows(address)) ?? null;
 }
 
 /** The content type of an Image attachment that names none: some image, so the post stays an image post. */
@@ -41,6 +45,10 @@ export function postFromPage(json: unknown): PostRecord {
   const authorApId = author(page.attributedTo);
   const communityApId = communityOf(page, authorApId);
   if (communityApId === null) throw new MappingError(`Page ${page.id} names no community`);
+  // A post is stored in the community its addresses name first, so one skipped ahead of it would move the post.
+  if (!page.audience && candidates(page, authorApId)[0] !== communityApId) {
+    throw new MappingError(`Page ${page.id}: the first community it names must be an https URL`);
+  }
   const attachment = page.attachment?.find(({ type }) => type === 'Link' || type === 'Image');
   const url = webUrl(attachment?.href ?? attachment?.url);
   const image = url !== null && attachment?.type === 'Image';
@@ -53,12 +61,12 @@ export function postFromPage(json: unknown): PostRecord {
     urlContentType: url === null ? null : (attachment?.mediaType ?? (image ? IMAGE_TYPE : null)),
     altText: image ? textWithoutNul(attachment?.name) : null,
     thumbnailUrl: webUrl(page.image?.url),
-    bodyMd: markdown(page.source),
+    bodyMd: markdownOf(page.source),
     contentHtml: textWithoutNul(page.content),
     language: languageFromWire(page.language, page.contentMap),
     sensitive: page.sensitive ?? false,
     nsfl: page.nsfl ?? false,
-    locked: page.commentsEnabled === undefined ? null : !page.commentsEnabled,
+    locked: page.commentsEnabled == null ? null : !page.commentsEnabled,
     featuredCommunity: page.stickied ?? null,
     publishedAt: date(page.published),
     editedAt: date(page.updated),
@@ -107,7 +115,7 @@ export function commentFromNote(json: unknown): CommentRecord {
     authorApId,
     inReplyToApId: note.inReplyTo,
     communityApId: communityOf(note, authorApId),
-    bodyMd: markdown(note.source),
+    bodyMd: markdownOf(note.source),
     contentHtml: textWithoutNul(note.content),
     language: languageFromWire(note.language, note.contentMap),
     distinguished: note.distinguished ?? false,
