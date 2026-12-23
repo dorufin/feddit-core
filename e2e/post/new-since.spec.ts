@@ -600,7 +600,7 @@ for (const sort of ['old', 'hot'] as const)
     const body = `Own reply ${sort} ${Math.random().toString(36).slice(2, 8)}`;
     const dock = tab.getByRole('form', { name: 'Reply' });
     await dock.getByRole('textbox', { name: 'Reply' }).fill(body);
-    await dock.getByRole('button', { name: 'Reply' }).click();
+    await dock.getByRole('button', { name: 'Reply', exact: true }).click();
     const own = tab.locator('#comments .pb-comment', { hasText: body });
     await expect(own).toBeVisible();
     hold.release();
@@ -673,7 +673,7 @@ test('a later page brought forward is reloaded as that page, and a reply begun o
   const posted = tab.waitForResponse(
     (response) => response.url().endsWith(`/post/${seed.posts.seen}/comments`) && response.request().method() === 'POST',
   );
-  await dock.getByRole('button', { name: 'Reply' }).click();
+  await dock.getByRole('button', { name: 'Reply', exact: true }).click();
   expect((await posted).ok()).toBe(true);
   // The server stored the reply under the comment it answered, not as a top-level comment.
   expect(storedParent(body)).toBe(parent);
@@ -720,15 +720,18 @@ test('a reply keeps the comment it was begun on when that comment leaves the lis
   const dock = page.getByRole('form', { name: 'Reply' });
   const body = `Across sorts ${Math.random().toString(36).slice(2, 8)}`;
   await dock.getByRole('textbox', { name: 'Reply' }).fill(body);
+  await expect(dock.getByRole('button', { name: 'View comment' })).toBeVisible();
   // Newest first, the oldest comment is on the second page.
   await pickSort(page, 'New');
   await expect(page).toHaveURL(/sort=new/);
   await expect(row(page, seed.comments.old)).toHaveCount(0);
   await expect(dock.getByRole('textbox', { name: 'Reply' })).toHaveValue(body);
+  // It is not here to be scrolled to.
+  await expect(dock.getByRole('button', { name: 'View comment' })).toHaveCount(0);
   const posted = page.waitForResponse(
     (response) => response.url().endsWith(`/post/${seed.posts.seen}/comments`) && response.request().method() === 'POST',
   );
-  await dock.getByRole('button', { name: 'Reply' }).click();
+  await dock.getByRole('button', { name: 'Reply', exact: true }).click();
   expect((await posted).ok()).toBe(true);
   expect(storedParent(body)).toBe(seed.comments.old);
 });
