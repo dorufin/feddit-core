@@ -15,7 +15,6 @@
     "reply.closed": "This post is closed to comments.",
     "removed.heading": "Removed by moderators ({count})",
     "removed.noReason": "No reason given.",
-    "permalink.title": "Comment on {title}",
     "permalink.single": "You are viewing one comment and its replies.",
     "permalink.all": "View all comments",
     "permalink.parent": "View the comment above",

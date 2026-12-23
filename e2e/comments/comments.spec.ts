@@ -444,8 +444,8 @@ test.describe('a signed-in person', () => {
     // Both links go through the router, which reuses the permalink page's component.
     await page.getByRole('link', { name: 'Continue this thread' }).first().click();
     await page.waitForURL(commentUrl(seed.posts.thread, seed.comments.chain[5]!));
-    // The address changes before the page does; the permalink page is the one with its own title.
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Comment on');
+    // The address changes before the page does; the permalink page is the one that says so.
+    await expect(page.getByText('You are viewing one comment and its replies.')).toBeVisible();
     const actions = (id: string) => page.locator(`#comment-${id} > .pb-comment__main > .pb-comment__actions`);
     const voted = page.waitForResponse((response) => response.url().includes('/_serverFn/'));
     await actions(seed.comments.chain[5]!).getByRole('button', { name: 'Upvote' }).click();

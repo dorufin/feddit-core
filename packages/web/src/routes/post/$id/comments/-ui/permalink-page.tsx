@@ -9,7 +9,6 @@ import type { loadPermalinkFn } from '../-thread-fn.ts';
 import { NameCardsProvider } from '../../../../-cards/name-cards.tsx';
 import type { ContentActionProps } from '../../../../-actions/props.ts';
 import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../../../modlog/-ui/mod-tools.tsx';
-import { rich } from '../../../../modlog/-ui/rich.tsx';
 import { useRecordRecent } from '../../../../../shell/recent-posts.ts';
 import { useBack } from '../../../-ui/back.ts';
 import { refusalText } from '../../../-ui/errors.ts';
@@ -77,13 +76,9 @@ function PermalinkThread({
       <PostHeader handle={data.communityHandle} trailing={<PostInfo {...aside} />} />
       <main className="pb-page post-page th-permalink">
         <Text as="h1" variant="title" size="md" className="th-title">
-          {rich(t('comments', 'permalink.title'), {
-            title: (
-              <Link href={postPath(postId)} className="pb-link-quiet">
-                {data.postTitle}
-              </Link>
-            ),
-          })}
+          <Link href={postPath(postId)} className="pb-link-quiet">
+            {data.postTitle}
+          </Link>
         </Text>
         {/* The aside's Join refused, without scripts: the page's other forms answer in the thread. */}
         {error && (

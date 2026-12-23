@@ -20,7 +20,7 @@
     margin: 0 0 var(--muxui-semantic-layout-control-gap);
     overflow-wrap: anywhere;
   }
-  /* The post's title runs on in the heading's sentence: Mux's Link is a box of its own. */
+  /* Inline, so a long title wraps as text does: Mux's Link is a box of its own. */
   .th-title > .muxui-link {
     display: inline;
   }
