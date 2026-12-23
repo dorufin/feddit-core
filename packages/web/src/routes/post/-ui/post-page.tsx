@@ -59,7 +59,7 @@ export function PostPage({ data, error }: { data: PostPageData; error?: string |
   );
 }
 
-/** Where a link post goes: its picture or a box with the domain and the address, which opens it. */
+/** Where a link post goes: its picture or a box with the domain and the address, which opens it in a new tab. */
 function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) {
   const { t } = useTranslate();
   const { post } = data;
@@ -68,7 +68,7 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
       <Image src={data.image} alt={neutraliseBidi(post.title)} loading="lazy" radius="md" fit="contain" className="post-image__img" />
     );
     return post.url ? (
-      <Link className="post-image" href={post.url} rel="noopener noreferrer nofollow ugc">
+      <Link className="post-image" href={post.url} target="_blank" rel="noopener noreferrer nofollow ugc">
         {picture}
       </Link>
     ) : (
@@ -77,7 +77,7 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
   }
   if (!post.url) return null;
   return (
-    <Link className="post-link" href={post.url} rel="noopener noreferrer nofollow ugc">
+    <Link className="post-link" href={post.url} target="_blank" rel="noopener noreferrer nofollow ugc">
       {data.thumbnail && (
         <Image src={data.thumbnail} alt="" loading="lazy" width={64} height={64} radius="sm" className="post-link__thumb" />
       )}

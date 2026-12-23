@@ -13,7 +13,7 @@ export interface LinkPreviewProps {
 
 /**
  * The line under a link post that says where its link goes: an external-link glyph and the domain,
- * as a Mux Link (named by the domain) that opens the address itself. The domain comes from someone
+ * as a Mux Link (named by the domain) that opens the address itself, in a new tab. The domain comes from someone
  * else's URL, so it is isolated and left to right, like a handle's host.
  */
 export function LinkPreview({ href, domain, className }: LinkPreviewProps) {
@@ -27,7 +27,7 @@ export function LinkPreview({ href, domain, className }: LinkPreviewProps) {
     </>
   );
   return href ? (
-    <Link className={classes} href={href} rel="noopener noreferrer nofollow ugc">
+    <Link className={classes} href={href} target="_blank" rel="noopener noreferrer nofollow ugc">
       {content}
     </Link>
   ) : (

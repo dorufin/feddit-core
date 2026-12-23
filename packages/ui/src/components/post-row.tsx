@@ -310,7 +310,13 @@ export function PostRow({
 
   function thumbnail(href: string, fit: 'cover' | 'contain' = 'cover') {
     return (
-      <Link className="pb-post__thumb" href={href} {...thumbProps()}>
+      // A link post's picture opens its address in a new tab, as its domain does.
+      <Link
+        className="pb-post__thumb"
+        href={href}
+        {...(kind === 'link' && href === post.url && { target: '_blank', rel: 'noopener noreferrer nofollow ugc' })}
+        {...thumbProps()}
+      >
         <Image src={picture!} alt="" loading="lazy" decoding="async" fit={fit} className="pb-post__picture" />
       </Link>
     );
