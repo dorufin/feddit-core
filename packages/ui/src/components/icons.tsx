@@ -1,6 +1,7 @@
 import {
   ArrowBigDown,
   ArrowBigUp,
+  ArrowUp as LucideArrowUp,
   Bold,
   Check,
   ChevronDown as LucideChevronDown,
@@ -200,6 +201,8 @@ export function MarkIcon({ mark, className }: { mark: BrandPack['mark']; classNa
 export { HourglassIcon, LayoutGridIcon } from './icons-community.tsx';
 // Saved posts (saves lane): Save and Unsave, and the Saved page's navigation entry.
 export { BookmarkIcon } from './icons-saves.tsx';
+/** The docked reply (reply-bar.tsx): up to the comment being answered. */
+export const ArrowUpIcon = icon(LucideArrowUp);
 // The comment tree (comment-thread.tsx): the mark before the name a deep reply answers.
 export const CornerDownRightIcon = icon(CornerDownRight);
 // The site banner's icons (site banner lane).

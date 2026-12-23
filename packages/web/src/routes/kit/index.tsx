@@ -428,6 +428,7 @@ function KitPage() {
         onSubmit={() => {
           toast.add('Reply sent', { variant: 'success' });
         }}
+        onViewTarget={() => undefined}
         onPostInstead={() => setReplyTarget(null)}
         onCancel={() => setReplyTarget(null)}
       />

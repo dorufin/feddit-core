@@ -18,7 +18,7 @@ import { arrive, useFadeOut } from '../motion/arrive.ts';
 import { following, glide, play, settle, timing } from '../motion/core.ts';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
-import { useFold, setFold } from './comment-folds.ts';
+import { forgetFold, pageFold, setFold, useFold } from './comment-folds.ts';
 import { buildCommentTree, type CommentNode } from './comment-tree.ts';
 import { shownEdit } from './edited.ts';
 import { ReportBlockItems, type ReportBlock } from './feed-row-actions.tsx';
@@ -395,9 +395,9 @@ const CommentRow = memo(function CommentRowBody({
   const { labels } = ctx;
   // The comment a permalink starts from keeps its fold to this page, and starts open.
   const focus = comment.id === ctx.focusId;
-  const visitFold = useFold(focus ? null : comment.id);
-  const [focusFold, setFocusFold] = useState<boolean>();
-  const toggled = focus ? focusFold : visitFold;
+  const foldKey = focus ? pageFold(comment.id) : comment.id;
+  const toggled = useFold(foldKey);
+  useEffect(() => (focus ? () => forgetFold(foldKey) : undefined), [focus, foldKey]);
   const gone = isTombstone(comment);
   // A comment by someone the viewer blocks keeps its place and its author line, without its text or the vote and reply.
   const blocked = !gone && comment.blocked === true;
@@ -424,7 +424,7 @@ const CommentRow = memo(function CommentRowBody({
   // midway turns it back from where it is. Under reduced motion it goes and comes at once, as before.
   const toggle = () => {
     const fold = !isFolded;
-    const write = () => (focus ? setFocusFold(fold) : setFold(comment.id, fold));
+    const write = () => setFold(foldKey, fold);
     const press = ++pressed.current;
     const li = row.current;
     const part = main.current;

@@ -133,6 +133,7 @@ function Dock({ open, target, pending, error }: { open?: boolean; target?: boole
         target={target ? { handle: `@${kofi.handle}`, excerpt: 'Mbin already accepts both forms.' } : null}
         labels={useReplyBarLabels()}
         onSubmit={() => undefined}
+        onViewTarget={() => undefined}
         onPostInstead={() => undefined}
         onCancel={() => undefined}
         pending={pending}
