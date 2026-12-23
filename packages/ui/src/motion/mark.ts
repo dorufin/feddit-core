@@ -8,15 +8,25 @@ const FADE_MS = 1500;
 
 let unmark = () => {};
 
+/** Scrolls comment row `row` to the top of the page, clear of the sticky bars (the root's scroll padding). */
+const toTop = (row: HTMLElement, behavior: ScrollBehavior) => row.scrollIntoView({ block: 'start', behavior });
+
+/** Brings `row` to the top of the page, at once and unmarked, if its author line is above it or under the bars. */
+export function keepInView(row: HTMLElement): void {
+  const bars = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 0;
+  const line = row.querySelector('.pb-comment__head') ?? row;
+  if (line.getBoundingClientRect().top < bars) toTop(row, 'instant');
+}
+
 /**
- * Scrolls comment row `row` to the top of the page, clear of the sticky bars (the root's scroll padding), and marks it
- * with the linked comment's band (its `data-marked` attribute's, drawn by comment-thread.css). Under reduced motion the
- * page goes there at once, and the mark goes without a fade. A linked comment has its band already.
+ * Scrolls comment row `row` to the top of the page (`toTop`) and marks it with the linked comment's band (its
+ * `data-marked` attribute's, drawn by comment-thread.css). Under reduced motion the page goes there at once, and the mark
+ * goes without a fade. A linked comment has its band already.
  */
 export function bringTo(row: HTMLElement): void {
   unmark();
   const still = reducedMotion(row);
-  row.scrollIntoView({ block: 'start', behavior: still ? 'instant' : 'smooth' });
+  toTop(row, still ? 'instant' : 'smooth');
   if (row.hasAttribute('data-focus')) return;
   row.setAttribute('data-marked', '');
   // The band is two that meet: behind the author line, and behind the text and actions.

@@ -1,5 +1,4 @@
 import type { SessionView } from '@feddit-core/schema/session';
-import type { BrandPack } from '@feddit-core/ui/brand/pack.ts';
 import { HeaderNav } from '@feddit-core/ui/components/header-nav';
 import { InboxIcon, SearchIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
@@ -131,22 +130,12 @@ export function InboxLink({ unread, current }: { unread: number; current: boolea
  * sidebar's foot (shell.tsx).
  * Below 860 px the phone's top and bottom bars take its place (shell.css).
  */
-export function TopHeader({
-  session,
-  shell,
-  pack,
-  pathname,
-}: {
-  session: SessionView | null;
-  shell: ShellData;
-  pack: BrandPack | null;
-  pathname: string;
-}) {
+export function TopHeader({ session, shell, pathname }: { session: SessionView | null; shell: ShellData; pathname: string }) {
   return (
     <div className="pb-top">
       <HeaderNav.Root variant="background" aria-label={shell.siteName}>
         <HeaderNav.Logo className="pb-top__logo">
-          <Brand siteName={shell.siteName} pack={pack} className="pb-brand" />
+          <Brand shell={shell} className="pb-brand" />
         </HeaderNav.Logo>
         <div className="pb-top__find">
           <FindLink />

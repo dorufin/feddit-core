@@ -17,8 +17,8 @@ export function postForm(form: HTMLFormElement): Promise<Posted> {
   return postFields(form.action, body);
 }
 
-/** The same with no form of its own on the page: a menu's item. */
-export async function postFields(action: string, body: URLSearchParams): Promise<Posted> {
+/** The same with no form of its own on the page: a menu's item, or a chosen file (multipart, as FormData). */
+export async function postFields(action: string, body: URLSearchParams | FormData): Promise<Posted> {
   const held = new Promise((resolve) => setTimeout(resolve, MIN_PENDING_MS));
   try {
     const response = await fetch(action, { method: 'POST', body, headers: { accept: 'application/json' } });

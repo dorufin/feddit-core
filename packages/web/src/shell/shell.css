@@ -651,7 +651,7 @@
   }
 
   /* A phone's top bar keeps the page's name whole: the info button gives way below 360px, and below 540px
-     where the bar shows the site's name rather than a mark, so the name has more room beside the title. */
+     where the bar shows the site's name rather than an icon, so the name has more room beside the title. */
   @media (max-width: 359.98px) {
     .pb-rail-info {
       display: none;
@@ -870,9 +870,9 @@
       display: none;
     }
 
-    /* The brand on the phone's top bar: the mark, or the site's name, at least a Mux control's size. A name takes
-       the room the bar leaves it and ends in an ellipsis only where it does not fit, so the page never scrolls
-       sideways and the finder, the menu and a page's actions keep their size. */
+    /* The brand on the phone's top bar: the favicon, the site's name or Feddit's mark (brand.tsx), at least a
+       Mux control's size. A name takes the room the bar leaves it and ends in an ellipsis only where it does not
+       fit, so the page never scrolls sideways and the finder, the menu and a page's actions keep their size. */
     .pb-bar-brand {
       min-block-size: var(--muxui-semantic-control-size-md);
       min-inline-size: var(--muxui-semantic-control-size-md);

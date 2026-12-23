@@ -70,6 +70,13 @@
     "reason": "A press on the row's own space follows its context link, a pointer shortcut; the link is the keyboard path."
   },
   {
+    "file": "packages/ui/src/components/comment-thread.tsx",
+    "rule": "widget-handler",
+    "match": "<div onClick>",
+    "anchor": "CommentThread",
+    "reason": "A finger's tap on a comment folds it on a phone, a shortcut to the comment's fold button, which is the control and the keyboard path."
+  },
+  {
     "file": "packages/web/src/routes/admin/reports/-ui/queue.css",
     "rule": "css-blur",
     "match": "blur(",

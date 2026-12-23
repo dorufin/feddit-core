@@ -2,8 +2,8 @@
    the site setting site.brand is 'feddit' (packages/web/src/shell/brand-head.ts). Feddit's colours, radii, label
    weight and line-heights (1.25 for label, title, heading and display type; body text keeps Mux's) are theme.json,
    which Mux UI compiles into theme.css (packages/ui/MUX.md says how); this sheet holds only what Mux does not:
-   the wordmark's face and weight, the colour of a name's site, and the one listed focus ring line below. The guard's css-brand-pack rule keeps it
-   to that (scripts/mux-guard.ts). */
+   the colour of a name's site and the one listed focus ring line below. The guard's css-brand-pack rule keeps it to
+   that (scripts/mux-guard.ts). */
 @layer app {
   :root {
     /* An accessibility override added during the Commons build, kept until Mux UI's own ring fix lands. Mux's
@@ -12,24 +12,8 @@
        of the blue ramp above to reach 3:1 on every ground these neutrals make in both schemes (3.03 to 3.67 in dark,
        4.28 to 4.78 in light). It sits on :root in the app layer, so it beats theme.css in both schemes. */
     --muxui-semantic-focus-neutral-ring: var(--muxui-reference-color-brand-60);
-    /* The wordmark (packages/ui/src/brand/brand.tsx): Quicksand at 700, the face below. */
-    --pb-brand-wordmark-font: 'Feddit Wordmark', var(--muxui-semantic-typography-title-font-family);
-    --pb-brand-wordmark-weight: 700;
     /* The site after a name (post-row.css): Mux's faintest content colour, one step under the app's own in light, 4.9:1
        or better on every ground these neutrals make (a selected comment's is the lowest). */
     --pb-brand-name-host: var(--muxui-semantic-content-faint);
   }
-}
-
-/* The wordmark's face: Quicksand Bold 3.000 cut down to the letters of "feddit" (with its kerning and hinting)
-   and renamed Feddit Wordmark, since its licence (OFL-Quicksand.txt, which stays beside it) reserves the name
-   Quicksand for unmodified copies. Made with fonttools: subset with --text=feddit --layout-features=kern
-   --flavor=woff, then name IDs 1 to 4, 6, 16 and 17 rewritten. It loads only where the wordmark shows. */
-@font-face {
-  font-family: 'Feddit Wordmark';
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url('./wordmark.woff') format('woff');
-  unicode-range: U+64-66, U+69, U+74;
 }
