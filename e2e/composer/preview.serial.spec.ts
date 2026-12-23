@@ -44,6 +44,8 @@ async function previewThenPublish(page: Page, text: string) {
 const withoutFootnoteId = (html: string) =>
   html
     .replace(/(fn|fnref)-[0-9a-f-]{36}-(\d+)/g, '$1$2')
+    // What opens a picture in the viewer is added in the browser once the picture has loaded (prose.tsx), here or there first.
+    .replace(/ tabindex="0" role="button" aria-haspopup="dialog" aria-label="View picture[^"]*"/g, '')
     // A proxied image is signed for what it is shown in: the preview's reference expires, the
     // published post's names the post. The image URL it carries (after the head line) must match.
     .replace(/\/media\/proxy\/[\w-]+\/([\w-]+)/g, (_, target: string) => {
