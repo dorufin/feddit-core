@@ -1,46 +1,26 @@
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
-import { useState } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { PageMenu } from '../../-actions/page-menu.tsx';
 import type { CommunityActionProps } from '../../-actions/props.ts';
-import type { ModLink } from '../../modlog/-ui/mod-tools.tsx';
+import type { ModItem, ModLink } from '../../modlog/-ui/mod-tools.tsx';
 import type { CommunityPageData } from '../-load.ts';
 import { CommunityBlock } from './actions/block.tsx';
 import { CommunityReport } from './actions/report.tsx';
-import { RemoveDialog, RemoveInPlace } from './remove.tsx';
+import { RemoveInPlace } from './remove.tsx';
 
-/**
- * The header's More menu (PageMenu): Copy link, Report, Block community, where the aside gives way a moderator's links,
- * and for a site admin Remove from this site, which asks first.
- */
-export function CommunityMenu({ data, path, modLinks }: { data: CommunityPageData; path: string; modLinks: readonly ModLink[] }) {
+/** The header's More menu (PageMenu): Copy link, Report, Block community, and where the aside gives way a moderator's links and a site admin's removal. */
+export function CommunityMenu({ data, path, tools }: { data: CommunityPageData; path: string; tools: readonly ModItem[] }) {
   const { t } = useTranslate();
-  const [removing, setRemoving] = useState(false);
-  const admin = data.viewer?.admin === true;
   return (
-    <>
-      <PageMenu
-        kind="community"
-        actor={data.actor}
-        path={path}
-        list={t('communities', 'page.actions')}
-        blocked={data.blocked !== null}
-        tools={modLinks}
-        sections={
-          admin
-            ? [
-                {
-                  id: 'site',
-                  title: t('communities', 'remove.section'),
-                  items: [{ id: 'remove', label: t('communities', 'remove.action'), variant: 'danger', onAction: () => setRemoving(true) }],
-                },
-              ]
-            : []
-        }
-      />
-      {admin && <RemoveDialog data={data} path={path} open={removing} onClose={() => setRemoving(false)} />}
-    </>
+    <PageMenu
+      kind="community"
+      actor={data.actor}
+      path={path}
+      list={t('communities', 'page.actions')}
+      blocked={data.blocked !== null}
+      tools={tools}
+    />
   );
 }
 

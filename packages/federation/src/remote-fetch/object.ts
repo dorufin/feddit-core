@@ -146,6 +146,22 @@ export async function fetchRemoteObject(
 export type Confine = { kind: 'post' } | { kind: 'comment'; postId: string };
 
 /**
+ * What a backfill asks of a store: what was published before `since` is stored without telling
+ * anyone (a mention or a reply in it is no news), and the ids it stores go on `stored`, whose
+ * waiting activities the caller puts back in line together (requeueSkippedForAll).
+ */
+export type InBackfill = { since: Date; stored: string[] };
+
+const isOld = (publishedAt: Date | null, backfill: InBackfill | undefined) =>
+  backfill !== undefined && publishedAt !== null && publishedAt < backfill.since;
+
+/** Activities that were skipped for want of the object apply on the inbound job's next run. */
+async function requeueFor(apId: string, backfill: InBackfill | undefined): Promise<void> {
+  if (backfill) backfill.stored.push(apId);
+  else await requeueSkippedFor(apId);
+}
+
+/**
  * Stores the post or comment `json` describes under `vouch`. The document is held to the
  * inbound rules: it lives on its author's origin and names the author, a post names the
  * vouching community, remote sensitive content is refused, and the policies of post.create and
@@ -153,11 +169,12 @@ export type Confine = { kind: 'post' } | { kind: 'comment'; postId: string };
  * comment whose parent we do not hold has the parent fetched first, up to `maxParentDepth`,
  * unless the caller `confine`s what it accepts. `envelopes` are the activities the caller
  * unwrapped `json` from (a collection's Create, Update or Announce): each must be public too.
+ * `backfill` is for a run that stores many.
  */
 export async function storeObject(
   json: unknown,
   vouch: Vouch,
-  options: { fetch: Fetcher; depth: number; confine?: Confine; envelopes?: readonly JsonObject[] },
+  options: { fetch: Fetcher; depth: number; confine?: Confine; envelopes?: readonly JsonObject[]; backfill?: InBackfill },
 ): Promise<ObjectOutcome> {
   // What is not public is not stored, however it was fetched, nor when any activity it came in is not (inbound/visibility.ts).
   const hidden = notPublic(json, ...(options.envelopes ?? []));
@@ -171,7 +188,7 @@ export async function storeObject(
   }
   if (options.confine && options.confine.kind !== mapped.kind) return refused(idOf(json), 'object.unexpected_kind');
   try {
-    if (mapped.kind === 'post') return await storePost(mapped.post, vouch, options.fetch);
+    if (mapped.kind === 'post') return await storePost(mapped.post, vouch, options);
     if (mapped.kind === 'comment') return await storeComment(mapped.comment, vouch, options);
   } catch (error) {
     // A skip from the inbound checks, or a refusal from a policy's recheck: this object, not the run, is refused.
@@ -210,7 +227,11 @@ const principalOf = (author: ResolvedActor, vouch: Vouch): ActingPrincipal => ({
   announcedBy: { communityId: vouch.community.id, announceApId: vouch.announceApId },
 });
 
-async function storePost(post: PostRecord, vouch: Vouch, fetch: Fetcher): Promise<ObjectOutcome> {
+async function storePost(
+  post: PostRecord,
+  vouch: Vouch,
+  { fetch, backfill }: { fetch: Fetcher; backfill?: InBackfill },
+): Promise<ObjectOutcome> {
   checkObject(post.authorApId, post);
   if (post.communityApId !== vouch.community.apId) return refused(post.apId, 'community.mismatch');
   // The inbound rule (handlers/_content.ts): NSFL never, NSFW only while remote_nsfw.accepted is on.
@@ -219,16 +240,15 @@ async function storePost(post: PostRecord, vouch: Vouch, fetch: Fetcher): Promis
   if ('outcome' in author) return author.outcome;
   const decision = await authorize('post.create', principalOf(author.actor, vouch), { communityId: vouch.community.id });
   if (!decision.ok) return refused(post.apId, decision.reason);
-  const { created } = await storeRemotePost(decision.grant, post);
-  // Activities that were skipped for want of this post apply on the inbound job's next run.
-  await requeueSkippedFor(post.apId);
+  const { created } = await storeRemotePost(decision.grant, { ...post, ...(isOld(post.publishedAt, backfill) && { backfill: true }) });
+  await requeueFor(post.apId, backfill);
   return { status: 'stored', kind: 'post', apId: post.apId, created };
 }
 
 async function storeComment(
   comment: CommentRecord,
   vouch: Vouch,
-  options: { fetch: Fetcher; depth: number; confine?: Confine },
+  options: { fetch: Fetcher; depth: number; confine?: Confine; backfill?: InBackfill },
 ): Promise<ObjectOutcome> {
   checkObject(comment.authorApId, comment);
   let target = await resolveReplyTarget(comment.inReplyToApId);
@@ -246,7 +266,10 @@ async function storeComment(
   if ('outcome' in author) return author.outcome;
   const decision = await authorize('comment.create', principalOf(author.actor, vouch), target);
   if (!decision.ok) return refused(comment.apId, decision.reason);
-  const { created } = await storeRemoteComment(decision.grant, comment);
-  await requeueSkippedFor(comment.apId);
+  const { created } = await storeRemoteComment(decision.grant, {
+    ...comment,
+    ...(isOld(comment.publishedAt, options.backfill) && { backfill: true }),
+  });
+  await requeueFor(comment.apId, options.backfill);
   return { status: 'stored', kind: 'comment', apId: comment.apId, created };
 }

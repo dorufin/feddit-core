@@ -52,17 +52,17 @@ test('every kind of notice has a row, and unread is said in words as well as dra
   // The dot is drawn only (a border, so forced colours keep it), and a read row has none.
   const dot = (row: ReturnType<typeof rows>) =>
     row
-      .locator('.pb-notice__dot')
+      .locator('.pb-unread-dot')
       .evaluate((node) => ({ hidden: node.getAttribute('aria-hidden'), width: getComputedStyle(node).borderTopWidth }));
   expect(await dot(unread.first())).toEqual({ hidden: 'true', width: expect.not.stringMatching(/^0px$/) });
-  expect((await dot(read.first())).width).toBe('0px');
+  await expect(read.locator('.pb-unread-dot')).toHaveCount(0);
 });
 
 test('under forced colours the unread dot is still drawn', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, forcedColors: 'active' });
   const page = await context.newPage();
   await gotoHydrated(page, '/kit/inbox-replies');
-  const dot = rows(page).and(page.locator(':not([data-read])')).first().locator('.pb-notice__dot');
+  const dot = rows(page).and(page.locator(':not([data-read])')).first().locator('.pb-unread-dot');
   const drawn = await dot.evaluate((node) => {
     const style = getComputedStyle(node);
     return { width: style.borderTopWidth, style: style.borderTopStyle, colour: style.borderTopColor };

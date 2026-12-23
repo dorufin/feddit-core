@@ -14,7 +14,7 @@ import type { CommunityPageData } from '../-load.ts';
 import { focusSoon, postForm } from './removal-post.ts';
 
 // A site admin removes the community from this site: what it does, said before it is done, and why, which
-// only admins read. A dialog from the header's More menu, or without scripts the same form in place.
+// only admins read. A dialog from the aside's Admin panel or the header's More menu, or without scripts the same form in place.
 
 /** The address at which the server renders the form in place open (`?remove=1`), and its id for the fragment. */
 export const removeFormId = 'remove-community';

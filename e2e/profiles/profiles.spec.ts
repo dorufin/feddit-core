@@ -716,7 +716,10 @@ test.describe('review cases', () => {
     expect(lines).toEqual({ whole: 2, cut: 0 });
   });
 
-  test('a moderator sees the community ban, an admin the instance ban, and a visitor neither, in the aside', async ({ page, browser }) => {
+  test('a moderator sees the community ban under Moderation, an admin the instance ban under Admin, and a visitor neither, in the aside', async ({
+    page,
+    browser,
+  }) => {
     const moderationOf = (on: Page) => railOf(on).getByRole('region', { name: 'Moderation' });
 
     await page.setViewportSize(wide);
@@ -732,7 +735,8 @@ test.describe('review cases', () => {
     // Second in the aside, as on a post, so not in the menu; and the forms in place are gone.
     await expect(railOf(moderator).getByRole('heading').nth(1)).toHaveText('Moderation');
     await expect(moderationOf(moderator).getByRole('button', { name: `Ban from !${review.community.name}`, exact: true })).toBeVisible();
-    await expect(moderationOf(moderator).getByText(`Ban from ${siteHost()}`, { exact: true })).toHaveCount(0);
+    await expect(railOf(moderator).getByText(`Ban from ${siteHost()}`, { exact: true })).toHaveCount(0);
+    await expect(railOf(moderator).getByRole('region', { name: 'Admin', exact: true })).toHaveCount(0);
     await openMenu(moderator);
     await expect(items(moderator)).toHaveText(['Copy link', 'Report', 'Block']);
     await expect(moderator.getByTestId('profile-moderate')).toHaveCount(0);
@@ -746,8 +750,16 @@ test.describe('review cases', () => {
     const admin = await (await browser.newContext({ viewport: wide })).newPage();
     await signInAdmin(admin, review.admin);
     await gotoHydrated(admin, profile(review.prolific.name));
-    await expect(moderationOf(admin).getByRole('button', { name: `Ban from ${siteHost()}`, exact: true })).toBeVisible();
-    await expect(moderationOf(admin).getByText(/^Ban from !/)).toHaveCount(0);
+    // This admin moderates no community: the site ban is the only tool, so Admin stands alone, in the menu too.
+    await expect(railOf(admin).getByRole('heading').nth(1)).toHaveText('Admin');
+    await expect(railOf(admin).getByRole('region', { name: 'Admin', exact: true }).getByRole('button')).toHaveText([
+      `Ban from ${siteHost()}`,
+    ]);
+    await expect(moderationOf(admin)).toHaveCount(0);
+    await admin.setViewportSize(phone);
+    await openMenu(admin);
+    await expect(admin.getByRole('group', { name: 'Admin tools' }).getByRole('menuitem')).toHaveText([`Ban from ${siteHost()}`]);
+    await expect(admin.getByRole('group', { name: 'Mod tools' })).toHaveCount(0);
     await admin.context().close();
   });
 

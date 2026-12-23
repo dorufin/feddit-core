@@ -19,6 +19,8 @@ export const remoteTtls = {
   moderatorsMs: moderatorsTtlMs,
   /** Requests to one host leave at least this far apart, and never two at once (remote-fetch/polite.ts). */
   politeGapMs: 300,
+  /** The same for a page of a community's public listing (backfill/listing.ts), which costs its server more than an object does. */
+  listingGapMs: 2000,
   /** The missing-object fetch: what is looked for, and how often an object that will not come is asked for again. */
   missing: {
     /** Only activities skipped this recently are looked at; older ones are given up on. */

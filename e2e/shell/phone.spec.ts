@@ -140,8 +140,11 @@ test("signed in, the bottom bar's fifth is You, the inbox tab says how many are 
 
   const you = tabs(page).getByRole('link', { name: 'You' });
   await expect(you).toHaveAttribute('href', '/you');
-  // The count is shown and spoken: "Inbox 2 unread".
-  await expect(tabs(page).getByRole('link', { name: /^Inbox/ })).toHaveAccessibleName('Inbox 2 unread');
+  // The count is spoken ("Inbox 2 unread"); seen, it is a dot on the icon, and the count is in the hidden words alone.
+  const inbox = tabs(page).getByRole('link', { name: /^Inbox/ });
+  await expect(inbox).toHaveAccessibleName('Inbox 2 unread');
+  await expect(inbox.locator('.pb-unread-dot')).toBeVisible();
+  await expect(inbox.locator(':scope > :not(.pb-sr)')).toHaveText(['', 'Inbox']);
   await you.tap();
   await page.waitForURL('**/you');
   await expect(you).toHaveAttribute('aria-current', 'page');

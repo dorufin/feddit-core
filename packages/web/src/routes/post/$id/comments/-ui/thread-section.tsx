@@ -252,17 +252,17 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
   // The menu's sections: the viewer's own Edit and Delete under "Your comment", then a moderator's tools (which the
   // comment a permalink page starts from has in the page's aside instead).
   const mod = useRowMod();
-  const { sectionOf: modSection } = mod;
+  const { sectionsOf: modSections } = mod;
   const moderates = actions !== null && (actions.viewer.moderator || actions.viewer.admin);
   const moreItems = useMemo(
     () =>
       actions
         ? (comment: CommentView) => {
             const props = moderates && comment.id !== focusId ? propsOf(comment) : null;
-            return [ownSection(comment), props && modSection(props)].filter((section) => section !== null);
+            return [ownSection(comment), ...(props ? modSections(props) : [])].filter((section) => section !== null);
           }
         : undefined,
-    [actions, moderates, focusId, propsOf, ownSection, modSection],
+    [actions, moderates, focusId, propsOf, ownSection, modSections],
   );
   const modTarget = mod.target === null ? undefined : data.comments.find((comment) => comment.id === mod.target);
   // The comment a permalink starts from pages its own replies, below.

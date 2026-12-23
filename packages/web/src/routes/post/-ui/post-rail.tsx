@@ -33,7 +33,7 @@ interface AsideProps {
 }
 
 /**
- * The post's right rail: the community it is in, a moderator's tools (`moderation`, modlog/-ui/mod-tools.tsx), the
+ * The post's right rail: the community it is in, a moderator's and an admin's tools (`moderation`, modlog/-ui/mod-tools.tsx), the
  * thread's facts, then the community's rules and moderators, each as the community's own page draws it
  * (c/-ui/details.tsx). A comment's page (permalink-page.tsx) draws the same rail, its tools the comment's.
  */
@@ -46,7 +46,7 @@ export function PostAside({ moderation, ...aside }: AsideProps & { moderation?: 
   );
 }
 
-/** The view header's info button where the rail gives way: the rail's sections but Moderation, since the action row has Mod tools there. */
+/** The view header's info button where the rail gives way: the rail's sections but Moderation and Admin, since the action row has Mod tools there. */
 export function PostInfo(aside: AsideProps) {
   const { t } = useTranslate();
   return (

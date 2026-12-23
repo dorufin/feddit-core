@@ -471,6 +471,9 @@ test('signed in, the header has Create post, the inbox with its unread count sai
   await expect(banner.getByRole('link', { name: 'Create post' })).toHaveAttribute('href', '/submit');
   const inbox = banner.getByRole('link', { name: /^Inbox/ });
   await expect(inbox).toHaveAccessibleName('Inbox 2 unread');
+  // Seen, it is a dot on the icon: the count is in the hidden words alone.
+  await expect(inbox.locator('.pb-unread-dot')).toBeVisible();
+  await expect(inbox.locator(':scope > :not(.pb-sr)')).toHaveText(['', 'Inbox']);
   await expect(inbox).toHaveAttribute('href', '/notifications');
   // Home is the front page signed in too, first in the sidebar, with Subscribed under it.
   await expect(navigation(page).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');

@@ -3,7 +3,7 @@ import { gotoHydrated } from '../support/route-marker.ts';
 import { seedWorld, signedIn, type World } from '../modlog/support.ts';
 
 // A post's pins, among a moderator's tools (mod-tools.tsx): Pin in community for the community's moderators (and
-// admins), each a dialog like the others, turning into its Unpin once set. Pin to Home changes every Home, so its
+// admins), each a dialog like the others, turning into its Unpin once set. Pin to Home is an admin's and changes every Home, so its
 // spec is serial (feeds/pins.serial.spec.ts). On the
 // modlog world (seed-modf.ts), on the author's post, so mod-tools.spec.ts's spam post is left alone.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -30,7 +30,8 @@ test('a moderator pins the post in the community and takes the pin off; Pin to H
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedIn(page, world, world.moderator.name);
   await gotoHydrated(page, post());
-  await expect(moderation(page).getByRole('button', { name: 'Pin to Home' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Pin to Home' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Admin', exact: true })).toHaveCount(0);
   await expect(pinnedFlag(page)).toHaveCount(0);
 
   await act(page, 'Pin in community', `Pin in !${world.community.handle}`, 'Pin');

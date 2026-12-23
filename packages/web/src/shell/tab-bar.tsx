@@ -1,8 +1,6 @@
-import { unreadCap } from '@feddit-core/core/notifications/view';
 import type { SessionView } from '@feddit-core/schema/session';
 import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
 import { BottomTabBar, type BottomTab } from '@feddit-core/ui/components/bottom-tab-bar';
-import { CountBadge } from '@feddit-core/ui/components/count-badge';
 import { CompassIcon, HouseIcon, InboxIcon, LogInIcon, SquarePenIcon } from '@feddit-core/ui/components/icons';
 import { useTranslate } from '../i18n/use-translate.ts';
 import type { ShellData } from './data.ts';
@@ -13,13 +11,13 @@ const feeds: readonly string[] = Object.values(feedPaths);
 
 /**
  * The phone's five destinations (Commons): Home (the feeds), Communities (the directory and the
- * communities under it), Create, the inbox with its unread count, and You, the You page (the viewer, their
+ * communities under it), Create, the inbox with a dot while anything is unread, and You, the You page (the viewer, their
  * account's pages and the site's pages); a visitor's fifth is Sign in, as there is no one to be
  * (Create and the inbox ask them to sign in too).
  * Plain links, so the bar works with scripts off; shown only on a phone (shell.css).
  */
 export function PhoneTabs({ session, shell, pathname }: { session: SessionView | null; shell: ShellData; pathname: string }) {
-  const { t, locale } = useTranslate();
+  const { t } = useTranslate();
   const at = (href: string, under = false) => pathname === href || under;
   const tabs: BottomTab[] = [
     {
@@ -43,15 +41,7 @@ export function PhoneTabs({ session, shell, pathname }: { session: SessionView |
       label: t('shell', 'you.inbox'),
       icon: <InboxIcon />,
       current: at(inboxPath),
-      count:
-        shell.unread > 0 ? (
-          <CountBadge
-            count={shell.unread}
-            max={unreadCap - 1}
-            locale={locale}
-            label={`${badgeText(shell.unread)} ${t('shell', 'you.unread')}`}
-          />
-        ) : undefined,
+      unread: shell.unread > 0 ? `${badgeText(shell.unread)} ${t('shell', 'you.unread')}` : undefined,
     },
     session
       ? {

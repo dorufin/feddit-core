@@ -8,7 +8,8 @@ import { Uuid } from '../ids.ts';
 const base = { v: '1', postId: Uuid, communityId: Uuid, authorId: Uuid, local: 'boolean' } as const;
 
 export const events = {
-  'post.created': type({ type: "'post.created'", ...base }),
+  /** `backfill`: a backfill brought it in from before the community was joined, so it is nobody's news. */
+  'post.created': type({ type: "'post.created'", ...base, 'backfill?': 'true' }),
   /** The author's edit. */
   'post.updated': type({ type: "'post.updated'", ...base }),
   /** The author's delete. */

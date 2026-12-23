@@ -1,6 +1,5 @@
 import { BottomTabBar, type BottomTab } from '@feddit-core/ui/components/bottom-tab-bar';
 import { Button } from '@feddit-core/ui/components/button';
-import { CountBadge } from '@feddit-core/ui/components/count-badge';
 import { EdgeToggle } from '@feddit-core/ui/components/edge-toggle';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import {
@@ -75,7 +74,7 @@ const tabs = (current?: string): BottomTab[] => [
     href: '/notifications',
     label: 'Inbox',
     icon: <InboxIcon />,
-    count: <CountBadge count={3} locale="en" label="3 unread" />,
+    unread: '3 unread',
   },
   { id: 'sign-in', href: '/auth/sign-in', label: 'Sign in', icon: <LogInIcon /> },
 ];

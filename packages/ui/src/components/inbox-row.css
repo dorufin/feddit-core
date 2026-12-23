@@ -26,18 +26,10 @@
     background: var(--muxui-semantic-surface-hover);
   }
 
-  /* A border, not a fill, so forced colours keep it. */
+  /* The dot's cell (unread-dot.css draws the dot), empty on a read row; the dot is level with the mark's middle. */
   .pb-notice__dot {
     align-self: start;
     margin-block-start: calc(var(--muxui-semantic-control-size-md) / 2 - var(--muxui-semantic-layout-inset-tiny) / 2);
-    inline-size: var(--muxui-semantic-layout-inset-tiny);
-    block-size: var(--muxui-semantic-layout-inset-tiny);
-    box-sizing: border-box;
-    border-radius: var(--muxui-semantic-shape-pill-radius);
-  }
-
-  .pb-notice:not([data-read]) .pb-notice__dot {
-    border: calc(var(--muxui-semantic-layout-inset-tiny) / 2) solid var(--muxui-semantic-action-background);
   }
 
   .pb-notice__mark {

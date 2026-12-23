@@ -38,7 +38,7 @@ const backfillValues = ['pending', 'running', 'done', 'failed'] as const;
 /**
  * The backfill of a followed remote community (federation/src/backfill): queued when our
  * follow is accepted, claimed by a job under a lease, settled when its caps or its collections
- * run out. One row per community; following again queues it again.
+ * run out. One row per community; following again queues it again, a week after it finished at the soonest.
  */
 export const backfills = pgTable(
   'backfills',
@@ -47,13 +47,14 @@ export const backfills = pgTable(
       .primaryKey()
       .references(() => actors.id, { onDelete: 'cascade' }),
     state: text('state', { enum: backfillValues }).notNull().default('pending'),
+    /** Runs begun since it was queued: the first few are its posts', the rest its comments' (remote/backfill.ts, `postRuns`). */
     attempts: integer('attempts').notNull().default(0),
     nextAttemptAt: at('next_attempt_at').notNull().defaultNow(),
     /** While in the future, a worker owns the row. */
     leaseUntil: at('lease_until'),
     queuedAt: at('queued_at').notNull().defaultNow(),
     finishedAt: at('finished_at'),
-    /** Posts and comments this backfill stored (a repeat run stores none it already holds). */
+    /** Posts and comments stored since it was queued (a repeat run stores none it already holds). */
     posts: integer('posts').notNull().default(0),
     comments: integer('comments').notNull().default(0),
     /** Why it ended early or failed, or a note on a cut short run. */

@@ -3,6 +3,7 @@ import { Avatar, avatarKey } from './avatar.tsx';
 import { Button } from './button.tsx';
 import { AtSignIcon, ReplyIcon, ShieldIcon, UserCheckIcon, UserXIcon } from './icons.tsx';
 import { Text } from './text.tsx';
+import { UnreadDot } from './unread-dot.tsx';
 import { CompactMarkdownEditor, type MarkdownHelp } from '../composer/compact-markdown-editor.tsx';
 import { rowPress } from './row-press.ts';
 
@@ -73,7 +74,7 @@ export function InboxRow({ unread, mark, initial, handle, headline, age, context
   return (
     // The row's press is a pointer shortcut to its context link, which the keyboard reaches itself.
     <li className="pb-notice" data-read={unread ? undefined : ''} data-kind={kind} data-link={context ? '' : undefined} onClick={open}>
-      <span className="pb-notice__dot" aria-hidden="true" />
+      <span className="pb-notice__dot">{unread && <UnreadDot />}</span>
       {person ? (
         <span className="pb-notice__mark" aria-hidden="true">
           <Avatar.Root size="md" colorKey={handle ? avatarKey('@', handle) : undefined}>

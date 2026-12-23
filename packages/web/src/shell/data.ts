@@ -48,7 +48,7 @@ export interface ShellData {
   initial: string;
   /** How many communities the viewer moderates; the Moderating feed link shows when above 0. */
   moderating: number;
-  /** The viewer's unread notices for the Inbox badge (lane E2), at most unreadCap; 0 when signed out. */
+  /** The viewer's unread notices for the Inbox buttons' dot and hidden words (lane E2), at most unreadCap; 0 when signed out. */
   unread: number;
   /** Open reports for the Moderation queue badge (lane REP); null when the viewer moderates nothing and is no admin, and then there is no link. */
   reportCount: number | null;

@@ -223,3 +223,34 @@ export async function requeueWaiting(t: OpenTx, apIds: readonly string[]): Promi
  * are applied by the next run of the inbound job. Returns how many were put back.
  */
 export const requeueSkippedFor = (apId: string): Promise<number> => tx((t) => requeueWaiting(t, [apId]));
+
+const requeueBatch = 200;
+
+/**
+ * The same for many objects (a run of the backfill stores hundreds): one statement for every
+ * `requeueBatch` of them, each a pass over the table, instead of one for each. Takes the ids
+ * out of `apIds` as it goes.
+ */
+export async function requeueSkippedForAll(apIds: string[]): Promise<number> {
+  let requeued = 0;
+  while (apIds.length > 0) {
+    const batch = JSON.stringify(apIds.slice(0, requeueBatch));
+    const rows = await tx((t) =>
+      t.db
+        .update(inboxRaw)
+        .set({ state: 'pending', error: null, leaseUntil: null, processedAt: null })
+        .where(
+          and(
+            eq(inboxRaw.state, 'skipped'),
+            like(inboxRaw.error, 'target.missing %'),
+            // The error is the reason and then the ids, a space between each (reasons.ts missingTargets).
+            sql`string_to_array(${inboxRaw.error}, ' ') && array(select jsonb_array_elements_text(${batch}::jsonb))`,
+          ),
+        )
+        .returning({ id: inboxRaw.id }),
+    );
+    apIds.splice(0, requeueBatch);
+    requeued += rows.length;
+  }
+  return requeued;
+}

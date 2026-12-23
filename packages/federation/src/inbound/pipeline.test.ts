@@ -24,7 +24,7 @@ import { localDocument } from '../actors/serve.ts';
 import { actorFromWire } from '../mapping/actor.ts';
 import { processPending } from './job.ts';
 import { fetchesPerRow, memberReserve, processRow, type PipelineOptions } from './pipeline.ts';
-import { leasePending, maxAttempts, requeueSkippedFor } from './queue.ts';
+import { leasePending, maxAttempts, requeueSkippedFor, requeueSkippedForAll } from './queue.ts';
 import { pipelineTotalBudget, resetKeyFetchBudget, takePipelineFetch } from './throttle.ts';
 import { activityId, addressedToCommunity, hosts, PUBLIC } from './test-support.ts';
 
@@ -409,6 +409,17 @@ describe('putting skipped rows back in line', () => {
     expect(await requeueSkippedFor(target)).toBe(1);
     expect((await inboxState(skipped.row.id))?.state).toBe('pending');
     expect((await inboxState(other.row.id))?.state).toBe('skipped');
+
+    // Many at once, in batches: whole ids only, and a row that waits for several is found by any of them.
+    const several = await seedInboxRow('{}', { state: 'skipped', error: `target.missing ${lemmy}/post/8 ${lemmy}/post/9` });
+    const longer = await seedInboxRow('{}', { state: 'skipped', error: `target.missing ${lemmy}/post/2020` });
+    const elsewhere = await seedInboxRow('{}', { state: 'skipped', error: `vote.unchanged ${lemmy}/post/9` });
+    const ids = [`${lemmy}/post/202`, ...Array.from({ length: 300 }, (_, n) => `${lemmy}/comment/${n}`), `${lemmy}/post/9`];
+    expect(await requeueSkippedForAll(ids)).toBe(2);
+    expect(ids).toEqual([]);
+    expect((await inboxState(other.row.id))?.state).toBe('pending');
+    expect(await inboxState(several.id)).toEqual({ state: 'pending', error: null });
+    for (const row of [longer, elsewhere]) expect((await inboxState(row.id))?.state).toBe('skipped');
   });
 });
 
