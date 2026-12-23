@@ -578,6 +578,7 @@ export function PostRow({
         <viewer.View
           link={viewer.link}
           title={title}
+          description={post.excerpt}
           src={pictureSrc}
           labels={labels.picture}
           // Through the row's own title link, so Back returns the reader to this row.

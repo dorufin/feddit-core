@@ -29,7 +29,7 @@ export function listen(root: HTMLElement, picture: HTMLElement, flight: Flight, 
   root.addEventListener(
     'pointerdown',
     (event) => {
-      if (event.button !== 0 || flight.closing || (event.target as Element).closest('.pb-viewer__bar')) return;
+      if (event.button !== 0 || flight.closing || (event.target as Element).closest('.pb-viewer__controls')) return;
       const at = { x: event.clientX, y: event.clientY };
       root.setPointerCapture(event.pointerId);
       fingers.set(event.pointerId, at);

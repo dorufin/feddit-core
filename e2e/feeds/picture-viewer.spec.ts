@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { pickView } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
@@ -18,6 +18,7 @@ const title = (n: number) => `Viewer ${seed.suffix} ${String(n).padStart(3, '0')
 test.beforeAll(() => {
   seed = JSON.parse(run('titled', 'Viewer')) as typeof seed;
   run('picture', 'true', title(6), title(7));
+  run('body', title(6), 'Taken from the hill at dusk.');
   run('link', title(8), 'https://example.com/article');
 });
 
@@ -84,14 +85,50 @@ test('from the keyboard: Enter opens it, plus and 0 zoom, Tab stays inside, and 
   await page.keyboard.press('0');
   await expect(viewer(page)).not.toHaveAttribute('data-zoomed');
   await page.keyboard.press('Tab');
-  await expect(viewer(page).getByRole('link', { name: 'Open post' })).toBeFocused();
-  await page.keyboard.press('Tab');
   await expect(viewer(page).getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(viewer(page).getByRole('link', { name: 'Open post' })).toBeFocused();
   for (const scheme of ['light', 'dark']) {
     await page.evaluate((value) => document.documentElement.setAttribute('data-muxui-color-scheme', value), scheme);
     const { violations } = await new AxeBuilder({ page }).include('.pb-viewer').analyze();
     expect(violations, scheme).toEqual([]);
   }
+});
+
+test('the post is named under its picture, Close is in the top right corner, and a zoomed picture pans clear of the bar', async ({
+  page,
+}) => {
+  await atPicture(page, 'Card');
+  await picture(page).click();
+  const box = async (part: Locator) => (await part.boundingBox())!;
+  const shown = viewer(page).locator('.pb-viewer__picture');
+  const heading = viewer(page).getByRole('heading', { name: title(6) });
+  const bottom = async () => {
+    const { y, height } = await box(shown);
+    return y + height;
+  };
+  const bar = (await box(viewer(page).locator('.pb-viewer__bar'))).y;
+  // Waits until the picture has arrived.
+  await shown.click({ trial: true });
+  expect(await bottom()).toBeLessThan(bar);
+  for (const part of [
+    heading,
+    viewer(page).getByText('Taken from the hill at dusk.'),
+    viewer(page).getByRole('link', { name: 'Open post' }),
+  ])
+    expect((await box(part)).y).toBeGreaterThanOrEqual(bar);
+  const close = await box(viewer(page).getByRole('button', { name: 'Close' }));
+  expect(close.y).toBeLessThan(16);
+  expect(close.x + close.width).toBeGreaterThan(page.viewportSize()!.width - 16);
+
+  await shown.click();
+  await expect.poll(bottom).toBeGreaterThan(bar);
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height * 0.8);
+  await page.mouse.down();
+  await page.mouse.move(width / 2, height * 0.05, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.abs((await bottom()) - bar)).toBeLessThanOrEqual(1);
 });
 
 test('Open post goes to the post, and Back from there is the feed, at the same row', async ({ page }) => {

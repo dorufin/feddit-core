@@ -47,6 +47,9 @@ export interface FlightParts {
   root: HTMLElement;
   dim: HTMLElement;
   picture: HTMLElement;
+  /** Holds Close's corner and the bar, which fade together. */
+  controls: HTMLElement;
+  corner: HTMLElement;
   bar: HTMLElement;
   /** Whether a larger picture than the feed's copy is coming, whose size is not known yet. */
   larger: boolean;
@@ -63,6 +66,8 @@ export class Flight {
   /** How wide the picture shown is in its own pixels: a press zooms to those, within reason. */
   detail: number;
   private open: Box = { left: 0, top: 0, width: 1, height: 1 };
+  /** Where the bar under the picture begins. */
+  private floor = 0;
   /** In the feed: the picture as drawn, what its box shows of it, and the box's corner, square where a bar covers the edge. */
   private place!: { picture: Box; shown: Box; radius: number; topRadius: number; bottomRadius: number; scrollY: number };
   private readonly parts: FlightParts;
@@ -117,26 +122,28 @@ export class Flight {
   }
 
   /**
-   * The open size: the room under the bar, but a picture keeps its own size, or the feed's if that is more. The larger
+   * The open size: the room over the bar, but a picture keeps its own size, or the feed's if that is more. The larger
    * one's is not known before it loads, and the picture never changes size under the reader: four times the copy's.
    */
   private readonly layout = () => {
     this.measure();
-    const { picture, bar, larger } = this.parts;
+    const { picture, corner, bar, larger } = this.parts;
     const { naturalWidth, naturalHeight } = this.image;
-    const room = { width: innerWidth - GAP * 2, height: innerHeight - bar.offsetHeight - GAP * 2 };
+    this.floor = innerHeight - bar.offsetHeight;
     const most = Math.max(larger ? 4 : 1, Math.min(this.place.picture.width, this.place.shown.width) / naturalWidth);
-    const scale = Math.min(room.width / naturalWidth, room.height / naturalHeight, most);
-    const width = Math.round(naturalWidth * scale);
-    const height = Math.round(naturalHeight * scale);
-    this.open = {
-      left: Math.round((innerWidth - width) / 2),
-      top: Math.round(bar.offsetHeight + GAP + (room.height - height) / 2),
-      width,
-      height,
+    const under = (ceiling: number): Box => {
+      const room = { width: innerWidth - GAP * 2, height: this.floor - ceiling - GAP * 2 };
+      const scale = Math.min(room.width / naturalWidth, room.height / naturalHeight, most);
+      const width = Math.round(naturalWidth * scale);
+      const height = Math.round(naturalHeight * scale);
+      return { left: Math.round((innerWidth - width) / 2), top: Math.round(ceiling + GAP + (room.height - height) / 2), width, height };
     };
-    picture.style.width = `${width}px`;
-    picture.style.height = `${height}px`;
+    this.open = under(0);
+    // Only a picture that would run under Close is laid out below it.
+    const end = corner.offsetTop + corner.offsetHeight;
+    if (this.open.top < end && this.open.left + this.open.width > corner.offsetLeft) this.open = under(end);
+    picture.style.width = `${this.open.width}px`;
+    picture.style.height = `${this.open.height}px`;
     this.panTo(this.pan.x.get(), this.pan.y.get());
     this.draw();
   };
@@ -170,7 +177,7 @@ export class Flight {
     const [top, bottom] = [corner(place.topRadius), corner(place.bottomRadius)];
     parts.picture.style.clipPath = `inset(${insets.join(' ')} round ${top} ${top} ${bottom} ${bottom})`;
     parts.dim.style.opacity = String(clamp(away, 0, 1) * (1 - pull * 0.7));
-    parts.bar.style.opacity = String(clamp((away - 0.35) / 0.65, 0, 1) * (1 - pull));
+    parts.controls.style.opacity = String(clamp((away - 0.35) / 0.65, 0, 1) * (1 - pull));
     parts.root.style.opacity = String(this.fade.get());
     parts.root.toggleAttribute('data-zoomed', zoom > 1.01);
     // Nearly home, the page under it takes the pointer again; until then a second press does not fall through to it.
@@ -225,10 +232,10 @@ export class Flight {
     return { x: this.open.left + this.open.width / 2, y: this.open.top + this.open.height / 2 };
   }
 
-  /** How far the picture pans at a zoom: until its edges meet the window's. */
+  /** How far the picture pans at a zoom: until its edges meet the window's, or the bar's at the bottom. */
   private ends(axis: 'x' | 'y', zoom = this.zoom.get()): [number, number] {
     const [middle, size, whole] =
-      axis === 'x' ? [this.middle.x, this.open.width, innerWidth] : [this.middle.y, this.open.height, innerHeight];
+      axis === 'x' ? [this.middle.x, this.open.width, innerWidth] : [this.middle.y, this.open.height, this.floor];
     const half = (size * zoom) / 2;
     return [Math.min(0, whole - middle - half), Math.max(0, half - middle)];
   }
