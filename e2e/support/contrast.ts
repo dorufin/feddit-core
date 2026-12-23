@@ -47,8 +47,10 @@ type Painted = [Rgb, Rgb][];
  * Runs in the page. Each colour is composited in a 1 px canvas over what the element's ancestors paint, from
  * white, so alpha and any CSS colour syntax resolve as the browser paints them; an element with opacity below 1
  * paints itself and what it holds as one group at that opacity (a disabled control). Only ancestors are seen, and
- * the layers Mux paints beside them (a ToggleButtonGroup's or Tabs' chosen fill under its label copies, and the group's focus ring): a background
- * image, or any other element positioned over another that is not its ancestor, is not.
+ * the layers Mux paints beside them (a ToggleButtonGroup's or Tabs' chosen fill under its label copies, and the
+ * group's focus ring). Of background images only the gradient of Mux's Banner (a tint, or stripes) is seen: each
+ * of its colours is measured, and the lowest counts. Any other image, or any other element positioned over another
+ * that is not its ancestor, is not.
  */
 function paintedColours(element: Element) {
   const layer = () => {
@@ -85,8 +87,15 @@ function paintedColours(element: Element) {
     if (focus && under) chain.splice(chain.indexOf(focus), 0, under);
     return chain;
   };
-  // The backgrounds of chain[0..to), then `top`.
-  const pixel = (chain: Element[], to: number, top?: string): [number, number, number] => {
+  // The colours a Banner's gradient lays over its background colour, one at a time (its gradient has hard stops);
+  // `transparent`, its gap, shows the background colour itself. Browsers compute each as a function without nesting.
+  const gradient = (chain: Element[]) => {
+    const banner = chain.find((node) => node.matches('.muxui-banner'));
+    const stops = banner && getComputedStyle(banner).backgroundImage.match(/[a-z]+\([^()]*\)/g);
+    return { banner, stops: stops ? [...new Set(stops)] : ['transparent'] };
+  };
+  // The backgrounds of chain[0..to), then `top`; `stop` is painted over the background of `banner`.
+  const pixel = (chain: Element[], to: number, banner?: Element, stop?: string, top?: string): [number, number, number] => {
     const paint = (context: CanvasRenderingContext2D, from: number) => {
       for (let index = from; index < to; index++) {
         const style = getComputedStyle(chain[index]!);
@@ -94,6 +103,7 @@ function paintedColours(element: Element) {
         if (opacity < 1) {
           const group = layer();
           fill(group, style.backgroundColor);
+          if (stop && chain[index] === banner) fill(group, stop);
           paint(group, index + 1);
           context.globalAlpha = opacity;
           context.drawImage(group.canvas, 0, 0);
@@ -101,6 +111,7 @@ function paintedColours(element: Element) {
           return;
         }
         fill(context, style.backgroundColor);
+        if (stop && chain[index] === banner) fill(context, stop);
       }
       if (top) fill(context, top);
     };
@@ -119,10 +130,14 @@ function paintedColours(element: Element) {
       fill(context, colour);
       return context.getImageData(0, 0, 1, 1).data.join() !== before;
     });
-  // `colour` drawn by `node` (inside its opacity group), against what is behind it.
-  const over = (node: Element, colour: string, own = false): [[number, number, number], [number, number, number]] => {
+  // `colour` drawn by `node` (inside its opacity group), against what is behind it: one pair, or one per stripe colour.
+  const over = (node: Element, colour: string, own = false): [[number, number, number], [number, number, number]][] => {
     const chain = ancestry(node);
-    return [pixel(chain, chain.length, colour), pixel(chain, own ? chain.length : chain.length - 1)];
+    const { banner, stops } = gradient(chain);
+    return stops.map((stop) => [
+      pixel(chain, chain.length, banner, stop, colour),
+      pixel(chain, own ? chain.length : chain.length - 1, banner, stop),
+    ]);
   };
   const text: [[number, number, number], [number, number, number]][] = [];
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -130,16 +145,16 @@ function paintedColours(element: Element) {
     const parent = node.parentElement;
     // Text at opacity 0 paints nothing: a folded sidebar's labels, kept for its tooltips and assistive technology.
     if (!node.textContent?.trim() || !parent?.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
-    text.push(over(parent, getComputedStyle(parent).color, true));
+    text.push(...over(parent, getComputedStyle(parent).color, true));
   }
   const icon = [...(element instanceof SVGSVGElement ? [element] : element.querySelectorAll('svg'))]
     .filter((svg) => svg.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-    .map((svg) => {
+    .flatMap((svg) => {
       const style = getComputedStyle(svg.querySelector('path, circle, rect, line, polyline, polygon') ?? svg);
       return over(svg, style.stroke !== 'none' ? style.stroke : style.fill !== 'none' ? style.fill : style.color, true);
     });
   const style = getComputedStyle(element);
-  const own = (colour: string | undefined) => (colour && visible(colour) ? [over(element, colour)] : []);
+  const own = (colour: string | undefined) => (colour && visible(colour) ? over(element, colour) : []);
   // Solid rings drawn with box-shadow (no offset or blur, a spread), outward or inset; the widest of each.
   const shadows: { colour: string; spread: number; inset: boolean }[] = [];
   let depth = 0;
@@ -165,9 +180,9 @@ function paintedColours(element: Element) {
     .map((side) => style[`border${side}Color`])
     .filter(visible);
   return {
-    color: [over(element, style.color, true)],
+    color: over(element, style.color, true),
     text,
-    placeholder: element.hasAttribute('placeholder') ? [over(element, getComputedStyle(element, '::placeholder').color, true)] : [],
+    placeholder: element.hasAttribute('placeholder') ? over(element, getComputedStyle(element, '::placeholder').color, true) : [],
     icon,
     fill: own(style.backgroundColor),
     border: sides.length ? sides.flatMap((colour) => own(colour)) : own(inside ? style.outlineColor : widest(true)),

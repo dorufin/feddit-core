@@ -16,6 +16,11 @@ test('every tone of the setting draws, Accent as Mux brand and Custom as its col
   expect(draw({ tone: 'custom', colour: 'rgba(110, 75, 216, 0.5)' })).toContain('data-muxui-tone="neutral"');
 });
 
+test('Striped draws on a tone and on a custom colour', () => {
+  expect(draw({ tone: 'warning', emphasis: 'striped' })).toContain('data-muxui-tone="warning" data-muxui-emphasis="striped"');
+  expect(draw({ tone: 'custom', colour: '#6e4bd8', emphasis: 'striped' })).toContain('data-muxui-tone="custom"');
+});
+
 test('the text is plain: markup in the message or the title is shown as text', () => {
   const html = draw({ title: '<b>Hi</b>', message: '**bold** <img src=x onerror=alert(1)>' });
   expect(html).not.toContain('<img');

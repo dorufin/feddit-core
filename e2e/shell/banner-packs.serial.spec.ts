@@ -8,7 +8,7 @@ import { skipWithoutKit } from '../support/kit.ts';
 import { inStates, open, settled } from './banner-support.ts';
 
 // Every banner control on every tone (/kit/site-banner-tones), with no brand pack and with the feddit pack: the text
-// at 4.5:1 and the dismiss icon at 3:1 at rest, hovered and pressed, and the keyboard focus ring at 3:1 against the
+// at 4.5:1, the icon and the dismiss icon at 3:1 at rest, hovered and pressed, and the keyboard focus ring at 3:1 against the
 // banner, in light and dark. It sets site.brand, which every page reads, so it is a serial spec, and puts it back.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database to set site.brand (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
@@ -26,7 +26,7 @@ test.afterAll(async () => {
 
 for (const pack of ['', 'feddit'] as const) {
   const named = pack || 'no pack';
-  test(`${named}: every tone in both emphases: the text at 4.5:1 and the dismiss icon at 3:1, at rest, hovered and pressed, light and dark`, async ({
+  test(`${named}: every tone in every emphasis: the text at 4.5:1 and the icons at 3:1, at rest, hovered and pressed, light and dark`, async ({
     browser,
     baseURL,
   }) => {
@@ -35,7 +35,7 @@ for (const pack of ['', 'feddit'] as const) {
     for (const scheme of ['light', 'dark'] as const) {
       const page = await open(browser, baseURL!, '/kit/site-banner-tones', scheme);
       const banners = page.locator('[data-kit-banner]');
-      expect(await banners.count()).toBe(14);
+      expect(await banners.count()).toBe(21);
       for (const banner of await banners.all()) {
         const name = `${scheme} ${await banner.getAttribute('data-kit-banner')}`;
         for (const part of ['.muxui-banner__message', '.muxui-banner__title']) {
@@ -43,6 +43,8 @@ for (const pack of ['', 'feddit'] as const) {
           const ratio = (await colours(banner.locator(part)))[`text`]!.ratio;
           if (ratio < 4.5) problems.push(`${name} ${part} ${ratio}`);
         }
+        const icon = (await colours(banner.locator('.muxui-banner__icon'))).icon!.ratio;
+        if (icon < 3) problems.push(`${name} icon ${icon}`);
         const button = banner.locator('.muxui-banner__action');
         const link = banner.locator('.muxui-banner__link');
         const dismiss = banner.locator('.muxui-banner__dismiss');

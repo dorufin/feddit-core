@@ -21,7 +21,7 @@ const glyphs: Record<Exclude<SiteBannerContent['icon'], 'none'>, ComponentType> 
 
 /**
  * The setting's tone as Mux's: its Accent is Mux's brand, and Custom is the colour itself (`customColor`),
- * which Mux reads with black or white text, whichever contrasts more. A colour Mux cannot read, or one that is
+ * which Mux reads, on Solid, with black or white text, whichever contrasts more. A colour Mux cannot read, or one that is
  * not opaque, falls back to the tone given here, Neutral.
  */
 export function muxTone(content: Pick<SiteBannerContent, 'tone' | 'colour'>): { tone: BannerTone; customColor?: string } {

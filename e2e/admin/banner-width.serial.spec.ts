@@ -181,7 +181,7 @@ test('Custom: the colour field shows for Custom only, Enter applies a colour wit
     await colour.fill(hex);
     await colour.press('Enter');
     expect(page.url()).toBe(url);
-    for (const emphasis of ['Subtle', 'Solid']) {
+    for (const emphasis of ['Subtle', 'Solid', 'Striped']) {
       await choose(form(page), emphasis);
       const preview = page.getByRole('region', { name: 'Preview', exact: true });
       for (const scheme of ['light', 'dark']) {
@@ -199,6 +199,8 @@ test('Custom: the colour field shows for Custom only, Enter applies a colour wit
           const text = (await colours(part)).text!;
           expect(text.ratio, `${hex} ${emphasis} ${scheme}`).toBeGreaterThanOrEqual(4.5);
         }
+        const icon = (await colours(preview.locator('.muxui-banner__icon'))).icon!;
+        expect(icon.ratio, `${hex} ${emphasis} ${scheme} icon`).toBeGreaterThanOrEqual(3);
         const label = (await colours(preview.locator('.muxui-banner__action .muxui-button__label'))).text!;
         expect(label.ratio, `${hex} ${emphasis} ${scheme} button`).toBeGreaterThanOrEqual(4.5);
       }
@@ -206,7 +208,7 @@ test('Custom: the colour field shows for Custom only, Enter applies a colour wit
   }
   await form(page).getByRole('button', { name: 'Publish banner' }).click();
   await page.waitForURL(/saved=banner/);
-  expect(await readSetting('site.banner')).toMatchObject({ tone: 'custom', colour: '#1E3A8A', emphasis: 'solid', revision: 2 });
+  expect(await readSetting('site.banner')).toMatchObject({ tone: 'custom', colour: '#1E3A8A', emphasis: 'striped', revision: 2 });
 });
 
 test('an empty colour for Custom is refused at the colour field; a double press of Publish publishes once', async ({ browser }) => {

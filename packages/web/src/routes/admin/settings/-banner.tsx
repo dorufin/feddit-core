@@ -223,6 +223,7 @@ export function BannerSection({
             options={[
               { value: 'subtle', label: t('admin', 'settings.banner.emphasis.subtle') },
               { value: 'solid', label: t('admin', 'settings.banner.emphasis.solid') },
+              { value: 'striped', label: t('admin', 'settings.banner.emphasis.striped') },
             ]}
           />
           <RadioGroup
