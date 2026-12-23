@@ -3,7 +3,7 @@
     "page.fallbackTitle": "Post",
     "page.titleIn": "{title} in {community}",
     "vote.group": "Vote on this post",
-    "meta.by": "by",
+    "meta.postedBy": "posted by",
     "meta.in": "in",
     "badge.admin": "Admin",
     "badge.moderator": "Mod",

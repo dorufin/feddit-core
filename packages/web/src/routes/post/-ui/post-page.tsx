@@ -228,6 +228,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               post={post}
               hrefs={{ community: communityPath(post.community), author: userPath(post.author) }}
               badges={badgeLabels}
+              postedBy={t('posts', 'meta.postedBy')}
               locale={locale}
               communityAvatarSrc={data.avatars.community.src}
               communityInitial={data.avatars.community.initial}

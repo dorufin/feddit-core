@@ -50,8 +50,23 @@
     flex: 1;
   }
 
-  /* When it was posted, and in a thread that it was edited: lighter than the names before it. */
+  /* A post's own page says it as a sentence: "posted by" stays with the name, and the age keeps its own width, so it
+     moves to the next line whole. */
+  .pb-post__by {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+  }
+
+  .pb-post__by ~ .pb-meta-line {
+    flex: 0 1 auto;
+  }
+
+  /* When it was posted, a post page's "posted by", and in a thread that it was edited: lighter than the names. */
   .pb-meta-line time,
+  .pb-post__posted,
   .pb-comment__when > .muxui-text {
     font-weight: 300;
   }
