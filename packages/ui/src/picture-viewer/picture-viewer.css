@@ -69,7 +69,8 @@
     inset-block-end: 0;
     inset-inline: 0;
     display: flow-root;
-    padding: var(--muxui-semantic-layout-inset-tight) var(--muxui-semantic-layout-inset-small);
+    /* More under the words than over them, clear of the window's edge. */
+    padding: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-xlarge);
     background: var(--muxui-semantic-surface-background);
     color: var(--muxui-semantic-content-strong);
     overflow-wrap: anywhere;
@@ -92,7 +93,6 @@
     display: -webkit-box;
     overflow: hidden;
     margin: 0;
-    margin-block-end: var(--muxui-semantic-layout-inset-tight);
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
   }
