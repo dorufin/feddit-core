@@ -120,6 +120,8 @@ export function EditForm({ data, saved, error: initial }: { data: EditData; save
             if (!rendered) throw new Error('preview refused');
             return rendered.html;
           }}
+          // The profile's header shows it at the usual size.
+          previewSize="md"
           rows={7}
           description={t('profiles', 'edit.bioHint')}
           invalid={overBio}

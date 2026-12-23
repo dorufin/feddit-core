@@ -46,7 +46,7 @@ test('the aside starts with the community: its name with Join at the end of the 
   await expect(aside(page).getByRole('heading')).toHaveText(['Lab', 'In this thread', 'Moderators']);
   const lab = aside(page).getByRole('region', { name: 'Lab' });
   await expect(lab).toContainText('The remote lab.');
-  await expect(lab.locator('dt')).toHaveText(['Subscribers here', 'Posts held locally', 'Created', 'Home', 'Local copy']);
+  await expect(lab.locator('dt')).toHaveText(['Subscribers here']);
   await expect(lab.getByRole('link', { name: `Open on ${seed.communities.remote.host}` })).toBeVisible();
   const box = async (locator: ReturnType<typeof lab.locator>) => (await locator.boundingBox())!;
   const [section, picture, name, join, handle] = await Promise.all([

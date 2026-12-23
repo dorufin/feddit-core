@@ -544,7 +544,7 @@ const CommentRow = memo(function CommentRowBody({
       {drawn && (
         <div ref={main} className="pb-comment__main" inert={closing || undefined}>
           {blocked ? (
-            <Text as="p" color="muted" className="pb-comment__note">
+            <Text as="p" size="sm" color="muted" className="pb-comment__note">
               {labels.blocked}
             </Text>
           ) : reason ? (
@@ -552,7 +552,7 @@ const CommentRow = memo(function CommentRowBody({
               {reason}
             </Text>
           ) : (
-            !editor && !gone && comment.contentHtml !== null && <Prose html={comment.contentHtml} className="pb-comment__text" />
+            !editor && !gone && comment.contentHtml !== null && <Prose html={comment.contentHtml} size="sm" className="pb-comment__text" />
           )}
           {editor ? (
             <div className="pb-comment__editor">{editor}</div>

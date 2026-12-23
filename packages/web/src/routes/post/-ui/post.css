@@ -89,7 +89,9 @@
     color: var(--muxui-semantic-content-muted);
   }
 
+  /* With the post's own gap, the text stands twice as far from the actions as the post's other parts do. */
   .post-text {
+    margin-block-end: var(--muxui-semantic-layout-group-gap);
     overflow-wrap: anywhere;
   }
 

@@ -4,7 +4,7 @@ import { CommunityCardBody, NameCardMenu, PersonCardBody } from '@feddit-core/ui
 import { NameCardMessage, NameCardSkeleton } from '@feddit-core/ui/components/name-card-skeleton';
 import { JoinButton } from '@feddit-core/ui/components/join-button';
 import { ageInWords } from '@feddit-core/ui/components/time';
-import { neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { absoluteUrl, copyLink } from '@feddit-core/ui/components/share-link.ts';
 import { useToast } from '@feddit-core/ui/components/toast';
 import { useRouter, useRouterState } from '@tanstack/react-router';
@@ -210,8 +210,8 @@ function Join({ card, refresh, say }: { card: CommunityCard; refresh: () => Prom
       const answer = JoinAnswer(await response.json());
       const refused = answer instanceof type.errors ? 'generic' : answer.ok ? null : (answer.error ?? 'generic');
       if (refused) say(t('communities', joinErrorKey(refused)));
-      // A local community takes the follow at once; a remote one (`home`) waits for its server's Accept.
-      else next = intent === 'follow' ? (card.home ? 'pending' : 'joined') : 'none';
+      // A local community takes the follow at once; a remote one waits for its server's Accept.
+      else next = intent === 'follow' ? (card.local ? 'joined' : 'pending') : 'none';
       // The card reads its summary again. The page's data is left alone: reloading it would draw the
       // feed again, card and all; the sidebar's communities catch up at the next navigation.
       await refresh();
@@ -253,39 +253,33 @@ function CommunityHost({
   onReport: (request: ReportRequest) => void;
 }) {
   const { t, locale } = useTranslate();
-  // The clock the copy's age is told against, read once as the card opens.
-  const [now] = useState(() => new Date());
   const { summary, retry, refresh } = useSummary(communities, keyOf(viewer, target), () =>
     loadCommunityCard({ data: { handle: target.handle } }),
   );
   const { status, say, copy, block, report, labels, back } = useCardActions(control, viewer, 'community', onReport);
   if (summary.status === 'loading')
-    return <NameCardSkeleton kind="community" label={t('communities', 'page.loading')} actions={viewer !== null} />;
+    return (
+      <NameCardSkeleton
+        kind="community"
+        remote={handleHost(target.handle) !== ''}
+        label={t('communities', 'page.loading')}
+        actions={viewer !== null}
+      />
+    );
   if (summary.status === 'failed' || summary.card === null)
     return <Message summary={summary.status === 'failed' ? summary : { status: 'ready', card: null }} retry={retry} />;
   const card = summary.card;
   const count = new Intl.NumberFormat(locale);
-  const remote = card.home;
   return (
     <CommunityCardBody
       card={card}
       labels={{
-        subscribers: t('communities', remote ? 'page.stat.subscribersHere' : 'page.stat.subscribers'),
-        posts: t('communities', remote ? 'page.stat.postsHeld' : 'page.stat.posts'),
-        created: t('communities', 'page.stat.created'),
+        subscribers: t('communities', card.local ? 'page.stat.subscribers' : 'page.stat.subscribersHere'),
+        posts: t('communities', 'page.stat.posts'),
         moderators: t('communities', 'page.moderators'),
         signIn: t('directory', 'directory.row.signIn'),
       }}
-      facts={{ subscribers: count.format(card.subscribers), posts: count.format(card.posts), created: dateText(locale, card.createdAt) }}
-      note={
-        remote &&
-        (remote.refreshedAt
-          ? t('directory', 'directory.row.remote', {
-              host: neutraliseBidi(remote.host),
-              time: ageInWords(remote.refreshedAt, now, locale),
-            })
-          : t('directory', 'directory.row.remoteCopy', { host: neutraliseBidi(remote.host) }))
-      }
+      facts={{ subscribers: count.format(card.subscribers), posts: card.posts === null ? null : count.format(card.posts) }}
       join={viewer && !card.banned && <Join key="join" card={card} refresh={refresh} say={say} />}
       menu={
         viewer && (

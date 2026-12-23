@@ -6,8 +6,7 @@ import { prefsCookie, skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { galleryStates, stateProblems } from '../support/states.ts';
 
-// Rail facts (branch 5, lane f-facts): a profile's Moderates, and a thread's people, last activity
-// and language, as this server can know them.
+// Rail facts: a profile's Moderates, and who started a thread, when, and its last activity, as this server can know it.
 
 type Seed = { subject: string; open: string; hidden: string[]; post: string };
 
@@ -45,13 +44,11 @@ test.describe('seeded', () => {
     ).toBeVisible();
   });
 
-  test('the thread rail counts its people and names its language and last activity', async ({ page }) => {
+  test('the thread rail says who started it, when, and its last activity', async ({ page }) => {
     await gotoHydrated(page, `/post/${seed.post}`);
-    const rail = page.getByRole('complementary', { name: 'About this post' });
-    const fact = (label: string) => rail.locator('.pb-facts__item', { has: page.getByText(label, { exact: true }) }).locator('dd');
-    await expect(fact('People')).toHaveText('3');
-    await expect(fact('Language')).toHaveText('German');
-    await expect(fact('Last activity').locator('time')).toHaveAttribute('datetime', /^\d{4}-\d\d-\d\dT/);
+    const facts = page.getByRole('complementary', { name: 'About this post' }).getByRole('region', { name: 'In this thread' });
+    await expect(facts.locator('dt')).toHaveText(['Started by', 'Posted', 'Last activity']);
+    await expect(facts.locator('dd').last().locator('time')).toHaveAttribute('datetime', /^\d{4}-\d\d-\d\dT/);
     await expectAccessible(page);
   });
 });
@@ -69,7 +66,7 @@ test.describe('the gallery', () => {
       expect(stateProblems(checks)).toEqual([]);
     });
 
-  // The thread's facts hold no control: they are read in light and dark and under forced colours.
+  // The thread's facts have no states of their own: they are read in light and dark and under forced colours.
   for (const path of ['/kit/thread-facts', '/kit/thread-facts-unknown'])
     test(`${path} reads in light and dark, and under forced colours`, async ({ browser, baseURL }) => {
       for (const scheme of ['light', 'dark'] as const)

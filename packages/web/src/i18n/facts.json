@@ -22,9 +22,6 @@
     "moderates.title": "Moderates",
     "moderates.more": "And more communities",
     "unknown": "Unknown",
-    "thread.participants": "People",
-    "thread.participantsMore": "{count}+",
-    "thread.lastActivity": "Last activity",
-    "thread.language": "Language"
+    "thread.lastActivity": "Last activity"
   }
 }

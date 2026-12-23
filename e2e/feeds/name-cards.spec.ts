@@ -199,12 +199,10 @@ test('Join from the card: Joined for a local community, Pending for a remote one
   await away(page);
   await rest(page, communityName(page, seed.posts.pool));
   const remote = page.getByRole('dialog', { name: `About !${seed.communities.tidepools}` });
-  await expect(remote).toContainText('Subscribers here');
-  await expect(remote).toContainText('local copy refreshed');
+  await expect(remote.locator('dt')).toHaveText(['Subscribers here']);
   await settled(remote);
   await remote.getByRole('button', { name: 'Join' }).click();
   await expect(remote.getByRole('button', { name: 'Pending, Cancel the request' })).toBeVisible();
-  // Below the remote line, the card's last line.
   await atFoot(remote, remote.getByRole('button', { name: 'Pending, Cancel the request' }));
 
   // Opened again, the card shows the state it was left in.

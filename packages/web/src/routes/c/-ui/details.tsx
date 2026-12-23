@@ -1,5 +1,5 @@
 import { Avatar, avatarKey } from '@feddit-core/ui/components/avatar';
-import { FactList, type Fact } from '@feddit-core/ui/components/fact-list';
+import { FactList } from '@feddit-core/ui/components/fact-list';
 import { Handle } from '@feddit-core/ui/components/handle';
 import { JoinButton, type JoinState } from '@feddit-core/ui/components/join-button';
 import { Link } from '@feddit-core/ui/components/link';
@@ -91,26 +91,8 @@ export function JoinControl({
   );
 }
 
-/** The community's numbers as this server holds them, and when it was created. */
-export const CommunityStats = ({ stats }: Pick<CommunityDetails, 'stats'>) => (
-  <FactList
-    layout="stats"
-    items={[
-      { key: 'subscribers', ...stats.subscribers },
-      { key: 'posts', ...stats.posts },
-      { key: 'created', ...stats.created },
-    ]}
-  />
-);
-
-/** Where a community from another server lives, and how old the copy held here is; nothing for one that lives here. */
-export const remoteFacts = (t: ReturnType<typeof useTranslate>['t'], remote: CommunityDetails['remote']): Fact[] =>
-  remote
-    ? [
-        { key: 'home', label: t('communities', 'page.fact.home'), value: remote.home },
-        { key: 'copy', label: t('communities', 'page.fact.copy'), value: remote.refreshed },
-      ]
-    : [];
+/** The community's numbers (c/-details.ts). */
+export const CommunityStats = ({ stats }: Pick<CommunityDetails, 'stats'>) => <FactList layout="stats" items={stats} />;
 
 /** The way to a community on its own server, when its address there is a web page's. */
 export function OpenOnHome({ remote }: Pick<CommunityDetails, 'remote'>) {

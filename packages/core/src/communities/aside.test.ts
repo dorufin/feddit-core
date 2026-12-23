@@ -28,10 +28,7 @@ async function world() {
   const viewer = await seedPerson(local, 'viewer');
   const author = await seedPerson(local, 'author');
   const news = await seedActor(local, 'Group', 'news', { displayName: 'The news', summaryMd: 'The **news**.' });
-  const lab = await seedActor(lemmy, 'Group', 'lab', {
-    summaryHtml: '<p>The remote lab.</p>',
-    fetchedAt: new Date('2026-11-08T10:00:00Z'),
-  });
+  const lab = await seedActor(lemmy, 'Group', 'lab', { summaryHtml: '<p>The remote lab.</p>' });
   await seedModerator(news, author, { role: 'owner' });
   await writer().insert(communityRules).values({ communityId: news.id, position: 1, title: 'Be civil', bodyMd: 'No *harassment*.' });
   const post = await seedPost(local, news, author);
@@ -66,9 +63,8 @@ describe('readCommunityAside', () => {
             : { kind: 'html', html: '<p>The remote lab.</p>', baseUrl: w.lab.apId },
         iconUrl: page.iconUrl,
         subscribers: page.subscribers,
-        postCount: 1,
-        createdAt: page.createdAt,
-        fetchedAt: page.fetchedAt,
+        // A remote community's total is its home's to say.
+        postCount: community === w.news ? 1 : null,
         home: page.home,
         indexable: page.indexable,
         rules: page.rules,

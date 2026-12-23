@@ -14,7 +14,7 @@ import { Tooltip } from './tooltip.tsx';
 
 // The insides of the hover cards (layout B): the picture with the actions across from it,
 // the name and handle under it, the first lines of the About or bio, the counts, and for a community
-// its moderators and, along its foot, Join (or Sign in to join) at the card's width; a remote one says
+// its moderators and, along its foot, Join (or Sign in to join) at the card's width; a remote person's says
 // what this server holds. The picture, name and handle are one link to the page, and each moderator's
 // picture links to their profile. Presentational: the page passes
 // the summary, the words and the controls, and loads this module when a card first opens.
@@ -155,7 +155,6 @@ function Status({ children }: { children: ReactNode }) {
 export interface CommunityCardLabels {
   subscribers: string;
   posts: string;
-  created: string;
   moderators: string;
   /** "Sign in to join", for a signed-out viewer. */
   signIn: string;
@@ -165,7 +164,6 @@ export function CommunityCardBody({
   card,
   labels,
   facts,
-  note,
   join,
   menu,
   signInHref,
@@ -173,10 +171,8 @@ export function CommunityCardBody({
 }: {
   card: CommunityCard;
   labels: CommunityCardLabels;
-  /** The counts and the date as the page words them (a remote community's are what this server holds). */
-  facts: { subscribers: string; posts: string; created: string };
-  /** A remote community's home and the copy's age: "shore.example · local copy refreshed 2 hours ago". */
-  note?: string | null | undefined;
+  /** The counts as the page words them; a remote community has no count of posts. */
+  facts: { subscribers: string; posts: string | null };
   /** The Join control, for a signed-in viewer who is not banned: along the card's foot, at its width. */
   join?: ReactNode;
   /** The "…" menu, across from the picture. */
@@ -187,8 +183,7 @@ export function CommunityCardBody({
 }) {
   const items: Fact[] = [
     { key: 'subscribers', label: labels.subscribers, value: facts.subscribers },
-    { key: 'posts', label: labels.posts, value: facts.posts },
-    { key: 'created', label: labels.created, value: facts.created },
+    ...(facts.posts === null ? [] : [{ key: 'posts', label: labels.posts, value: facts.posts }]),
   ];
   // A banned viewer gets neither, and no foot.
   const foot =
@@ -243,7 +238,6 @@ export function CommunityCardBody({
           </span>
         </div>
       )}
-      <Note>{note}</Note>
       <Status>{status}</Status>
       {/* Last, so it is also the last stop on Tab. */}
       {foot && <div className="pb-name-card__foot">{foot}</div>}

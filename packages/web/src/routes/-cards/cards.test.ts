@@ -67,8 +67,7 @@ test('a remote community: its handle at home, the icon as a small proxied copy, 
     initial: 'L',
     about: 'The remote lab.',
     subscribers: 38,
-    posts: 212,
-    createdAt: '2023-06-02T00:00:00.000Z',
+    posts: null,
     moderators: [
       { handle: 'kelp@lemmy.test', initial: 'K', href: '/u/kelp@lemmy.test' },
       { handle: 'limpet@lemmy.test', initial: 'L', href: '/u/limpet@lemmy.test' },
@@ -77,7 +76,6 @@ test('a remote community: its handle at home, the icon as a small proxied copy, 
     ],
     follow: 'pending',
     banned: false,
-    home: { host: 'lemmy.test', refreshedAt: '2026-12-06T08:00:00.000Z' },
     href: '/c/lab@lemmy.test',
   });
   // Nothing of the page the card does not show: no banner, rules, warning, raw addresses or HTML.
@@ -100,8 +98,8 @@ test('a local community signed out: its sidebar from Markdown, no join state, it
     iconSrc: null,
     initial: 'L',
     about: 'News that matters, see the rules.',
+    posts: 212,
     follow: null,
-    home: null,
     href: '/c/news',
   });
   expect(communityCard({ ...local, summaryMd: null }, await renderer(), false).about).toBeNull();

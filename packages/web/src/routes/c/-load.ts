@@ -9,7 +9,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
 import { type } from 'arktype';
 import { negotiateLocale } from '../../i18n/negotiate.ts';
-import { translate, type MessageKey } from '../../i18n/translate.ts';
+import { translate } from '../../i18n/translate.ts';
 import { pageSession } from '../../server/auth.ts';
 import { createMarkdownRenderer, siteMarkdown } from '../../server/markdown.ts';
 import { communityPath } from '../../shell/paths.ts';
@@ -29,7 +29,7 @@ const missing = (handle: string) => ({ kind: 'missing' as const, handle });
  * decided first, from the community's flags alone: a gated viewer gets `kind: 'gate'` with the
  * handle and nothing else is read. Otherwise the page: the community with its counts held here,
  * the sidebar rendered once, moderators with how far to trust each, and the first page of its
- * posts (the feed machinery, scoped to the community). Numbers, dates and ages are text made
+ * posts (the feed machinery, scoped to the community). Numbers and language names are text made
  * here, in the request's locale, so hydration formats nothing. `kind: 'missing'`: no such community (404);
  * `kind: 'removed'`: a site admin removed it (410, -removed.ts).
  */
@@ -51,9 +51,6 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
     if (!page) return missing(data.handle);
     const community = { kind: 'actor', id, apId: page.actor.apId } as const;
     const locale = negotiateLocale(getRequestHeader('accept-language'));
-    const now = new Date();
-    const text = (key: MessageKey<'communities'>, params?: Record<string, string | number>) =>
-      translate(locale, 'communities', key, params);
     const { actor } = page;
     const feed = await readFeed(
       // A first page leads with the community's pins; the rows after leave them out.
@@ -82,7 +79,7 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       /** As the address names it: the forms post here. */
       handle: data.handle,
       actor: actor satisfies ActorRef,
-      ...communityDetails(page, { renderer, locale, now }),
+      ...communityDetails(page, { renderer, locale }),
       /** The full handle, name@home, without the `!`. */
       address: `${actor.name}@${page.home}`,
       nsfw: page.sensitive,
@@ -106,11 +103,13 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       /** How many people here a removal would take out of it, for the site admin it is offered to. */
       membersHere: slotViewer?.admin ? await followersHere(id) : null,
       about: sidebar,
-      languages: page.languages.map((code) => (code === 'und' ? text('page.language.und') : languageName(locale, code))),
+      languages: page.languages.map((code) =>
+        code === 'und' ? translate(locale, 'communities', 'page.language.und') : languageName(locale, code),
+      ),
       feed: {
         items: feed.items.map((post) => feedItem(post, renderer.image)),
         next: feed.next,
-        now: now.toISOString(),
+        now: new Date().toISOString(),
         signedIn: viewer !== null,
       },
     };
