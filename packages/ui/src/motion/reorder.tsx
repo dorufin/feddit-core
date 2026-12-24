@@ -22,6 +22,10 @@ export interface ReorderProps {
    * comes out from behind the leading one.
    */
   moved: Moved;
+  /** What the rows are ordered by, where a person may choose: another choice glides them too. */
+  by?: string;
+  /** Whether the page scrolls to the moved row's new place when that is out of view (it does by default). */
+  follow?: () => boolean;
   /** The row a pointer holds, which stays where the pointer puts it (its own inline transform) while the others glide. */
   held?: RefObject<HTMLElement | null>;
   children: ReactNode;
@@ -45,8 +49,8 @@ const latest = new WeakMap<Element, symbol>();
 /** Draws its children, and glides the rows of the list in them as ReorderProps says. A class: only one may measure before React's changes. */
 export class Reorder extends Component<ReorderProps> {
   override getSnapshotBeforeUpdate(before: ReorderProps): Map<Element, Place> | null {
-    const { order, rows, moved } = this.props;
-    if (order === before.order || !moved.current) return null;
+    const { order, rows, moved, by } = this.props;
+    if (order === before.order || (!moved.current && by === before.by)) return null;
     return new Map(elements(rows()).map((row) => [row, placeOf(row)]));
   }
 
@@ -65,7 +69,7 @@ export class Reorder extends Component<ReorderProps> {
     held?.setAttribute(mark, 'lead');
     const lead = moving[0];
     // Focus stays with the row, which a glide would have the browser look for where it was.
-    if (!held) lead?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (!held && (this.props.follow?.() ?? true)) lead?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     const spring = rows[0] ? timing('interaction', rows[0]) : null;
     if (!spring) return;
     const after = rows.map(placeOf);

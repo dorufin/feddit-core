@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 export const CONFIRM_MS = 1300;
 
 /**
- * The confirmation a toggle plays once the server's answer shows (confirm-motion.css): Join, Save and Pin, as
+ * The confirmation a toggle plays once the server's answer shows (confirm-motion.css): Join, Save and the star, as
  * the follow bell does. Call with whether the toggle is on and whether a press is on its way; spread the
  * result onto the button. A press (busy rising) asks for the other state; once nothing is pending and the
  * toggle shows that state, `data-confirm` names it and the icon moves once. The mark only ever comes from a

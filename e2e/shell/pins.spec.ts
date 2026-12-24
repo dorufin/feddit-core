@@ -1,15 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
-import { expect, test, type Browser, type Locator, type Page, type Route } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { galleryStates, stateProblems } from '../support/states.ts';
 import { skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
-// The sidebar's pins (f-pins): the pinned communities first in the viewer's order, a divider, then the
-// rest A to Z; a pending follow marked; a pinned row's menu moving and unpinning it with focus kept and the
-// change said politely; nothing moving when the page hydrates; targets of at least 24px on a phone. Each test seeds its own
-// person (packages/core/src/testing/seed-pins.ts) on the lane database.
+// The sidebar's starred communities (f-pins; a pin in the data and the API): first, from A to Z or in the viewer's own
+// order, then the rest A to Z; a pending follow marked; each row's star, with and without scripts, its row gliding to
+// its new place, focus kept and the change said politely; nothing moving when the page hydrates; targets of at least
+// 24px on a phone. Each test seeds its own person (packages/core/src/testing/seed-pins.ts) on the lane database.
 
 type Ref = { id: string; name: string; title: string };
 type Seed = {
@@ -64,29 +64,29 @@ async function signedIn(
 const rows = (page: Page, seed: Seed) => page.locator('.pb-side').getByRole('link').filter({ hasText: seed.suffix });
 const titles = async (page: Page, seed: Seed) =>
   (await rows(page, seed).locator('bdi').allTextContents()).map((text) => text.replace(` ${seed.suffix}`, ''));
-const menuOf = (scope: Page | Locator, title: string) => scope.getByRole('button', { name: `Options for ${title}` });
+const starOf = (scope: Page | Locator, title: string) => scope.getByRole('button', { name: `Star ${title}`, exact: true });
 
 test.describe('seeded', () => {
   test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
-  test('pinned communities come first in the viewer’s order, then a divider, then the rest A to Z; pending is marked', async ({
-    browser,
-  }) => {
+  test('starred communities come first from A to Z, then the rest, each row with its star; pending is marked', async ({ browser }) => {
     const seed = seedWorld();
     const { context, page } = await signedIn(browser, seed);
     await gotoHydrated(page, '/local');
-    expect(await titles(page, seed)).toEqual(['Elm', 'Yew', 'Birch', 'Ash', 'Cedar', 'Damson']);
+    expect(await titles(page, seed)).toEqual(['Birch', 'Elm', 'Yew', 'Ash', 'Cedar', 'Damson']);
     const side = page.locator('.pb-side');
-    // One divider in the Communities section, between Birch (the last pin) and Ash (the first of the rest); the
-    // others part the sidebar's groups.
+    for (const title of ['Birch', 'Elm', 'Yew', 'Ash', 'Cedar', 'Damson'])
+      await expect(starOf(side, `${title} ${seed.suffix}`)).toHaveAttribute(
+        'aria-pressed',
+        String(['Birch', 'Elm', 'Yew'].includes(title)),
+      );
+    // No line between the starred ones and the rest; the sidebar's own lines part its groups.
     const communities = side.locator('.muxui-sidebar__section').filter({ hasText: seed.suffix });
-    const divider = communities.locator('li.muxui-sidebar__nav-divider, li[role="separator"]');
-    await expect(divider).toHaveCount(1);
+    await expect(communities.locator('li.muxui-sidebar__nav-divider, li[role="separator"]')).toHaveCount(0);
     const yew = rows(page, seed).filter({ hasText: 'Yew' });
     await expect(yew).toContainText('Pending');
     await expect(yew.locator('.pb-nav__avatar--pending')).toHaveCount(1);
-    // Only pinned rows have a menu, and a community they do not follow is not listed.
-    await expect(side.getByRole('button', { name: new RegExp(`^Options for .* ${seed.suffix}$`) })).toHaveCount(3);
+    // A community they do not follow is not listed.
     await expect(rows(page, seed).filter({ hasText: 'Fir' })).toHaveCount(0);
     await context.close();
   });
@@ -128,195 +128,131 @@ test.describe('seeded', () => {
     const on = await places(true);
     expect(on.list).toEqual(off.list);
     expect(on.boxes).toEqual(off.boxes);
-    // Scripts off, the menus are gone (they cannot open); the directory's forms do their work.
+    // Scripts off, a star is a plain form that comes back to the page.
     const { context, page } = await signedIn(browser, seed, { javaScriptEnabled: false });
     await page.goto('/local');
-    await expect(menuOf(page.locator('.pb-side'), `Elm ${seed.suffix}`)).toBeHidden();
+    const damson = starOf(page.locator('.pb-side'), `Damson ${seed.suffix}`);
+    await damson.click();
+    await expect(damson).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveURL('/local');
+    expect(await titles(page, seed)).toEqual(['Birch', 'Damson', 'Elm', 'Yew', 'Ash', 'Cedar']);
     await context.close();
   });
 
-  test('a pinned row’s menu moves it and unpins it: focus stays with the row and the change is said politely', async ({ browser }) => {
-    const seed = seedWorld();
-    const { context, page } = await signedIn(browser, seed);
-    await gotoHydrated(page, '/local');
-    const side = page.locator('.pb-side');
-    const status = side.locator('[aria-live="polite"]').filter({ hasText: /./ });
-
-    // The first pin cannot move up; Move down moves it, keeps focus on its menu and says where it went.
-    await menuOf(side, `Elm ${seed.suffix}`).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem', { name: 'Move up' })).toHaveAttribute('aria-disabled', 'true');
-    await page.getByRole('menuitem', { name: 'Move down' }).click();
-    await expect.poll(() => titles(page, seed)).toEqual(['Yew', 'Elm', 'Birch', 'Ash', 'Cedar', 'Damson']);
-    await expect(menuOf(side, `Elm ${seed.suffix}`)).toBeFocused();
-    await expect(status).toHaveText(`Elm ${seed.suffix}, position 2 of 3`);
-
-    // By keyboard alone: the menu opens on Enter, the arrows pick, Enter acts.
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu')).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect.poll(() => titles(page, seed)).toEqual(['Yew', 'Birch', 'Elm', 'Ash', 'Cedar', 'Damson']);
-    await expect(menuOf(side, `Elm ${seed.suffix}`)).toBeFocused();
-    await expect(status).toHaveText(`Elm ${seed.suffix}, position 3 of 3`);
-
-    // Unpin: the row goes back among the rest, A to Z, and focus goes to its link.
-    await page.keyboard.press('Enter');
-    await page.getByRole('menuitem', { name: 'Unpin' }).click();
-    await expect.poll(() => titles(page, seed)).toEqual(['Yew', 'Birch', 'Ash', 'Cedar', 'Damson', 'Elm']);
-    await expect(rows(page, seed).filter({ hasText: 'Elm' })).toBeFocused();
-    await expect(status).toHaveText(`Elm ${seed.suffix} unpinned`);
-    await expect(menuOf(side, `Elm ${seed.suffix}`)).toHaveCount(0);
-
-    // The order is the account's: a fresh page draws it the same.
-    await gotoHydrated(page, '/local');
-    expect(await titles(page, seed)).toEqual(['Yew', 'Birch', 'Ash', 'Cedar', 'Damson', 'Elm']);
-    await context.close();
-  });
-
-  test('a pinned row’s menu opened by keyboard focuses its first item, also while the last one fades out, and keeps it as a move lands', async ({
+  test('a star moves its row among the starred ones and back: it glides, focus stays on the star and the change is said', async ({
     browser,
   }) => {
     const seed = seedWorld();
     const { context, page } = await signedIn(browser, seed);
     await gotoHydrated(page, '/local');
-    // As on a slow device, a closed menu takes three seconds to fade out, so a move's answer lands while it does.
-    await page.addStyleTag({
-      content:
-        '* { --muxui-semantic-motion-exit-duration: 3s !important; --muxui-semantic-motion-dismiss-transition-spring-duration: 3s !important; }',
-    });
     const side = page.locator('.pb-side');
     const status = side.locator('[aria-live="polite"]').filter({ hasText: /./ });
-    const fading = page.locator('[data-muxui-state-exiting]');
-    const item = (name: string) => page.getByRole('menuitem', { name });
-    const elm = menuOf(side, `Elm ${seed.suffix}`);
-    // A move's answer is held while `holding`; one route serves the whole case.
-    let holding = false;
-    const held: Route[] = [];
-    await page.route(
-      (url) => url.pathname === '/communities/pins',
-      (route) => (holding ? void held.push(route) : route.fallback()),
-    );
+    const damson = starOf(side, `Damson ${seed.suffix}`);
+    // Every row that is ever under way, by name.
+    await side.evaluate((nav) => {
+      const w = window as Window & { glided?: Set<string> };
+      w.glided = new Set();
+      new MutationObserver((changes) => {
+        for (const { target } of changes)
+          if (target instanceof HTMLElement && target.hasAttribute('data-gliding'))
+            w.glided!.add(target.querySelector('bdi')?.textContent?.split(' ')[0] ?? '');
+      }).observe(nav, { subtree: true, attributeFilter: ['data-gliding'] });
+    });
+    const glided = () => page.evaluate(() => [...(window as Window & { glided?: Set<string> }).glided!].sort());
 
-    // A move that lands while its menu fades out: focus stays in the menu until it has gone, the row's menu has it
-    // then, and Enter opens it on its first item.
-    await elm.focus();
+    await damson.focus();
     await page.keyboard.press('Enter');
-    await expect(item('Move down')).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(status).toHaveText(`Elm ${seed.suffix}, position 2 of 3`);
-    await expect(fading).toHaveCount(1);
-    await expect(item('Move down')).toBeFocused();
-    await expect(fading).toHaveCount(0);
-    await expect(elm).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(item('Move up')).toBeFocused();
+    await expect.poll(() => titles(page, seed)).toEqual(['Birch', 'Damson', 'Elm', 'Yew', 'Ash', 'Cedar']);
+    await expect(damson).toHaveAttribute('aria-pressed', 'true');
+    await expect(damson).toBeFocused();
+    await expect(status).toHaveText(`Damson ${seed.suffix} starred`);
+    // It and the rows it passed; Birch, above its new place, stood still.
+    expect(await glided()).toEqual(['Ash', 'Cedar', 'Damson', 'Elm', 'Yew']);
+    await expect(side.locator('[data-gliding]')).toHaveCount(0);
 
-    // Tab leaves the menu, which fades out; Shift+Tab comes back to the row's menu meanwhile, and Enter opens it on its
-    // first item.
-    await page.keyboard.press('Tab');
-    await expect(elm).not.toBeFocused();
-    await expect(fading).toHaveCount(1);
-    await page.keyboard.press('Shift+Tab');
-    await expect(elm).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(item('Move up')).toBeFocused();
-
-    // Opened again before a move's answer, the menu keeps focus as the new order lands behind it.
-    holding = true;
-    await page.keyboard.press('ArrowDown');
-    await expect(item('Move down')).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect.poll(() => held.length).toBe(1);
-    await expect(fading).toHaveCount(0);
-    await expect(elm).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(item('Move up')).toBeFocused();
-    holding = false;
-    await held.shift()!.continue();
-    await expect(status).toHaveText(`Elm ${seed.suffix}, position 3 of 3`);
-    await expect.poll(() => titles(page, seed)).toEqual(['Yew', 'Birch', 'Elm', 'Ash', 'Cedar', 'Damson']);
-    await expect(item('Move down')).toHaveAttribute('aria-disabled', 'true');
-    await expect(item('Move up')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect.poll(() => titles(page, seed)).toEqual(['Birch', 'Elm', 'Yew', 'Ash', 'Cedar', 'Damson']);
+    await expect(damson).toHaveAttribute('aria-pressed', 'false');
+    await expect(damson).toBeFocused();
+    await expect(status).toHaveText(`Damson ${seed.suffix} no longer starred`);
     await context.close();
   });
 
-  test('a move from a stale tab goes the way the reader pressed, from the order as it stands, and says that place', async ({ browser }) => {
+  test('My order, chosen on the Account settings, shows at once and in the next page as the server draws it', async ({ browser }) => {
     const seed = seedWorld();
     const { context, page } = await signedIn(browser, seed);
-    const stale = await context.newPage();
-    for (const tab of [page, stale]) await gotoHydrated(tab, '/local');
-    // One tab moves Birch up; the other still draws it last.
-    await menuOf(page.locator('.pb-side'), `Birch ${seed.suffix}`).click();
-    await page.getByRole('menuitem', { name: 'Move up' }).click();
-    await expect.poll(() => titles(page, seed)).toEqual(['Elm', 'Birch', 'Yew', 'Ash', 'Cedar', 'Damson']);
-    expect((await titles(stale, seed)).slice(0, 3)).toEqual(['Elm', 'Yew', 'Birch']);
-
-    // Up from the stale tab takes Birch one place up from where it is now, to the top, and says so.
-    const side = stale.locator('.pb-side');
-    await menuOf(side, `Birch ${seed.suffix}`).click();
-    await stale.getByRole('menuitem', { name: 'Move up' }).click();
-    await expect.poll(() => titles(stale, seed)).toEqual(['Birch', 'Elm', 'Yew', 'Ash', 'Cedar', 'Damson']);
-    await expect(menuOf(side, `Birch ${seed.suffix}`)).toBeFocused();
-    await expect(side.locator('[aria-live="polite"]').filter({ hasText: /./ })).toHaveText(`Birch ${seed.suffix}, position 1 of 3`);
+    await gotoHydrated(page, '/settings/account');
+    const choice = page.getByRole('radiogroup', { name: 'Starred communities' });
+    await expect(choice.getByRole('radio', { name: 'A to Z' })).toBeChecked();
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && new URL(response.url()).pathname.startsWith('/_serverFn/'),
+    );
+    await choice.getByRole('radio', { name: 'My order' }).click();
+    await expect.poll(() => titles(page, seed)).toEqual(['Elm', 'Yew', 'Birch', 'Ash', 'Cedar', 'Damson']);
+    await saved;
+    // Without scripts the page stays as the server drew it.
+    const plain = await browser.newContext({
+      storageState: await context.storageState(),
+      viewport: page.viewportSize(),
+      javaScriptEnabled: false,
+    });
+    const drawn = await plain.newPage();
+    await drawn.goto('/local');
+    expect(await titles(drawn, seed)).toEqual(['Elm', 'Yew', 'Birch', 'Ash', 'Cedar', 'Damson']);
+    await plain.close();
     await context.close();
   });
 
-  test('a retry after a failed move says its own outcome only, never the earlier move again', async ({ browser }) => {
+  test('a star pressed again after a failure says its own outcome only, never the one before', async ({ browser }) => {
     const seed = seedWorld();
     const { context, page } = await signedIn(browser, seed);
     await gotoHydrated(page, '/local');
     const side = page.locator('.pb-side');
     const live = side.locator('[aria-live="polite"]');
-    const down = async () => {
-      await menuOf(side, `Elm ${seed.suffix}`).click();
-      await page.getByRole('menuitem', { name: 'Move down' }).click();
-    };
-    await down();
-    await expect(live).toHaveText(`Elm ${seed.suffix}, position 2 of 3`);
+    await starOf(side, `Elm ${seed.suffix}`).click();
+    await expect(live).toHaveText(`Elm ${seed.suffix} no longer starred`);
 
+    const ash = starOf(side, `Ash ${seed.suffix}`);
     await page.route('**/communities/pins', (route) => route.fulfill({ status: 500, json: { error: 'generic' } }));
-    await down();
+    await ash.click();
     await expect(live).toHaveText('That did not work. Try again.');
+    await expect(ash).toHaveAttribute('aria-pressed', 'false');
     // The same failure again is said again.
     await listen(live);
-    await down();
+    await ash.click();
     await expect.poll(() => said(page)).toEqual(['That did not work. Try again.']);
     await page.unroute('**/communities/pins');
 
     await listen(live);
-    await down();
-    await expect.poll(() => titles(page, seed)).toEqual(['Yew', 'Birch', 'Elm', 'Ash', 'Cedar', 'Damson']);
-    await expect(live).toHaveText(`Elm ${seed.suffix}, position 3 of 3`);
-    expect(await said(page)).toEqual([`Elm ${seed.suffix}, position 3 of 3`]);
+    await ash.click();
+    await expect.poll(() => titles(page, seed)).toEqual(['Ash', 'Birch', 'Yew', 'Cedar', 'Damson', 'Elm']);
+    await expect(live).toHaveText(`Ash ${seed.suffix} starred`);
+    expect(await said(page)).toEqual([`Ash ${seed.suffix} starred`]);
     await context.close();
   });
 
-  test('unpinning a row that then sorts past the 50 shown puts focus on the row now in its place', async ({ browser }) => {
+  test('a row that sorts past the 50 shown once its star is off leaves focus on the row now in its place', async ({ browser }) => {
     const seed = seedMany();
     const { context, page } = await signedIn(browser, seed);
     await gotoHydrated(page, '/local');
     const side = page.locator('.pb-side');
-    await menuOf(side, `Elm ${seed.suffix}`).click();
-    await page.getByRole('menuitem', { name: 'Unpin' }).click();
-    await expect.poll(async () => (await titles(page, seed)).slice(0, 3)).toEqual(['Yew', 'Birch', 'Aa 00']);
+    await starOf(side, `Elm ${seed.suffix}`).click();
+    await expect.poll(async () => (await titles(page, seed)).slice(0, 3)).toEqual(['Birch', 'Yew', 'Aa 00']);
     await expect(rows(page, seed).filter({ hasText: 'Elm' })).toHaveCount(0);
     await expect(rows(page, seed).filter({ hasText: 'Yew' })).toBeFocused();
-    await expect(side.locator('[aria-live="polite"]')).toHaveText(`Elm ${seed.suffix} unpinned`);
+    await expect(side.locator('[aria-live="polite"]')).toHaveText(`Elm ${seed.suffix} no longer starred`);
     await context.close();
   });
 
-  test('on a phone the drawer’s pinned rows keep their menu, at least a 24px target', async ({ browser }) => {
+  test('on a phone the drawer’s rows have their star, at least a 24px target', async ({ browser }) => {
     const seed = seedWorld();
     const { context, page } = await signedIn(browser, seed, { viewport: { width: 390, height: 844 }, hasTouch: true });
     await gotoHydrated(page, '/local');
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const drawer = page.getByRole('dialog', { name: 'Navigation' });
-    const menu = menuOf(drawer, `Elm ${seed.suffix}`);
-    await expect(menu).toBeVisible();
-    const box = (await menu.boundingBox())!;
+    const star = starOf(drawer, `Elm ${seed.suffix}`);
+    await expect(star).toBeVisible();
+    const box = (await star.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     await context.close();
   });

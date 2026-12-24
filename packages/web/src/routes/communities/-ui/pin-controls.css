@@ -1,5 +1,5 @@
-/* The directory's pin controls (pin-controls.tsx): Pin before Join on a row, the pinned group's
-   Move up, Move down and Pin side by side, and the group itself above the list, ended by a hairline. */
+/* The directory's starred group (pin-controls.tsx): its Move up, Move down and star side by side, as a row's star and
+   Join are, and the group itself above the list, ended by a hairline. */
 @layer app {
   .dir-pin__actions {
     display: inline-flex;
@@ -9,29 +9,8 @@
     gap: var(--muxui-semantic-layout-tight-gap);
   }
 
-  /* Each control is its own form; the forms take no box, so the controls sit in one row. */
-  .dir-pin__form {
-    display: contents;
-  }
-
-  /* Quiet: a muted outline glyph off; on, the text colour and the glyph filled (never colour alone). */
-  .dir-pin[data-pinned] .lucide-pin {
-    fill: currentColor;
-  }
-
-  /* Once a press's pin shows, the glyph tilts in from its point (confirm-motion.css). */
-  .dir-pin {
-    --pb-confirm-rotate: -15deg;
-    --pb-confirm-origin: 50% 92%;
-  }
-
-  .dir-pin[aria-disabled='true'],
   .dir-pin__move[aria-busy='true'] {
     cursor: progress;
-  }
-
-  .dir-pin__error {
-    flex-basis: 100%;
   }
 
   .dir-pinned {

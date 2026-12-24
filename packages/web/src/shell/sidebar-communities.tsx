@@ -1,18 +1,16 @@
-import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { avatarKey } from '@feddit-core/ui/components/avatar';
-import { EllipsisIcon } from '@feddit-core/ui/components/icons';
-import { Menu } from '@feddit-core/ui/components/menu';
 import { RowAvatar } from '@feddit-core/ui/components/row-avatar';
 import { Sidebar } from '@feddit-core/ui/components/sidebar';
 import { Text } from '@feddit-core/ui/components/text';
+import { Reorder, type Moved } from '@feddit-core/ui/motion/reorder';
 import { useId, useRef, useState } from 'react';
 import { useTranslate } from '../i18n/use-translate.ts';
-import { communityLabel } from './community-label.ts';
 import type { SidebarCommunity } from './data.ts';
 import { communityPath } from './paths.ts';
 import { pinErrorKey, usePinAction, type PinFields, type PinPlace } from './pin-post.ts';
+import { PinActionForm, PinButton, usePinOrder } from './pin-toggle.tsx';
 
-/** The Communities section's most rows while unpinned ones show; pinned ones always show in full (Commons). */
+/** The Communities section's most rows while unstarred ones show; starred ones always show in full (Commons). */
 export const communityRows = 50;
 
 // A community's row draws its picture in Sidebar.NavItem's picture slot, which sizes it and centres it on the icons'
@@ -32,16 +30,15 @@ export function communityPicture(initial: string, src: string | null, handle: st
 }
 
 /**
- * The rows of the sidebar's Communities section (Commons, notes/frame.md "Pinned communities"): the
- * viewer's pinned communities in their order, then a Sidebar.NavDivider when unpinned ones follow, then
- * the unpinned ones A to Z, up to `communityRows` rows in all (none once that many are pinned; the
- * directory and the finder reach the rest). A signed-out visitor's local communities are all listed, A to Z.
- * A pending follow says so in a badge and, folded, in its picture's ring.
+ * The rows of the sidebar's Communities section (Commons, notes/frame.md "Pinned communities"): the viewer's
+ * starred communities in their order (pin-toggle.tsx usePinOrder), then the others A to Z, up to `communityRows` rows
+ * in all (starred ones alone once there are that many; the directory and the finder reach the rest). A signed-out
+ * visitor's local communities are all listed, A to Z. A pending follow says so in a badge and, folded, in its
+ * picture's ring.
  *
- * A pinned row's action is a menu (Move up, Move down, Unpin) that needs scripts: drawn from the server's
- * page on, so nothing moves when the page hydrates, disabled until then and hidden with scripts off
- * (shell/pins.css), where the directory's pinned group does the same with forms. After a move focus goes
- * back to the moved row's menu, after Unpin to its link, and a polite status says where it went.
+ * Signed in, each row ends in its star, a form that works without scripts too (none shows in the folded rail). A
+ * press moves the row to its place among the starred ones or back among the rest: it glides there, focus stays on
+ * the star, and a polite status says what changed.
  */
 export function SidebarCommunities({
   local,
@@ -54,124 +51,88 @@ export function SidebarCommunities({
   pathname: string;
   signedIn: boolean;
 }) {
-  const { t, locale } = useTranslate();
-  const hydrated = useHydrated();
+  const { t } = useTranslate();
   const prefix = useId();
   const [status, setStatus] = useState('');
-  // Counts the menus' openings, so each opening mounts a fresh popup: one opened again while it still fades out would
-  // be the same menu, and React Aria moves focus into a menu only when it mounts (opened by keyboard, it then focused
-  // nothing). Tab out of a menu and Shift+Tab back reaches its button while it fades.
-  const [openings, setOpenings] = useState(0);
   const anchor = useRef<HTMLLIElement>(null);
-  const action = usePinAction();
-  const collator = new Intl.Collator(locale);
-  const rows = [...local, ...remote].map((community) => ({ community, label: communityLabel(community) }));
-  const pinned = rows
-    .filter(({ community }) => community.pinned)
-    .sort((a, b) => (a.community.pinPosition ?? 0) - (b.community.pinPosition ?? 0));
-  const unpinned = rows
-    .filter(({ community }) => !community.pinned)
-    .sort((a, b) => collator.compare(a.label, b.label))
-    .slice(0, signedIn ? Math.max(0, communityRows - pinned.length) : undefined);
-  const triggerId = (id: string) => `${prefix}-pin-${id}`;
+  const starId = (id: string) => `${prefix}-star-${id}`;
+  const items = () => [...(anchor.current?.parentElement?.children ?? [])].filter((item) => item !== anchor.current);
+
+  const moved: Moved = useRef(null);
+  // Pressed by keyboard, the star is where the reader is, so the page goes along with it; by a pointer they are still
+  // looking at the rows around the press, perhaps to star another.
+  const byKeyboard = useRef(false);
+  // The community on its way: one press at a time, for the whole list.
+  const [pressed, setPressed] = useState('');
+  const action = usePinAction(({ community }) => {
+    moved.current = () => [document.getElementById(starId(community))?.closest('li')].filter((row) => row != null);
+  });
+  const { by, pinned, rest } = usePinOrder([...local, ...remote]);
+  const rows = [...pinned, ...(signedIn ? rest.slice(0, Math.max(0, communityRows - pinned.length)) : rest)];
 
   // One outcome per action: the last one's words go before it posts, so clearing a failure never says them again.
-  const act = (fields: PinFields, done: (place: PinPlace | null) => void) => {
+  const run = async (fields: PinFields, done?: (place: PinPlace | null) => void) => {
     if (action.busy) return;
+    byKeyboard.current = document.activeElement?.matches(':focus-visible') ?? false;
+    setPressed(fields.community);
     setStatus('');
-    void action.run(fields, done);
+    await action.run(fields, done);
   };
-  // After the router has the new order: focus the row's menu, or its link once it is no longer pinned (the
-  // row is drawn again without its menu, so wait for that, a few frames at most). A row unpinned past the
-  // rows shown has no link: focus goes to the row drawn in its place, else the last row.
-  const settle = (community: SidebarCommunity, message: string, unpinnedAt?: number) => () => {
+  // Once the router has the new order: focus the star, which its row's move took it from. A row that went past the rows
+  // shown has none any more: focus goes to the row now in its place, else the last one.
+  const settle = (id: string, message: string, on: boolean, place: number) => () => {
     setStatus(message);
-    const section = anchor.current?.parentElement;
     const focus = (frames: number) => {
-      const menu = document.getElementById(triggerId(community.id));
-      // Focus still in the row's menu (fading out, or opened again) stays there: the menu hands it back to its button
-      // when it goes, and focusing the button meanwhile is undone by it, or leaves Enter reopening the fading menu.
-      const inMenu = document.activeElement?.closest(`[aria-labelledby="${triggerId(community.id)}"]`);
-      if (unpinnedAt === undefined) return void (inMenu || menu?.focus());
-      if (menu && frames > 0) return void requestAnimationFrame(() => focus(frames - 1));
-      const links = [...(section?.querySelectorAll<HTMLElement>('a[href]') ?? [])];
-      const link = links.find((each) => each.getAttribute('href') === communityPath(community));
-      (link ?? links[Math.min(unpinnedAt, links.length - 1)])?.focus();
+      const star = document.getElementById(starId(id));
+      // Not drawn yet: a few frames at most.
+      if (star && star.getAttribute('aria-pressed') !== String(on) && frames > 0)
+        return void requestAnimationFrame(() => focus(frames - 1));
+      if (star) return star.focus({ preventScroll: true });
+      const links = items().flatMap((item) => item.querySelector<HTMLElement>('a[href]') ?? []);
+      links[Math.min(place, links.length - 1)]?.focus();
     };
     focus(30);
-  };
-  // A move says the place it committed, which a stale page may not have drawn.
-  const moved = (community: SidebarCommunity, label: string) => (place: PinPlace | null) =>
-    settle(community, place ? t('pins', 'pins.place', { name: label, place: place.position + 1, total: place.order.length }) : '')();
-
-  const row = ({ community, label }: (typeof rows)[number], place?: number) => {
-    const href = communityPath(community);
-    const pending = community.followState === 'pending';
-    const menu =
-      place === undefined ? undefined : (
-        <Menu.Root onOpenChange={(open) => open && setOpenings((count) => count + 1)}>
-          <Menu.Trigger
-            id={triggerId(community.id)}
-            iconOnly
-            size="sm"
-            className="pb-nav__pin-menu"
-            aria-label={t('pins', 'pins.menu', { name: label })}
-            disabled={!hydrated}
-            aria-disabled={action.busy || undefined}
-          >
-            <EllipsisIcon />
-          </Menu.Trigger>
-          <Menu.Popup key={openings} placement="bottom-end">
-            <Menu.List aria-label={t('pins', 'pins.menuList')}>
-              <Menu.Item
-                id="up"
-                disabled={place === 0}
-                textValue={t('pins', 'pins.up')}
-                onAction={() => act({ community: community.id, intent: 'move', direction: 'up' }, moved(community, label))}
-              >
-                {t('pins', 'pins.up')}
-              </Menu.Item>
-              <Menu.Item
-                id="down"
-                disabled={place === pinned.length - 1}
-                textValue={t('pins', 'pins.down')}
-                onAction={() => act({ community: community.id, intent: 'move', direction: 'down' }, moved(community, label))}
-              >
-                {t('pins', 'pins.down')}
-              </Menu.Item>
-              <Menu.Item
-                id="unpin"
-                textValue={t('pins', 'pins.unpin')}
-                onAction={() =>
-                  act({ community: community.id, intent: 'unpin' }, settle(community, t('pins', 'pins.unpinned', { name: label }), place))
-                }
-              >
-                {t('pins', 'pins.unpin')}
-              </Menu.Item>
-            </Menu.List>
-          </Menu.Popup>
-        </Menu.Root>
-      );
-    return (
-      <Sidebar.NavItem
-        key={community.id}
-        href={href}
-        picture={communityPicture(community.initial, community.iconSrc, community.handle, pending)}
-        current={pathname === href}
-        badge={pending ? t('pins', 'pins.pending') : undefined}
-        action={menu}
-      >
-        {/* An element with the text as its child, so Mux still reads the folded rail's tooltip from it. */}
-        <bdi>{label}</bdi>
-      </Sidebar.NavItem>
-    );
   };
 
   return (
     <>
-      {pinned.map((entry, place) => row(entry, place))}
-      {pinned.length > 0 && unpinned.length > 0 && <Sidebar.NavDivider />}
-      {unpinned.map((entry) => row(entry))}
+      <Reorder
+        order={rows.map(({ community }) => community.id).join(' ')}
+        by={by}
+        rows={items}
+        moved={moved}
+        follow={() => byKeyboard.current}
+      >
+        {rows.map(({ community, label }, place) => {
+          const href = communityPath(community);
+          const pending = community.followState === 'pending';
+          const on = community.pinned === true;
+          return (
+            <Sidebar.NavItem
+              key={community.id}
+              href={href}
+              picture={communityPicture(community.initial, community.iconSrc, community.handle, pending)}
+              current={pathname === href}
+              badge={pending ? t('pins', 'pins.pending') : undefined}
+              action={
+                signedIn && (
+                  <PinActionForm
+                    fields={{ community: community.id, intent: on ? 'unpin' : 'pin' }}
+                    next={pathname}
+                    run={run}
+                    done={settle(community.id, t('pins', on ? 'pins.unpinned' : 'pins.pinned', { name: label }), !on, place)}
+                  >
+                    <PinButton pinned={on} name={label} busy={action.busy && pressed === community.id} id={starId(community.id)} />
+                  </PinActionForm>
+                )
+              }
+            >
+              {/* An element with the text as its child, so Mux still reads the folded rail's tooltip from it. */}
+              <bdi>{label}</bdi>
+            </Sidebar.NavItem>
+          );
+        })}
+      </Reorder>
       {/* Out of the flow, so it takes no room in the list; a change to it is read out once. A live region
           rather than role="status": the sidebar is on every page, and a page's own status stays the only one. */}
       <li className="pb-sr" ref={anchor}>

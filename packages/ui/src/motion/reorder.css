@@ -9,6 +9,15 @@
     --pb-ground-tint: var(--muxui-semantic-surface-subtle);
   }
 
+  /* The phone's navigation drawer, on the ground Mux gives it in each scheme. */
+  .muxui-sidebar__mobile-drawer {
+    --pb-ground-tint: var(--muxui-semantic-color-neutral-10);
+  }
+
+  [data-muxui-color-scheme='dark'] .muxui-sidebar__mobile-drawer {
+    --pb-ground-tint: var(--muxui-semantic-color-neutral-14);
+  }
+
   [data-gliding] {
     position: relative;
     background: linear-gradient(var(--pb-ground-tint) 0 0) var(--muxui-semantic-surface-background);

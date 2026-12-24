@@ -29,7 +29,7 @@ import { Badge } from '@feddit-core/ui/components/badge';
 import { FactList } from '@feddit-core/ui/components/fact-list';
 import { settingsHead } from '../-head.ts';
 import { EmailCodeField, SendCodeForm } from '../-ui/email-code.tsx';
-import { AppearanceSection } from './-appearance.tsx';
+import { AppearanceSection, StarredSection } from './-appearance.tsx';
 import { SettingsPending } from '../-pending.tsx';
 import { areaPage } from '../../../shell/area-page.ts';
 import { rich } from '../../modlog/-ui/rich.tsx';
@@ -145,6 +145,7 @@ function Account() {
       </PageSection>
       {/* Delete account stays the tab's last section. */}
       <AppearanceSection />
+      <StarredSection />
       <PageSection id="delete" title={t('settings', 'account.deleteTitle')} hint={t('settings', 'account.deleteBody')}>
         <AuthForm action={page} label={t('settings', 'account.deleteTitle')} error={asFormError(search.error)}>
           <Field label={t('settings', 'account.confirm')} name="confirm" required autoComplete="off" placeholder={account.name} />

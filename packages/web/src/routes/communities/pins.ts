@@ -6,7 +6,7 @@ import { forbidden, formSession, principalOf, readForm, safeRedirect, sameOrigin
 import { answer, type Outcome } from './-answer.ts';
 
 // POST /communities/pins: Pin, Unpin and Move for the sidebar's communities, from the directory's
-// forms and the sidebar's row menus. Plain forms answer 303 back to `next`, the hydrated ones get
+// forms and the sidebar's stars. Plain forms answer 303 back to `next`, the hydrated ones get
 // JSON, as /communities/follow does. The owner is always the session's actor; the body only names
 // the community and, for a move, its direction: one place up or down from the order as it stands
 // when the move runs, never a place a page worked out from what it drew. A move's JSON answer
