@@ -41,7 +41,11 @@ export class ClaimLost extends Error {
 export const maxAttempts = 8;
 export const leaseSeconds = 300;
 
-/** Claims up to `limit` pending rows, oldest first. */
+/**
+ * Claims up to `limit` pending rows: those never tried before first, then the rest, each oldest first. The rest are
+ * retries and rows put back in line (requeueWaiting), which can be thousands of old votes at once, as after a restart;
+ * taken by age alone they would hold up everything that arrives now.
+ */
 export async function leasePending(limit: number): Promise<InboxRow[]> {
   const rows = await tx((t) =>
     t.db.execute<{
@@ -60,7 +64,7 @@ export async function leasePending(limit: number): Promise<InboxRow[]> {
       where id in (
         select id from ${inboxRaw}
         where state = 'pending' and (lease_until is null or lease_until < now())
-        order by received_at, id
+        order by attempts > 0, received_at, id
         limit ${limit}
         for update skip locked
       )

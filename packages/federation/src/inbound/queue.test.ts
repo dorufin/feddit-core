@@ -60,6 +60,19 @@ async function takenOver(json: Record<string, unknown>) {
   return [stale!, current!] as const;
 }
 
+test('what was put back in line waits behind what arrives now, however old it is', async () => {
+  const old = await seedInboxRow('{}', { attempts: 1, activityId: activityId(lemmy, 'old') });
+  await writer()
+    .update(inboxRaw)
+    .set({ receivedAt: new Date(Date.now() - 86_400_000) })
+    .where(eq(inboxRaw.id, old.id));
+  const first = await seedInboxRow('{}', { attempts: 0, activityId: activityId(lemmy, 'first') });
+  const second = await seedInboxRow('{}', { attempts: 0, activityId: activityId(lemmy, 'second') });
+  const taken = [];
+  for (let turn = 0; turn < 3; turn += 1) taken.push((await leasePending(1))[0]?.id);
+  expect(taken).toEqual([first.id, second.id, old.id]);
+});
+
 describe('a worker that lost its lease', () => {
   test('cannot settle, retry or renew the row, and the worker that holds it can', async () => {
     const [stale, current] = await takenOver(like());
