@@ -101,7 +101,7 @@ export async function describeTargets(
   const postRows = postIds.length === 0 ? [] : await q.select().from(posts).where(inArray(posts.id, postIds));
   // A view's title is '' when the post page would withhold it; a post in a closed community has no view.
   const titles = new Map(
-    (await postViews(postRows, reader, q))
+    (await postViews(postRows, reader, q, null))
       .filter((view) => view.title !== '' && (!(view.sensitive || view.nsfl) || shows(nsfw, view.community.id)))
       .map((view) => [view.id, view.title]),
   );

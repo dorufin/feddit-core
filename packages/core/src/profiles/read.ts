@@ -353,7 +353,7 @@ function postsQuery(q: Queryable, request: ActivityRequest, viewer: Viewer, curs
 
 async function postsPage(q: Queryable, request: ActivityRequest, viewer: Viewer, cursor: Cursor | null, asOf: number, want: number) {
   const rows = await postsQuery(q, request, viewer, cursor, asOf, want);
-  const views = new Map((await postViews(rows, viewer, q)).map((view) => [view.id, view]));
+  const views = new Map((await postViews(rows, viewer, q, request.postsNsfw)).map((view) => [view.id, view]));
   return rows.flatMap((row) => {
     const post = views.get(row.id);
     return post
