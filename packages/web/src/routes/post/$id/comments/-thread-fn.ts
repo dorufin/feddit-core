@@ -11,6 +11,7 @@ import { gateData, requestNsfw } from '../../../c/-gate.ts';
 import { removedData } from '../../../c/-removed.ts';
 import { commentPath } from '../../../../shell/paths.ts';
 import { negotiateLocale } from '../../../../i18n/negotiate.ts';
+import { liveApId } from '../../-alternate.ts';
 import { postCommunity } from '../../-community.ts';
 import { authorAvatar } from '../../-page-data.ts';
 import { postForViewer } from '../../-withheld.ts';
@@ -76,9 +77,12 @@ export const loadPermalinkFn = createServerFn({ method: 'GET' })
       withheld ? null : threadFacts(page.view.id, viewer),
     ]);
     if (!inCommunity) return null;
+    const comment = thread.comments.find(({ id }) => id === thread.focus?.id);
     const { community, author, publishedAt, editedAt } = postForViewer(page, viewer?.actorId ?? null);
     return {
       kind: 'thread' as const,
+      /** The comment's own id, for the head's link to it (-alternate.ts); null when it or the post is removed or deleted. */
+      apId: comment && liveApId(page.view) !== null ? liveApId(comment) : null,
       /** The post this page adds to the browser's Recent posts: its id as stored, or null when it is removed or deleted (for moderators too). */
       recent: page.view.deleted || page.view.removed ? null : page.view.id,
       postTitle: page.view.title,

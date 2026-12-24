@@ -9,6 +9,7 @@ import { writer } from '@feddit-core/core/db/write';
 import { tx } from '@feddit-core/core/tx/tx';
 import { truncateAll } from '@feddit-core/core/testing/db';
 import { seedActor, seedInstance } from '@feddit-core/core/testing/seed';
+import { seedComment, seedPost } from '@feddit-core/core/testing/seed-az';
 import { seedModlog } from '@feddit-core/core/testing/seed-e2';
 import { seedLocalInstance, seedSigningKey } from '@feddit-core/core/testing/seed-fed-a';
 import { inboxState, seedFollow, seedInboundWorld, seedInboxRow, seedPeerActor } from '@feddit-core/core/testing/seed-fed-b';
@@ -17,6 +18,7 @@ import { processRow } from '../inbound/pipeline.ts';
 import { resetKeyFetchBudget } from '../inbound/throttle.ts';
 import { activityId, addressedToCommunity, hosts, PUBLIC } from '../inbound/test-support.ts';
 import { remove, undoDelete } from '../delivery/activities.ts';
+import { consumer as delivery } from '../delivery/consumer.ts';
 import { activityToWire } from '../mapping/activity.ts';
 import { consumer } from './consumer.ts';
 
@@ -92,6 +94,7 @@ describe('what reaches a local community directly is announced to its followers'
     const page = {
       id: 'https://lemmy.test/post/relay-1',
       type: 'Page',
+      url: 'https://lemmy.test/a/page',
       attributedTo: hosts.lemmyuser,
       name: 'Relayed',
       content: '<p>body</p>',
@@ -113,6 +116,9 @@ describe('what reaches a local community directly is announced to its followers'
     });
     const piefed = (await queued()).find((row) => row.inbox === 'https://piefed.test/inbox')!;
     expect(piefed.body.endsWith(`,"object":${text}}`)).toBe(true);
+    // Our own page is given for our own posts only; this one's is its server's.
+    const mastodon = (await queued()).find((row) => row.inbox === 'https://mastodon.test/inbox')!;
+    expect((JSON.parse(mastodon.body) as { object: object }).object).not.toHaveProperty('url');
   });
 
   test('a microblog Note to the community is relayed as the Page it was stored as, not as the Note that arrived', async () => {
@@ -298,6 +304,25 @@ describe('a moderation action taken here is federated through the community', ()
       reason: null,
     } as OutboxEvent);
     expect(await queued()).toEqual([]);
+  });
+
+  test('a local account’s deletion also reaches a server that was only sent an answer by them, and nobody else’s', async () => {
+    const w = await outbound();
+    const toot = await seedInstance('toot.test', false);
+    const [asker, other] = [await seedPeerActor(toot, 'Person', 'asker'), await seedInstance('other.test', false)];
+    const stranger = await seedPeerActor(other, 'Person', 'stranger');
+    const answer = async (author: { id: string }, to: { id: string }, instance: typeof toot) => {
+      const p = await seedPost(instance, w.news, to);
+      const c = await seedComment(w.here, p, author);
+      const event = { type: 'comment.created', v: 1, commentId: c.id, postId: p.id, authorId: author.id, parentId: null, local: true };
+      await tx((t) => delivery.handle(event as OutboxEvent, t));
+    };
+    const alice = await seedActor(w.here, 'Person', 'alice');
+    await answer(w.moderator, asker, toot);
+    await answer(alice, stranger, other);
+    await writer().delete(deliveries);
+    await run({ type: 'actor.deleted', v: 1, actorId: w.moderator.id, kind: 'Person', local: true } as OutboxEvent);
+    expect((await queued()).map((row) => row.inbox).sort()).toEqual(['https://lemmy.test/inbox', 'https://toot.test/inbox']);
   });
 
   test('a local account’s deletion is a Delete of the account to the peers, keeping its content as here; a remote one is not ours to send', async () => {

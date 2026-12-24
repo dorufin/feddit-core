@@ -9,7 +9,17 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { accept, create, follow, note, page, remove, undoDelete, undoFollow, undoVote, update, updateActor, vote } from './activities.ts';
 import { followerInboxes, peerInboxes } from './followers.ts';
 import { newActivityId, publishInCommunity, sendActivity } from './publish.ts';
-import { actorRefs, type ActorRef, loadComment, loadPost, localActorRecord, mentionedBefore, mentionsIn, voteTarget } from './records.ts';
+import {
+  actorRefs,
+  type ActorRef,
+  commentMentions,
+  loadComment,
+  loadPost,
+  localActorRecord,
+  mentionedBefore,
+  mentionsIn,
+  voteTarget,
+} from './records.ts';
 
 // Turns the local things that happened (the outbox events with local content) into the
 // activities peers read, stores them in `activities`, and queues them for delivery. It runs in
@@ -87,7 +97,7 @@ async function onComment(
     case 'comment.created':
     case 'comment.updated': {
       if (!loaded.live) return;
-      const { tags, people } = await mentionsIn(t.db, origin, loaded.bodyMd);
+      const { tags, people } = await commentMentions(t.db, origin, loaded);
       if (event.type === 'comment.created') return publishInCommunity(t, context, create(as, note(record)), { tags, mentions: people });
       const earlier = await mentionedBefore(t.db, record.apId);
       return publishInCommunity(t, context, update(as, note(record)), { tags, mentions: people, earlier });

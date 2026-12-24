@@ -61,6 +61,7 @@ describe('actor documents', () => {
     expect(doc).toMatchObject({
       type: 'Person',
       id: w.alice.apId,
+      url: `${origin}/u/alice`,
       preferredUsername: 'alice',
       inbox: `${origin}/ap/u.alice/inbox`,
       endpoints: { sharedInbox: `${origin}/inbox` },
@@ -76,6 +77,7 @@ describe('actor documents', () => {
     const doc = await json('/ap/c.news');
     expect(doc).toMatchObject({
       type: 'Group',
+      url: `${origin}/c/news`,
       name: 'News',
       attributedTo: `${origin}/ap/c.news/moderators`,
       featured: `${origin}/ap/c.news/featured`,
@@ -105,6 +107,7 @@ describe('actor documents', () => {
 
   test('the instance actor is an Application at the root with an empty outbox', async () => {
     await world();
+    expect(await json('/')).not.toHaveProperty('url');
     expect(await json('/')).toMatchObject({
       type: 'Application',
       id: `${origin}/`,
@@ -211,7 +214,7 @@ describe('collections', () => {
     expect(items[0]).not.toHaveProperty('@context');
   });
 
-  test('outbox lists the Create activities of live posts, newest first, without their context', async () => {
+  test('outbox lists the Announce of the Create of each live post, newest first, in the shape Lemmy parses', async () => {
     const w = await world();
     const [first, second, gone] = [
       await seedPost(w.here, w.news, w.alice, { title: 'First' }),
@@ -232,8 +235,28 @@ describe('collections', () => {
       .values([create(first, '2026-01-01T00:00:00Z'), create(second, '2026-01-02T00:00:00Z'), create(gone, '2026-01-03T00:00:00Z')]);
     const doc = await json('/ap/c.news/outbox');
     expect(doc).toMatchObject({ type: 'OrderedCollection', totalItems: 2 });
-    expect((doc.orderedItems as JsonObject[]).map((item) => item.id)).toEqual([`${second.apId}/create`, `${first.apId}/create`]);
-    expect((doc.orderedItems as JsonObject[])[0]).not.toHaveProperty('@context');
+    // Every field Lemmy's AnnounceActivity requires, and the id and actor its inner activity must have; one item without them and it drops the list.
+    const item = (post: { apId: string }) => ({
+      id: `${post.apId}/create#announce`,
+      type: 'Announce',
+      actor: w.news.apId,
+      to: ['https://www.w3.org/ns/activitystreams#Public'],
+      cc: [`${w.news.apId}/followers`],
+      object: expect.objectContaining({
+        id: `${post.apId}/create`,
+        type: 'Create',
+        actor: w.alice.apId,
+        to: ['https://www.w3.org/ns/activitystreams#Public'],
+        cc: [w.news.apId],
+        object: expect.objectContaining({ type: 'Page', id: post.apId }),
+      }),
+    });
+    expect(doc.orderedItems).toEqual([item(second), item(first)]);
+    expect(await json('/ap/c.news/outbox')).toEqual(doc);
+    expect(fromWire((doc.orderedItems as JsonObject[])[0])).toMatchObject({
+      kind: 'activity',
+      activity: { type: 'Announce', object: { type: 'Create', object: { type: 'Page', post: { apId: second.apId } } } },
+    });
   });
 
   test('the outbox shows each post as it is now, and nothing of a deleted post or a removed or deleted community', async () => {
@@ -256,7 +279,7 @@ describe('collections', () => {
       .set({ title: 'After', bodyMd: 'new text', contentHtml: null, editedAt: new Date() })
       .where(eq(posts.id, post.id));
     const [item] = (await json('/ap/c.news/outbox')).orderedItems as JsonObject[];
-    expect(item).toMatchObject({
+    expect(item!.object).toMatchObject({
       type: 'Create',
       id: activityId,
       actor: w.alice.apId,
@@ -292,6 +315,7 @@ describe('posts, comments and activities', () => {
     expect(doc).toMatchObject({
       type: 'Page',
       id: post.apId,
+      url: `${origin}/post/${post.id}`,
       attributedTo: w.alice.apId,
       audience: w.news.apId,
       name: 'Hello',
@@ -309,8 +333,9 @@ describe('posts, comments and activities', () => {
     const post = await seedPost(w.here, w.news, w.alice, { title: 'Hi', bodyMd: 'cc @zed@other.test and @nobody@other.test' });
     const comment = await seedComment(w.here, post, w.alice, { bodyMd: 'thanks @zed@other.test' });
     const mention = { type: 'Mention', href: zed.apId, name: '@zed@other.test' };
+    const ofNews = { type: 'Mention', href: w.news.apId, name: '@news@fed-a.test' };
     expect(await json(`/ap/post/${post.id}`)).toMatchObject({ cc: [zed.apId], tag: [mention] });
-    expect(await json(`/ap/comment/${comment.id}`)).toMatchObject({ cc: [w.news.apId, zed.apId], tag: [mention] });
+    expect(await json(`/ap/comment/${comment.id}`)).toMatchObject({ cc: [w.news.apId, zed.apId], tag: [mention, ofNews] });
     // A post that names nobody has no one added.
     const plain = await seedPost(w.here, w.news, w.alice, { title: 'Plain' });
     expect((await json(`/ap/post/${plain.id}`)).cc).toEqual([]);

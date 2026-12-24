@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // The built server routes through withFederation (packages/web/src/server.ts) into
 // handleFederationRequest (packages/federation/src/http.ts). A negotiated page (`/`, `/u/<name>`,
-// `/c/<name>`) says Vary: Accept whichever side answers; other paths do not.
+// `/c/<name>`, `/post/<id>`) says Vary: Accept whichever side answers; other paths do not.
 const varies = (vary: string | undefined) => /(^|,)\s*accept\s*(,|$)/i.test(vary ?? '');
 const activity = { accept: 'application/activity+json' };
 
