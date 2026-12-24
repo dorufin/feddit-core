@@ -1,8 +1,7 @@
 import { sidebarFor, type SidebarLayout, type SidebarViewer } from '@feddit-core/schema/sidebar';
 import { sidebarIcons } from '@feddit-core/ui/components/icons-sidebar';
 import { Sidebar } from '@feddit-core/ui/components/sidebar';
-import { ToggleButton, ToggleButtonGroup } from '@feddit-core/ui/components/toggle-button-group';
-import { useState } from 'react';
+import { Tabs } from '@feddit-core/ui/components/tabs';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { SidebarNav, type SidebarContent } from '../sidebar.tsx';
 
@@ -22,24 +21,11 @@ const viewers: Record<PreviewViewer, SidebarViewer> = {
  */
 export function SidebarPreview({ layout, contents }: { layout: SidebarLayout; contents: Record<PreviewViewer, SidebarContent> }) {
   const { t } = useTranslate();
-  const [viewer, setViewer] = useState<PreviewViewer>('in');
   const label = t('sidebar', 'preview.sidebar');
-  return (
-    <section className="se-split__preview" aria-label={t('sidebar', 'preview')}>
-      <ToggleButtonGroup
-        aria-label={t('sidebar', 'preview.label')}
-        size="sm"
-        selectionMode="single"
-        disallowEmptySelection
-        selectedIds={[viewer]}
-        onSelectionChange={([id]) => {
-          if (id === 'out' || id === 'in' || id === 'staff') setViewer(id);
-        }}
-      >
-        <ToggleButton id="out">{t('sidebar', 'preview.out')}</ToggleButton>
-        <ToggleButton id="in">{t('sidebar', 'preview.in')}</ToggleButton>
-        <ToggleButton id="staff">{t('sidebar', 'preview.staff')}</ToggleButton>
-      </ToggleButtonGroup>
+  const as = (viewer: PreviewViewer) => ({
+    id: viewer,
+    label: t('sidebar', `preview.${viewer}`),
+    panel: (
       <div className="se-preview" inert data-testid="sidebar-preview" data-viewer={viewer}>
         {/* As the shell's sidebar: every name on the community pictures' line. */}
         <Sidebar.Provider pictures>
@@ -54,6 +40,17 @@ export function SidebarPreview({ layout, contents }: { layout: SidebarLayout; co
           </Sidebar.Root>
         </Sidebar.Provider>
       </div>
+    ),
+  });
+  return (
+    <section className="se-split__preview" aria-label={t('sidebar', 'preview')}>
+      <Tabs
+        aria-label={t('sidebar', 'preview.label')}
+        variant="segment"
+        size="sm"
+        defaultValue="in"
+        items={[as('out'), as('in'), as('staff')]}
+      />
     </section>
   );
 }

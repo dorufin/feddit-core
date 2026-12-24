@@ -158,7 +158,7 @@ test('an admin reorders, hides, renames and adds a link and a section; each read
 
   // The preview follows the draft, by kind of reader.
   const preview = admin.getByTestId('sidebar-preview');
-  await admin.getByRole('radio', { name: 'Signed out', exact: true }).click();
+  await admin.getByRole('tab', { name: 'Signed out', exact: true }).click();
   await expect(preview).toHaveAttribute('data-viewer', 'out');
   await expect(preview.locator('a.muxui-sidebar__nav-link', { hasText: 'Wiki' })).toHaveCount(0);
   await expect(preview.locator('a.muxui-sidebar__nav-link', { hasText: 'Volunteer' })).toHaveCount(1);
