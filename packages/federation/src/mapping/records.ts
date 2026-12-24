@@ -41,12 +41,17 @@ export type ActorRecord = Pick<
    * mapping does not check that the owner is this actor or shares its origin (README.md).
    */
   publicKey: { keyId: string; ownerApId: string; pem: string } | null;
+  /**
+   * The page a person reads, sent as `url`; for our own objects only. Reading never sets it: a
+   * peer's `url` stays in `raw`.
+   */
+  pageUrl?: string | null;
 };
 
 /**
  * `urlContentType` is the attachment's mediaType, or `image/*` (IMAGE_TYPE in content.ts) for
- * an Image attachment that names none, so an image post stays one; `altText` is an Image
- * attachment's name and `thumbnailUrl` the Page's preview `image`.
+ * a picture that names none, so an image post stays one; `altText` is a picture's name and
+ * `thumbnailUrl` the Page's preview `image`.
  */
 export type PostRecord = Pick<
   Post,
@@ -73,6 +78,8 @@ export type PostRecord = Pick<
   featuredCommunity: boolean | null;
   /** Null when the peer sent no `published`; the store uses the receive time. */
   publishedAt: Date | null;
+  /** The page a person reads (ActorRecord.pageUrl). */
+  pageUrl?: string | null;
 };
 
 export type CommentRecord = Pick<Comment, 'apId' | 'bodyMd' | 'contentHtml' | 'editedAt' | 'raw'> & {
@@ -84,6 +91,8 @@ export type CommentRecord = Pick<Comment, 'apId' | 'bodyMd' | 'contentHtml' | 'e
   language: string | null;
   distinguished: boolean;
   publishedAt: Date | null;
+  /** The page a person reads (ActorRecord.pageUrl). */
+  pageUrl?: string | null;
 };
 
 /** A Like (+1) or Dislike (-1). The ap_id is the activity's id. */

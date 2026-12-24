@@ -1,8 +1,10 @@
+import { renderMarkdown } from '@feddit-core/core/markdown/render';
+import { sanitizeRemoteHtml } from '@feddit-core/core/markdown/sanitize';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { diff } from '../test/diff.ts';
 import { activityToWire, announceJson } from './activity.ts';
-import { actorFromWire } from './actor.ts';
-import { commentFromNote, IMAGE_TYPE, postFromPage, postToPage } from './content.ts';
+import { actorFromWire, actorToWire } from './actor.ts';
+import { commentFromNote, commentToNote, IMAGE_TYPE, postFromPage, postToPage } from './content.ts';
 import { fromWire, toWire } from './document.ts';
 import { jsonWithoutNul, MappingError } from './json.ts';
 import type { PostRecord } from './records.ts';
@@ -54,6 +56,21 @@ describe('outbound mapping', () => {
       cc: [community],
       audience: community,
     });
+  });
+
+  it('sends the page a person reads as url, only when the record has one', () => {
+    const pageUrl = 'https://feddit.test/post/1';
+    const note = { type: 'Note', id: 'https://feddit.test/ap/comment/1', attributedTo: post.authorApId, inReplyTo: post.apId };
+    const person = { type: 'Person', id: post.authorApId, preferredUsername: 'alice', inbox: `${post.authorApId}/inbox` };
+    const comment = commentFromNote({ ...note, url: pageUrl });
+    const actor = actorFromWire({ ...person, url: pageUrl });
+    expect([postToPage({ ...post, pageUrl }), commentToNote({ ...comment, pageUrl }), actorToWire({ ...actor, pageUrl })]).toEqual([
+      expect.objectContaining({ url: pageUrl }),
+      expect.objectContaining({ url: pageUrl }),
+      expect.objectContaining({ url: pageUrl }),
+    ]);
+    // Reading a peer's url never sets it, so theirs is not sent on as ours.
+    for (const document of [postToPage(post), commentToNote(comment), actorToWire(actor)]) expect(document).not.toHaveProperty('url');
   });
 
   it("embeds another server's activity in an Announce untouched", () => {
@@ -485,8 +502,8 @@ describe('URL schemes', () => {
   it('accepts http(s) icons and banners only', () => {
     expect(actorFromWire({ ...person, icon: { type: 'Image', url: 'http://img.example/a.png' } }).iconUrl).toBe('http://img.example/a.png');
     for (const value of unsafe) {
-      expect(() => actorFromWire({ ...person, icon: { type: 'Image', url: value } })).toThrow(/actor: icon.url must be an http\(s\) URL/);
-      expect(() => actorFromWire({ ...person, image: { type: 'Image', url: value } })).toThrow(/actor: image.url must be an http\(s\) URL/);
+      const pictures = { icon: { type: 'Image', url: value }, image: { type: 'Image', url: value } };
+      expect(actorFromWire({ ...person, ...pictures })).toMatchObject({ iconUrl: null, bannerUrl: null });
     }
   });
 
@@ -495,5 +512,146 @@ describe('URL schemes', () => {
     expect(link('http://example.org/a')).toBe('http://example.org/a');
     expect(link('https://example.org/a')).toBe('https://example.org/a');
     for (const value of [...unsafe, 'not a url']) expect(link(value)).toBeNull();
+  });
+});
+
+describe('attachments', () => {
+  const lab = 'https://shore.test/c/lab';
+  const page = { type: 'Page', id: 'https://shore.test/post/7', attributedTo: 'https://shore.test/u/ida', name: 'Tides', audience: lab };
+  const note = {
+    type: 'Note',
+    id: 'https://shore.test/comment/7',
+    attributedTo: page.attributedTo,
+    inReplyTo: page.id,
+    content: '<p>Look</p>',
+  };
+  const photo = { type: 'Document', mediaType: 'image/jpeg', url: 'https://files.test/cat.jpg', name: 'My cat' };
+  const markdown = (content: string) => ({ content, mediaType: 'text/markdown' });
+
+  it('reads a Document of an image type as the picture of a post, and any other file as its link', () => {
+    expect(postFromPage({ ...page, attachment: [photo] })).toMatchObject({
+      url: photo.url,
+      urlContentType: 'image/jpeg',
+      altText: 'My cat',
+    });
+    const film = { ...photo, mediaType: 'video/mp4', url: 'https://files.test/tide.mp4' };
+    expect(postFromPage({ ...page, attachment: [film] })).toMatchObject({ url: film.url, urlContentType: 'video/mp4', altText: null });
+  });
+
+  it("reads a PieFed gallery's untyped Documents by their addresses, and its Link to itself as no link", () => {
+    const self = { type: 'Link', href: page.id };
+    const first = { type: 'Document', url: 'https://files.test/1.PNG?size=2', name: 'One' };
+    expect(postFromPage({ ...page, attachment: [self, first, { ...first, url: 'https://files.test/2.png' }] })).toMatchObject({
+      url: first.url,
+      urlContentType: IMAGE_TYPE,
+      altText: 'One',
+    });
+    expect(postFromPage({ ...page, attachment: [self] }).url).toBeNull();
+    expect(postFromPage({ ...page, attachment: [{ type: 'Document', url: 'https://files.test/a?name=1.png' }] }).urlContentType).toBeNull();
+  });
+
+  it('adds the attachments of a comment to its HTML, or to its Markdown when it has any, but not one already there', () => {
+    const film = { type: 'Document', mediaType: 'video/mp4', url: 'https://files.test/tide.mp4?a=1&b=2' };
+    const attachment = [photo, film, photo];
+    expect(commentFromNote({ ...note, attachment }).contentHtml).toBe(
+      '<p>Look</p><p><img src="https://files.test/cat.jpg" alt="My cat"></p>' +
+        '<p><a href="https://files.test/tide.mp4?a=1&amp;b=2">https://files.test/tide.mp4?a=1&amp;b=2</a></p>',
+    );
+    expect(commentFromNote({ ...note, source: markdown('Look'), attachment: photo })).toMatchObject({
+      bodyMd: 'Look\n\n![My cat](https://files.test/cat.jpg)',
+      contentHtml: '<p>Look</p>',
+    });
+    const held = `<p><img src="${photo.url}"> <a href="https://files.test/tide.mp4?a=1&amp;b=2">film</a></p>`;
+    expect(commentFromNote({ ...note, content: held, attachment }).contentHtml).toBe(held);
+    // An empty source is no text: the HTML is what is shown.
+    expect(commentFromNote({ ...note, source: markdown(''), attachment: [photo] }).contentHtml).toContain('<p>Look</p><p><img');
+  });
+
+  it('keeps at most 10 attachments, and a comment whose attachments cannot be read', () => {
+    const many = Array.from({ length: 12 }, (_, n) => ({ ...photo, url: `https://files.test/${n}.jpg` }));
+    expect(commentFromNote({ ...note, attachment: many }).contentHtml?.match(/<img/g)).toHaveLength(10);
+    for (const attachment of [7, [null, { type: 'Image' }, { ...photo, url: 'javascript:alert(1)' }, { ...photo, url: [] }]]) {
+      expect(commentFromNote({ ...note, attachment }).contentHtml).toBe('<p>Look</p>');
+    }
+  });
+
+  it('links a picture instead of showing it when the Note is marked sensitive', () => {
+    expect(commentFromNote({ ...note, sensitive: true, attachment: [photo] }).contentHtml).toBe(
+      '<p>Look</p><p><a href="https://files.test/cat.jpg">My cat</a></p>',
+    );
+    expect(commentFromNote({ ...note, sensitive: false, attachment: [photo] }).contentHtml).toContain('<img');
+  });
+
+  it('lets neither the alt text nor the address of a picture break out of it', () => {
+    const name = '"><b>x</b>](https://evil.test/) :: width=900\n# :tada:';
+    const url = 'https://files.test/a(1).png?"><script>';
+    const html = commentFromNote({ ...note, attachment: [{ ...photo, url, name }] }).contentHtml;
+    expect(sanitizeRemoteHtml(html!, { baseUrl: note.id }).html).toBe(
+      '<p>Look</p><p><img src="https://files.test/a(1).png?%22%3E%3Cscript%3E" ' +
+        'alt="&quot;&gt;&lt;b&gt;x&lt;/b&gt;](https://evil.test/) :: width=900\n# :tada:" loading="lazy"></p>',
+    );
+    const { bodyMd } = commentFromNote({ ...note, source: markdown('Look'), attachment: [{ ...photo, url, name }] });
+    const shown = renderMarkdown(bodyMd!, { baseOrigin: 'https://feddit.test' }).html;
+    expect(shown.match(/<\w+/g)).toEqual(['<p', '<p', '<img']);
+    expect(shown).toContain('src="https://files.test/a(1).png?%22%3E%3Cscript%3E"');
+    expect(shown).toContain('](https://evil.test/) :: width=900 # :tada:"');
+    const odd = commentFromNote({ ...note, source: markdown('Look'), attachment: [{ ...photo, url: 'https://files.test/a.png?b=\\' }] });
+    expect(renderMarkdown(odd.bodyMd!, { baseOrigin: 'https://feddit.test' }).html).toContain('src="https://files.test/a.png?b=');
+  });
+});
+
+describe('shapes other servers send', () => {
+  const page = {
+    type: 'Page',
+    id: 'https://mbin.test/m/lab/t/1',
+    attributedTo: 'https://mbin.test/u/ann',
+    name: 'A link',
+    to: [PUBLIC, 'https://mbin.test/m/lab'],
+  };
+
+  it('reads the language of an Mbin post without text, whose contentMap holds a null', () => {
+    expect(postFromPage({ ...page, content: null, contentMap: { en: null } })).toMatchObject({ language: 'en', contentHtml: null });
+  });
+
+  it('leaves a number out of the addresses (NodeBB), unless that would choose the community of a post', () => {
+    const lab = 'https://mbin.test/m/lab';
+    expect(postFromPage({ ...page, cc: [5, null] }).communityApId).toBe(lab);
+    expect(() => postFromPage({ ...page, to: [PUBLIC, 5, lab] })).toThrow(/first community it names must be an https URL/);
+    expect(() => postFromPage({ ...page, to: [PUBLIC, 5] })).toThrow(/names no community/);
+    // An embedded object may be the community, so it is not left out.
+    expect(() => postFromPage({ ...page, to: [PUBLIC, { id: 'https://mbin.test/m/other' }, lab] })).toThrow(MappingError);
+    expect(() => postFromPage({ ...page, audience: 5 })).toThrow(/audience/);
+  });
+
+  const channel = {
+    type: 'Group',
+    id: 'https://tube.test/video-channels/tides',
+    preferredUsername: 'tides',
+    inbox: 'https://tube.test/video-channels/tides/inbox',
+  };
+
+  it('takes the largest picture of a list, the first when no size is given', () => {
+    const icon = [
+      { type: 'Image', url: 'https://tube.test/48.png', width: 48, height: 48 },
+      { type: 'Image', url: 'data:image/png;base64,AAAA', width: 9000 },
+      { type: 'Image', url: 'https://tube.test/600.png', height: 600 },
+      'https://tube.test/not-an-object.png',
+    ];
+    const image = [{ url: 'https://tube.test/a.png' }, { url: 'https://tube.test/b.png' }];
+    expect(actorFromWire({ ...channel, icon, image })).toMatchObject({
+      iconUrl: 'https://tube.test/600.png',
+      bannerUrl: 'https://tube.test/a.png',
+    });
+    expect(actorFromWire({ ...channel, icon: [], image: 7 })).toMatchObject({ iconUrl: null, bannerUrl: null });
+  });
+
+  it("does not take a PeerTube channel's owner for its moderators, nor refuse an embedded featured collection", () => {
+    const attributedTo = ['https://tube.test/accounts/ida'];
+    expect(actorFromWire({ ...channel, attributedTo }).moderatorsUrl).toBeNull();
+    const moderators = `${channel.id}/moderators`;
+    expect(actorFromWire({ ...channel, attributedTo, moderators }).moderatorsUrl).toBe(moderators);
+    const featured = { type: 'OrderedCollection', id: `${channel.id}/featured`, orderedItems: [] };
+    expect(actorFromWire({ ...channel, featured }).featuredUrl).toBe(featured.id);
+    expect(actorFromWire({ ...channel, featured: { type: 'OrderedCollection' } }).featuredUrl).toBeNull();
   });
 });

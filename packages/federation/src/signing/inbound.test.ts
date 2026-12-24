@@ -188,32 +188,57 @@ describe('verifying an inbox POST', () => {
       followers: `${actorId}/followers`,
       publicKey: { id: gtsKeyId, owner: actorId, publicKeyPem: keys.publicKeyPem },
     };
-    const keyDocument = { id: gtsKeyId, owner: actorId, publicKeyPem: keys.publicKeyPem };
-    const { fetch, requests } = stubFetch({ [gtsKeyId]: { body: keyDocument }, [actorId]: { body: actor } });
+    // What GoToSocial serves there, a small copy of the actor without an inbox; and the key by itself.
+    const small = { id: actorId, type: 'Person', preferredUsername: 'alice', publicKey: actor.publicKey };
     const request = new Request(inbox, {
       method: 'POST',
       headers: signDelivery({ keyId: gtsKeyId, privateKeyPem: keys.privateKeyPem }, inbox, body),
       body,
     });
-    expect(await verifyInboundSignature(request, bytes(), { fetch })).toEqual({ ok: true, keyId: gtsKeyId, ownerApId: actorId });
-    expect(requests.map((each) => each.url).slice(0, 2)).toEqual([gtsKeyId, actorId]);
+    for (const keyDocument of [small, actor.publicKey]) {
+      await truncateAll();
+      await seedLocalInstance();
+      forgetKeyRefreshes();
+      const { fetch, requests } = stubFetch({ [gtsKeyId]: { body: keyDocument }, [actorId]: { body: actor } });
+      expect(await verifyInboundSignature(request.clone(), bytes(), { fetch })).toEqual({ ok: true, keyId: gtsKeyId, ownerApId: actorId });
+      expect(requests.map((each) => each.url).slice(0, 2)).toEqual([gtsKeyId, actorId]);
+    }
   });
 
-  test('a key document on one origin cannot name an owner on another', async () => {
-    const keys = rsaKeys();
-    const victim = actorDocument('lemmy.test', 'victim', { publicKeyPem: keys.publicKeyPem });
-    const evilKeyId = 'https://evil.test/users/mallory/main-key';
-    const { fetch, requests } = stubFetch({
-      [evilKeyId]: { body: { id: evilKeyId, owner: victim.id, publicKeyPem: keys.publicKeyPem } },
+  test('a key document cannot vouch for a key its owner’s own document does not have', async () => {
+    const forged = rsaKeys();
+    const victim = document(rsaKeys().publicKeyPem);
+    const forgedKeyId = `${victim.id}/main-key`;
+    const publicKey = { id: forgedKeyId, owner: victim.id, publicKeyPem: forged.publicKeyPem };
+    const { fetch } = stubFetch({
+      [forgedKeyId]: { body: { id: victim.id, type: 'Person', preferredUsername: 'sender', publicKey } },
       [victim.id]: { body: victim },
     });
     const request = new Request(inbox, {
       method: 'POST',
-      headers: signDelivery({ keyId: evilKeyId, privateKeyPem: keys.privateKeyPem }, inbox, body),
+      headers: signDelivery({ keyId: forgedKeyId, privateKeyPem: forged.privateKeyPem }, inbox, body),
       body,
     });
     expect(await verifyInboundSignature(request, bytes(), { fetch })).toEqual({ ok: false, reason: 'key_unknown' });
-    expect(requests.some((each) => each.url === victim.id)).toBe(false);
+  });
+
+  test('a key document on one origin cannot name an owner on another, in either form', async () => {
+    const keys = rsaKeys();
+    const victim = actorDocument('lemmy.test', 'victim', { publicKeyPem: keys.publicKeyPem });
+    const evilKeyId = 'https://evil.test/users/mallory/main-key';
+    const key = { id: evilKeyId, owner: victim.id, publicKeyPem: keys.publicKeyPem };
+    for (const keyDocument of [key, { id: victim.id, type: 'Person', preferredUsername: 'victim', publicKey: key }]) {
+      forgetKeyRefreshes();
+      const { fetch, requests } = stubFetch({ [evilKeyId]: { body: keyDocument }, [victim.id]: { body: victim } });
+      const request = new Request(inbox, {
+        method: 'POST',
+        headers: signDelivery({ keyId: evilKeyId, privateKeyPem: keys.privateKeyPem }, inbox, body),
+        body,
+      });
+      expect(await verifyInboundSignature(request, bytes(), { fetch })).toEqual({ ok: false, reason: 'key_unknown' });
+      expect(requests.some((each) => each.url === evilKeyId)).toBe(true);
+      expect(requests.some((each) => each.url === victim.id)).toBe(false);
+    }
   });
 
   test('a stranger’s signature, an unreachable actor and one of our own keys are all refused', async () => {

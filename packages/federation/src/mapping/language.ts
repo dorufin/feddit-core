@@ -9,7 +9,7 @@ const special: Record<string, string> = { und: 'Undetermined', zxx: 'No linguist
 /** The ISO 639 code of a Page or Note: `language.identifier`, else the only key of `contentMap` (Mbin, Mastodon). */
 export function languageFromWire(
   language: typeof Language.infer | null | undefined,
-  contentMap: Record<string, string> | null | undefined,
+  contentMap: Record<string, unknown> | null | undefined,
 ): string | null {
   if (language) return language.identifier;
   const keys = contentMap ? Object.keys(contentMap) : [];

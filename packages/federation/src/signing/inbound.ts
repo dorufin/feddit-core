@@ -80,18 +80,21 @@ export function forgetKeyRefreshes(): void {
   refreshAttempts.clear();
 }
 
+type KeyDocument = Record<'id' | 'owner' | 'publicKeyPem', unknown>;
+
 /**
  * The actor behind a key id that has no fragment. Most servers put the key in the actor's own
- * document (`actor#main-key`); GoToSocial's key id is a document of its own
- * (`actor/main-key`) holding the key and naming its `owner`. The owner must be on the key's
- * origin, and the key is still taken only from the owner's own document afterwards, so a key
+ * document (`actor#main-key`); GoToSocial's key id is a document of its own (`actor/main-key`),
+ * a small copy of the actor whose `publicKey` has that id and names its `owner`; the key by itself,
+ * naming its owner at the top, is read too. The owner must be on the key's origin, and the key is still taken only from the owner's own document afterwards, so a key
  * document cannot vouch for itself. Null when the address is something else (an actor, an error).
  */
 async function keyOwner(keyId: string, fetch: Fetcher): Promise<string | null> {
   if (new URL(keyId).hash) return null;
   try {
     const { json } = await fetchActivity(keyId, fetch);
-    const { owner, publicKeyPem } = json as { owner?: unknown; publicKeyPem?: unknown };
+    const { publicKey, ...flat } = json as Partial<KeyDocument> & { publicKey?: Partial<KeyDocument> | null };
+    const { owner, publicKeyPem } = publicKey?.id === keyId ? publicKey : flat;
     if (typeof owner !== 'string' || typeof publicKeyPem !== 'string' || !URL.canParse(owner)) return null;
     return new URL(owner).origin === new URL(keyId).origin ? owner : null;
   } catch (error) {

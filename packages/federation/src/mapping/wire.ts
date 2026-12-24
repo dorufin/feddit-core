@@ -29,8 +29,10 @@ export const Ref = Iri.or({ id: Iri });
  * Any string is read: a peer's Block came with an http address in `cc`. communityOf() skips what is
  * not an Iri and the visibility rule matches the names of Public only, so such an address is never
  * fetched, taken for a community or for Public; it only stays in the document, which is relayed as received.
+ * So is a number (NodeBB puts the number of an account of its own there) or a null. An embedded object is refused: it may name a community.
  */
-const Addresses = type('string | string[]');
+const Address = type('string | number | null');
+const Addresses = Address.or(Address.array());
 export const Timestamp = type('string.date.iso');
 
 // Optional display fields. Many servers write null for a value they do not have (Lemmy: the
@@ -42,9 +44,7 @@ const NullableTime = Timestamp.or('null');
 const Mark = type('boolean');
 
 const web = (url: URL) => url.protocol === 'https:' || url.protocol === 'http:';
-/** An image the server fetches for an actor (icon, banner): http or https. */
-const MediaUrl = type('string.url').narrow((value, ctx) => web(new URL(value)) || ctx.mustBe('an http(s) URL'));
-/** A post's link or preview image as sent, kept only when it is http(s): a bad link drops the link, not the post. */
+/** A link or picture address as sent, kept only when it is http(s): a bad one drops the link or picture, not the post or profile. */
 export const webUrl = (value: string | null | undefined): string | null =>
   typeof value === 'string' && URL.canParse(value) && web(new URL(value)) ? value : null;
 
@@ -57,8 +57,9 @@ const MarkdownSource = type({ content: 'string', mediaType: "'text/markdown'" })
 export const markdownOf = (source: unknown): string | null => (MarkdownSource.allows(source) ? withoutNul(source.content) : null);
 /** Lemmy and PieFed: `{ identifier: 'en', name: 'English' }`. */
 export const Language = type({ identifier: 'string', 'name?': NullableText });
-const Image = type({ 'type?': 'string', url: MediaUrl.or('null'), 'name?': NullableText });
-/** A Page's attachment or preview image: any string, filtered by webUrl(). */
+/** One size of an actor's icon or banner (actorFromWire): its address is filtered by webUrl(). */
+export const Picture = type({ url: 'string', 'width?': 'unknown', 'height?': 'unknown' });
+/** An attachment of a Page or Note: any string, filtered by webUrl(). */
 export const Attachment = type({
   type: 'string',
   'href?': NullableText,
@@ -69,8 +70,8 @@ export const Attachment = type({
 const Preview = type({ 'type?': 'string', url: NullableText, 'name?': NullableText });
 
 const addressing = {
-  'to?': Addresses.or('null'),
-  'cc?': Addresses.or('null'),
+  'to?': Addresses,
+  'cc?': Addresses,
   /** Decides which community an object belongs to, so an address that is not an Iri is refused, not skipped. */
   'audience?': Iri.or('null'),
 } as const;
@@ -86,15 +87,17 @@ export const WireActor = type({
   inbox: Iri,
   'outbox?': Iri.or('null'),
   'followers?': Iri.or('null'),
-  'featured?': Iri.or('null'),
-  /** Lemmy names a Group's moderators collection here. */
-  'attributedTo?': Iri.or('null'),
+  /** Bridgy Fed embeds the collection. */
+  'featured?': Iri.or('object').or('null'),
+  /** Lemmy names a Group's moderators collection here; PeerTube lists the owner's account. */
+  'attributedTo?': 'unknown',
   /** PieFed and Mbin name it here (PieFed sends both). */
   'moderators?': Iri.or('null'),
   'endpoints?': type({ 'sharedInbox?': Iri }).or('null'),
   'publicKey?': { id: Iri, owner: Iri, publicKeyPem: 'string' },
-  'icon?': Image.or('null'),
-  'image?': Image.or('null'),
+  /** One Picture or a list of sizes (PeerTube); one that cannot be read is no picture. */
+  'icon?': 'unknown',
+  'image?': 'unknown',
   'sensitive?': Mark,
   /** PieFed: not safe for life. */
   'nsfl?': Mark,
@@ -119,7 +122,8 @@ const content = {
   'mediaType?': NullableText,
   'source?': 'unknown',
   'language?': Language.or('null'),
-  'contentMap?': 'Record<string, string> | null',
+  /** Mbin sends null as the text of a post that has none. */
+  'contentMap?': 'Record<string, string | null> | null',
   'published?': NullableTime,
   'updated?': NullableTime,
   ...addressing,
@@ -145,6 +149,9 @@ export const WireNote = type({
   type: "'Note'",
   inReplyTo: Iri,
   'distinguished?': NullableFlag,
+  // Read leniently (commentFromNote): neither may refuse a comment.
+  'attachment?': 'unknown',
+  'sensitive?': 'unknown',
 });
 export type WireNote = typeof WireNote.infer;
 

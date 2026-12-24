@@ -2,12 +2,23 @@ import { withoutNul } from '@feddit-core/core/storable';
 import { compact, jsonWithoutNul, parse, textWithoutNul, type JsonObject } from './json.ts';
 import { languageToWire } from './language.ts';
 import type { ActorRecord, ModeratorsRecord } from './records.ts';
-import { many, markdownOf, WireActor, WireModerators } from './wire.ts';
+import { Iri, many, markdownOf, Picture, Ref, refId, webUrl, WireActor, WireModerators } from './wire.ts';
 
 const date = (value: string | null | undefined) => (value == null ? null : new Date(value));
 const consent = (value: boolean | null | undefined) => (value === undefined ? true : value === true);
-/** An icon or banner address with a NUL is no address: the actor arrives without the picture. */
-const picture = (url: string | null | undefined) => (url == null || url.includes('\u0000') ? null : url);
+const pixels = (value: unknown) => (typeof value === 'number' ? value : 0);
+/**
+ * The address of an icon or banner: one object, or the largest of a list of sizes (PeerTube), the
+ * first when none says its size. One that is not an http(s) address, or holds a NUL, is no picture:
+ * the actor arrives without it.
+ */
+function picture(sent: unknown): string | null {
+  const sizes = many(sent).flatMap((one) => {
+    if (!Picture.allows(one) || webUrl(one.url) === null || one.url.includes('\u0000')) return [];
+    return [{ url: one.url, size: Math.max(pixels(one.width), pixels(one.height)) }];
+  });
+  return sizes.sort((a, b) => b.size - a.size)[0]?.url ?? null;
+}
 
 /**
  * Person, Group, Application or Service document to an actors row (Group is a community).
@@ -29,10 +40,11 @@ export function actorFromWire(json: unknown): ActorRecord {
     sharedInboxUrl: actor.endpoints?.sharedInbox ?? null,
     outboxUrl: actor.outbox ?? null,
     followersUrl: actor.followers ?? null,
-    featuredUrl: actor.featured ?? null,
-    moderatorsUrl: group ? (actor.attributedTo ?? actor.moderators ?? null) : null,
-    iconUrl: picture(actor.icon?.url),
-    bannerUrl: picture(actor.image?.url),
+    featuredUrl: Ref.allows(actor.featured) ? refId(actor.featured) : null,
+    // Not unwrapped from a list: PeerTube's holds the owner's account, which is no collection.
+    moderatorsUrl: group ? ((Iri.allows(actor.attributedTo) ? actor.attributedTo : actor.moderators) ?? null) : null,
+    iconUrl: picture(actor.icon),
+    bannerUrl: picture(actor.image),
     sensitive: actor.sensitive ?? false,
     nsfl: group && (actor.nsfl ?? false),
     discoverable: consent(actor.discoverable),
@@ -63,6 +75,7 @@ export function actorToWire(actor: ActorRecord): JsonObject {
   return compact({
     type: actor.kind,
     id: actor.apId,
+    url: actor.pageUrl ?? undefined,
     preferredUsername: actor.name,
     inbox: actor.inboxUrl ?? undefined,
     outbox: actor.outboxUrl ?? undefined,

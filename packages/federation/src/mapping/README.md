@@ -20,11 +20,13 @@ Besides a wrong shape, it refuses:
 - **A URL scheme other than https** in an IRI: ids, inboxes, outboxes, collections, key ids
   and owners, references and `audience` (`Iri` in `wire.ts`). Plain http passes only in local
   development, under the instance origin's rule: `FEDDIT_CORE_ALLOW_HTTP_ORIGIN=1` and a
-  localhost or `*.test` host. Actor icons and banners may be http or https. A post's link or
-  preview image in another scheme (`javascript:`, `data:`, `file:`) maps to `null` instead,
-  so the post still arrives without it (`webUrl()`). Any other address in `to` or `cc` is
-  skipped, since a Block has arrived with an http address in `cc` (`communityOf()`); a Page without
-  `audience` is still refused when the skipped address comes before its community.
+  localhost or `*.test` host. A link, an attachment, a preview image or an actor's icon or banner
+  may be http or https; in another scheme (`javascript:`, `data:`, `file:`) it is left out,
+  so the post, comment or profile still arrives without it (`webUrl()`). Any other address in `to`
+  or `cc` is skipped, since a Block has arrived with an http address in `cc` (`communityOf()`), and
+  so is a number, which NodeBB puts in the `cc` of a vote; a Page without `audience` is still
+  refused when what is skipped comes before its community. An embedded object in `to` or `cc` is
+  refused, as it may name a community.
 - **Activities nested more than three levels** below the top-level one; Announce(Undo(Like))
   uses two (`activityFromWire()`).
 
@@ -75,10 +77,14 @@ Each item: the difference, who shows it, and where the mapping deals with it.
   parser requires them in places (`attachment`, the `to` and `cc` of Create). The address
   schemas and `many()` read both (`wire.ts`); outbound always sends arrays. Some peers name the
   Public collection `as:Public` or `Public`; `isPublic()` reads all three.
+- **Profiles with lists** (PeerTube, Bridgy Fed). `icon` and `image` as a list of sizes: the
+  largest is used, and one that cannot be read is no picture. `featured` as an embedded
+  collection is its `id`: `actorFromWire()`.
 - **The community of a post or comment.** `audience` (Lemmy, PieFed, Mbin), else the Group in
   `to` and `cc`: `communityOf()` in `content.ts`.
 - **A Group's moderators collection.** `attributedTo` (Lemmy), `moderators` (Mbin), both
-  (PieFed): `actorFromWire()`. Outbound sends `attributedTo`, as Lemmy does.
+  (PieFed): `actorFromWire()`. An `attributedTo` that is not one https address names none
+  (PeerTube lists the owner's account there). Outbound sends `attributedTo`, as Lemmy does.
 - **Lock and pin.** Lemmy 0.19 leaves `commentsEnabled` and `stickied` off the Page and
   federates `Lock` and the featured collection instead; PieFed sends both. A missing flag maps
   to `null`, meaning keep the stored value, never `false` (`postFromPage()`). Outbound always
@@ -91,13 +97,24 @@ Each item: the difference, who shows it, and where the mapping deals with it.
   Like and Dislike carry `audience` only; Follow goes to the followee, Accept to the follower,
   Flag to the community, Announce to Public with the followers collection in `cc`:
   `addressing()` in `activity.ts`.
-- **Links and images.** A link post's link is the first `Link` attachment's `href`, with
-  Lemmy's `mediaType` when sent; an image post sends an `Image` attachment with `url`, usually
-  `mediaType` and the alt text in `name` (Lemmy, PieFed, Mbin, Mastodon). PieFed leaves
-  `mediaType` off, which maps to `image/*` (`IMAGE_TYPE`) so the post stays an image post.
+- **Links and images.** A post has one link: its first attachment that can be used. A link post
+  sends a `Link` with `href`, and Lemmy's `mediaType` when it knows it; an image post an `Image`
+  with `url`, usually `mediaType` and the alt text in `name` (Lemmy, PieFed, Mbin). Mastodon,
+  Misskey, Pixelfed and PieFed galleries send every file as a `Document`: a picture when its
+  `mediaType` says so, or when it has none and its address ends like a picture's; any other
+  file (GoToSocial names them `Audio` and `Video`) is a link. PieFed leaves
+  `mediaType` off, which maps to `image/*` (`IMAGE_TYPE`) so the post stays an image post, and adds
+  a `Link` to the gallery itself, which is no link (`attachmentsOf()`).
   The preview image is the Page's `image`. `postFromPage()` reads them into `url`,
   `urlContentType`, `altText` and `thumbnailUrl`; outbound sends an Image when the content
   type is an image type, else a Link, as Lemmy does.
+- **Pictures on comments** (Mastodon and the like). A comment has no field for one, so its
+  attachments, 10 at most, are added to the end of its body, as Lemmy does: pictures as images,
+  other files as links, leaving out what the text already holds (`bodyOf()`). On a Note marked
+  `sensitive` a picture is a link too, since a comment has no mark to hide it by. The body is
+  rendered or sanitised by core like any other; what is relayed is the document as received.
+- **The page a person reads.** `url`, sent for our own objects when the record has a `pageUrl`. A
+  peer's `url` is not read.
 - **Not safe for life.** PieFed's `nsfl`, sent on every Page and kept per community too:
   `posts.nsfl` and, for a Group, `actors.nsfl`. Outbound sends it on every Page and Group.
 - **Search consent.** `discoverable` and `indexable` (Mastodon, PieFed Persons). Absent reads
@@ -108,7 +125,7 @@ Each item: the difference, who shows it, and where the mapping deals with it.
   `languages` codes, for `community_languages`; outbound sends it back with the native names.
 - **Posting warning.** PieFed's `postingWarning` on a Group: `actors.posting_warning`.
 - **Language.** `{ identifier, name }` with the language's own name (Lemmy, PieFed), or only
-  `contentMap` (Mbin, Mastodon): `language.ts`.
+  `contentMap` (Mbin, Mastodon), whose value is null for an Mbin post without text: `language.ts`.
 - **Timestamps.** Microseconds with `Z` (Lemmy), `+00:00` (PieFed). Read into `Date`, which
   keeps milliseconds; the round-trip diff compares instants to the millisecond.
 - **Removal is a Delete.** A moderator's removal is a `Delete` by someone other than the
@@ -156,7 +173,7 @@ What the inbox skips before the mapping sees it (`inbound/classify.ts`, reasons 
 A Note that replies to nothing (a Mastodon status or an Mbin microblog post) is no longer
 missing: addressed to a community here it is rewritten as a Page before the mapping reads it
 (`inbound/microblog.ts`, the title is its first line), otherwise it is skipped
-`note.no_local_community`. `fromWire` on its own still throws `MappingError` for it.
+`note.no_local_community`, as is one a community elsewhere announces bare. `fromWire` on its own still throws `MappingError` for it.
 
 Mbin 1.11 has no fixture in the manifest. Documents captured from the lab's inbox are in
 `inbound/mbin.test.ts`, and the lab's scenarios run against it (`INTEROP.md`). Known Mbin traits
