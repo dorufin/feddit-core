@@ -28,7 +28,7 @@ const SHAPE = /^pblp_[0-9A-Za-z]{43}_[0-9A-Za-z]{6}$/;
 const day = 24 * 60 * 60 * 1000;
 /** How stale last_used_at may get before a request writes it again. */
 const lastUsedEvery = 10 * 60 * 1000;
-/** How long a revoked or expired token stays listed before a later create deletes it. */
+/** How long a revoked or expired token's row is kept before a later create deletes it; an expired one is listed until then. */
 const keptDead = 30 * day;
 
 function base62(value: bigint, width: number): string {
@@ -75,11 +75,8 @@ export function madeUnderTwoFactor(createdAt: Date, twoFactorId: string | null):
   return hex.length === 32 && hex[12] === '7' && createdAt.getTime() > parseInt(hex.slice(0, 12), 16);
 }
 
-/** Tokens still listed: live, or revoked or expired less than keptDead ago. */
-const listed = (now: Date) => {
-  const cutoff = new Date(now.getTime() - keptDead);
-  return and(or(isNull(apiTokens.revokedAt), gt(apiTokens.revokedAt, cutoff)), gt(apiTokens.expiresAt, cutoff));
-};
+/** Tokens listed to their owner: live, or expired less than keptDead ago. A revoked one never is, whoever revoked it. */
+const listed = (now: Date) => and(isNull(apiTokens.revokedAt), gt(apiTokens.expiresAt, new Date(now.getTime() - keptDead)));
 
 export type NewApiToken = {
   userId: Uuid;
@@ -195,14 +192,13 @@ export type ApiTokenView = {
   createdAt: Date;
   expiresAt: Date;
   lastUsedAt: Date | null;
-  revokedAt: Date | null;
 };
 
 const knownScopes = (scopes: string[]) => scopes.filter((scope): scope is ApiScope => ApiScope.allows(scope));
 
 /**
- * The owner's tokens: the live ones first, then those revoked or expired less than keptDead ago, so the owner
- * sees them end; newest first within each.
+ * The owner's tokens: the live ones first, then those expired less than keptDead ago, so the owner sees why a
+ * script stopped; newest first within each. Revoked ones are left out.
  */
 export async function listTokens(userId: Uuid, now = new Date()): Promise<ApiTokenView[]> {
   const rows = await db()
@@ -215,14 +211,10 @@ export async function listTokens(userId: Uuid, now = new Date()): Promise<ApiTok
       createdAt: apiTokens.createdAt,
       expiresAt: apiTokens.expiresAt,
       lastUsedAt: apiTokens.lastUsedAt,
-      revokedAt: apiTokens.revokedAt,
     })
     .from(apiTokens)
     .where(and(eq(apiTokens.userId, userId), listed(now)))
-    .orderBy(
-      desc(sql`${apiTokens.revokedAt} is null and ${apiTokens.expiresAt} > ${now.toISOString()}::timestamptz`),
-      desc(apiTokens.createdAt),
-    );
+    .orderBy(desc(gt(apiTokens.expiresAt, now)), desc(apiTokens.createdAt));
   return rows.map((row) => ({ ...row, scopes: knownScopes(row.scopes) }));
 }
 

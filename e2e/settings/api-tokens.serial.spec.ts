@@ -88,7 +88,8 @@ test('a token made from a preset shows once, is listed, and can be revoked', asy
     await dialog.getByRole('button', { name: 'Revoke token' }).click();
     await page.waitForURL(/revoked=1/);
     await expect(page.getByRole('status').filter({ hasText: 'Token revoked.' })).toBeVisible();
-    await expect(card).toHaveCount(0);
+    // No card for it of any kind, an ended token's included; the admin may have other tokens.
+    await expect(page.getByText(name)).toHaveCount(0);
   } finally {
     // Other specs share this database: put the switch back as it was.
     if (turnedOn) await pressApiSwitch(page, 'Turn the API off');

@@ -1,10 +1,6 @@
 /* The API tokens tab (mock C, "Presets first"): the tokens as cards, the create form with its presets and scope
    groups, the token shown once. Layout only; colour, type and shape come from Mux components and tokens. */
 @layer app {
-  /* Wider than the settings forms' 24rem, so a power's meaning fits beside its box. */
-  .settings__main .pb-section__body > .tok-form {
-    max-width: 34rem;
-  }
   /* One column the form's width: a power's checkbox is as wide as its text on one line, and an auto column would push
      the groups past the form's edge. */
   .tok-groups {
