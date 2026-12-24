@@ -363,6 +363,18 @@ describe('everything else in a local community is announced to threadiverse foll
     expect(rows.filter((row) => row.senderId === w.news.id)).toHaveLength(3);
   });
 
+  test('an edited link post is sent with its link and the text beside it', async () => {
+    const w = await world();
+    const p = await seedPost(w.here, w.news, w.alice, { title: 'Hello', url: 'https://example.test/a', bodyMd: 'Edited **text**' });
+    await run(post(p.id, w.news.id, w.alice.id, 'updated'));
+    const { json } = (await queued()).find((row) => row.inbox === w.mastodon.shared)!;
+    expect(json.object).toMatchObject({
+      content: expect.stringContaining('<strong>text</strong>'),
+      source: { content: 'Edited **text**' },
+      attachment: [{ type: 'Link', href: 'https://example.test/a' }],
+    });
+  });
+
   test('restoring a post undoes the Delete we sent, by its own id', async () => {
     const w = await world();
     const p = await seedPost(w.here, w.news, w.alice, { title: 'Hello' });

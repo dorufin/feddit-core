@@ -329,7 +329,7 @@ test("a staff table's page takes the frame every page does, and the full-page co
   expect(await frame(browser, '/admin/reports', 1440, { rail: true })).toBe(await frame(browser, '/local', 1440, { rail: true }));
   // The composer fills the 968px centre column, its two 19.8px gutters aside, as post text does.
   expect(await frame(browser, '/submit', 1440, { selector: '#pb-main > :not(.pb-rail)' })).toBe(968);
-  expect(await frame(browser, '/submit', 1440, { selector: '.cmp--page' })).toBe(928);
+  expect(await frame(browser, '/submit', 1440, { selector: '.cmp' })).toBe(928);
 });
 
 test('a member who is no admin sees no banner form and cannot write the banner', async ({ browser }) => {

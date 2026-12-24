@@ -53,6 +53,14 @@ export interface Submission {
   image: Uint8Array | null;
 }
 
+/**
+ * What a form that names no type is: the plain form (without scripts, or sent before the page hydrated) shows every
+ * field at once, so what is filled in decides. A picture whose file did not come back after a refusal still has its
+ * alt text, so it is asked for again rather than posted as text.
+ */
+const typeOf = (fields: typeof Fields.infer, hasImage: boolean): PostType =>
+  fields.type ?? (hasImage ? 'image' : fields.url?.trim() ? 'link' : fields.alt?.trim() ? 'image' : 'text');
+
 /** Browsers send a textarea's line breaks as CRLF; the post keeps LF. */
 const lineFeeds = (text: string) => text.replace(/\r\n?/g, '\n');
 
@@ -66,10 +74,12 @@ export function parseSubmission(raw: Record<string, string>, image: Uint8Array |
   const editing = fields.edit ?? null;
   if (editing !== null && !Uuid.allows(editing)) return 'target.not_found';
   const community = fields.community !== undefined && Uuid.allows(fields.community) ? fields.community : null;
+  const hasImage = image !== null && image.byteLength > 0;
+  if (fields.type === undefined && hasImage && fields.url?.trim()) return 'attachment.one';
   const submission: Submission = {
     editing,
     community,
-    type: fields.type ?? 'text',
+    type: typeOf(fields, hasImage),
     title: normalizeTitle(fields.title ?? ''),
     url: (fields.url ?? '').trim(),
     body: lineFeeds(fields.body ?? ''),
@@ -83,7 +93,7 @@ export function parseSubmission(raw: Record<string, string>, image: Uint8Array |
   // type: an edit takes its kind from the saved post.
   const texts = [submission.title, submission.url, submission.body, submission.alt];
   if (!texts.every((text) => storable.allows(text))) return 'text.nul';
-  return firstProblem({ ...submission, creating: editing === null, hasImage: image !== null && image.byteLength > 0 }) ?? submission;
+  return firstProblem({ ...submission, creating: editing === null, hasImage }) ?? submission;
 }
 
 export type Read = { ok: true; fields: Record<string, string>; image: Uint8Array | null } | { ok: false; error: ComposerError };
@@ -212,7 +222,8 @@ async function made(who: Who, communityId: Uuid, input: Submission, deps: Deps):
   const checked = NewPost({
     title,
     sensitive: input.nsfw,
-    ...(input.type === 'text' && { bodyMd: input.body }),
+    // Text goes with every kind of post.
+    bodyMd: input.body,
     ...(input.type === 'link' && { url: input.url }),
     ...(preview && { thumbnailUrl: preview.thumbnailUrl, urlContentType: preview.urlContentType }),
     ...(image && { url: image.url, urlContentType: image.contentType, altText: input.alt || null }),
@@ -228,8 +239,8 @@ async function edit(who: Who, postId: string, input: Submission, deps: Deps): Pr
   if (denied !== null) return refused(denied);
   const current = await deps.current(postId, who.viewer);
   if (current === null) return refused('target.not_found');
-  // The saved post decides what an edit can change, not the form's type field: a link post keeps
-  // a link and takes no body, a text post the reverse.
+  // The saved post decides what an edit can change, not the form's type field: a link post keeps a link and a text post
+  // takes none (core posts/edit.ts). A picture post is one with its picture's address.
   const kind: PostType = current.url === null ? 'text' : 'link';
   const problem = firstProblem({
     creating: false,
@@ -252,7 +263,7 @@ async function edit(who: Who, postId: string, input: Submission, deps: Deps): Pr
   const checked = PostEdit({
     title: input.title,
     sensitive: input.nsfw,
-    ...(kind === 'text' && { bodyMd: input.body }),
+    bodyMd: input.body,
     ...(kind === 'link' && { url: input.url }),
     ...(moved && { thumbnailUrl: preview?.thumbnailUrl ?? null, urlContentType: preview?.urlContentType ?? null }),
   });
@@ -311,7 +322,7 @@ export function keptOf(raw: Record<string, string>): Kept | null {
   if (fields instanceof type.errors) return null;
   return {
     community: fields.community !== undefined && Uuid.allows(fields.community) ? fields.community : null,
-    type: fields.type ?? 'text',
+    type: typeOf(fields, false),
     title: fields.title ?? '',
     url: fields.url ?? '',
     body: lineFeeds(fields.body ?? ''),

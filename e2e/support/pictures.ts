@@ -7,8 +7,9 @@ import { gotoHydrated } from './route-marker.ts';
 
 export interface PictureSeed {
   suffix: string;
-  /** An image post; a post whose text has pictures; a post with a comment that has one; that comment. */
+  /** An image post; one with alt text; a post whose text has pictures; a post with a comment that has one; that comment. */
   image: string;
+  described: string;
   text: string;
   thread: string;
   comment: string;

@@ -45,6 +45,8 @@ export type PostPage = {
   view: PostView;
   /** Null when the post has no body or the view withholds it. */
   body: PostBody | null;
+  /** What the author says an image post's picture shows, for its own page; withheld with the body. */
+  altText: string | null;
   gate: Gate;
   /** The viewer is a site admin or a moderator or owner of the post's community. */
   moderator: boolean;
@@ -239,6 +241,7 @@ function describe(row: PostRow, c: Context, nsfw: NsfwChoice): PostPage {
       watching: c.watching.has(row.id),
     },
     body,
+    altText: show ? row.altText : null,
     gate,
     moderator,
   };

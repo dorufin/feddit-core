@@ -32,6 +32,8 @@ async function world() {
   await writer().execute(`delete from age_declarations where actor_id = '${young.actorId}'`);
   const open = await seedActor(local, 'Group', pickerName('open', suffix), {
     summaryMd: 'Local news that matters to the fediverse.',
+    // As the community form stores it beside its source: the chooser takes its line from this.
+    summaryHtml: '<p>Local news that matters to the fediverse.</p>',
     postingWarning: 'Read the rules before you post.',
   });
   await writer()

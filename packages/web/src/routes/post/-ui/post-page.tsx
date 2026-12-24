@@ -1,14 +1,11 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Badge } from '@feddit-core/ui/components/badge';
-import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Card } from '@feddit-core/ui/components/card';
 import { Group } from '@feddit-core/ui/components/group';
 import { BidiText, neutraliseBidi } from '@feddit-core/ui/components/handle';
-import { ExternalLinkIcon } from '@feddit-core/ui/components/icons';
 import { Image } from '@feddit-core/ui/components/image';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { postLink } from '@feddit-core/ui/components/post-link.ts';
 import { PostMeta } from '@feddit-core/ui/components/post-row';
 import { Prose } from '@feddit-core/ui/components/prose';
 import { useSaveConfirm } from '@feddit-core/ui/components/save-confirm.ts';
@@ -33,6 +30,7 @@ import { ActionForm } from './action-form.tsx';
 import { useBack } from './back.ts';
 import { refusalText } from './errors.ts';
 import { FollowBell, FollowBellButton, useFollowThread } from './follow-thread.tsx';
+import { LinkCard } from './link-card.tsx';
 import { PostHeader } from './post-header.tsx';
 import { PostMenu, PostMenuFallback } from './post-menu.tsx';
 import { GateRail, PostAside, PostInfo } from './post-rail.tsx';
@@ -68,7 +66,7 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
   const { url, title } = data.post;
   if (!url) return null;
   return data.image ? (
-    <PostPicture url={url} src={data.image} title={title} />
+    <PostPicture url={url} src={data.image} name={data.imageAlt ?? title} />
   ) : (
     <LinkCard url={url} domain={data.domain} thumbnail={data.thumbnail} />
   );
@@ -77,13 +75,14 @@ function PostMedia({ data }: { data: Extract<PostPageData, { kind: 'post' }> }) 
 /**
  * An image post's picture. A plain press opens it in the viewer, as in the feed, once the page has hydrated; until then,
  * without scripts, with a modifier key and when the viewer does not load it is a link to the picture's address, in a new
- * tab. `src` is the picture itself, not a smaller copy, so the viewer has nothing larger to load.
+ * tab. `src` is the picture itself, not a smaller copy, so the viewer has nothing larger to load; `name` is the author's
+ * alt text, or the post's title without one.
  */
-function PostPicture({ url, src, title }: { url: string; src: string; title: string }) {
+function PostPicture({ url, src, name: raw }: { url: string; src: string; name: string }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
   const { viewer, open, close } = usePictureViewer<HTMLAnchorElement>();
-  const name = neutraliseBidi(title);
+  const name = neutraliseBidi(raw);
   return (
     <>
       <Link
@@ -105,39 +104,6 @@ function PostPicture({ url, src, title }: { url: string; src: string; title: str
       </Link>
       {viewer && <viewer.View from={viewer.from} title={name} close={t('ui', 'post.picture.close')} onClosed={close} />}
     </>
-  );
-}
-
-/** A link post's card: its picture over the domain and the address. One link, Open, whose area is the whole card (post.css). */
-function LinkCard({ url, domain, thumbnail }: { url: string; domain: string | null; thumbnail: string | null }) {
-  const { t } = useTranslate();
-  const address = neutraliseBidi(url.replace(/^https?:\/\//, ''));
-  const host = domain ? neutraliseBidi(domain) : address;
-  return (
-    <div className="post-link">
-      {thumbnail && (
-        <div className="post-link__picture">
-          {/* Not lazy: it is in the first screen. Keyed, so the next post never shows this one's picture while its own loads. */}
-          <Image key={thumbnail} src={thumbnail} alt="" className="post-link__image" />
-        </div>
-      )}
-      <div className="post-link__bar">
-        {/* Someone else's address: isolated and left to right, like a handle's host. */}
-        <div className="post-link__text">
-          <Text size="sm" variant="label" className="post-link__domain">
-            <bdi dir="ltr">{host}</bdi>
-          </Text>
-          <Text size="xs" color="muted" className="post-link__url">
-            <bdi dir="ltr">{address}</bdi>
-          </Text>
-        </div>
-        <ButtonLink href={url} variant="outline" size="sm" {...postLink} aria-label={t('posts', 'link.openLabel', { domain: host })}>
-          {t('posts', 'link.open')}
-          <ExternalLinkIcon />
-          <span className="post-link__area" />
-        </ButtonLink>
-      </div>
-    </div>
   );
 }
 

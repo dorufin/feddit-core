@@ -9,7 +9,7 @@ import { seedCommunityRemoval, seedModerator } from '../testing/seed-az.ts';
 import { person, sampleCommunity, seedCommunityWorld } from '../testing/seed-f.ts';
 import { seedActor, seedInstance } from '../testing/seed.ts';
 import { createCommunityAs } from './create.ts';
-import { communityBlockedFor, listLocalCommunities, listModerators, moderatedAmong, readCommunity } from './read.ts';
+import { communityBlockedFor, communityLines, listLocalCommunities, listModerators, moderatedAmong, readCommunity } from './read.ts';
 import { updateCommunityAs } from './update.ts';
 
 beforeEach(truncateAll);
@@ -248,4 +248,20 @@ describe('communityBlockedFor', () => {
     expect(await blocked(people.user)).toEqual([true, true, true, false]);
     expect(await blocked(people.moderator)).toEqual([true, false, false, false]);
   });
+});
+
+test('communityLines gives each community its raw picture address and its description as one plain line', async () => {
+  const { create } = await setup();
+  const news = await create('news', {
+    ...sampleCommunity,
+    description: `**Tea**, pots and\n\n[leaves](https://tea.test). ${'More words. '.repeat(200)}`,
+  });
+  const bare = await create('bare');
+  const lines = new Map((await communityLines([news.id, bare.id])).map((line) => [line.id, line]));
+  expect(lines.get(bare.id)).toEqual({ id: bare.id, apId: 'https://feddit.test/ap/c.bare', iconUrl: null, about: null });
+  const about = lines.get(news.id)!.about!;
+  expect(about).toMatch(/^Tea, pots and leaves\. More words\./);
+  expect(about.length).toBeLessThanOrEqual(101);
+  expect(about).not.toContain('\n');
+  expect(await communityLines([])).toEqual([]);
 });

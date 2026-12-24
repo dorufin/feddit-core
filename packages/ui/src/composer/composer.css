@@ -1,5 +1,4 @@
-/* The Markdown editor and the bottom sheet the composer opens in. Layout only: colours, radii
-   and type come from Mux UI's tokens and components. */
+/* The Markdown editor. Layout only: colours, radii and type come from Mux UI's tokens and components. */
 @layer app {
   .pb-md {
     display: grid;
@@ -103,51 +102,5 @@
        and border included (Mux UI rc.7 gives its own parts the browser's content-box). */
     box-sizing: border-box;
     min-height: 200px;
-  }
-
-  /* The sheet: the dialog panel moved to the bottom edge. The panel's own transform (centred, with
-     Mux UI's modal motion variables) is replaced; the slide uses the separate `translate` property,
-     so Mux UI's fade on the same element is not disturbed. It runs once as the sheet opens (Mux UI's
-    reveal duration and enter easing), never in a loop. The width, height and 24px gap at the top are
-    the sheet's own layout sizes, not scale steps. */
-  .pb-sheet {
-    top: auto;
-    bottom: 0;
-    left: 50%;
-    width: min(1020px, 100vw);
-    max-width: 100vw;
-    height: min(94dvh, 100dvh - 24px);
-    max-height: none;
-    padding: 0;
-    gap: 0;
-    transform: translateX(-50%);
-    border-radius: var(--muxui-semantic-shape-overlay-radius) var(--muxui-semantic-shape-overlay-radius) 0 0;
-    animation: pb-sheet-in var(--muxui-semantic-motion-reveal-duration) var(--muxui-reference-motion-easing-enter) 1;
-  }
-
-  .pb-sheet__content {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--muxui-semantic-layout-utility-inset) var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-inset-xlarge);
-  }
-
-  /* The panel's padding is taken off above (the content scrolls to its edges), so the title gets it
-     back here, with room at the end for Mux UI's close button. */
-  .pb-sheet .muxui-dialog__title {
-    padding: var(--muxui-semantic-layout-inset-medium) var(--muxui-reference-dimension-space-xl) var(--muxui-semantic-layout-inset-tight)
-      var(--muxui-semantic-layout-inset-medium);
-  }
-
-  @keyframes pb-sheet-in {
-    from {
-      translate: 0 100%;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .pb-sheet {
-      animation: none;
-    }
   }
 }

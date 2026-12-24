@@ -34,7 +34,7 @@ import { staffPieces } from './-staff-pieces.tsx';
 import { accountPieces } from './-account-pieces.tsx';
 // The site banner and the width setting (banner and width lane).
 import { bannerPieces } from './-banner-pieces.tsx';
-// The header's finder and Create post's community field (f-finder lane).
+// The header's finder (f-finder lane).
 import { finderPieces } from './-finder-pieces.tsx';
 // Saved posts (saves lane).
 import { savesPieces } from './-saves.tsx';

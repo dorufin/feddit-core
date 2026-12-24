@@ -8,7 +8,7 @@ const community = '0192f5a0-1234-7abc-8def-0123456789ab';
 const parsed = (fields: Record<string, string>, image: Uint8Array | null = null) => parseSubmission(fields, image) as Submission;
 
 test('the fields become a submission: line breaks are LF, the title is one line, the checkbox is a boolean', () => {
-  expect(parsed({ community, title: '  Two\n  lines ', body: 'a\r\nb\rc', nsfw: 'on', alt: 'x' })).toEqual({
+  expect(parsed({ community, type: 'text', title: '  Two\n  lines ', body: 'a\r\nb\rc', nsfw: 'on', alt: 'x' })).toEqual({
     editing: null,
     community,
     type: 'text',
@@ -30,6 +30,33 @@ test('what is wrong is named by its code', () => {
   expect(parseSubmission({ community, type: 'image', title: 't' }, new Uint8Array())).toBe('image.required');
   expect(parseSubmission({ edit: 'nope', title: 't' }, null)).toBe('target.not_found');
   expect(parseSubmission({ community, type: 'poll', title: 't' }, null)).toBe('generic');
+});
+
+test('a form that names no type is what is filled in: a picture, a link or text, and never both of the first two', () => {
+  const image = new Uint8Array([1]);
+  const url = 'https://example.org/a';
+  expect(parsed({ community, title: 't', url: '', alt: '', body: 'b' }).type).toBe('text');
+  expect(parsed({ community, title: 't', url, body: 'b' }).type).toBe('link');
+  expect(parsed({ community, title: 't', url: '', alt: 'x' }, image).type).toBe('image');
+  expect(parseSubmission({ community, title: 't', url }, image)).toBe('attachment.one');
+  // Alt text with no picture: its file was lost in a refusal, or forgotten.
+  expect(parseSubmission({ community, title: 't', url: '', alt: 'x' }, null)).toBe('image.required');
+});
+
+test('text goes with a link and with a picture, as with neither, and is held to the same length', async () => {
+  for (const [input, calls] of [
+    [link({ title: 'T', body: 'Why it matters' }), ['precheck', 'preview', 'create']],
+    [parsed({ community, type: 'image', title: 'T', body: 'Why it matters' }, new Uint8Array([1])), ['precheck', 'upload', 'create']],
+    [parsed({ community, title: 'T', body: 'Why it matters' }), ['precheck', 'create']],
+  ] as const) {
+    const fake = fakes();
+    await submit(who, input, fake.deps);
+    expect(fake.calls).toEqual(calls);
+    expect(fake.created[0]).toMatchObject({ bodyMd: 'Why it matters' });
+  }
+  expect(parseSubmission({ community, type: 'link', url: 'https://example.org/a', title: 'T', body: 'x'.repeat(50_001) }, null)).toBe(
+    'body.too_long',
+  );
 });
 
 test('an edit needs no community and a link post made new may leave the title for the page to give', () => {
@@ -218,15 +245,14 @@ test('an edit changes what the saved post has, whatever type the form says', asy
   expect(text.calls).toEqual(['precheck', 'update']);
   expect(text.edited[0]).toEqual({ title: 'T', sensitive: false, bodyMd: 'new words' });
 
-  // A link post: a forged text type changes the address (with a new preview) and never the body.
+  // A link post: a forged text type changes the address (with a new preview) and the words beside it.
   const saved = fakes();
   await submit(
     who,
-    { ...parsed({ community, title: 'T', body: 'smuggled', url: 'https://example.org/a' }), editing: community },
+    { ...parsed({ community, title: 'T', body: 'other words', url: 'https://example.org/a' }), editing: community },
     saved.deps,
   );
-  expect(saved.edited[0]).not.toHaveProperty('bodyMd');
-  expect(saved.edited[0]).toMatchObject({ url: 'https://example.org/a' });
+  expect(saved.edited[0]).toMatchObject({ url: 'https://example.org/a', bodyMd: 'other words' });
 
   // The saved type's own checks apply: a link post cannot lose its address, a post that is gone is gone.
   const bare = fakes();

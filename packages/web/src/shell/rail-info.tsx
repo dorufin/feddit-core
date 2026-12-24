@@ -13,7 +13,7 @@ const watchPhone = (onChange: () => void) => {
 };
 
 /** Whether the window is a phone's (shell.css's 860px), kept current; false on the server and while hydrating. */
-const usePhone = () =>
+export const usePhone = () =>
   useSyncExternalStore(
     watchPhone,
     () => matchMedia(phoneQuery).matches,

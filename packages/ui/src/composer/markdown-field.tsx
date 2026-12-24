@@ -1,11 +1,9 @@
-import { useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { Card } from '../components/card.tsx';
 import { useFieldProblem } from '../components/field-problem.tsx';
-import { Notice } from '../components/notice.tsx';
-import { Prose } from '../components/prose.tsx';
-import { Text } from '../components/text.tsx';
 import { TextArea } from '../components/mux-text-area.tsx';
-import { link, wrap, type Insert } from './insert.ts';
+import type { Insert } from './insert.ts';
+import { PreviewText, useMarkdownText } from './markdown-text.tsx';
 import type { MarkdownToolsProps } from './markdown-tools.tsx';
 import { useHydrated } from './use-hydrated.ts';
 
@@ -75,14 +73,12 @@ export interface CompactForm {
   settle?: () => void;
 }
 
-type Preview = { status: 'idle' } | { status: 'loading' } | { status: 'ready'; html: string } | { status: 'failed' };
-
 /**
  * A plain textarea with a row of buttons that insert Markdown at the selection, and a Write and
  * Preview pair. The text is never rendered in the browser: Preview asks the server through
  * `renderPreview`, so it shows what will be published. The buttons and the pair need
  * JavaScript, so they stay disabled until the page has hydrated (the compact form leaves them out until then); the
- * textarea works without it. Edits go through `execCommand('insertText')` so that Undo still works after a button.
+ * textarea works without it. The edits, the shortcuts and the preview are markdown-text.tsx's.
  * `Tools` draws the buttons: MarkdownEditor has them at once, CompactMarkdownEditor loads them as it opens.
  */
 export function MarkdownField({
@@ -108,40 +104,14 @@ export function MarkdownField({
   compact,
   Tools,
 }: MarkdownEditorProps & { compact?: CompactForm; Tools: ComponentType<MarkdownToolsProps> }) {
-  const textArea = useRef<HTMLTextAreaElement>(null);
-  const selection = useRef<{ start: number; end: number } | null>(null);
-  const requested = useRef(0);
+  const text = useMarkdownText({ value, onChange, labels, renderPreview, onSubmitShortcut });
+  const { textArea, view, setView, preview } = text;
   const enhanced = useHydrated();
   const closed = compact?.open === false;
   const { ref: root, problem, settle } = useFieldProblem<HTMLDivElement>();
   // The caller's message wins; otherwise the browser's verdict on a required text.
   const message = closed ? undefined : invalid && errorMessage ? errorMessage : problem;
   const [height, setHeight] = useState(0);
-  const [view, setView] = useState<'write' | 'preview'>('write');
-  const [preview, setPreview] = useState<Preview>({ status: 'idle' });
-
-  // A re-render after an edit must not move the caret off the edit's own selection.
-  useLayoutEffect(() => {
-    const area = textArea.current;
-    if (area && selection.current) area.setSelectionRange(selection.current.start, selection.current.end);
-    selection.current = null;
-  }, [value]);
-
-  function apply(insert: Insert) {
-    const area = textArea.current;
-    if (!area) return;
-    const next = insert(area.value, area.selectionStart, area.selectionEnd);
-    if (next.value !== area.value) {
-      selection.current = { start: next.selectionStart, end: next.selectionEnd };
-      // Without scrolling: a stuck comment box brought into view would carry the page away from the comment being answered.
-      area.focus({ preventScroll: true });
-      area.select();
-      // The browser's own edit keeps the undo history; where it refuses, the controlled value does the job.
-      if (!document.execCommand('insertText', false, next.value)) onChange(next.value);
-    }
-    area.setSelectionRange(next.selectionStart, next.selectionEnd);
-    area.focus({ preventScroll: true });
-  }
 
   // What is wrong is said under the text, so it is shown; and a closed box opens on its text.
   const wrong = message !== undefined;
@@ -149,41 +119,12 @@ export function MarkdownField({
   if (wrong !== wasWrong) setWasWrong(wrong);
   if (view === 'preview' && (closed || compact?.closing || (wrong && !wasWrong))) setView('write');
 
-  const shortcuts: Record<string, Insert | undefined> = {
-    b: wrap('**'),
-    i: wrap('*'),
-    k: link({ text: labels.linkText, url: labels.linkUrl }),
-  };
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-    if (event.key === 'Enter' && onSubmitShortcut) {
-      event.preventDefault();
-      onSubmitShortcut();
-      return;
-    }
-    const insert = shortcuts[event.key.toLowerCase()];
-    if (!insert) return;
-    event.preventDefault();
-    apply(insert);
-  }
-
-  async function show(next: 'write' | 'preview') {
+  function show(next: 'write' | 'preview') {
     if (next === 'preview') {
       compact?.settle?.();
       setHeight(textArea.current?.offsetHeight ?? 0);
     }
-    setView(next);
-    if (next === 'write') return;
-    const mine = ++requested.current;
-    if (value.trim() === '') return setPreview({ status: 'idle' });
-    setPreview({ status: 'loading' });
-    try {
-      const html = await renderPreview(value);
-      if (mine === requested.current) setPreview({ status: 'ready', html });
-    } catch {
-      if (mine === requested.current) setPreview({ status: 'failed' });
-    }
+    void text.show(next);
   }
 
   const tools = (
@@ -191,8 +132,8 @@ export function MarkdownField({
       labels={labels}
       insertSpoiler={insertSpoiler}
       view={view}
-      onView={(next) => void show(next)}
-      apply={apply}
+      onView={show}
+      apply={text.apply}
       disabled={!enhanced || disabled === true}
       readOnly={readOnly === true}
       compact={compact !== undefined}
@@ -218,7 +159,7 @@ export function MarkdownField({
           readOnly={readOnly}
         >
           <TextArea.Label className="pb-sr">{label}</TextArea.Label>
-          <TextArea.TextArea ref={textArea} name={name} rows={rows} placeholder={placeholder} onKeyDown={onKeyDown} />
+          <TextArea.TextArea ref={textArea} name={name} rows={rows} placeholder={placeholder} onKeyDown={text.onKeyDown} />
           {description && <TextArea.Description>{description}</TextArea.Description>}
           {message && <TextArea.Error role="alert">{message}</TextArea.Error>}
         </TextArea.Root>
@@ -238,27 +179,7 @@ export function MarkdownField({
             style: { '--pb-md-height': `${height}px` } as CSSProperties,
           })}
         >
-          {preview.status === 'loading' && (
-            <Text as="p" size={previewSize} color="muted">
-              {labels.previewLoading}
-            </Text>
-          )}
-          {preview.status === 'idle' && (
-            <Text as="p" size={previewSize} color="muted">
-              {labels.previewEmpty}
-            </Text>
-          )}
-          {preview.status === 'failed' && (
-            <Notice tone="danger" role="alert">
-              {labels.previewFailed}
-            </Notice>
-          )}
-          {preview.status === 'ready' && (
-            <>
-              {previewLead}
-              <Prose html={preview.html} size={previewSize} />
-            </>
-          )}
+          <PreviewText preview={preview} labels={labels} size={previewSize} lead={previewLead} />
         </Card.Root>
       )}
       {compact && (

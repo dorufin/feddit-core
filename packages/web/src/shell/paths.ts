@@ -29,6 +29,19 @@ export const sitePaths = { rules: '/rules', terms: '/terms', privacy: '/privacy'
 
 export const createPostPath = '/submit';
 
+/** Create post as the page at `pathname` links it: from a community's page (`/c/<handle>`) it starts in that community. */
+export function createPostHref(pathname: string): string {
+  const handle = /^\/c\/([^/]+)/.exec(pathname)?.[1];
+  // /c/new is the community form, not a community.
+  if (handle === undefined || handle === 'new') return createPostPath;
+  try {
+    return `${createPostPath}?community=${encodeURIComponent(decodeURIComponent(handle))}`;
+  } catch {
+    // An address with a broken escape (/c/%zz) names no community.
+    return createPostPath;
+  }
+}
+
 /** The community form (lane COMM): a new community (admins) and the edit page of one. */
 export const newCommunityPath = '/c/new';
 export const editCommunityPath = (handle: string) => `${communityPath({ handle })}/edit`;

@@ -265,8 +265,8 @@ export const routes: readonly PayloadRoute[] = [
     target: seededPermalink,
   },
   // Signed out, /submit is a redirect to sign-in, so this entry measures the sign-in page it lands on
-  // and cannot show the composer's weight. The signed-in figure, with the sheet's lazy editor
-  // chunk, is measured through the composer's own fixture (e2e/composer/payload.spec.ts), against signedInJs.
+  // and cannot show the composer's weight. The signed-in figure is measured through the composer's own fixture
+  // (e2e/composer/payload.spec.ts), against signedInJs.
   {
     route: '/submit/',
     path: '/submit',

@@ -1,0 +1,77 @@
+/* A text without a box that grows with what is written (bare-text-area.tsx), in Mux UI's own field type. */
+@layer app {
+  .pb-bare {
+    display: grid;
+    gap: var(--muxui-semantic-layout-description-gap);
+    min-inline-size: 0;
+    /* The least the text takes, which the page sets. */
+    --pb-bare-min: 0px;
+  }
+
+  .pb-bare__text,
+  .pb-bare__fit::after {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: var(--pb-bare-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-family: var(--muxui-field-font-family);
+    font-size: var(--muxui-field-font-size);
+    line-height: var(--muxui-field-line-height);
+    overflow-wrap: anywhere;
+  }
+
+  .pb-bare--title .pb-bare__text,
+  .pb-bare--title .pb-bare__fit::after {
+    font-family: var(--muxui-semantic-typography-title-font-family);
+    font-size: var(--muxui-semantic-typography-title-l-font-size);
+    font-weight: var(--muxui-semantic-typography-title-font-weight);
+    line-height: var(--muxui-semantic-typography-title-l-line-height);
+  }
+
+  /* The caret is what shows focus: there is no box to draw a ring on. */
+  .pb-bare__text {
+    field-sizing: content;
+    border-radius: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--muxui-field-color);
+    resize: none;
+  }
+
+  .pb-bare__text::placeholder {
+    color: var(--muxui-field-placeholder-color);
+    opacity: 1;
+  }
+
+  @supports not (field-sizing: content) {
+    .pb-bare__fit {
+      display: grid;
+    }
+
+    .pb-bare__fit::after {
+      content: attr(data-text) ' ';
+      visibility: hidden;
+      white-space: pre-wrap;
+    }
+
+    .pb-bare__text,
+    .pb-bare__fit::after {
+      grid-area: 1 / 1;
+    }
+
+    .pb-bare__text {
+      overflow: hidden;
+    }
+  }
+
+  .pb-bare__note {
+    margin: 0;
+  }
+
+  .pb-bare__note--wrong {
+    color: var(--muxui-semantic-feedback-invalid);
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { firstProblem, type FieldValues } from './-fields.ts';
+import { firstProblem, problemsOf, wholeAddress, type FieldValues } from './-fields.ts';
 
 const ok: FieldValues = { creating: true, community: 'c', type: 'text', title: 'A title', url: '', body: '', hasImage: false };
 const problem = (changes: Partial<FieldValues>) => firstProblem({ ...ok, ...changes });
@@ -9,6 +9,21 @@ test('a complete post has no problem, and problems come in the order the form sh
   expect(problem({ community: null, title: '' })).toBe('community.required');
   expect(problem({ title: '' })).toBe('title.required');
   expect(problem({ type: 'link', url: 'nope', title: 'x'.repeat(201) })).toBe('title.too_long');
+});
+
+test('everything wrong is told at once, so each field can say its own', () => {
+  expect(problemsOf({ ...ok, community: null, title: '', body: 'x'.repeat(50_001) })).toEqual([
+    'community.required',
+    'title.required',
+    'body.too_long',
+  ]);
+  expect(problemsOf(ok)).toEqual([]);
+});
+
+test('one whole web address is told from an address among words, a bare host and other schemes', () => {
+  expect(wholeAddress(' https://example.org/a?b=1#c\n')).toBe('https://example.org/a?b=1#c');
+  for (const text of ['see https://example.org', 'https://a.test https://b.test', 'example.org', 'mailto:a@b.test', 'https://', ''])
+    expect(wholeAddress(text), text).toBeNull();
 });
 
 test('the title counts characters after whitespace is collapsed, not UTF-16 units', () => {
@@ -38,9 +53,10 @@ test('a link needs an http or https address without credentials', () => {
   expect(problem({ type: 'link', url: ' http://example.org/a?b=1 ' })).toBeNull();
 });
 
-test('the body is limited to the Markdown cap for a text post, and an image post needs its file', () => {
+test('the body is limited to the Markdown cap for every kind of post, and an image post needs its file', () => {
   expect(problem({ body: 'x'.repeat(50_000) })).toBeNull();
   expect(problem({ body: 'x'.repeat(50_001) })).toBe('body.too_long');
+  expect(problem({ type: 'link', url: 'https://example.org/a', body: 'x'.repeat(50_001) })).toBe('body.too_long');
   expect(problem({ type: 'image' })).toBe('image.required');
   expect(problem({ type: 'image', hasImage: true })).toBeNull();
   expect(problem({ type: 'image', creating: false })).toBeNull();

@@ -10,7 +10,7 @@ import { seedBlock } from '../testing/seed-e1.ts';
 import { seedActor } from '../testing/seed.ts';
 import { createCommunityAs } from './create.ts';
 import { hideNsfw } from './gate.ts';
-import { communityGate, readCommunityPage } from './page.ts';
+import { bannedAmong, communityGate, readCommunityPage } from './page.ts';
 import { findCommunityId } from './read.ts';
 import { updateCommunityAs } from './update.ts';
 
@@ -118,6 +118,7 @@ describe('readCommunityPage', () => {
       canModerate: false,
     });
     expect(await readCommunityPage({ id: news.id }, user(people.user))).toMatchObject({ banned: true });
+    expect([...(await bannedAmong(people.user.id, [news.id, people.other.id]))]).toEqual([news.id]);
   });
 
   test('a remote community: the home host, the refresh time and every moderator row with its state', async () => {

@@ -19,7 +19,7 @@ export const operation = defineOperation({
   scope: 'posts:write',
   outbound: ({ body }) => linkOf(body) !== null,
   summary:
-    "Create a text post or a link post in a community, within the site's post limit, which the website's composer shares. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
+    "Create a text post or a link post in a community, within the site's post limit, which the website's composer shares. Either can have a Markdown body. A link post gets the linked page's preview, and its title when none is sent (this spends the link-preview budget the website's composer spends).",
   body: NewPost,
   status: 201,
   response: PostDetail,
@@ -32,7 +32,9 @@ export const operation = defineOperation({
       {
         ...(title !== '' && { title }),
         sensitive: body.sensitive ?? false,
-        ...(link === null ? { bodyMd: lineFeeds('body' in body ? (body.body ?? '') : '') } : { url: link }),
+        // A text post always has a body field, empty when none is sent.
+        ...((link === null || body.body !== undefined) && { bodyMd: lineFeeds(body.body ?? '') }),
+        ...(link !== null && { url: link }),
       },
       names,
     );

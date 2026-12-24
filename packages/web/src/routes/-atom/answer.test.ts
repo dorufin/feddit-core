@@ -18,7 +18,7 @@ async function entryOf(page: Partial<PostPage> & { view: PostPage['view'] }) {
   const renderer = await createMarkdownRenderer(site);
   const xml = feedDocument(
     { kind: 'home' },
-    { actor: null, posts: [{ body: null, gate: 'none', moderator: false, ...page }] },
+    { actor: null, posts: [{ body: null, altText: null, gate: 'none', moderator: false, ...page }] },
     { origin, site: 'Feddit', renderer },
   );
   const content = /<content type="html">([^<]*)<\/content>/.exec(xml)?.[1] ?? '';

@@ -1,7 +1,9 @@
 import { listLocalCommunities, moderatedAmong } from '@feddit-core/core/communities/read';
+import { bannedAmong } from '@feddit-core/core/communities/page';
 import { composerCommunity } from '@feddit-core/core/communities/start';
 import { followedCommunities } from '@feddit-core/core/follows/read';
 import type { SessionView } from '@feddit-core/schema/session';
+import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import type { PickerCommunity } from './-types.ts';
 
 // The composer's community picker (server only): which communities the person may pick, at most
@@ -12,7 +14,12 @@ import type { PickerCommunity } from './-types.ts';
 export const pickerMax = 200;
 
 /** A community the picker may list, before whether it takes this person's post is known. */
-export type Candidate = Omit<PickerCommunity, 'canPost'> & { followed: boolean };
+export type Candidate = Omit<PickerCommunity, 'closed' | 'name' | 'initial'> & {
+  displayName: string | null;
+  local: boolean;
+  restricted: boolean;
+  followed: boolean;
+};
 
 /**
  * Every community the picker could list, in its order: local ones by name (the first
@@ -91,7 +98,7 @@ async function lookUp(viewer: SessionView, key: string): Promise<Candidate | nul
 /**
  * The community the form starts in: the first of `wanted` that names one the person could see,
  * from the candidates (which hold only those) or looked up on its own, however it ranks. Whether
- * they may post there is the form's to say (the picker's canPost, the panel, the submit). One they
+ * they may post there is the form's to say (the picker's `closed`, the panel, the submit). One they
  * could not see is left out of the data altogether, as if it had not been asked for.
  */
 async function startIn(
@@ -139,7 +146,7 @@ function capPicker(rows: readonly Candidate[], keep: string | null, max = picker
  * The communities the person may pick, at most pickerMax (capPicker), and `selected`, the one the
  * form starts in, kept through the cut: an edit's own community, else the first of `wanted` the
  * person could see (startIn), added in its place when the candidates did not hold it. A mods-only
- * community is disabled for anyone who is not staff there: one query for all of them.
+ * community is closed to anyone who is not staff there, and any to someone it banned: one query each for all of them.
  */
 export async function pickerFor(
   viewer: SessionView,
@@ -151,11 +158,22 @@ export async function pickerFor(
   const selected = chosen?.id ?? null;
   const { rows, truncated } = capPicker(all, selected);
   const admin = viewer.siteRole === 'admin';
-  const staff = await moderatedAmong(viewer.actorId, admin ? [] : rows.filter(({ restricted }) => restricted).map(({ id }) => id));
-  const communities = rows.map(({ followed: _followed, ...community }): PickerCommunity => ({
-    ...community,
-    canPost: !community.restricted || admin || staff.has(community.id),
-  }));
+  const ids = (some: readonly Candidate[]) => some.map(({ id }) => id);
+  const [staff, banned] = await Promise.all([
+    moderatedAmong(viewer.actorId, admin ? [] : ids(rows.filter(({ restricted }) => restricted))),
+    bannedAmong(viewer.actorId, ids(rows)),
+  ]);
+  const communities = rows.map(({ id, handle, displayName, subscribers, restricted }): PickerCommunity => {
+    const name = displayName || handle.replace(/@.*$/, '');
+    return {
+      id,
+      handle,
+      name,
+      initial: avatarInitial(name, '?'),
+      subscribers,
+      closed: banned.has(id) ? 'banned' : restricted && !admin && !staff.has(id) ? 'mods' : null,
+    };
+  });
   return { communities, truncated, selected };
 }
 

@@ -1,12 +1,13 @@
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expectAccessible } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { choose, chooseType, communityField, composeIn, listSettled, seed, type Seed, setUploads, signedIn } from './support.ts';
+import { composeIn, drafts, openChooser, post, published, seed, type Seed, setUploads, signedIn, text, title } from './support.ts';
 
-// The Image type: disabled, with its reason, while uploads.enabled is off (the default until
-// scanning is live), and a working upload path behind the switch. The spec flips the switch on
-// the lane database and puts it back; it is the only composer spec that does, so the others
-// never look at the Image type.
+// A picture: the Image button is off, with its reason, while uploads.enabled is off (the default until
+// scanning is live), and behind the switch a picture is chosen, pasted or dropped, and posted with words. The spec
+// flips the switch on the lane database and puts it back; it is the only composer spec that does, so the others
+// never attach a picture.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -32,27 +33,41 @@ function png(): Buffer {
   ]);
 }
 
-/** Drops a PNG named `name` on the image field's drop zone, as a drag from the desktop does. */
-async function drop(page: Page, name: string) {
-  const dataTransfer = await page.evaluateHandle(
-    ([name, bytes]) => {
-      // A DataTransfer made by a script has no file-system entry for its files, and React Aria
-      // skips a dropped file without one; a real drag from the desktop has it.
-      DataTransferItem.prototype.webkitGetAsEntry = function () {
-        return this.kind === 'file' ? ({ isFile: true, isDirectory: false } as FileSystemEntry) : null;
-      };
-      const transfer = new DataTransfer();
-      transfer.items.add(new File([Uint8Array.from(atob(bytes!), (char) => char.charCodeAt(0))], name!, { type: 'image/png' }));
-      return transfer;
+/** Pastes or drops a PNG named `name` on the page, as from another app; `words` come with it as text. */
+const bring = (page: Page, how: 'paste' | 'drop', name: string, words = '') =>
+  page.evaluate(
+    ([how, name, bytes, words]) => {
+      const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob(bytes!), (char) => char.charCodeAt(0))], name!, { type: 'image/png' }));
+      if (words) data.setData('text/plain', words);
+      const on = document.activeElement ?? document.body;
+      if (how === 'paste')
+        return void on.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      for (const type of ['dragenter', 'dragover', 'drop'])
+        document.body.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
     },
-    [name, png().toString('base64')],
+    [how, name, png().toString('base64'), words],
   );
-  const zone = page.locator('.cmp__drop');
-  for (const type of ['dragenter', 'dragover', 'drop']) await zone.dispatchEvent(type, { dataTransfer });
+
+/** Chooses a file by the Image button. */
+async function pick(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Image', exact: true }).click();
+  await (await chooser).setFiles(file);
 }
 
-/** The name of the file the form's own image field holds, or null. */
-const held = (page: Page) => page.locator('input[name="image"]').evaluate((input: HTMLInputElement) => input.files?.[0]?.name ?? null);
+const pixel = { name: 'pixel.png', mimeType: 'image/png', buffer: png() };
+const picture = (page: Page) => page.locator('.cmp__picture img');
+const alt = (page: Page) => page.getByRole('textbox', { name: 'Alt text' });
+const remove = (page: Page) => page.getByRole('button', { name: 'Remove the picture' });
+
+/** Create post in the open community, with uploads on. */
+async function start() {
+  setUploads(true);
+  const page = await poster.newPage();
+  await gotoHydrated(page, composeIn(world.communities.open.handle));
+  return page;
+}
 
 let world: Seed;
 let poster: BrowserContext;
@@ -67,12 +82,13 @@ test.afterAll(async () => {
   await poster.close();
 });
 
-test('while uploads are off the Image type is disabled, says why, and the server refuses a file', async () => {
+test('while uploads are off the Image button is, the page says why, and the server refuses a file', async () => {
   const page = await poster.newPage();
-  await gotoHydrated(page, '/submit');
-  await expect(page.getByRole('radio', { name: 'Image' })).toBeDisabled();
-  await expect(page.getByText('Image posts are off until media scanning is live. Use a link post for now.')).toBeVisible();
-  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await gotoHydrated(page, composeIn(world.communities.open.handle));
+  await expect(page.getByRole('button', { name: 'Image', exact: true })).toBeDisabled();
+  await expect(page.getByText('Images are off on this site for now.')).toBeVisible();
+  await bring(page, 'paste', 'pasted.png');
+  await expect(picture(page)).toHaveCount(0);
   const answer = await page.evaluate(
     async ([id, bytes]) => {
       const form = new FormData();
@@ -90,146 +106,166 @@ test('while uploads are off the Image type is disabled, says why, and the server
   await page.close();
 });
 
-test('with uploads on an image is cleaned, stored and posted, and a bad file is refused by reason', async () => {
-  setUploads(true);
-  const page = await poster.newPage();
-  await gotoHydrated(page, composeIn(world.communities.open.handle));
-  await expect(page.getByRole('radio', { name: 'Image' })).toBeEnabled();
-  await choose(page, world.communities.open.handle);
-  await chooseType(page, 'Image');
-  await expect(page.getByLabel('Image file')).toBeVisible();
-  await page.getByLabel('Title').fill('An uploaded image');
-  await page.getByLabel('Alt text').fill('A single red pixel');
+test('with uploads on a picture is chosen, refused by its reason or posted, with its alt text and the words beside it', async () => {
+  const page = await start();
+  await title(page).fill('An uploaded image');
+  await text(page).fill('And what it is of');
+  await pick(page, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
+  await expect(page.getByRole('alert')).toHaveText('Only JPEG, PNG, WebP and GIF images can be uploaded.');
 
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  // Announced, and still the field's description.
-  await expect(page.getByRole('alert')).toHaveText('Choose an image to upload.');
-  await expect(page.getByLabel('Image file')).toHaveAccessibleDescription(/Choose an image to upload\./);
+  await pick(page, { ...pixel, buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // One thing beside the words: neither button takes a second.
+  for (const name of ['Link', 'Image']) await expect(page.getByRole('button', { name, exact: true })).toBeDisabled();
+  await alt(page).fill('A single red pixel');
+  await post(page).click();
+  await expect(page.getByRole('alert')).toContainText('That image is too large.');
 
-  await page.getByLabel('Image file').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(page.getByText('Only JPEG, PNG, WebP and GIF images can be uploaded.')).toBeVisible();
-
-  await page.getByLabel('Image file').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: Buffer.alloc(11 * 1024 * 1024, 1) });
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect(page.getByText('That image is too large.')).toBeVisible();
-
-  await page.getByLabel('Image file').setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: png() });
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await remove(page).click();
+  await pick(page, pixel);
+  await expect(alt(page)).toHaveValue('');
+  await alt(page).fill('A single red pixel');
+  await expectAccessible(page);
+  await post(page).click();
+  await page.waitForURL(published);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('An uploaded image');
   // The post links the stored image on this instance; nothing serves it until the scanning lane lands.
   await expect(page.locator('.post-image img')).toHaveAttribute('src', /\/media\/[0-9a-f-]{36}$/);
+  await expect(page.locator('.post-text')).toHaveText('And what it is of');
+
+  // The edit shows it, and changes the title and the words beside it.
+  await gotoHydrated(page, `/submit?edit=${page.url().split('/').at(-1)}`);
+  await expect(picture(page)).toBeAttached();
+  await expect(remove(page).or(alt(page))).toHaveCount(0);
+  await expect(text(page)).toHaveValue('And what it is of');
+  await text(page).fill('Said another way');
+  await title(page).fill('An image, renamed');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.waitForURL(published);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('An image, renamed');
+  await expect(page.locator('.post-text')).toHaveText('Said another way');
+  await expect(page.locator('.post-image img')).toHaveAttribute('alt', 'A single red pixel');
+  await expect(page.locator('.post-image img')).toHaveAttribute('src', /\/media\/[0-9a-f-]{36}$/);
   await page.close();
 });
 
-test('a dropped image stays in the form while other fields change, also after one was picked, and posts', async () => {
-  setUploads(true);
-  const page = await poster.newPage();
+test('a picture pasted or dropped anywhere is attached, another takes its place, and one that comes with text is text', async () => {
+  const page = await start();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await gotoHydrated(page, composeIn(world.communities.open.handle));
-  await choose(page, world.communities.open.handle);
-  await chooseType(page, 'Image');
-  await drop(page, 'dropped.png');
-  await expect.poll(() => held(page)).toBe('dropped.png');
-  await page.getByLabel('Title').fill('A dropped image');
-  await page.getByLabel('Alt text').fill('Dropped, then the words');
-  expect(await held(page)).toBe('dropped.png');
-
-  // Picked first, then another dropped over it: the dropped one is kept, and nothing throws.
-  await page.getByLabel('Image file').setInputFiles({ name: 'picked.png', mimeType: 'image/png', buffer: png() });
-  await page.getByLabel('Alt text').fill('Picked');
-  expect(await held(page)).toBe('picked.png');
-  await drop(page, 'second.png');
-  await expect.poll(() => held(page)).toBe('second.png');
-  await page.getByLabel('Alt text').fill('Picked, then dropped over');
-  await page.getByLabel('Title').fill('A dropped image, kept');
-  expect(await held(page)).toBe('second.png');
-  expect(errors).toEqual([]);
-
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('A dropped image, kept');
+  await text(page).focus();
+  await bring(page, 'paste', 'cells.png', '1\t2');
+  await expect(picture(page)).toHaveCount(0);
+  await bring(page, 'paste', 'pasted.png');
+  await expect(picture(page)).toBeVisible();
+  const first = await picture(page).getAttribute('src');
+  await remove(page).click();
+  await expect(picture(page)).toHaveCount(0);
+  await bring(page, 'drop', 'dropped.png');
+  await expect(picture(page)).toBeVisible();
+  const second = await picture(page).getAttribute('src');
+  await alt(page).fill('Of the one it takes the place of');
+  await bring(page, 'drop', 'another.png');
+  await expect(picture(page)).not.toHaveAttribute('src', second!);
+  expect(second).not.toBe(first);
+  await expect(alt(page)).toHaveValue('');
+  await alt(page).fill('Kept while the title changes');
+  await title(page).fill('A dropped image');
+  // Playwright does not show a body that holds a file: what the page hands the browser to send.
+  await page.evaluate(() => {
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.send = function (body) {
+      if (body instanceof FormData) sessionStorage.setItem('sent', JSON.stringify([(body.get('image') as File).name, body.get('alt')]));
+      return send.call(this, body);
+    };
+  });
+  await post(page).click();
+  await page.waitForURL(published);
   await expect(page.locator('.post-image img')).toHaveAttribute('src', /\/media\/[0-9a-f-]{36}$/);
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('sent')!) as unknown)).toEqual([
+    'another.png',
+    'Kept while the title changes',
+  ]);
   expect(errors).toEqual([]);
   await page.close();
 });
 
-test('Browse with an image chosen says the image is not kept before leaving, and stays when declined', async () => {
-  setUploads(true);
-  const page = await poster.newPage();
-  await gotoHydrated(page, composeIn(world.communities.open.handle));
-  await choose(page, world.communities.open.handle);
-  await chooseType(page, 'Image');
-  await page.getByLabel('Image file').setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: png() });
-  let asked = '';
-  page.once('dialog', (dialog) => {
-    asked = dialog.message();
-    void dialog.dismiss();
-  });
-  await communityField(page).fill('zzzz no such community');
-  await listSettled(page);
+test('leaving with a picture says that a draft goes without it', async () => {
+  const page = await start();
+  await pick(page, pixel);
+  // With nothing written there is nothing to keep, and no draft is offered or claimed.
+  await expect(page.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Discard' }).click();
+  const lost = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+  await expect(lost).toContainText('A draft cannot keep a picture');
+  await lost.getByRole('button', { name: 'Keep writing' }).click();
+  await title(page).fill('Words with it');
+  await openChooser(page);
   await page.getByRole('option', { name: 'Browse all communities' }).click();
-  await expect.poll(() => asked).toContain('image');
-  expect(page.url()).toMatch(/\/submit\?community=[^&]+$/);
-  await expect(page.getByLabel('Image file')).toHaveJSProperty('files.length', 1);
+  const asked = page.getByRole('alertdialog', { name: 'Save this as a draft?' });
+  await expect(asked).toContainText('It is kept in this browser, without the picture.');
+  await asked.getByRole('button', { name: 'Keep writing' }).click();
+  await expect(picture(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/submit\?community=[^&]+$/);
+  await title(page).fill('');
+  // A link asks as Close does: only a picture, and no draft for it.
+  const local = page.getByRole('navigation').getByRole('link', { name: 'Local', exact: true }).first();
+  await local.click();
+  await expect(lost).toContainText('A draft cannot keep a picture');
+  await lost.getByRole('button', { name: 'Keep writing' }).click();
+  await expect(picture(page)).toBeVisible();
+  await local.click();
+  await lost.getByRole('button', { name: 'Discard' }).click();
+  await expect(title(page)).toHaveCount(0);
+  await expect(page.getByText(/Draft saved/)).toHaveCount(0);
+  expect(await drafts(page)).toEqual([]);
   await page.close();
 });
 
 test('alt text over 1,000 characters is told beside the field, and the server refuses it by its code', async ({ browser, baseURL }) => {
-  setUploads(true);
   const message = 'The alt text can have up to 1,000 characters.';
-  const page = await poster.newPage();
-  await gotoHydrated(page, composeIn(world.communities.open.handle));
-  await choose(page, world.communities.open.handle);
-  await chooseType(page, 'Image');
-  await page.getByLabel('Title').fill('A long description');
-  await page.getByLabel('Image file').setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: png() });
-  const alt = page.getByLabel('Alt text');
-  await alt.fill('a'.repeat(1_001));
+  const page = await start();
+  await title(page).fill('A long description');
+  await pick(page, pixel);
+  await alt(page).fill('a'.repeat(1_001));
   // Shown while typing, as the field's description and as an alert; the form does not send.
-  await expect(page.getByText(message)).toBeVisible();
-  await expect(alt).toHaveAccessibleDescription(new RegExp(message.replace('.', '\\.')));
-  await expect(page.getByRole('alert').filter({ hasText: message })).toHaveCount(1);
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await expect(alt(page)).toHaveAccessibleDescription(message);
+  await expect(page.getByRole('alert')).toHaveText([message]);
+  await post(page).click();
+  await expect(alt(page)).toBeFocused();
   await expect(page).toHaveURL(/\/submit\?community=[^&]+$/);
   await page.close();
 
-  // Without scripts the server says the same, and was cutting the text short before.
   const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await poster.storageState() });
   const form = await plain.newPage();
   await form.goto(composeIn(world.communities.open.handle));
-  await choose(form, world.communities.open.handle);
-  await chooseType(form, 'Image');
-  await form.getByLabel('Title').fill('A long description');
-  await form.getByLabel('Image file').setInputFiles({ name: 'pixel.png', mimeType: 'image/png', buffer: png() });
-  await form.getByLabel('Alt text').fill('a'.repeat(1_001));
-  await form.getByRole('button', { name: 'Post', exact: true }).click();
+  await title(form).fill('A long description');
+  await form.getByLabel('Image').setInputFiles(pixel);
+  await alt(form).fill('a'.repeat(1_001));
+  await post(form).click();
   await form.waitForURL(/\/submit\?.*error=alt\.too_long/);
   await expect(form.getByText(message)).toBeVisible();
-  await expect(form.getByLabel('Alt text')).toHaveValue('a'.repeat(1_001));
+  await expect(alt(form)).toHaveValue('a'.repeat(1_001));
   await plain.close();
 });
 
-test('an image posts with scripts off, as a plain form', async ({ browser, baseURL }) => {
+test('with scripts off a picture posts as a plain form, and one with a link beside it is refused', async ({ browser, baseURL }) => {
   setUploads(true);
-  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await poster.storageState() });
   const page = await context.newPage();
-  await page.goto('/auth/password');
-  await page.getByLabel('Email or handle').fill(`@${world.people.poster}`);
-  await page.getByLabel('Password', { exact: true }).fill(world.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL('/');
   await page.goto(composeIn(world.communities.open.handle));
-  await choose(page, world.communities.open.handle);
-  await chooseType(page, 'Image');
-  await expect(page.getByLabel('Image file')).toBeVisible();
-  await page.getByLabel('Title').fill('An image without JavaScript');
-  await page.getByLabel('Alt text').fill('A red pixel, posted plainly');
-  await page.getByLabel('Image file').setInputFiles({ name: 'plain.png', mimeType: 'image/png', buffer: png() });
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await title(page).fill('An image without JavaScript');
+  await page.getByRole('textbox', { name: 'Link' }).fill('https://example.test/both');
+  await page.getByLabel('Image').setInputFiles({ ...pixel, name: 'plain.png' });
+  await alt(page).fill('A red pixel, posted plainly');
+  await post(page).click();
+  await page.waitForURL(/\/submit\?.*error=attachment\.one/);
+  await expect(page.getByRole('alert')).toHaveText('A post takes a link or a picture, not both. Leave one of them out.');
+  await expect(title(page)).toHaveValue('An image without JavaScript');
+  await page.getByRole('textbox', { name: 'Link' }).fill('');
+  await page.getByLabel('Image').setInputFiles({ ...pixel, name: 'plain.png' });
+  await post(page).click();
+  await page.waitForURL(published);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('An image without JavaScript');
   await expect(page.locator('.post-image img')).toHaveAttribute('src', /\/media\/[0-9a-f-]{36}$/);
   await context.close();
