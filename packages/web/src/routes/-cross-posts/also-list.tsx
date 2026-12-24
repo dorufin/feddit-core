@@ -24,6 +24,7 @@ export function AlsoList({
     <div className="also-list">
       <CommunityList
         view="list"
+        size="xs"
         label={t('posts', 'also.list')}
         items={items.map(({ id: postId, community, picture, initial, author, publishedAt, comments, points }) => ({
           id: postId,

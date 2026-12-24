@@ -131,7 +131,9 @@ export function AlsoButton({ id, count = 0, row }: { id: string; count: number |
       onOpenChange={(next) => void change(next)}
     >
       <div className="pb-rail-info__body also-popover">
-        <RailPanel title={name}>{body}</RailPanel>
+        <RailPanel title={name} titleSize="xs">
+          {body}
+        </RailPanel>
       </div>
     </Popover>
   );

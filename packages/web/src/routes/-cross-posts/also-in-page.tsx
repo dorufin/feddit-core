@@ -9,7 +9,7 @@ export function AlsoInPage({ id, found }: { id: string; found: Discussions }) {
   const { locale } = useTranslate();
   return (
     <div id="also" className="pb-panels">
-      <RailPanel title={translatePlural(locale, 'posts', 'also.in', found.items.length - 1)}>
+      <RailPanel title={translatePlural(locale, 'posts', 'also.in', found.items.length - 1)} titleSize="xs">
         <AlsoList id={id} found={found} />
       </RailPanel>
     </div>
