@@ -13,26 +13,29 @@ export function parseHandle(text: string): Handle | null {
   return { name: match[2]!, host: match[3]!.toLowerCase(), kind: sigil === '!' ? 'Group' : sigil === '@' ? 'Person' : null };
 }
 
-const Jrd = type({
-  links: type({
-    rel: 'string',
-    'type?': 'string',
-    'href?': 'string.url',
-    'properties?': 'Record<string, unknown>',
-  }).array(),
-});
-
+const Jrd = type({ links: 'unknown[]' });
 const asType = 'https://www.w3.org/ns/activitystreams#type';
-const activityType = /^application\/(activity\+json|ld\+json)/i;
+/** A link that names an actor. The other links of an answer (a profile page, a remote-follow template) are not our business. */
+const ActorLink = type({
+  rel: "'self'",
+  type: /^application\/(activity\+json|ld\+json)/i,
+  href: 'string.url',
+  'properties?': 'Record<string, unknown> | null',
+});
 
 /**
  * The actor URL a WebFinger answer names: the `self` link of an ActivityPub type. A name shared
- * by a person and a community (Lemmy allows it) lists both; the handle's sigil picks one.
+ * by a person and a community (Lemmy allows it) lists both; the handle's sigil picks one. Each
+ * link is read by itself: Lemmy writes null for what a link does not have, and a link that
+ * cannot be used never costs the others.
  */
 export function actorLink(json: unknown, kind: Handle['kind']): string | null {
   const jrd = Jrd(json);
   if (jrd instanceof type.errors) return null;
-  const links = jrd.links.filter((link) => link.rel === 'self' && link.href && link.type && activityType.test(link.type));
+  const links = jrd.links.flatMap((entry) => {
+    const link = ActorLink(entry);
+    return link instanceof type.errors ? [] : [link];
+  });
   const preferred = kind ? links.find((link) => link.properties?.[asType] === kind) : undefined;
   return (preferred ?? links[0])?.href ?? null;
 }
