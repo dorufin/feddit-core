@@ -16,6 +16,7 @@ import { usePrefs } from '../../../shell/prefs.tsx';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
+import { AlsoButton } from '../../-cross-posts/also-button.tsx';
 import { RowJoin } from '../../index/-feed/row-join.tsx';
 import { castVoteFn } from '../../post/-vote.ts';
 import type { SavedData, SavedItem } from '../-load.ts';
@@ -148,7 +149,7 @@ function SavedPanel() {
   );
 }
 
-/** One saved post: the feed's row, its vote (a failure says so and puts the vote back) and Unsave. */
+/** One saved post: the feed's row, its vote (a failure says so and puts the vote back), where else its link is discussed, and Unsave. */
 function SavedRow({
   item,
   now,
@@ -186,7 +187,12 @@ function SavedRow({
         }
       }}
       join={standing && <RowJoin community={post.community} standing={standing} />}
-      actions={<SaveForm postId={post.id} title={post.title} saved back={back} inList onDone={() => onRemoved(post.id)} />}
+      actions={
+        <>
+          <AlsoButton id={post.id} count={post.crossPosts} row={prefs.density === 'compact' ? 'ghost' : 'neutral'} />
+          <SaveForm postId={post.id} title={post.title} saved back={back} inList onDone={() => onRemoved(post.id)} />
+        </>
+      }
     />
   );
 }
