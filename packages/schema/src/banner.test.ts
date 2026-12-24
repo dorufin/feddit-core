@@ -1,10 +1,28 @@
 import { expect, test } from 'vitest';
 import { BannerPublish, customBannerContrast, customBannerMinimum, defaultBanner, InternalPath, SiteBanner } from './banner.ts';
 
-test('a banner action goes to a path on this site only', () => {
+test('a path on this site has one leading slash and no host', () => {
   expect(['/', '/c/news', '/post/1?sort=new#c2'].map((path) => InternalPath.allows(path))).toEqual([true, true, true]);
   for (const outside of ['//evil.test', '/\\evil.test', 'https://evil.test', 'javascript:alert(1)', 'c/news', '/a b', '']) {
     expect(InternalPath.allows(outside), outside).toBe(false);
+  }
+});
+
+test("a banner's button and link go to a path on this site or an https address", () => {
+  const goes = (slot: 'primary' | 'link', href: string) => SiteBanner.allows({ ...defaultBanner, [slot]: { label: 'Read more', href } });
+  const long = 'https://example.test/'.padEnd(500, 'a');
+  for (const slot of ['primary', 'link'] as const) {
+    // Only an address on another site is capped.
+    for (const href of ['/about', `/${'a'.repeat(600)}`, 'https://example.test/a?b=c#d', long]) expect(goes(slot, href), href).toBe(true);
+    for (const href of [
+      'http://example.test/',
+      'javascript:alert(1)',
+      '//example.test',
+      'https://user:pass@example.test/',
+      'https://example.test/a b',
+      `${long}a`,
+    ])
+      expect(goes(slot, href), href).toBe(false);
   }
 });
 

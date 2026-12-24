@@ -72,6 +72,17 @@ test('a banner takes each emphasis the admin form offers, and no other', async (
   expect(await send('dotted')).toMatchObject(refusal('form.invalid', 422));
 });
 
+test("a banner's button goes to a path or an https address, and nowhere else", async () => {
+  const send = (href: string) =>
+    callOperation(updateSettings, {
+      caller: adminCaller(),
+      body: { 'site.banner': { ...defaultBanner, primary: { label: 'Details', href } } },
+    });
+  for (const href of ['/about', 'https://example.test/a?b=c']) expect(await send(href), href).toMatchObject({ status: 200 });
+  for (const href of ['http://example.test/', '//example.test', `https://example.test/${'a'.repeat(500)}`])
+    expect(await send(href), href).toMatchObject(refusal('form.invalid', 422));
+});
+
 test("each value is checked against its own setting's shape, and unknown keys are refused", async () => {
   for (const body of [
     { 'posting.enabled': 'off' },

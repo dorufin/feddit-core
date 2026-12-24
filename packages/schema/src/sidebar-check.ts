@@ -1,5 +1,5 @@
 import { type } from 'arktype';
-import { InternalPath } from './banner.ts';
+import { ExternalHref, InternalPath } from './banner.ts';
 import {
   builtinItemGroups,
   builtinSectionIds,
@@ -32,13 +32,6 @@ const Label = type(`1 <= string <= ${sidebarLabelMax}`).narrow((label) => label 
 const Id = type(/^[a-z0-9][a-z0-9-]{0,31}$/);
 const Icon = type.enumerated(...sidebarIconNames);
 const Audience = type.enumerated(...sidebarAudiences);
-
-/** An https address with a host, no credentials and nothing a browser would read past. */
-const ExternalHref = type('string').narrow((href) => {
-  if (/\s/.test(href) || control.test(href)) return false;
-  const url = URL.parse(href);
-  return url !== null && url.protocol === 'https:' && url.hostname !== '' && url.username === '' && url.password === '';
-});
 
 /** Where a link goes: `internal`, a path on this site; `external`, an https address; null for neither. */
 export function sidebarHrefKind(href: string): 'internal' | 'external' | null {

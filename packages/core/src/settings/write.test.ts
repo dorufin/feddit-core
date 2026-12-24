@@ -298,10 +298,10 @@ describe('the banner', () => {
     expect(entry?.details).toMatchObject({ changes: { 'site.banner': { before: { ...banner, revision: 1 } } } });
   });
 
-  test('an outside address, a long message or an unknown tone is settings.invalid, and nothing is written', async () => {
+  test('an address that is not https, a long message or an unknown tone is settings.invalid, and nothing is written', async () => {
     const { admin } = await world();
     for (const bad of [
-      { ...banner, link: { label: 'Status', href: 'https://example.test/status' } },
+      { ...banner, link: { label: 'Status', href: 'http://example.test/status' } },
       { ...banner, primary: { label: 'Status', href: '//example.test' } },
       { ...banner, message: 'x'.repeat(141) },
       { ...banner, tone: 'purple' },

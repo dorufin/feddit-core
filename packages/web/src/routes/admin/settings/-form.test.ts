@@ -109,7 +109,7 @@ test('a refused banner names the field to mark', () => {
   expect(field({ 'banner.link.label': 'Rules' })).toEqual({ field: 'banner.link.href' });
   expect(field({ 'banner.primary.label': '' })).toEqual({ field: 'banner.primary.label' });
   expect(field({ 'banner.primary.label': 'x'.repeat(17) })).toEqual({ field: 'banner.primary.label' });
-  for (const href of ['https://example.test/', '//example.test', '/\\example.test', 'javascript:alert(1)', 'about'])
+  for (const href of ['http://example.test/', '//example.test', '/\\example.test', 'javascript:alert(1)', 'about'])
     expect(field({ 'banner.primary.href': href }), href).toEqual({ field: 'banner.primary.href' });
   expect(field({ 'banner.tone': 'custom', 'banner.colour': '' })).toEqual({ field: 'banner.colour' });
   expect(field({ 'banner.tone': 'custom', 'banner.colour': 'red' })).toEqual({ field: 'banner.colour' });

@@ -27,8 +27,22 @@ export const InternalPath = type(/^\/(?![/\\])[^\s\\]*$/).narrow((path) => {
   }
 });
 
-/** A banner button (`primary`) or link (`link`): a short label and where it goes on this site. */
-export const BannerAction = type({ '+': 'reject', label: '1 <= string <= 16', href: InternalPath });
+/** An https address with a host, no credentials and nothing a browser would read past. */
+export const ExternalHref = type('string').narrow((href) => {
+  if (/\s/.test(href) || control.test(href)) return false;
+  const url = URL.parse(href);
+  return url !== null && url.protocol === 'https:' && url.hostname !== '' && url.username === '' && url.password === '';
+});
+
+/** The longest https address a banner takes, as the sidebar's links do. Paths have no cap: a stored longer one must stay readable. */
+export const bannerExternalHrefMax = 500;
+
+/** A banner button (`primary`) or link (`link`): a short label and where it goes, a path on this site or an https address. */
+export const BannerAction = type({
+  '+': 'reject',
+  label: '1 <= string <= 16',
+  href: InternalPath.or(ExternalHref.and(type(`string <= ${bannerExternalHrefMax}`))),
+});
 export type BannerAction = typeof BannerAction.infer;
 
 export const SiteBanner = type({
