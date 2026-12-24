@@ -39,7 +39,7 @@ export interface CommunityListItem {
 }
 
 /** One link for the community: its icon, its title, and the handle line. The whole block is the target. */
-function Identity({ item }: { item: CommunityListItem }) {
+function Identity({ item, size }: { item: CommunityListItem; size: 'xs' | undefined }) {
   return (
     <Link href={item.href} id={item.linkId} onClick={item.onClick} className="pb-clist__link pb-link-quiet">
       <RowAvatar
@@ -50,10 +50,10 @@ function Identity({ item }: { item: CommunityListItem }) {
         colourKey={avatarKey('!', item.handle)}
       />
       <span className="pb-clist__text">
-        <Text variant="label" className="pb-clist__title">
+        <Text variant="label" size={size ?? 'md'} className="pb-clist__title">
           {item.title}
         </Text>
-        <Text size="sm" color="muted" className="pb-clist__meta">
+        <Text size={size ?? 'sm'} color="muted" className="pb-clist__meta">
           {item.meta}
         </Text>
       </span>
@@ -67,7 +67,18 @@ function Identity({ item }: { item: CommunityListItem }) {
  * same link, the community's line clamped to three lines and the action at the foot. Both are one
  * `ul` named by `label`; the Tab order is the reading order either way: each link, then its action.
  */
-export function CommunityList({ view, label, items }: { view: CommunityView; label: string; items: readonly CommunityListItem[] }) {
+export function CommunityList({
+  view,
+  label,
+  items,
+  size,
+}: {
+  view: CommunityView;
+  label: string;
+  items: readonly CommunityListItem[];
+  /** `xs` sets each name and the line under it at Mux's smallest size, for a list in a popover. The icon keeps its size. */
+  size?: 'xs';
+}) {
   return (
     <ul className="pb-clist" data-view={view} aria-label={label}>
       {items.map((item) =>
@@ -75,7 +86,7 @@ export function CommunityList({ view, label, items }: { view: CommunityView; lab
           <li key={item.id} className="pb-clist__item">
             <Card.Root variant="outlined" padding="sm" className="pb-clist__card">
               <div className="pb-clist__head">
-                <Identity item={item} />
+                <Identity item={item} size={size} />
                 {item.badges && <span className="pb-clist__badges">{item.badges}</span>}
               </div>
               {item.about && (
@@ -95,7 +106,7 @@ export function CommunityList({ view, label, items }: { view: CommunityView; lab
           <li key={item.id} className="pb-clist__item pb-clist__row">
             <div className="pb-clist__main">
               <div className="pb-clist__head">
-                <Identity item={item} />
+                <Identity item={item} size={size} />
                 {item.badges && <span className="pb-clist__badges">{item.badges}</span>}
               </div>
               {item.about && (
