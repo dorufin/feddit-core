@@ -362,6 +362,7 @@
     "questions.kind.choiceOther": "One choice from {count} options, and Somewhere else",
     "questions.answers.one": "{count} answer",
     "questions.answers.other": "{count} answers",
+    "questions.place": "{question}, position {place} of {total}",
     "questions.moveUp": "Move up: {question}",
     "questions.moveDown": "Move down: {question}",
     "questions.edit": "Edit",

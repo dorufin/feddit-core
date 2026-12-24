@@ -358,6 +358,50 @@ test('an admin drags a row by its handle into another section, moves it on with 
   await admin.setViewportSize({ width: 1280, height: 720 });
 });
 
+test('rows glide as they change places, the held one stays under the pointer, and under reduced motion nothing moves by itself', async () => {
+  await gotoHydrated(admin, editor);
+  /** Presses `name` in the page, and answers with the rows under way two frames on. */
+  const pressed = (name: string) =>
+    admin.getByRole('button', { name, exact: true }).evaluate(async (button: HTMLElement) => {
+      button.click();
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return [...document.querySelectorAll('.se-list > li')]
+        .filter((item) => item.getAnimations().length > 0)
+        .map((item) => item.getAttribute('data-item'));
+    });
+  const atRest = async () => {
+    await expect(admin.locator('.se-list > [data-gliding]')).toHaveCount(0);
+    expect(
+      await admin.locator('.se-list > li').evaluateAll((items) => items.map((item) => item.getAttribute('style')).filter(Boolean)),
+    ).toEqual([]);
+  };
+  // The row after Local makes room for it.
+  const next = await admin.locator('.se-list > [data-item="local"] + li').getAttribute('data-item');
+  expect(await pressed('Move Local down')).toEqual([next, 'local']);
+  await atRest();
+
+  const handle = admin.getByRole('button', { name: 'Move Local', exact: true });
+  const from = (await handle.boundingBox())!;
+  const [x, y] = [from.x + from.width / 2, from.y + from.height / 2];
+  await admin.mouse.move(x, y);
+  await admin.mouse.down();
+  for (const by of [12, 30, 47]) {
+    await admin.mouse.move(x, y + by);
+    expect((await handle.boundingBox())!.y - from.y).toBeCloseTo(by, 0);
+  }
+  await admin.keyboard.press('Escape');
+  await admin.mouse.up();
+  await atRest();
+  expect((await handle.boundingBox())!.y).toBeCloseTo(from.y, 0);
+
+  await admin.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await pressed('Move Local up')).toEqual([]);
+  await atRest();
+  await admin.emulateMedia({ reducedMotion: null });
+  // Back where it began, so nothing is unsaved.
+  await expect(admin.getByTestId('sidebar-unsaved')).toHaveCount(0);
+});
+
 test('Restore default, after a danger confirmation, brings back the sidebar as shipped', async ({ browser }) => {
   await gotoHydrated(admin, editor);
   await admin.getByRole('button', { name: 'Restore default', exact: true }).click();

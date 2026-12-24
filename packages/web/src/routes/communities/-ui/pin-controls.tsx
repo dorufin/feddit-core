@@ -8,8 +8,9 @@ import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { ToggleButton } from '@feddit-core/ui/components/toggle-button-group';
 import { Tooltip } from '@feddit-core/ui/components/tooltip';
+import { Reorder, type Moved } from '@feddit-core/ui/motion/reorder';
 import { getRouteApi } from '@tanstack/react-router';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import type { SidebarCommunity } from '../../../shell/data.ts';
 import { communityPath } from '../../../shell/paths.ts';
@@ -205,6 +206,7 @@ function MoveButtons({
   next,
   idFor,
   onStatus,
+  onMove,
 }: {
   community: ShellCommunity;
   place: number;
@@ -212,17 +214,20 @@ function MoveButtons({
   next: string;
   idFor: (id: string, way: 'up' | 'down') => string;
   onStatus: (message: string) => void;
+  /** The move is made, and about to be drawn. */
+  onMove: (id: string) => void;
 }) {
   const { t } = useTranslate();
-  const action = usePinAction();
+  const action = usePinAction(() => onMove(community.id));
   const name = communityName(community);
   // After the reload the row is where the move committed it: focus the same button, or the other one once
   // that end disables it, and say the committed place (a stale page may have drawn another).
-  const done = (way: 'up' | 'down') => (moved: PinPlace | null) => {
-    if (!moved) return;
-    const keep = way === 'up' ? moved.position > 0 : moved.position < moved.order.length - 1;
-    document.getElementById(idFor(community.id, keep ? way : way === 'up' ? 'down' : 'up'))?.focus();
-    onStatus(t('pins', 'pins.place', { name, place: moved.position + 1, total: moved.order.length }));
+  // The row is in view already (Reorder); while it glides, focus would scroll to where it was.
+  const done = (way: 'up' | 'down') => (at: PinPlace | null) => {
+    if (!at) return;
+    const keep = way === 'up' ? at.position > 0 : at.position < at.order.length - 1;
+    document.getElementById(idFor(community.id, keep ? way : way === 'up' ? 'down' : 'up'))?.focus({ preventScroll: true });
+    onStatus(t('pins', 'pins.place', { name, place: at.position + 1, total: at.order.length }));
   };
   const button = (way: 'up' | 'down') => {
     return (
@@ -278,6 +283,11 @@ export function PinnedGroup({
   const { t } = useTranslate();
   const prefix = useId();
   const headingId = `${prefix}-title`;
+  const group = useRef<HTMLElement>(null);
+  const moved: Moved = useRef(null);
+  const onMove = (id: string) => {
+    moved.current = () => [document.getElementById(idFor(id, 'up'))?.closest('li')].filter((row) => row != null);
+  };
   const idFor = (id: string, way: 'up' | 'down') => `${prefix}-${way}-${id}`;
   const items: CommunityListItem[] = pinned.map((community, place) => {
     const linkId = `${prefix}-link-${community.id}`;
@@ -293,7 +303,15 @@ export function PinnedGroup({
       action: (
         <span className="dir-pin__actions">
           {movable && (
-            <MoveButtons community={community} place={place} total={pinned.length} next={next} idFor={idFor} onStatus={onStatus} />
+            <MoveButtons
+              community={community}
+              place={place}
+              total={pinned.length}
+              next={next}
+              idFor={idFor}
+              onStatus={onStatus}
+              onMove={onMove}
+            />
           )}
           <PinToggle
             community={community}
@@ -316,11 +334,13 @@ export function PinnedGroup({
     };
   });
   return (
-    <section className="dir-pinned" aria-labelledby={headingId}>
+    <section ref={group} className="dir-pinned" aria-labelledby={headingId}>
       <Text as="h2" variant="label" size="sm" id={headingId} tabIndex={-1}>
         {t('pins', 'pins.group.title')}
       </Text>
-      <CommunityList view={view} label={t('pins', 'pins.group.label')} items={items} />
+      <Reorder order={pinned.map(({ id }) => id).join(' ')} rows={() => group.current?.querySelectorAll('.pb-clist__item')} moved={moved}>
+        <CommunityList view={view} label={t('pins', 'pins.group.label')} items={items} />
+      </Reorder>
     </section>
   );
 }
