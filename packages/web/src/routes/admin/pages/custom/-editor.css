@@ -70,6 +70,11 @@
     color: var(--muxui-semantic-content-default);
   }
 
+  /* A script's error stands under it, still above the foot. */
+  .cpe-view:not(:last-child) {
+    block-size: max(14rem, var(--cpe-tall) - 5.5rem);
+  }
+
   .cpe-view:focus-visible {
     outline: 2px solid var(--muxui-semantic-focus-ring);
     outline-offset: 2px;
@@ -103,6 +108,11 @@
 
   .cpe-foot {
     flex-wrap: wrap;
+  }
+
+  /* What a write was refused for: a row of its own over the buttons. */
+  .cpe-foot__why {
+    flex: 1 0 100%;
   }
 
   .cpe-foot__said,

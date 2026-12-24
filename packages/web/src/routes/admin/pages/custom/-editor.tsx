@@ -280,18 +280,6 @@ export function CustomPageEditor({
         aria-label={t('admin', 'pages.trail')}
         items={[{ label: t('admin', 'pages.back'), href: adminPaths.pages }, { label: heading }]}
       />
-      {refused && (
-        <Refusal
-          refused={refused}
-          busy={busy !== null}
-          onMine={() => void save(false, refused.page ?? null)}
-          onTheirs={() => {
-            // The page comes again whole. What is unsaved goes by this choice, so nothing asks.
-            unsaved.current = false;
-            window.location.reload();
-          }}
-        />
-      )}
       <section className="pb-section__body pb-panels cpe-fields" ref={fields} aria-label={t('admin', 'customPages.settings')}>
         <TextField
           name="title"
@@ -399,6 +387,19 @@ export function CustomPageEditor({
         </PageSection>
       </div>
       <div className="adm-save cpe-foot">
+        {/* Beside the button that was pressed, wherever the page is scrolled. A taken address is said at its field. */}
+        {refused && refused.reason !== 'custom_page.address_taken' && (
+          <Refusal
+            refused={refused}
+            busy={busy !== null}
+            onMine={() => void save(false, refused.page ?? null)}
+            onTheirs={() => {
+              // The page comes again whole. What is unsaved goes by this choice, so nothing asks.
+              unsaved.current = false;
+              window.location.reload();
+            }}
+          />
+        )}
         <div className="cpe-foot__said">
           {page && <StatusBadge status={page.status} />}
           <Text size="sm" color="muted" role="status">
@@ -485,7 +486,7 @@ export function CustomPageEditor({
   );
 }
 
-/** Why the last write did nothing, and for a newer save of someone else's, whose version to keep. */
+/** Why the last write did nothing, in the foot, and for a newer save of someone else's, whose version to keep. */
 function Refusal({
   refused: { reason, page },
   busy,
@@ -498,11 +499,10 @@ function Refusal({
   onTheirs: () => void;
 }) {
   const { t } = useTranslate();
-  // Said at the address field.
-  if (reason === 'custom_page.address_taken') return null;
   if (reason === 'custom_page.changed' && page)
     return (
       <Notice
+        className="cpe-foot__why"
         role="alert"
         tone="warning"
         title={t('admin', 'customPages.changed.title')}
@@ -529,7 +529,7 @@ function Refusal({
           ? 'customPages.failed.publish'
           : 'customPages.failed';
   return (
-    <Notice role="alert" tone="danger">
+    <Notice className="cpe-foot__why" role="alert" tone="danger">
       {t('admin', said)}
     </Notice>
   );
