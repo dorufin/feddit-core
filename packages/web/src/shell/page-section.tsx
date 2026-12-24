@@ -25,7 +25,7 @@ export function PageSection({ title, hint, id, children }: PageSectionProps) {
   return (
     <section className="pb-section" id={id} aria-labelledby={titleId}>
       <div className="pb-section__head">
-        <Text as="h2" variant="title" size="sm" id={titleId} className="pb-section__title">
+        <Text as="h2" variant="title" size="sm" id={titleId}>
           {title}
         </Text>
         {hint && (

@@ -48,11 +48,6 @@
     min-block-size: var(--muxui-semantic-control-size-xs);
   }
 
-  .pb-vote .muxui-toggle-button svg {
-    inline-size: var(--muxui-semantic-typography-label-m-font-size);
-    block-size: var(--muxui-semantic-typography-label-m-font-size);
-  }
-
   .pb-vote .muxui-toggle-button:hover {
     background-color: var(--muxui-semantic-action-neutral-background-hover);
   }

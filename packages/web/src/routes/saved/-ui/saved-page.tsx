@@ -81,7 +81,7 @@ export function SavedPage({ data, cursor, error }: { data: SavedData; cursor?: s
         <ViewHeader
           root
           title={
-            <Text as="h1" variant="label" className="pb-frame-vh__title">
+            <Text as="h1" variant="label">
               {t('saves', 'title')}
             </Text>
           }

@@ -39,10 +39,6 @@
     gap: var(--muxui-semantic-layout-group-gap);
   }
 
-  .adm-section__title {
-    color: var(--muxui-semantic-content-strong);
-  }
-
   /* A form of stacked fields in the column. */
   .adm-form {
     display: grid;

@@ -57,10 +57,6 @@
     color: var(--muxui-semantic-content-muted);
   }
 
-  .you-bar__title {
-    color: var(--muxui-semantic-content-strong);
-  }
-
   .you-end {
     display: flex;
   }

@@ -188,12 +188,9 @@
 
   /* The head's links are 24px targets (WCAG 2.2, 2.5.8), as the post rows' meta links are; a long name still wraps inside its link. */
   .pb-comment__head .muxui-link {
-    display: inline-flex;
-    align-items: center;
     max-inline-size: 100%;
     min-inline-size: 24px;
     min-block-size: 24px;
-    line-height: inherit;
   }
 
   /* The comment a permalink page starts from, and for a moment the one the reader was brought to (motion/mark.ts): a band
@@ -347,28 +344,6 @@
     gap: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-tight-gap);
     padding-block: var(--muxui-semantic-layout-tight-gap);
     font-size: var(--muxui-semantic-typography-text-s-font-size);
-  }
-
-  /* "Continue this thread": a pill, as the mock's, that stays a link. */
-  .pb-comment__continue {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-dense-gap);
-    min-block-size: var(--muxui-semantic-control-size-sm);
-    padding-inline: var(--muxui-semantic-layout-inset-small);
-    border-radius: var(--muxui-semantic-shape-pill-radius);
-    background: var(--muxui-semantic-action-neutral-background);
-    color: var(--muxui-semantic-content-default);
-    font-size: var(--muxui-semantic-typography-label-s-font-size);
-    font-weight: var(--muxui-semantic-typography-label-font-weight);
-    line-height: var(--muxui-semantic-typography-label-s-line-height);
-    text-decoration: none;
-  }
-
-  .pb-comment__continue:hover {
-    background: var(--muxui-semantic-action-neutral-background-hover);
-    text-decoration: none;
   }
 
   /* A comment folded for its low score is drawn and hidden here only while scripts run: without them its

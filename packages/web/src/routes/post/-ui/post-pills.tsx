@@ -1,7 +1,6 @@
 import type { PostView } from '@feddit-core/schema/views';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { CommentsIcon } from '@feddit-core/ui/components/icons';
-import { Link } from '@feddit-core/ui/components/link';
-import { Text } from '@feddit-core/ui/components/text';
 import { VoteControl, type Vote } from '@feddit-core/ui/components/vote-control';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useVoteLabels } from '../../../shell/labels.ts';
@@ -39,14 +38,16 @@ export function PostPills({
         labels={{ ...voteLabels, group: t('posts', 'vote.group') }}
         locale={locale}
       />
-      <Link
-        className="post-pill post-pill--count pb-link-quiet"
+      <ButtonLink
         href="#comments"
+        variant="neutral"
+        size="sm"
+        className="post-pill post-pill--count"
         aria-label={count === 1 ? t('posts', 'comments.one') : t('posts', 'comments.other', { count })}
       >
         <CommentsIcon />
-        <Text className="post-pill__count">{new Intl.NumberFormat(locale).format(count)}</Text>
-      </Link>
+        <span>{new Intl.NumberFormat(locale).format(count)}</span>
+      </ButtonLink>
       {share && <PostShare path={postPath(post.id)} title={post.title} />}
     </div>
   );

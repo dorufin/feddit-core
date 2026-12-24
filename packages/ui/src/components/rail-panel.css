@@ -45,8 +45,6 @@
   .pb-panel .pb-facts .muxui-link:not(.muxui-button),
   .pb-panel > .muxui-text > .muxui-link:not(.muxui-button) {
     box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
     max-inline-size: 100%;
     min-inline-size: 24px;
     min-block-size: 24px;

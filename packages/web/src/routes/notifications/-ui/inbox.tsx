@@ -62,7 +62,7 @@ function InboxHeader({ trailing }: { trailing?: ReactNode }) {
     <ViewHeader
       root
       title={
-        <Text as="h1" variant="label" className="pb-frame-vh__title">
+        <Text as="h1" variant="label">
           {t('notifications', 'title')}
         </Text>
       }
@@ -559,7 +559,7 @@ export function NoticeRow({
               {t('notifications', 'unread.hidden')}{' '}
             </Text>
           )}
-          <Text variant="label" className="pb-notice__actor">
+          <Text variant="label">
             {item.actor ? (
               <Handle prefix="@" handle={item.actor.handle} />
             ) : follow && item.community ? (

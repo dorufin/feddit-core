@@ -15,11 +15,6 @@
     flex-direction: column;
     gap: var(--muxui-semantic-layout-section-gap);
   }
-  /* Mux sizes a radio group's field to its widest option (width: max-content), so the category
-     descriptions never wrapped and a phone scrolled sideways. In the form it takes the column's width. */
-  .rp-form .muxui-radio-group__field {
-    inline-size: auto;
-  }
   /* The forward checkbox and the routing line follow the chosen category, with or without JavaScript. */
   .rp-forward {
     display: none;

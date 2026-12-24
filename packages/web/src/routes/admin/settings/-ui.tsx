@@ -11,7 +11,7 @@ import type { Access } from './-access.ts';
 /** A section heading inside an admin page (Commons: label text in the strong colour). */
 export function SectionTitle({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <Text as="h2" variant="label" size="md" id={id} className="adm-section__title">
+    <Text as="h2" variant="label" size="md" id={id}>
       {children}
     </Text>
   );

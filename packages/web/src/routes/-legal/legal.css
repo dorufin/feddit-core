@@ -30,8 +30,6 @@
   }
   /* Each page link is a 24px target. */
   .legal-page .legal-links .muxui-link {
-    display: inline-flex;
-    align-items: center;
     min-block-size: 24px;
   }
 }

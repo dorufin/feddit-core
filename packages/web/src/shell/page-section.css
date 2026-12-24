@@ -29,10 +29,6 @@
     gap: var(--muxui-semantic-layout-description-gap);
   }
 
-  .pb-section__title {
-    color: var(--muxui-semantic-content-strong);
-  }
-
   .pb-section__body {
     padding: var(--muxui-semantic-layout-inset-large);
   }

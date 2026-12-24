@@ -18,7 +18,7 @@ export function PostHeader({ handle, trailing }: { handle: string; trailing?: Re
     <ViewHeader
       title={
         <Link className="pb-link-quiet post-vh" href={communityPath({ handle })}>
-          <Text variant="label" truncate className="post-vh__title">
+          <Text variant="label" truncate>
             <Text variant="label" color="muted" className="post-vh__lead">
               {t('posts', 'header.postIn')}
             </Text>{' '}

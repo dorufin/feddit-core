@@ -49,7 +49,7 @@ export function YouPage() {
     <ViewHeader
       root
       title={
-        <Text variant="label" truncate className="you-bar__title">
+        <Text variant="label" truncate>
           {title}
         </Text>
       }
