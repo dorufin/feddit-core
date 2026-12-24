@@ -73,7 +73,7 @@ test('an unknown slot and a body that is not base64 are refused before core; its
   }
 });
 
-test('only this operation raises the body limit, far enough for 1 MB in base64, and the document lists both', async () => {
+test('only this operation and a custom page's saves raise the body limit, this one far enough for 1 MB in base64, and the document lists both', async () => {
   expect(apiOperations.filter((operation) => operation.bodyLimit).map(({ method, path }) => `${method} ${path}`)).toEqual([
     'PUT /admin/settings/images/{slot}',
   ]);
