@@ -13,6 +13,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { translatePlural } from '../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
+import { useShownOnce } from '../../../../shell/shown-once.ts';
 import type { TokenCard, TokensData } from '../-load.ts';
 import { asTokenError, isModScope, newTokenPath, tokensPath, type TokenError } from '../-shared.ts';
 import { sendTokenForm } from './send.ts';
@@ -37,7 +38,8 @@ export function TokensPage({ data, search }: { data: TokensData; search: { error
   const { shell } = root.useLoaderData();
   const error = asTokenError(search.error);
   const full = data.live >= tokenLimit;
-  const created = data.created && data.tokens.find((token) => token.id === data.created?.id);
+  const [shown, forget] = useShownOnce(data.created);
+  const created = shown && data.tokens.find((token) => token.id === shown.id);
   const newButton = full ? (
     <Text as="p" size="sm" color="muted">
       {t('tokens', 'full', { limit: tokenLimit })}
@@ -51,7 +53,7 @@ export function TokensPage({ data, search }: { data: TokensData; search: { error
   );
   return (
     <>
-      {created && data.created && <ShownOnce token={created} secret={data.created.token} />}
+      {created && shown && <ShownOnce token={created} secret={shown.token} onDone={forget} />}
       {/* On the page itself, with no container (PageSection): the tokens are cards already. */}
       <section id="tokens" aria-labelledby="tokens-title" className="settings__section">
         <Text as="h2" variant="title" size="sm" id="tokens-title">
@@ -272,7 +274,7 @@ function Revoke({ token }: { token: TokenCard }) {
 }
 
 /** The token, once (the recovery codes' card on the security page): Copy, and the reminder it will not show again. */
-function ShownOnce({ token, secret }: { token: TokenCard; secret: string }) {
+function ShownOnce({ token, secret, onDone }: { token: TokenCard; secret: string; onDone: () => void }) {
   const { locale, t } = useTranslate();
   const [copied, setCopied] = useState(false);
   return (
@@ -304,7 +306,9 @@ function ShownOnce({ token, secret }: { token: TokenCard; secret: string }) {
         {t('tokens', 'once.keep')}
       </Text>
       <div>
-        <ButtonLink href={tokensPath}>{t('tokens', 'once.done')}</ButtonLink>
+        <ButtonLink href={tokensPath} onClick={onDone}>
+          {t('tokens', 'once.done')}
+        </ButtonLink>
       </div>
     </Card.Root>
   );

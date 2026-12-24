@@ -64,6 +64,17 @@ test('a token made from a preset shows once, is listed, and can be revoked', asy
     await expect(card).toContainText('read admin:read admin:reports admin:bans');
     await expect(card.getByText('New', { exact: true })).toBeVisible();
 
+    // The page's data loading again leaves it, as a star pressed in the sidebar does (here, another tab's viewer: viewer-sync.ts).
+    const again = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith('/_serverFn/'));
+    await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+    await page.evaluate(() => {
+      localStorage.setItem('pb-viewer', 'someone else');
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await again;
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId('new-token')).toHaveText(token);
+
     // Shown once: the list comes back without it.
     await page.reload();
     await expect(card).toBeVisible();
