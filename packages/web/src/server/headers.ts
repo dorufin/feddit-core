@@ -6,7 +6,9 @@ import { editable, type Fetch } from './fetch.ts';
  *
  * Framing is refused for real: browsers ignore frame-ancestors in a report-only policy, so
  * it is enforced on its own, with X-Frame-Options for browsers that predate it. The fuller
- * policy stays report-only until the pages' script, style and media sources are known.
+ * policy stays report-only until the pages' script, style and media sources are known; it is
+ * about the app's own pages, so a response with a policy of its own (a custom page's sealed
+ * document, server/custom-page.ts) goes without it.
  */
 export const securityHeaders = {
   'x-content-type-options': 'nosniff',
@@ -45,7 +47,9 @@ export function withSecurityHeaders<O>(next: Fetch<O>) {
     const response = await next(request, opts);
     if (!response.headers.get('content-type')?.startsWith('text/html')) return response;
     const secured = editable(response);
+    const ownPolicy = response.headers.has('content-security-policy');
     for (const [name, value] of Object.entries(securityHeaders)) {
+      if (ownPolicy && name === 'content-security-policy-report-only') continue;
       if (!secured.headers.has(name)) secured.headers.set(name, value);
     }
     return secured;

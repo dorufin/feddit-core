@@ -167,8 +167,7 @@ test('at 1080px the queue’s inline filter chooses a community where the rail h
 // On a computer every admin tab keeps the site's one column: the centre column (between its hairlines, a rail's
 // left out) is as wide as Settings' and has its edges, at 1440 and 1280 with the sidebar open and folded. Beside
 // the report queue's rail it slides left where the rail would pass the page's gutter (shell.css), never wider. The
-// page never scrolls sideways, and every row of a staff list stays inside the column. The site pages list is a
-// table still (e2e/admin/staff-tables.serial.spec.ts), which may hold nothing yet. Each fold is the viewer's
+// page never scrolls sideways, and every row of a staff list stays inside the column. Each fold is the viewer's
 // choice, in the cookie the server draws by.
 test('on a computer every admin tab has the column of Settings and never scrolls sideways, and each list keeps its rows in the column', async ({
   browser,
@@ -206,8 +205,8 @@ test('on a computer every admin tab has the column of Settings and never scrolls
         await gotoHydrated(page, path);
         await expect(page.getByRole('button', { name: 'Sidebar', exact: true })).toHaveAttribute('aria-expanded', String(side === 'open'));
         const { rows, ...geometry } = await measure();
-        // Every list but the site pages' (a table, which may hold nothing) has the beforeAll's seeded rows to measure.
-        if (path !== '/admin/pages') expect(rows, at).toBeGreaterThan(0);
+        // The site pages are always there; every other list has the beforeAll's seeded rows to measure.
+        expect(rows, at).toBeGreaterThan(0);
         expect(geometry, at).toEqual({
           page: 0,
           column: { left: geometry.rail ? Math.min(geometry.column.left, column.left) : column.left, width: column.width },

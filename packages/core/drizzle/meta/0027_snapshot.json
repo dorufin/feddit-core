@@ -1,5 +1,5 @@
 {
-  "id": "efd7ac8a-61ff-460e-be7e-2f010495d19c",
+  "id": "d3cade5f-0f01-4503-b8d5-7e21cc124f3d",
   "prevId": "3c8868e1-6786-436f-bc3e-2eb1669194c9",
   "version": "7",
   "dialect": "postgresql",
@@ -1359,12 +1359,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "link_key": {
-          "name": "link_key",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "url_content_type": {
           "name": "url_content_type",
           "type": "text",
@@ -1543,28 +1537,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "posts_link_key": {
-          "name": "posts_link_key",
-          "columns": [
-            {
-              "expression": "link_key",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "published_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"posts\".\"link_key\" is not null and \"posts\".\"deleted_at\" is null and \"posts\".\"removed_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4186,6 +4158,225 @@
         "community_rules_position": {
           "name": "community_rules_position",
           "value": "\"community_rules\".\"position\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.custom_page_revisions": {
+      "name": "custom_page_revisions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shown": {
+          "name": "shown",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "custom_page_revisions_page": {
+          "name": "custom_page_revisions_page",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "custom_page_revisions_published_by_actors_id_fk": {
+          "name": "custom_page_revisions_published_by_actors_id_fk",
+          "tableFrom": "custom_page_revisions",
+          "tableTo": "actors",
+          "columnsFrom": [
+            "published_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "custom_page_revisions_shown": {
+          "name": "custom_page_revisions_shown",
+          "value": "\"custom_page_revisions\".\"shown\" in ('inside', 'full')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.custom_pages": {
+      "name": "custom_pages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shown": {
+          "name": "shown",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "published_revision": {
+          "name": "published_revision",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "custom_pages_published_revision_custom_page_revisions_id_fk": {
+          "name": "custom_pages_published_revision_custom_page_revisions_id_fk",
+          "tableFrom": "custom_pages",
+          "tableTo": "custom_page_revisions",
+          "columnsFrom": [
+            "published_revision"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "custom_pages_updated_by_actors_id_fk": {
+          "name": "custom_pages_updated_by_actors_id_fk",
+          "tableFrom": "custom_pages",
+          "tableTo": "actors",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "custom_pages_address_unique": {
+          "name": "custom_pages_address_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "address"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "custom_pages_shown": {
+          "name": "custom_pages_shown",
+          "value": "\"custom_pages\".\"shown\" in ('inside', 'full')"
         }
       },
       "isRLSEnabled": false

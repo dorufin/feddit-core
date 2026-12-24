@@ -96,18 +96,6 @@
     gap: var(--muxui-semantic-layout-tight-gap);
   }
 
-  /* The site pages table's card (TableCard, -table-card.tsx): where the centre column is narrower than the table
-     the table scrolls sideways inside it instead of squeezing its columns,
-     and while it does the card is a keyboard stop with a focus ring. */
-  .adm-scroller {
-    overflow-x: auto;
-  }
-
-  .adm-scroller:focus-visible {
-    outline: 2px solid var(--muxui-semantic-focus-ring);
-    outline-offset: 2px;
-  }
-
   /* The staff lists as two-line rows (-rows.tsx): the item and its details, its action at the end; hairlines
      between items. The page is the query box, so a narrow column (a phone) moves the status under the name. */
   .adm-rows {
@@ -257,17 +245,6 @@
       order: 1;
       flex-basis: 100%;
     }
-  }
-
-  /* The site pages table: at least this wide, scrolling inside its card where the column is narrower. */
-  .adm-table > * {
-    min-width: 760px;
-  }
-
-  .adm-cell {
-    display: grid;
-    gap: var(--muxui-semantic-layout-description-gap);
-    justify-items: start;
   }
 
   .adm-tokens {

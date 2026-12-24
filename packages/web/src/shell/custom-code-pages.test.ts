@@ -32,6 +32,7 @@ test('every admin, sign-in, sign-up, invite and credentials page is left out, an
       '/admin/media/',
       '/admin/pages/',
       '/admin/pages/$slug/$language',
+      '/admin/pages/custom/$id',
       '/admin/peers/',
       '/admin/registration/',
       '/admin/registration/answers/',

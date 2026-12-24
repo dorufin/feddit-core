@@ -20,6 +20,7 @@ import { adminPaths } from '../../../shell/paths.ts';
 import { SearchText } from '../../auth/-route.ts';
 import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
+import { useSize } from '../-size.ts';
 import { accessOf } from '../settings/-access.ts';
 import { useSendOnce } from '../settings/-banner.tsx';
 import { adminHead } from '../settings/-head.ts';
@@ -110,15 +111,6 @@ function CustomCode() {
       {customCodeFields.map(form)}
     </div>
   );
-}
-
-/** A size as the hint says it: bytes under 1 KB, else KB to one decimal. */
-function useSize() {
-  const { t, locale } = useTranslate();
-  return (bytes: number) =>
-    bytes < 1024
-      ? t('admin', 'customCode.size.bytes', { count: String(bytes) })
-      : t('admin', 'customCode.size.kb', { count: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1024) });
 }
 
 /** One field's form: its title, what its save said, the code, its size, who changed it last, and Save. */

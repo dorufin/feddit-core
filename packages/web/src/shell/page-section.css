@@ -29,6 +29,14 @@
     gap: var(--muxui-semantic-layout-description-gap);
   }
 
+  .pb-section__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-group-gap);
+  }
+
   .pb-section__body {
     padding: var(--muxui-semantic-layout-inset-large);
   }
