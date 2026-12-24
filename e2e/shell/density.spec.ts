@@ -175,7 +175,7 @@ test('the View menu switches the feed and the choice survives a reload', async (
   await expect(feed).toHaveAttribute('data-density', 'compact');
   await expect
     .poll(async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value)
-    .toBe('density=compact&scheme=system');
+    .toBe('density=compact&scheme=system&starred=az');
 
   await page.reload();
   await expect(page.getByTestId('kit-feed').locator('article').first()).toHaveAttribute('data-density', 'compact');
@@ -201,10 +201,10 @@ test('two quick changes both reach the cookie, on a slow connection', async ({ p
   await darkModeSwitch(page).click();
   await pickView(page, 'Compact');
   const stored = async () => (await context.cookies()).find(({ name }) => name === 'feddit_core_prefs')?.value;
-  await expect.poll(stored, { timeout: 10_000 }).toBe('density=compact&scheme=dark');
+  await expect.poll(stored, { timeout: 10_000 }).toBe('density=compact&scheme=dark&starred=az');
   // The last answer has landed: the cookie does not drift back.
   await page.waitForTimeout(1_500);
-  expect(await stored()).toBe('density=compact&scheme=dark');
+  expect(await stored()).toBe('density=compact&scheme=dark&starred=az');
 
   await session.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await page.reload();
