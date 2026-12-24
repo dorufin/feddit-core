@@ -20,10 +20,10 @@ export const sortedBy = (page: Page, sort: 'Hot' | 'New' | 'Old' | 'Top') =>
  */
 export async function pickSort(page: Page, sort: 'Hot' | 'New' | 'Old' | 'Top', period?: string) {
   await page.getByRole('button', { name: /^Sort: / }).click();
-  const item = page.getByRole('menuitem', { name: sort, exact: true });
-  if (!period) return item.click();
-  await item.hover();
-  await page.getByRole('menuitem', { name: period, exact: true }).click();
+  // The item that opens a submenu is no choice itself, so it is a plain item.
+  if (!period) return page.getByRole('menuitemradio', { name: sort, exact: true }).click();
+  await page.getByRole('menuitem', { name: sort, exact: true }).hover();
+  await page.getByRole('menuitemradio', { name: period, exact: true }).click();
 }
 
 /** The Card / Compact switch (shell/view-switch.tsx): an icon button named for the view in force. */
@@ -32,7 +32,7 @@ export const viewSwitch = (page: Page, view: 'Card' | 'Compact') => page.getByRo
 /** Opens the switch's menu and picks `view`. */
 export async function pickView(page: Page, view: 'Card' | 'Compact', options?: { timeout: number }) {
   await page.getByRole('button', { name: /^View: / }).click(options);
-  await page.getByRole('menuitem', { name: view, exact: true }).click(options);
+  await page.getByRole('menuitemradio', { name: view, exact: true }).click(options);
 }
 
 /** The display cookie the server reads (packages/core/src/prefs/cookie.ts). */

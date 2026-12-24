@@ -1,5 +1,6 @@
 /* EdgeToggle (edge-toggle.tsx): a round ghost IconButton in a hairline ring on the page's surface, its
-   icon muted until hovered. The default size reads Mux's button radius token, set here to a pill. */
+   icon muted until hovered. The default size reads Mux's button radius token, set here to a pill.
+   Its shape and lighter line are a design decision (2026-12-24), kept over Mux's outline button. */
 @layer app {
   .pb-edge-toggle {
     --muxui-component-button-radius: var(--muxui-semantic-shape-pill-radius);

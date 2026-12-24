@@ -60,13 +60,6 @@
     color: var(--pb-down);
   }
 
-  /* Mux gap: a disabled ToggleButton looks the same as an enabled one. */
-  .pb-vote .muxui-toggle-button[data-muxui-state-disabled],
-  .pb-vote .muxui-toggle-button[data-muxui-state-disabled]:hover {
-    background-color: transparent;
-    color: var(--muxui-semantic-content-faint);
-  }
-
   /* Mux gap: ToggleButton has no tone for its selected state. */
   .pb-vote .pb-vote__up[data-muxui-state-selected],
   .pb-vote .pb-vote__up[data-muxui-state-selected]:hover {

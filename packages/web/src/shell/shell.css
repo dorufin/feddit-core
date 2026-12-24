@@ -191,29 +191,6 @@
     font-size: var(--muxui-semantic-typography-label-l-font-size);
   }
 
-  /* On the phone's top bar: the icon alone, round, at Mux's control size, as the bar's other buttons. */
-  .pb-find--compact {
-    box-sizing: border-box;
-    flex: none;
-    justify-content: center;
-    inline-size: var(--muxui-semantic-control-size-md);
-    min-block-size: var(--muxui-semantic-control-size-md);
-    padding-inline: 0;
-    border-color: transparent;
-    background: transparent;
-    color: var(--muxui-semantic-content-default);
-  }
-
-  .pb-find--compact:is(:hover, [data-muxui-state-hovered]) {
-    border-color: transparent;
-    background: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
-  }
-
-  .pb-find--compact[data-muxui-state-pressed],
-  .pb-find--compact[aria-expanded='true']:not([data-muxui-state-pressed]) {
-    border-color: transparent;
-  }
-
   /* The actions: Create post, Inbox, the account; a visitor's light and dark switch, Sign in and Sign up,
      all three at Mux's medium control size. */
   .pb-account {
@@ -376,11 +353,11 @@
   }
 
   /* A visitor's light and dark switch (theme-toggle.tsx) at the sidebar's foot, below the rail's site menu
-     when folded, and at the phone drawer's foot: its glyph is a nav icon, on a quiet hover. Its centre sits on
+     when folded, and at the phone drawer's foot: Mux's IconButton as it comes. Its centre sits on
      the nav icons' column, as the site menu's trigger does: a row's
      inline padding and half its 1.25rem icon, past the foot's padding, which follows the list's through the fold. */
-  .pb-theme {
-    border-radius: var(--muxui-semantic-shape-navigation-radius);
+  :is(.pb-side__theme, .pb-app__drawer-foot) > .pb-theme {
+    margin-inline-start: calc(var(--muxui-semantic-layout-inset-small) + 0.625rem - var(--muxui-control-size-md) / 2); /* layout */
   }
 
   /* Before hydration a 'system' choice is drawn with both glyphs, as the server cannot know the system's scheme: the one
@@ -388,24 +365,6 @@
   :root[data-muxui-color-scheme='dark'] .pb-theme__light,
   :root[data-muxui-color-scheme='light'] .pb-theme__dark {
     display: none;
-  }
-
-  .pb-theme:hover {
-    background-color: color-mix(in srgb, var(--muxui-semantic-color-neutral-100) 4%, transparent);
-  }
-
-  .pb-theme:hover .muxui-sidebar__nav-icon {
-    color: var(--muxui-semantic-content-default);
-  }
-
-  .pb-theme:focus-visible {
-    outline: 2px solid var(--muxui-semantic-focus-ring);
-    outline-offset: 2px;
-    box-shadow: none;
-  }
-
-  :is(.pb-side__theme, .pb-app__drawer-foot) > .pb-theme {
-    margin-inline-start: calc(var(--muxui-semantic-layout-inset-small) + 0.625rem - var(--muxui-control-size-md) / 2); /* layout */
   }
 
   .pb-side > .pb-side__theme {

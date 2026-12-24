@@ -60,7 +60,7 @@ async function view(page: Page, density: 'Card' | 'Compact', { saved = false } =
   const stored =
     saved && page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/_serverFn/'));
   await page.getByRole('button', { name: /^View: / }).click();
-  await page.getByRole('menuitem', { name: density, exact: true }).click();
+  await page.getByRole('menuitemradio', { name: density, exact: true }).click();
   await stored;
 }
 
@@ -128,7 +128,7 @@ test.describe('anyone', () => {
   test('the Sort menu sorts: New, Old and Top with its period, and an unknown sort falls back', async ({ page }) => {
     await gotoHydrated(page, '/');
     await page.getByRole('button', { name: 'Sort: Hot' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Hot' })).toHaveAccessibleDescription('current');
+    await expect(page.getByRole('menuitemradio', { name: 'Hot' })).toBeChecked();
     await page.keyboard.press('Escape');
     await pickSort(page, 'Top', 'Day');
     await page.waitForURL('**/?sort=top');
@@ -155,7 +155,7 @@ test.describe('anyone', () => {
     await expect(page.getByRole('button', { name: 'View: Card' })).toBeVisible();
     // Two views: Card and Compact.
     await page.getByRole('button', { name: 'View: Card' }).click();
-    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText([/^Card/, /^Compact/]);
+    await expect(page.getByRole('menu').getByRole('menuitemradio')).toHaveText(['Card', 'Compact']);
     await page.keyboard.press('Escape');
     await view(page, 'Compact', { saved: true });
     await expect(first).toHaveAttribute('data-density', 'compact');
@@ -172,7 +172,7 @@ test.describe('anyone', () => {
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'card');
     await page.getByRole('button', { name: 'View: Card' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Card' })).toHaveAccessibleDescription('current');
+    await expect(page.getByRole('menuitemradio', { name: 'Card' })).toBeChecked();
   });
 
   test('each post is named by its title, and so is its vote group', async ({ page }) => {
@@ -600,7 +600,7 @@ test.describe('a viewer', () => {
     const box = (await menu.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     await menu.click();
-    await page.getByRole('menuitem', { name: 'Compact', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: 'Compact', exact: true }).click();
     await expect(page.locator('.feed-list article').first()).toHaveAttribute('data-density', 'compact');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   });

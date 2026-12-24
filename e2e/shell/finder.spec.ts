@@ -514,13 +514,13 @@ test('the link draws hover, keeps a system-coloured edge and label in forced col
       expect(hover.edge).not.toBe(rest.edge);
       expect(hover.label).not.toBe(rest.label);
     }
-    // The phone's icon keeps an edge in forced colours (its transparent border is drawn then).
+    // The phone's icon is Mux's ghost button, which draws its outline as an edge in forced colours.
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 390, height: 844 });
     const icon = page.getByRole('navigation', { name: 'Page' }).getByRole('link', { name: 'Find a community' });
     const phone = await look(icon);
-    if (forced) expect(phone.edge).toBe(phone.label);
+    if (forced) expect(await icon.evaluate((element) => getComputedStyle(element).outlineColor)).toBe(phone.label);
     expect(phone.eases.split(', ').every((duration) => duration === '0s')).toBe(true);
     await context.close();
   }

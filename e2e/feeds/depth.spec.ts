@@ -974,11 +974,12 @@ test("a Card's link to another of the feed's posts makes the card the place, not
   }
 });
 
-/** Picks a view from the View menu, and waits until it is stored. */
+/** Picks a view from the View menu, and waits until it is stored. The one in force already is left alone: pressing it does nothing. */
 async function view(page: Page, density: 'Card' | 'Compact') {
+  if ((await page.getByRole('button', { name: /^View: / }).getAttribute('aria-label')) === `View: ${density}`) return;
   const stored = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/_serverFn/'));
   await page.getByRole('button', { name: /^View: / }).click();
-  await page.getByRole('menuitem', { name: density, exact: true }).click();
+  await page.getByRole('menuitemradio', { name: density, exact: true }).click();
   await stored;
 }
 

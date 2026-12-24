@@ -4,40 +4,35 @@ import { Badge } from './badge.tsx';
 
 const labels = { admin: 'ADMIN', moderator: 'MOD', op: 'OP' };
 
-test('a role badge takes its text from the labels and keeps its role class', () => {
-  expect(renderToStaticMarkup(<Badge kind="moderator" labels={labels} />)).toBe('<span class="pb-badge pb-badge--moderator">MOD</span>');
-  expect(renderToStaticMarkup(<Badge kind="op" labels={labels} />)).toContain('pb-badge--op">OP<');
+test("a role badge takes its text from the labels, and its colour from a class on Mux's neutral badge", () => {
+  const html = renderToStaticMarkup(<Badge kind="moderator" labels={labels} />);
+  expect(html).toContain('class="muxui-badge pb-badge--moderator" data-muxui-tone="neutral" data-muxui-variant="soft"');
+  expect(html).toContain('>MOD<');
+  expect(renderToStaticMarkup(<Badge kind="you">You</Badge>)).toContain('pb-badge--op');
 });
 
-test('a named state gets its fixed tone, and tone overrides it', () => {
-  expect(renderToStaticMarkup(<Badge kind="nsfw">NSFW</Badge>)).toBe('<span class="pb-badge pb-badge--danger">NSFW</span>');
-  expect(renderToStaticMarkup(<Badge kind="pinned">Pinned</Badge>)).toContain('pb-badge--brand');
-  expect(renderToStaticMarkup(<Badge kind="removed">Removed</Badge>)).toContain('pb-badge--warning');
+test("a named state gets its fixed tone, one of Mux's, and tone overrides it", () => {
+  const danger = renderToStaticMarkup(<Badge kind="nsfw">NSFW</Badge>);
+  expect(danger).toContain('class="muxui-badge" data-muxui-tone="error"');
+  expect(renderToStaticMarkup(<Badge kind="pinned">Pinned</Badge>)).toContain('data-muxui-tone="brand"');
+  expect(renderToStaticMarkup(<Badge kind="removed">Removed</Badge>)).toContain('data-muxui-tone="warning"');
   expect(
     renderToStaticMarkup(
       <Badge kind="locked" tone="success">
         Locked
       </Badge>,
     ),
-  ).toContain('pb-badge--success');
-  expect(renderToStaticMarkup(<Badge>Fixed</Badge>)).toContain('pb-badge--neutral');
+  ).toContain('data-muxui-tone="success"');
+  expect(renderToStaticMarkup(<Badge>Fixed</Badge>)).toContain('data-muxui-tone="neutral"');
 });
 
-test('a count passes its accessible name through', () => {
+test('a label is read in place of a count, and native attributes reach the span', () => {
   const html = renderToStaticMarkup(
-    <Badge tone="brand" role="img" aria-label="3 unread">
+    <Badge tone="brand" label="3 unread" id="b" data-testid="badge">
       3
     </Badge>,
   );
-  expect(html).toContain('role="img"');
-  expect(html).toContain('aria-label="3 unread"');
-});
-
-test('native attributes reach the span', () => {
-  const html = renderToStaticMarkup(
-    <Badge id="b" data-testid="badge" aria-describedby="note">
-      New
-    </Badge>,
-  );
-  expect(html).toBe('<span id="b" data-testid="badge" aria-describedby="note" class="pb-badge pb-badge--neutral">New</span>');
+  expect(html).toMatch(/^<span id="b" data-testid="badge"/);
+  expect(html).toContain('aria-hidden="true">3</span>');
+  expect(html).toContain('>3 unread</span>');
 });

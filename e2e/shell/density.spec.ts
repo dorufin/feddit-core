@@ -45,8 +45,8 @@ test('a stored Classic renders as Compact, and the switch offers Card and Compac
   await context.addCookies([{ name: 'feddit_core_prefs', value: 'density=classic&scheme=system', url: baseURL! }]);
   await gotoHydrated(page, '/kit');
   await viewSwitch(page, 'Compact').click();
-  await expect(page.getByRole('menuitem')).toHaveText([/^Card/, /^Compact/]);
-  await expect(page.getByRole('menuitem', { name: 'Compact' })).toHaveAccessibleDescription('current');
+  await expect(page.getByRole('menuitemradio')).toHaveText(['Card', 'Compact']);
+  await expect(page.getByRole('menuitemradio', { name: 'Compact' })).toBeChecked();
   await expect(page.getByTestId('kit-feed').locator('article').first()).toHaveAttribute('data-density', 'compact');
 });
 

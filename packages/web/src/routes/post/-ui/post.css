@@ -73,10 +73,6 @@
     font: inherit;
   }
 
-  .post-pill svg {
-    color: var(--muxui-semantic-content-muted);
-  }
-
   .post-share__status:empty {
     display: none;
   }
@@ -127,8 +123,7 @@
     align-items: start;
   }
 
-  /* Out-specifies the aside's inline-flex links (c/-ui/details.css). */
-  .cm-rail .post-community > .post-community__link.muxui-link {
+  .post-community__link {
     display: grid;
     grid-template: auto auto / auto minmax(0, 1fr);
     gap: 0 var(--muxui-semantic-layout-group-gap);

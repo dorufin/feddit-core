@@ -101,7 +101,7 @@ test.describe('anyone', () => {
     await gotoHydrated(page, `${profile(seed.owner.name)}?tab=posts`);
     await page.getByRole('button', { name: 'Sort: New' }).click();
     // No periods, unlike a feed's Top.
-    await expect(page.getByRole('menuitem')).toHaveText([/^New/, /^Top/]);
+    await expect(page.getByRole('menuitemradio')).toHaveText(['New', 'Top']);
     await page.keyboard.press('Escape');
     await pickSort(page, 'Top');
     await expect(page).toHaveURL(/\?tab=posts&sort=top$/);

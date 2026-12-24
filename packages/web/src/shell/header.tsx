@@ -1,4 +1,5 @@
 import type { SessionView } from '@feddit-core/schema/session';
+import { IconLink } from '@feddit-core/ui/components/button-link';
 import { HeaderNav } from '@feddit-core/ui/components/header-nav';
 import { InboxIcon, SearchIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
@@ -27,7 +28,7 @@ const root = getRouteApi('__root__');
  * which returns focus here when it closes; until its code is in, a press holds focus here and says it is loading,
  * and code that cannot load leaves for the directory, as the link would. In the header it reads as a search field
  * with its name in it, a visible label, not a placeholder; on the phone's top bar (`compact`) it is the search icon
- * alone, named for assistive tech.
+ * alone, a Mux icon button that is a link, named for assistive tech.
  */
 export function FindLink({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslate();
@@ -84,9 +85,9 @@ export function FindLink({ compact = false }: { compact?: boolean }) {
   return (
     <>
       {compact ? (
-        <Link className="pb-find pb-find--compact pb-link-quiet" aria-label={label} {...opener}>
-          <SearchIcon className="pb-find__icon" />
-        </Link>
+        <IconLink aria-label={label} {...opener}>
+          <SearchIcon />
+        </IconLink>
       ) : (
         <Link className="pb-find pb-link-quiet" {...opener}>
           <SearchIcon className="pb-find__icon" />

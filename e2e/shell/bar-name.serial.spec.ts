@@ -97,8 +97,14 @@ test("on a narrow phone the site's name leaves the bar room for one menu, the so
   const menu = page.getByRole('button', { name: 'Sort: Hot; View: Card' });
   const box = (await menu.boundingBox())!;
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
-  await menu.click();
-  await page.getByRole('menuitem', { name: 'Compact', exact: true }).click();
+  await menu.press('Enter');
+  // One of each group is checked, and the arrow keys go on from the sorts to the views.
+  for (const name of ['Hot', 'Card']) await expect(page.getByRole('menuitemradio', { name, exact: true })).toBeChecked();
+  for (const name of ['New', 'Old', 'Top', 'Card', 'Compact']) {
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole(name === 'Top' ? 'menuitem' : 'menuitemradio', { name, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Sort: Hot; View: Compact' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

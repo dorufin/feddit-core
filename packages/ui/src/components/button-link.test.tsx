@@ -1,7 +1,8 @@
 import { renderToString } from 'react-dom/server';
 import { expect, test } from 'vitest';
-import { ButtonLink, type ButtonLinkLinkProps } from './button-link.tsx';
+import { ButtonLink, IconLink, type ButtonLinkLinkProps } from './button-link.tsx';
 import { Button } from './button.tsx';
+import { IconButton } from './icon-button.tsx';
 
 /** The opening tag of the first element, its attributes as a set (order is React's business). */
 const attributes = (html: string) => new Set(/^<\w+ ([^>]*)>/.exec(html)?.[1]?.match(/[\w-]+="[^"]*"/g));
@@ -70,4 +71,27 @@ test('a destructive link takes Mux Button’s danger-neutral and danger-ghost va
     // The same variant attribute Mux's Button puts on its button, which its danger styling keys on.
     expect(attributes(renderToString(<Button variant={variant}>Remove</Button>))).toContain(`data-muxui-variant="${variant}"`);
   }
+});
+
+test("an icon link has Mux IconButton's class, attribute and icon box, and its name and attributes", () => {
+  const html = renderToString(
+    <IconLink href="/communities" aria-label="Find" aria-haspopup="dialog" className="pb-up">
+      <svg />
+    </IconLink>,
+  );
+  const own = attributes(html);
+  expect(own).toContain('class="muxui-link muxui-button pb-button-link muxui-icon-button pb-up"');
+  for (const name of ['href="/communities"', 'aria-label="Find"', 'aria-haspopup="dialog"']) expect(own).toContain(name);
+  const button = renderToString(
+    <IconButton aria-label="Find">
+      <svg />
+    </IconButton>,
+  );
+  for (const name of ['data-muxui-icon-button=""', 'data-muxui-variant="ghost"', 'data-muxui-size="md"']) {
+    expect(own).toContain(name);
+    expect(attributes(button)).toContain(name);
+  }
+  // The same box around the icon, inside the same label.
+  const inside = /<span class="muxui-button__label">.*<\/span>/;
+  expect(inside.exec(html)?.[0]).toBe(inside.exec(button)?.[0]);
 });

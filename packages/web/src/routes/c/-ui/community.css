@@ -47,7 +47,6 @@
   }
   .cm-name {
     overflow-wrap: anywhere;
-    color: var(--muxui-semantic-content-strong);
   }
   .cm-address {
     display: flex;

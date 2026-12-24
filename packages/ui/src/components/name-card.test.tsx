@@ -169,7 +169,7 @@ test('a person card: name with the Mod badge, handle, bio and counts; signed in,
   );
   expect(remote).toContain('quay.example, copy refreshed 5 hours ago');
   expect(remote).toContain('Counts are what this server holds.');
-  expect(remote).not.toContain('pb-badge');
+  expect(remote).not.toContain('muxui-badge');
 });
 
 test('the skeleton is still shapes with one status, never the sweeping Skeleton root; a message offers Retry only after a failure', () => {

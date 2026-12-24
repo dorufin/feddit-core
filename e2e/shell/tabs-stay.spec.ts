@@ -142,7 +142,7 @@ test('a feed keeps its header, and focus on Sort, when another sort loads quickl
   const sortByNew = async () => {
     await sort.focus();
     await page.keyboard.press('Enter');
-    await page.getByRole('menuitem', { name: 'New', exact: true }).press('Enter');
+    await page.getByRole('menuitemradio', { name: 'New', exact: true }).press('Enter');
     await page.waitForURL('**/?sort=new');
   };
   // Once to keep the answers, then again on a fresh page.
@@ -159,7 +159,7 @@ test('a feed keeps its header, and focus on Sort, when another sort loads quickl
     document.addEventListener(
       'keydown',
       (event) => {
-        if (event.key === 'Enter' && (event.target as Element).closest('[role="menuitem"]')) times.pressed = performance.now();
+        if (event.key === 'Enter' && (event.target as Element).closest('[role="menuitemradio"]')) times.pressed = performance.now();
       },
       { capture: true },
     );

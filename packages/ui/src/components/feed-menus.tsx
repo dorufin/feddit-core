@@ -1,7 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
-import { CheckIcon, ChevronDown, type IconProps } from './icons.tsx';
+import { ChevronDown, type IconProps } from './icons.tsx';
 import { Menu } from './menu.tsx';
-import { Text } from './text.tsx';
 
 /** One choice in a feed menu: its id, its name and, for the trigger and the list, its glyph. */
 export interface MenuChoice<Id extends string> {
@@ -13,33 +12,31 @@ export interface MenuChoice<Id extends string> {
 export interface FeedMenuLabels {
   /** The list's name: "Sort", "View". */
   group: string;
-  /** Read after the current choice, since Mux's Menu has no checked items yet: "current". */
-  current: string;
   /** The trigger's name, with what is chosen: "Sort: Top, Week", "View: Compact". */
   trigger: string;
 }
 
-/** A choice's glyph, as its Menu.Item's `icon`. */
-const glyph = ({ icon: Icon }: MenuChoice<string>) => Icon && <Icon />;
+/** A choice as an item of a checkable list: Mux draws the tick before its glyph and says which is checked. */
+const item = ({ id, icon: Icon, label }: MenuChoice<string>) => (
+  <Menu.Item key={id} id={id} icon={Icon && <Icon />}>
+    {label}
+  </Menu.Item>
+);
+
+/** Passes on the choice whose id a checkable list reports. Mux reports none when the one in force is pressed. */
+const pick =
+  <Id extends string>(choices: readonly MenuChoice<Id>[], onChange: (id: Id) => void) =>
+  ([id]: string[]) => {
+    const choice = choices.find((option) => option.id === id);
+    if (choice) onChange(choice.id);
+  };
 
 /**
- * A choice in the list, after its glyph: its name and, when it is the one in force, a tick and "current"
- * as the item's description (hidden). The description's element is always there: React Aria looks
- * for it only when the item mounts. Mux gap: Menu has no checked or radio items yet (m-collections).
- * The name is a plain span, so it takes the Mux item's own size; its Menu.Item carries the name as
- * aria-label, since a name from the item's content would take in the hidden "current" too.
+ * Mux gap: Menu.Section has no selection of its own in its types, though it hands these to React Aria, whose
+ * sections do; the arrow keys do not cross from one Menu.List to another, so two lists in one menu would leave
+ * the second out of a keyboard's reach. This only draws and says which view is checked: the list reports a press.
  */
-function Choice({ choice, current, labels }: { choice: MenuChoice<string>; current: boolean; labels: FeedMenuLabels }) {
-  return (
-    <span className="pb-feed-menu__choice">
-      <span className="pb-feed-menu__choice-label">{choice.label}</span>
-      <Text slot="description" className="pb-sr">
-        {current ? labels.current : ''}
-      </Text>
-      {current && <CheckIcon className="pb-feed-menu__check" />}
-    </span>
-  );
-}
+const checked = (id: string) => ({ selectionMode: 'single', selectedKeys: [id], disallowEmptySelection: true });
 
 /**
  * The trigger, a ghost Mux trigger at the bar's medium size: the glyph of the choice in force, its name
@@ -67,10 +64,8 @@ function Trigger({
     );
   }
   return (
-    <Menu.Trigger variant="ghost" aria-label={labels.trigger} disabled={disabled}>
-      {Icon && <Icon />}
+    <Menu.Trigger variant="ghost" aria-label={labels.trigger} disabled={disabled} icon={Icon && <Icon />} trailingIcon={<ChevronDown />}>
       {children}
-      <ChevronDown />
     </Menu.Trigger>
   );
 }
@@ -78,7 +73,7 @@ function Trigger({
 /** Which edge of its button a menu lines up with: its end, as in a bar's end, or its start. */
 export type FeedMenuPlacement = 'bottom-start' | 'bottom-end';
 
-/** The view's choices, as a section of the sort menu where the bar has no room for a View menu of its own. */
+/** The view's choices, as a section of the sort menu where the bar has no room for a View menu of its own. No view shares an id with a sort. */
 export interface ViewSection<View extends string> {
   title: string;
   views: readonly MenuChoice<View>[];
@@ -131,6 +126,11 @@ export function SortMenu<Sort extends string, Period extends string, View extend
 }: SortMenuProps<Sort, Period, View>) {
   const current = sorts.find((choice) => choice.id === sort);
   const currentPeriod = periods?.sort === sort ? periods.choices.find((choice) => choice.id === periods.current) : undefined;
+  // The one list holds both groups, so it reports a view too, also the one in force: that changes nothing.
+  const choose = (ids: string[]) => {
+    pick(sorts, onChange)(ids);
+    if (viewSection && ids[0] !== viewSection.view) pick(viewSection.views, viewSection.onChange)(ids);
+  };
   return (
     <Menu.Root className={className}>
       <Trigger icon={current?.icon} labels={labels} disabled={disabled} iconOnly={iconOnly}>
@@ -138,58 +138,37 @@ export function SortMenu<Sort extends string, Period extends string, View extend
         {currentPeriod && ` ${currentPeriod.label}`}
       </Trigger>
       <Menu.Popup placement={placement}>
-        <Menu.List aria-label={labels.group}>
+        <Menu.List
+          aria-label={labels.group}
+          selectionMode="single"
+          // Mux does not tick an item that opens a submenu: Top's tick is on its period.
+          selectedIds={periods?.sort === sort ? [] : [sort]}
+          onSelectionChange={choose}
+        >
           {sorts.map((choice) =>
             choice.id === periods?.sort ? (
               <Menu.Submenu key={choice.id}>
-                <Menu.Item id={choice.id} icon={glyph(choice)} textValue={choice.label} aria-label={choice.label}>
-                  <Choice choice={choice} current={choice.id === sort} labels={labels} />
-                </Menu.Item>
+                {item(choice)}
                 <Menu.Popup>
-                  <Menu.List aria-label={periods.group}>
-                    {periods.choices.map((option) => (
-                      <Menu.Item
-                        key={option.id}
-                        id={`${choice.id}-${option.id}`}
-                        textValue={option.label}
-                        aria-label={option.label}
-                        onAction={() => onChange(choice.id, option.id)}
-                      >
-                        <Choice choice={option} current={option.id === currentPeriod?.id} labels={labels} />
-                      </Menu.Item>
-                    ))}
+                  <Menu.List
+                    aria-label={periods.group}
+                    selectionMode="single"
+                    selectedIds={currentPeriod ? [currentPeriod.id] : []}
+                    onSelectionChange={pick(periods.choices, (period) => onChange(choice.id, period))}
+                  >
+                    {periods.choices.map(item)}
                   </Menu.List>
                 </Menu.Popup>
               </Menu.Submenu>
             ) : (
-              <Menu.Item
-                key={choice.id}
-                id={choice.id}
-                icon={glyph(choice)}
-                textValue={choice.label}
-                aria-label={choice.label}
-                onAction={() => onChange(choice.id)}
-              >
-                <Choice choice={choice} current={choice.id === sort} labels={labels} />
-              </Menu.Item>
+              item(choice)
             ),
           )}
           {viewSection && (
             <>
               <Menu.Separator />
-              <Menu.Section title={viewSection.title}>
-                {viewSection.views.map((choice) => (
-                  <Menu.Item
-                    key={choice.id}
-                    id={`view-${choice.id}`}
-                    icon={glyph(choice)}
-                    textValue={choice.label}
-                    aria-label={choice.label}
-                    onAction={() => viewSection.onChange(choice.id)}
-                  >
-                    <Choice choice={choice} current={choice.id === viewSection.view} labels={labels} />
-                  </Menu.Item>
-                ))}
+              <Menu.Section title={viewSection.title} {...checked(viewSection.view)}>
+                {viewSection.views.map(item)}
               </Menu.Section>
             </>
           )}
@@ -225,19 +204,8 @@ export function ViewMenu<View extends string>({
     <Menu.Root className={className}>
       <Trigger icon={current?.icon} labels={labels} disabled={disabled} iconOnly />
       <Menu.Popup placement={placement}>
-        <Menu.List aria-label={labels.group}>
-          {views.map((choice) => (
-            <Menu.Item
-              key={choice.id}
-              id={choice.id}
-              icon={glyph(choice)}
-              textValue={choice.label}
-              aria-label={choice.label}
-              onAction={() => onChange(choice.id)}
-            >
-              <Choice choice={choice} current={choice.id === view} labels={labels} />
-            </Menu.Item>
-          ))}
+        <Menu.List aria-label={labels.group} selectionMode="single" selectedIds={[view]} onSelectionChange={pick(views, onChange)}>
+          {views.map(item)}
         </Menu.List>
       </Menu.Popup>
     </Menu.Root>

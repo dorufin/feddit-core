@@ -23,8 +23,8 @@ const useOsDark = () =>
 
 /**
  * A visitor's light and dark switch, at the foot of the desktop sidebar, open or folded, and of the phone
- * drawer (shell.tsx): a Mux IconButton drawing Lucide's Sun or Moon for the scheme shown, its glyph a nav
- * icon (shell.css), pressed when dark. The display cookie (usePrefs) stays the one source of the scheme,
+ * drawer (shell.tsx): a Mux IconButton drawing Lucide's Sun or Moon for the scheme shown, pressed
+ * when dark. The display cookie (usePrefs) stays the one source of the scheme,
  * and PrefsProvider writes it to <html>. For a stored 'system' it shows the operating system's scheme,
  * which the server cannot know: the server and the hydrating render draw both glyphs, shell.css shows the one for
  * the scheme <html> has from the first paint, and the pressed state settles after. A press stores light or dark. It needs scripts: without them it is hidden and the stored
@@ -46,9 +46,8 @@ export function ThemeToggle() {
       aria-pressed={dark}
       onActivate={() => setPrefs({ scheme: dark ? 'light' : 'dark' })}
     >
-      {/* Mux's nav icon class: the sidebar's own icon size and rest colour, in either scheme. */}
-      {(unknown || !dark) && <SunIcon className={unknown ? 'muxui-sidebar__nav-icon pb-theme__light' : 'muxui-sidebar__nav-icon'} />}
-      {(unknown || dark) && <MoonIcon className={unknown ? 'muxui-sidebar__nav-icon pb-theme__dark' : 'muxui-sidebar__nav-icon'} />}
+      {(unknown || !dark) && <SunIcon className={unknown ? 'pb-theme__light' : undefined} />}
+      {(unknown || dark) && <MoonIcon className={unknown ? 'pb-theme__dark' : undefined} />}
     </IconButton>
   );
 }

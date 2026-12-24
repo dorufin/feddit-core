@@ -180,9 +180,9 @@ function KillSwitch({ name, on }: { name: (typeof killSwitches)[number]; on: boo
           {on ? (
             <Badge tone="success">{t('admin', 'settings.state.on')}</Badge>
           ) : (
-            <Badge tone="warning" role="status">
-              {t('admin', 'settings.state.off')}
-            </Badge>
+            <Text role="status">
+              <Badge tone="warning">{t('admin', 'settings.state.off')}</Badge>
+            </Text>
           )}
         </span>
         <Text>{t('admin', on ? `settings.switch.${name}.on` : `settings.switch.${name}.off`)}</Text>
