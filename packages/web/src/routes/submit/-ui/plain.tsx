@@ -7,6 +7,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import type { ReactNode } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { directoryPaths } from '../../../shell/paths.ts';
+import type { AlreadyThere } from '../../-cross-posts/discussions.ts';
 import type { PickerCommunity } from '../-types.ts';
 import { pictureTypes } from './pasted.ts';
 
@@ -18,11 +19,14 @@ export function PlainCommunity({
   communities,
   truncated,
   value,
+  already,
   error,
 }: {
   communities: readonly PickerCommunity[];
   truncated: boolean;
   value: string | null;
+  /** Which communities have the link the form came with. */
+  already: AlreadyThere | null;
   error: ReactNode;
 }) {
   const { t } = useTranslate();
@@ -41,7 +45,9 @@ export function PlainCommunity({
           // The one the form starts in can be sent even so: the server then says why it is refused.
           <option key={id} value={id} disabled={closed !== null && id !== value}>
             {neutraliseBidi(`${name} (!${handle})`, '')}
-            {closed && ` \u00b7 ${t('composer', `community.closed.${closed}`)}`}
+            {closed
+              ? ` \u00b7 ${t('composer', `community.closed.${closed}`)}`
+              : already?.posts[id] !== undefined && ` \u00b7 ${t('composer', 'already')}`}
           </option>
         ))}
       </SelectNative>

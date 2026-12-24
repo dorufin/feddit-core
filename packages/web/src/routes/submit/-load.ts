@@ -11,17 +11,20 @@ import type { SessionView } from '@feddit-core/schema/session';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, getRequestHeader } from '@tanstack/react-start/server';
 import { type } from 'arktype';
-import { negotiateLocale } from '../../i18n/negotiate.ts';
+import { DEFAULT_LOCALE, negotiateLocale } from '../../i18n/negotiate.ts';
+import { translate } from '../../i18n/translate.ts';
 import { clientIp, pageSession, principalOf, sameOrigin } from '../../server/auth.ts';
 import { createMarkdownRenderer, type MarkdownRenderer } from '../../server/markdown.ts';
 import { readsOnly } from '../../shell/kept-pages.ts';
 import { aboutHtml, communityDetails } from '../c/-details.ts';
 import { postMedia } from '../post/-page-data.ts';
+import { alreadyThere } from '../-cross-posts/discussions.ts';
+import { crossPosted } from './-cross.ts';
 import { httpUrl, isUploaded } from './-fields.ts';
 import { readFlash } from './-flash.ts';
 import { cardDeps, readLinkCard } from './-link-card.ts';
 import { composerViewer, pickerFor } from './-picker.ts';
-import type { ChooserLine, CommunityPanel, ComposerData, EditTarget, LinkCardData } from './-types.ts';
+import type { ChooserLine, CommunityPanel, ComposerData, EditTarget, Kept, LinkCardData } from './-types.ts';
 import { input } from '../../server/input.ts';
 
 // What the composer loads: the communities the person may pick, the panel of the chosen one, the post being edited,
@@ -89,12 +92,36 @@ async function editTarget(
 }
 
 /**
+ * The post `id` as a cross-post starts from it; null for one the person cannot read as any member would (gone, gated, or
+ * removed, also where they moderate), so its id gives nothing of it away: they get an empty form.
+ */
+async function crossSource(id: string, viewer: SessionView, renderer: MarkdownRenderer): Promise<Kept | null> {
+  const page = await readPost(id, { actorId: viewer.actorId, siteRole: viewer.siteRole, asMember: true }, undefined, showNsfw);
+  if (!page || page.gate !== 'none' || page.view.deleted || page.view.removed) return null;
+  const { body } = page;
+  return crossPosted(
+    page,
+    body?.kind === 'html' ? { ...body, html: renderer.sanitize(body.html, { baseUrl: body.baseUrl }).html } : body,
+    (source) => translate(DEFAULT_LOCALE, 'composer', 'cross.from', { source }),
+  );
+}
+
+/**
  * The composer's data for the signed-in person: for a new post, the picker and (with
- * `community`, an id or a handle) the community to start in; for an edit, the post and its
- * community.
+ * `community`, an id or a handle) the community to start in, or (`crosspost`, a post's id) that post's
+ * words and link; for an edit, the post and its community.
  */
 export const loadComposer = createServerFn({ method: 'GET' })
-  .validator(input(type({ 'edit?': 'string | undefined', 'community?': 'string | undefined', 'flash?': 'string | undefined' })))
+  .validator(
+    input(
+      type({
+        'edit?': 'string | undefined',
+        'community?': 'string | undefined',
+        'flash?': 'string | undefined',
+        'crosspost?': 'string | undefined',
+      }),
+    ),
+  )
   .handler(async ({ data }): Promise<ComposerData> => {
     const session = await pageSession();
     if (!session) return { status: 'unavailable', reason: 'signed-out' };
@@ -103,16 +130,21 @@ export const loadComposer = createServerFn({ method: 'GET' })
     const target = data.edit === undefined ? null : await editTarget(data.edit, view, renderer);
     if (typeof target === 'string') return { status: 'unavailable', reason: target };
     // What a refused post had typed (without JavaScript), kept for this person by the POST handler.
-    const kept = readFlash(data.flash, view.actorId);
+    const refused = readFlash(data.flash, view.actorId);
+    const source = !refused && !target && data.crosspost !== undefined ? await crossSource(data.crosspost, view, renderer) : null;
+    const kept = refused ?? source;
     // An edit's own community; else the one the words were meant for, then the one asked for in the URL, where the person may post.
     const { communities, truncated, selected } = await pickerFor(view, {
       edit: target ? target.community : null,
       wanted: [kept?.community, data.community],
     });
-    const [uploads, previews, panel] = await Promise.all([
+    const [uploads, previews, panel, already] = await Promise.all([
       readSetting('uploads.enabled'),
       readSetting('remote_media.enabled'),
       selected ? panelFor(selected, view, renderer) : null,
+      !target && kept && httpUrl(kept.url.trim())
+        ? alreadyThere(kept.url.trim(), { actorId: view.actorId, siteRole: view.siteRole })
+        : null,
     ]);
     return {
       status: 'ready',
@@ -125,6 +157,8 @@ export const loadComposer = createServerFn({ method: 'GET' })
       previews,
       edit: target,
       kept,
+      crossPosted: source !== null,
+      already,
     };
   });
 

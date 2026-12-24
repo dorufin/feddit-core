@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { usePhone } from '../../../shell/rail-info.tsx';
+import type { AlreadyThere } from '../../-cross-posts/discussions.ts';
 import type { ChooserLine, PickerCommunity } from '../-types.ts';
 import { pickerGroups } from './picker-groups.ts';
 
@@ -28,6 +29,7 @@ export function Chooser({
   onChoose,
   onBrowse,
   onClose,
+  already,
 }: {
   communities: readonly PickerCommunity[];
   /** The loader cut the list at its cap. */
@@ -37,6 +39,8 @@ export function Chooser({
   onChoose: (community: PickerCommunity) => void;
   onBrowse: () => void;
   onClose: () => void;
+  /** Which communities have the attached link: their rows say so in place of their description. */
+  already: AlreadyThere | null;
 }) {
   const { t, locale } = useTranslate();
   const phone = usePhone();
@@ -56,6 +60,7 @@ export function Chooser({
   const row = (community: PickerCommunity) => {
     const { id, name, handle, initial, subscribers, closed } = community;
     const line = lines?.[id];
+    const has = already?.posts[id] !== undefined;
     const fact = closed
       ? t('composer', `community.closed.${closed}`)
       : subscribers !== null && translatePlural(locale, 'composer', 'community.members', subscribers);
@@ -86,8 +91,18 @@ export function Chooser({
             <Handle prefix="!" handle={handle} />
             {fact && ` \u00b7 ${fact}`}
             {/* Its place is kept until the lines arrive, so the rows do not move under the pointer. */}
-            {(lines === null || line?.about) && (
-              <span data-line={closed ? 'closed' : 'open'}>{line?.about ? <BidiText text={line.about} /> : '\u00a0'}</span>
+            {(has || lines === null || line?.about) && (
+              <span data-line={closed ? 'closed' : 'open'}>
+                {has ? (
+                  <Text variant="label" size="sm">
+                    {t('composer', 'already')}
+                  </Text>
+                ) : line?.about ? (
+                  <BidiText text={line.about} />
+                ) : (
+                  '\u00a0'
+                )}
+              </span>
             )}
           </Text>
         </span>

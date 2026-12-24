@@ -18,8 +18,8 @@ import detailsCss from '../c/-ui/details.css?url';
 import { ownTitle } from '../../shell/title.ts';
 import { ownHeader, PageHeader } from '../../shell/view-header.tsx';
 
-// /submit: Create post (composer-page), in the community `?community=` names, and with ?edit=<postId> the author's edit
-// form. The form is plain: it posts here and works without JavaScript.
+// /submit: Create post (composer-page), in the community `?community=` names, filled in from the post ?crosspost=<postId>,
+// and with ?edit=<postId> the author's edit form. The form is plain: it posts here and works without JavaScript.
 
 const root = getRouteApi('__root__');
 
@@ -32,11 +32,18 @@ const SearchText = type('string | number').pipe((value) => String(value));
 const Minutes = type('unknown').pipe((value) =>
   typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 60 ? value : undefined,
 );
-const Search = type({ 'edit?': SearchText, 'community?': SearchText, 'error?': SearchText, 'minutes?': Minutes, 'flash?': SearchText });
+const Search = type({
+  'edit?': SearchText,
+  'community?': SearchText,
+  'error?': SearchText,
+  'minutes?': Minutes,
+  'flash?': SearchText,
+  'crosspost?': SearchText,
+});
 
 export const Route = createFileRoute('/submit/')({
   validateSearch: Search,
-  loaderDeps: ({ search }) => ({ edit: search.edit, community: search.community, flash: search.flash }),
+  loaderDeps: ({ search }) => ({ edit: search.edit, community: search.community, flash: search.flash, crosspost: search.crosspost }),
   loader: async ({ deps, parentMatchPromise }) => {
     const [data, root] = await Promise.all([loadComposer({ data: deps }), parentMatchPromise]);
     if (data.status === 'unavailable' && data.reason === 'signed-out') {
@@ -44,6 +51,7 @@ export const Route = createFileRoute('/submit/')({
       const form = new URLSearchParams();
       if (deps.edit !== undefined) form.set('edit', deps.edit);
       if (deps.community !== undefined) form.set('community', deps.community);
+      if (deps.crosspost !== undefined) form.set('crosspost', deps.crosspost);
       throw redirect({ to: '/auth/sign-in', search: { redirect: form.size > 0 ? `/submit?${form}` : '/submit' } });
     }
     // The page title follows the shell's convention (shell/title.ts); an edit has its own name.
@@ -123,8 +131,8 @@ function Submit() {
     );
   return (
     <Composer
-      // Another person, a different post (or none), or the words kept from another refusal, is a different form.
-      key={`${viewer}:${data.edit?.id ?? 'new'}:${search.flash ?? ''}`}
+      // Another person, a different post (or none), one to cross-post, or the words kept from another refusal, is a different form.
+      key={`${viewer}:${data.edit?.id ?? 'new'}:${search.flash ?? ''}:${search.crosspost ?? ''}`}
       data={data}
       header={header}
       error={asComposerError(search.error)}
