@@ -14,7 +14,7 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
  * It needs scripts: disabled until the page hydrates, and gone without them (post.css). The address is built when
  * pressed, from the page's own origin.
  */
-export function PostShare({ path, title }: { path: string; title: string }) {
+export function PostShare({ path, title, crossPost }: { path: string; title: string; crossPost?: string | undefined }) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
   const [sharing, setSharing] = useState(false);
@@ -53,6 +53,7 @@ export function PostShare({ path, title }: { path: string; title: string }) {
         name={t('posts', 'share.menu', { title })}
         choices={{
           copy: { label: t('posts', 'share.copy'), run: () => void copy() },
+          ...(crossPost && { cross: { label: t('posts', 'share.cross'), href: crossPost } }),
           via: { label: t('posts', 'share.via'), run: () => void via() },
         }}
         variant="neutral"

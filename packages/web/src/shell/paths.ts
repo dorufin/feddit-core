@@ -28,6 +28,8 @@ export const directoryPaths = { browse: '/communities', find: '/resolve' } as co
 export const sitePaths = { rules: '/rules', terms: '/terms', privacy: '/privacy', about: '/about' } as const;
 
 export const createPostPath = '/submit';
+/** Create post filled in from another post, for a community still to choose. */
+export const crossPostHref = (postId: string) => `${createPostPath}?crosspost=${postId}`;
 
 /** Create post as the page at `pathname` links it: from a community's page (`/c/<handle>`) it starts in that community. */
 export function createPostHref(pathname: string): string {

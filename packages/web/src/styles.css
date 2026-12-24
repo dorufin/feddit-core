@@ -53,6 +53,8 @@
 @import '@feddit-core/ui/components/rail-links.css';
 /* The site banner (banner and width lane). */
 @import '@feddit-core/ui/components/site-banner.css';
+/* Where else a post's link is discussed: the button's list, on a post's page and in a feed. */
+@import './routes/-cross-posts/cross-posts.css';
 /* A link's card, on its post and in Create post. */
 @import './routes/post/-ui/link-card.css';
 /* The sidebar's pins and the directory's pin controls (f-pins). */

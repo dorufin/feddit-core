@@ -106,11 +106,16 @@ export const usePhone = () =>
 
 /**
  * A row's Share menu for the page at `path`, a post's or (`comment`) a comment's under the post `title`: copy its link,
- * or hand it to the browser's share sheet. What they did is said in a toast: the link copied, or that it could not be.
+ * hand it to the browser's share sheet, or go to Create post filled in from it (`crossPost`, its address). What they did is said in a toast: the link copied, or that it could not be.
  * Compact on a phone draws no Share in the row (post-row.css), so its More menu has the same two: `more` is for
  * FeedRowActions, hidden there wherever the row has the button.
  */
-export function useRowShare(path: string, title: string, density: Density, comment = false) {
+export function useRowShare(
+  path: string,
+  title: string,
+  density: Density,
+  { comment = false, crossPost }: { comment?: boolean; crossPost?: string | undefined } = {},
+) {
   const { t } = useTranslate();
   const toast = useToast();
   const phone = usePhone();
@@ -123,6 +128,7 @@ export function useRowShare(path: string, title: string, density: Density, comme
   const share: RowShare = {
     name: comment ? t('profiles', 'comment.share', { title }) : t('posts', 'share.menu', { title }),
     copy: { label: comment ? t('comments', 'share.copy') : t('posts', 'share.copy'), run: () => void copy() },
+    ...(crossPost && { cross: { label: t('posts', 'share.cross'), href: crossPost } }),
     via: { label: t('posts', 'share.via'), run: () => void via() },
   };
   return { share, more: { link: density === 'compact' ? share : undefined, linkHidden: !phone } };

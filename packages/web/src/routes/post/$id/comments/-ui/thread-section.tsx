@@ -109,9 +109,20 @@ const vote = (comment: CommentView, value: Vote) => voteOnComment(comment.id, va
 /**
  * `heading` names the thread ("11 comments" on the post page); the permalink page keeps the catalogue's
  * "Comments", and puts its `focusActions` (Mod tools, where the aside gives way) in the action row of the
- * comment it starts from, after the slots.
+ * comment it starts from, after the slots. `elsewhere` stands under "No comments yet": the way to where the post's link
+ * is discussed.
  */
-export function ThreadSection({ data: loaded, heading, focusActions }: { data: ThreadData; heading?: string; focusActions?: ReactNode }) {
+export function ThreadSection({
+  data: loaded,
+  heading,
+  focusActions,
+  elsewhere,
+}: {
+  data: ThreadData;
+  heading?: string;
+  focusActions?: ReactNode;
+  elsewhere?: ReactNode;
+}) {
   const { t, locale } = useTranslate();
   const router = useRouter();
   const raw = useRouterState({ select: (state) => state.location.search });
@@ -365,7 +376,7 @@ export function ThreadSection({ data: loaded, heading, focusActions }: { data: T
         </div>
       )}
       {data.comments.length === 0 ? (
-        <EmptyState level={none ? 2 : 3} title={t('comments', 'empty')} />
+        <EmptyState level={none ? 2 : 3} title={t('comments', 'empty')} action={elsewhere} />
       ) : (
         <CommentThread
           comments={data.comments}

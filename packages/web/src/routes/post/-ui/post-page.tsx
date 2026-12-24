@@ -15,13 +15,14 @@ import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { readyViewer, usePictureViewer } from '@feddit-core/ui/picture-viewer/open-picture.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
-import { communityPath, postPath, userPath } from '../../../shell/paths.ts';
+import { communityPath, crossPostHref, postPath, userPath } from '../../../shell/paths.ts';
 import { useRecordRecent } from '../../../shell/recent-posts.ts';
 import { GateNotice, HideNsfwForm } from '../../c/-ui/gate.tsx';
 import { acknowledgeVote } from '../../index/-feed/votes.ts';
 import { castVoteFn } from '../-vote.ts';
 import type { PostPageData } from '../-load.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
+import { AlsoInPage, BusiestDiscussion } from '../../-cross-posts/also-in-page.tsx';
 import { NameCardsProvider } from '../../-cards/name-cards.tsx';
 import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../modlog/-ui/mod-tools.tsx';
 import { ThreadSection } from '../$id/comments/-ui/thread-section.tsx';
@@ -40,7 +41,7 @@ import { isWithheld } from '../-withheld.ts';
 
 // The post page (Commons' Thread.tsx, PostDetail): its view header, the post (a feed row's meta line, title, flags, picture or link, body, the pill row of vote, comments and Share, then
 // the author's Restore on their deleted post and the moderate slot for MODF, for a signed-in viewer; a moderator's
-// tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide, crosspost and post series.
+// tools pin it too), the thread, and the rail. Left out on purpose: lock authoring, hide and post series.
 // Follow thread is the view header's bell (follow-thread.tsx), and Open at source (a post from another server, signed out
 // too), Save, Report, Block and the author's Edit and Delete are in the More menu at the header's end (post-menu.tsx), as forms under the pills without scripts. A saved post says so in its byline. The NSFW gate
 // replaces the post (GateNotice, from the loader's `kind: 'gate'`), and tombstone states withhold their
@@ -115,6 +116,8 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
   const withheld = post.deleted ? 'deleted' : post.removed && !moderator ? 'removed' : null;
   // Recent posts (the feeds' tile) remembers a post that is shown, not a tombstone or one removed.
   useRecordRecent(post.deleted || post.removed ? null : post.id);
+  // Not of a post that is gone, also where a moderator still reads it.
+  const crossPost = viewerId && !post.deleted && !post.removed ? crossPostHref(post.id) : undefined;
   const count = post.counts.comments;
   const countLabel = count === 1 ? t('posts', 'comments.one') : t('posts', 'comments.other', { count });
   // Follow thread for a signed-in reader of a live post; Unfollow stays wherever the thread is followed.
@@ -246,8 +249,10 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
               }}
               voteDisabled={viewerId === null || withheld !== null}
               share={!withheld}
+              crossPost={crossPost}
             />
-            <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} saveBack={here} />
+            {data.also?.open && <AlsoInPage id={post.id} found={data.also} />}
+            <PostMenuFallback post={post} actions={actions} withheld={withheld !== null} crossPost={crossPost} saveBack={here} />
             {((isAuthor && post.deleted && !post.removed) || modForms.length > 0) && (
               <div className="post-manage">
                 {isAuthor && post.deleted && !post.removed && (
@@ -266,7 +271,11 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           </article>
           {/* Lane D's thread: sent and mounted only while data.threadVisible (the gate shows the post and no moderator removed it). The div keeps the #comments anchor. */}
           {data.threadVisible && data.thread ? (
-            <ThreadSection data={data.thread} heading={countLabel} />
+            <ThreadSection
+              data={data.thread}
+              heading={countLabel}
+              elsewhere={data.also && <BusiestDiscussion id={post.id} found={data.also} />}
+            />
           ) : (
             <div id="comments" className="post-thread" data-slot="thread" />
           )}

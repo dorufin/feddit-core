@@ -1,4 +1,5 @@
 import { parseSort } from '@feddit-core/core/comments/sort';
+import { showNsfw } from '@feddit-core/core/communities/gate';
 import { threadFacts } from '@feddit-core/core/posts/facts';
 import { readPost, type Viewer } from '@feddit-core/core/posts/read';
 import { Uuid } from '@feddit-core/schema/ids';
@@ -10,6 +11,7 @@ import { negotiateLocale } from '../../i18n/negotiate.ts';
 import { pageSession } from '../../server/auth.ts';
 import { createMarkdownRenderer } from '../../server/markdown.ts';
 import { postPath } from '../../shell/paths.ts';
+import { discussionsOf } from '../-cross-posts/discussions.ts';
 import { gateData, requestNsfw } from '../c/-gate.ts';
 import { removedData } from '../c/-removed.ts';
 import { loadThread } from './$id/comments/-thread.ts';
@@ -26,11 +28,11 @@ import { input } from '../../server/input.ts';
  * and leaves out who wrote a removed or deleted post for anyone it does not tell (-withheld.ts).
  */
 export const loadPost = createServerFn({ method: 'GET' })
-  .validator(input(type({ id: 'string', 'sort?': 'string', 'after?': 'string' })))
+  .validator(input(type({ id: 'string', 'sort?': 'string', 'after?': 'string', 'also?': 'boolean' })))
   .handler(async ({ data }) => {
     const session = await pageSession();
     const viewer: Viewer = session ? { actorId: session.view.actorId, siteRole: session.view.siteRole } : null;
-    const page = await readPost(data.id, viewer, undefined, requestNsfw());
+    const page = await readPost(data.id, viewer, undefined, requestNsfw(), showNsfw);
     if (!page) return Uuid.allows(data.id) ? removedData({ postId: data.id }, session) : null;
     // A flagged post that is not shown to this viewer sends the gate and nothing about the post (not even its community's name);
     // only someone who followed it before it was gated gets its id back, for their Unfollow there.
@@ -58,11 +60,15 @@ export const loadPost = createServerFn({ method: 'GET' })
     const { author, community } = shown;
     const post: PostView = { ...shown, thumbnailUrl: null, authorIconUrl: null, communityIconUrl: null, contentHtml };
     // Only the reads: what each says of the post is decided above, or in core.
-    const [inCommunity, thread, facts] = await Promise.all([
+    // The other discussions of the link come with the page only where it shows them: the list, without scripts, and the
+    // busiest under a thread that is empty.
+    const also = data.also === true;
+    const [inCommunity, thread, facts, found] = await Promise.all([
       postCommunity(page, viewer, { renderer, locale }),
       // The thread in the sort and page the route asked for (its address), the same on a document request and a reload.
       loadThread({ page, session, renderer, sort: parseSort(data.sort), after: data.after ?? null }),
       view.deleted || (view.removed && !page.moderator) ? null : threadFacts(view.id, viewer),
+      view.crossPosts && (also || view.counts.comments === 0) ? discussionsOf(view.id, viewer, renderer) : null,
     ]);
     if (!inCommunity) return null;
     return {
@@ -88,6 +94,8 @@ export const loadPost = createServerFn({ method: 'GET' })
       domain: view.url ? (URL.parse(view.url)?.hostname.replace(/^www\./, '') ?? null) : null,
       /** The body holds a spoiler: the post's Spoiler badge, derived from the text it already has. */
       spoiler: hasSpoiler(contentHtml),
+      /** Where else its link is discussed, the post itself among them; `open` draws the list in the page. */
+      also: found && { ...found, open: also },
       /** The rail's thread facts (its last activity); none for a deleted post or one withheld from this reader. */
       facts,
       /** What the aside says of the post's community (-community.ts). */

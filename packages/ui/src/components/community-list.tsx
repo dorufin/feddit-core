@@ -119,9 +119,10 @@ const titleWidths: readonly Width[] = [50, 40, 60, 30, 50, 40];
 
 /**
  * The directory while it loads, in the view chosen: rows or cards in the list's own classes, so the
- * communities replace them in place. The shapes are hidden; `label` is the one status.
+ * communities replace them in place. The shapes are hidden; `label` is the one status. A list known to be shorter gives
+ * its `rows`, which have nothing at their end.
  */
-export function CommunityListSkeleton({ view, label }: { view: CommunityView; label?: string }) {
+export function CommunityListSkeleton({ view, label, rows }: { view: CommunityView; label?: string; rows?: number }) {
   return (
     <div className="pb-skeleton" data-skeleton="">
       {label && (
@@ -130,7 +131,7 @@ export function CommunityListSkeleton({ view, label }: { view: CommunityView; la
         </Text>
       )}
       <ul aria-hidden="true" className="pb-skeleton__shapes pb-clist" data-view={view}>
-        {titleWidths.map((width, index) => (
+        {titleWidths.slice(0, rows).map((width, index) => (
           <li key={index} className={view === 'cards' ? 'pb-clist__item' : 'pb-clist__item pb-clist__row'}>
             <div className={view === 'cards' ? 'pb-clist__card pb-clist__card--skeleton' : 'pb-clist__main'}>
               <div className="pb-clist__link">
@@ -143,7 +144,7 @@ export function CommunityListSkeleton({ view, label }: { view: CommunityView; la
               {view === 'cards' && <SkelLine kind="meta" width={90} />}
               {view === 'cards' && <SkelPill size="sm" />}
             </div>
-            {view === 'list' && <SkelPill size="sm" />}
+            {view === 'list' && rows === undefined && <SkelPill size="sm" />}
           </li>
         ))}
       </ul>
