@@ -37,6 +37,30 @@ test('only the first mentionMaxCount distinct mentions are linked and collected'
   expect(result.html).toContain(` @u${mentionMaxCount}@lemmy.example @u${mentionMaxCount + 1}@lemmy.example`);
 });
 
+test('a mention in a quote is a link, and collected only where it stands outside one too', () => {
+  const quoted = render('> @bob@lemmy.example and !tea@lemmy.example\n\nYes.');
+  expect(quoted.mentions).toEqual([]);
+  expect(quoted.html).toContain(`<a href="${origin}/u/bob@lemmy.example" class="u-url mention"`);
+  expect(quoted.html).toContain(`<a href="${origin}/c/tea@lemmy.example"`);
+
+  const names = (source: string) => render(source).mentions.map(({ name }) => name);
+  expect(names('> Yes.\n\n@bob@lemmy.example')).toEqual(['bob']);
+  // The same person in both, whichever comes first, and after nested quotes and quotes in a list.
+  expect(names('> @bob@lemmy.example\n\n@bob@lemmy.example')).toEqual(['bob']);
+  expect(names('@bob@lemmy.example\n\n> @bob@lemmy.example')).toEqual(['bob']);
+  expect(names('> > @ann@lemmy.example\n>\n> @bob@lemmy.example\n\n- > @cat@lemmy.example\n\n  @dan@lemmy.example')).toEqual(['dan']);
+  // A quote's footnotes are its own, though they stand at the end.
+  expect(names('> so[^1]\n>\n> [^1]: @bob@lemmy.example\n\nand[^2]\n\n[^2]: @ann@lemmy.example')).toEqual(['ann']);
+  expect(names('> so^[@bob@lemmy.example]')).toEqual([]);
+});
+
+test('a quote full of mentions takes no place from those outside it', () => {
+  const names = Array.from({ length: mentionMaxCount + 5 }, (_, i) => `@u${i}@lemmy.example`).join(' ');
+  const { html, mentions } = render(`> ${names}\n\n@bob@lemmy.example`);
+  expect(mentions.map(({ name }) => name)).toEqual(['bob']);
+  expect(html.match(/class="u-url mention"/g)).toHaveLength(mentionMaxCount + 1);
+});
+
 test('links are absolute, in order, without duplicates, mentions or footnote anchors', () => {
   const result = render(
     '[a](/c/local) https://b.example/x [again](https://b.example/x) <mailto:m@b.example> @u@b.example note[^1]\n\n[^1]: [c](https://c.example/)',

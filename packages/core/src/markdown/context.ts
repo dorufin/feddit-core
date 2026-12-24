@@ -10,7 +10,7 @@ export interface RenderContext {
   emoji: EmojiTable;
   /** Characters highlighted so far (highlight.ts keeps it within its budget). */
   highlighted: number;
-  /** Filled by the mentions rule, keyed by kind, lowercased name and host, in order of appearance. */
+  /** Filled by the mentions rule with those outside quotes, keyed by kind, lowercased name and host, in order of appearance. */
   mentions: Map<string, Mention>;
 }
 

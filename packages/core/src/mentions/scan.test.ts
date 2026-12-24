@@ -26,6 +26,14 @@ describe('findMentioned', () => {
     expect(await scan({ bodyMd: '[@reader@feddit.test](https://x.test)', authorId: author.id })).toEqual([]);
   });
 
+  test('one who is only quoted is not called; one named outside the quote too is, once', async () => {
+    const w = await seedInboxWorld();
+    const { author, reader, moderator } = w.people;
+    expect(await scan({ bodyMd: '> @reader@feddit.test said so\n\nIndeed.', authorId: author.id })).toEqual([]);
+    expect(await scan({ bodyMd: '> said so\n\n@moderator@feddit.test', authorId: author.id })).toEqual([moderator.id]);
+    expect(await scan({ bodyMd: '> @reader@feddit.test\n\n@reader@feddit.test, did you?', authorId: author.id })).toEqual([reader.id]);
+  });
+
   test('never the author, and not a deleted person or a community', async () => {
     const w = await seedInboxWorld();
     const { author, reader } = w.people;

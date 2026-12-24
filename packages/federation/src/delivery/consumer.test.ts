@@ -220,6 +220,24 @@ describe('a person a post or comment names', () => {
     return { zed, club };
   }
 
+  test('only in a quote gets neither tag nor delivery; named outside it too, both, once', async () => {
+    const w = await world();
+    const { zed } = await strangers();
+    const quoted = await seedPost(w.here, w.news, w.alice, { title: 'Hi', bodyMd: '> @zed@other.test wrote this\n\nIndeed.' });
+    await run(post(quoted.id, w.news.id, w.alice.id, 'created'));
+    expect((await queued()).filter((row) => row.inbox.startsWith('https://other.test'))).toEqual([]);
+    const lemmy = (await queued()).find((row) => row.inbox === w.lemmy.shared)!.json as Json & { object: Json & { object: Json } };
+    expect(JSON.stringify(lemmy)).not.toContain('"Mention"');
+    // The words still link to them.
+    expect(lemmy.object.object.content).toContain('/u/zed@other.test"');
+
+    const both = await seedPost(w.here, w.news, w.alice, { title: 'Hi', bodyMd: '> @zed@other.test\n\n@zed@other.test, really?' });
+    await run(post(both.id, w.news.id, w.alice.id, 'created'));
+    const direct = (await queued()).filter((row) => row.inbox.startsWith('https://other.test'));
+    expect(direct).toHaveLength(1);
+    expect((direct[0]!.json as Json & { object: Json }).object.tag).toEqual([{ type: 'Mention', href: zed.apId, name: '@zed@other.test' }]);
+  });
+
   test('is addressed in cc and sent the author’s own Create when no Announce reaches their inbox; unknown handles and groups get neither', async () => {
     const w = await world();
     const { zed, club } = await strangers();
