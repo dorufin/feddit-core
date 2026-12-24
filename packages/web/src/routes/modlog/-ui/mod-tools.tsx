@@ -403,7 +403,16 @@ export function ModRailPanel({ items, onOpen }: { items: readonly ModItem[]; onO
  * with scripts (mod.css): a small ghost Mux trigger, named by its first group, so Admin tools when it holds those alone.
  * Two groups are titled; one is what the trigger says.
  */
-export function ModMenu({ items, onOpen }: { items: readonly ModItem[]; onOpen: (form: ModForm) => void }) {
+export function ModMenu({
+  items,
+  onOpen,
+  size = 'sm',
+}: {
+  items: readonly ModItem[];
+  onOpen: (form: ModForm) => void;
+  /** Its trigger's: `xs` in a comment's action row. */
+  size?: 'sm' | 'xs';
+}) {
   const { t } = useTranslate();
   const hydrated = useHydrated();
   const router = useRouter();
@@ -420,7 +429,7 @@ export function ModMenu({ items, onOpen }: { items: readonly ModItem[]; onOpen: 
     <span className="pb-without-rail">
       <ModStyles />
       <Menu.Root className="mod-menu">
-        <Menu.Trigger variant="ghost" size="sm" disabled={!hydrated}>
+        <Menu.Trigger variant="ghost" size={size} disabled={!hydrated}>
           <ShieldIcon aria-hidden="true" />
           {first.title}
         </Menu.Trigger>

@@ -59,7 +59,7 @@
     "file": "packages/ui/src/components/prose.css",
     "rule": "css-element-selector",
     "match": ".pb-prose ",
-    "count": 29,
+    "count": 31,
     "reason": "Prose's stylesheet styles the elements of the sanitised Markdown HTML, which are plain HTML by design (see the prose.tsx exceptions)."
   },
   {

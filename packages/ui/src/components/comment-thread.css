@@ -287,20 +287,17 @@
     margin-block: 0;
   }
 
+  /* A row of Mux's xs controls, nearer its own text than the next comment. It starts left of the text by what stands
+     before the arrow's ink (4px of button, 2px of the drawing), so the arrow lines up with the words above it. */
   .pb-comment__actions {
+    --pb-comment-pull: calc(var(--muxui-semantic-layout-tight-gap) + var(--muxui-semantic-layout-dense-gap));
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--muxui-semantic-layout-dense-gap);
-    margin-block-start: var(--muxui-semantic-layout-dense-gap);
+    gap: 0 var(--muxui-semantic-layout-tight-gap);
+    margin-block: var(--muxui-semantic-layout-tight-gap) var(--muxui-semantic-layout-dense-gap);
+    margin-inline-start: calc(-1 * var(--pb-comment-pull));
     color: var(--muxui-semantic-content-muted);
-  }
-
-  /* Mux gap: its smallest control has 14px words. A thread has a row of these under every comment, so theirs are 12px,
-     in Mux's own step, at the same height. */
-  .pb-comment__actions :is(.muxui-button, .pb-vote__score) {
-    font-size: var(--muxui-semantic-typography-label-xs-font-size);
-    line-height: var(--muxui-semantic-typography-label-xs-line-height);
   }
 
   /* A tombstone's row holds only what the page adds for a moderator (restore); for anyone else it is empty. */
@@ -308,13 +305,11 @@
     display: none;
   }
 
-  .pb-comment__reply {
-    gap: var(--muxui-semantic-layout-dense-gap);
-  }
-
-  /* A note after the comment's actions, such as a failed Copy link's, with the link to copy by hand. */
+  /* A note after the comment's actions, such as a failed Copy link's, with the link to copy by hand: words, so it starts
+     where the text does. */
   .pb-comment__notice {
     flex-basis: 100%;
+    margin-inline-start: var(--pb-comment-pull);
   }
 
   .pb-comment__link {

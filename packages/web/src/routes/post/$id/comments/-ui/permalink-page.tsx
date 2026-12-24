@@ -97,7 +97,7 @@ function PermalinkThread({
         </Text>
         {/* The thread's authors open hover cards, kept per person and the post's community. */}
         <NameCardsProvider community={data.communityHandle}>
-          <ThreadSection data={thread} focusActions={<ModMenu items={modForms} onOpen={modDialog.open} />} />
+          <ThreadSection data={thread} focusActions={<ModMenu size="xs" items={modForms} onOpen={modDialog.open} />} />
         </NameCardsProvider>
       </main>
       <PostAside {...aside} moderation={<ModRailPanel items={modForms} onOpen={modDialog.open} />} />
