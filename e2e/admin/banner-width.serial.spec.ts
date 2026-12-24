@@ -86,7 +86,7 @@ test('an admin publishes a banner: the shell shows it on every page, server-rend
     'Button label': 'Details',
     'Button address': '/about',
     'Link label': 'Rules',
-    'Link address': '/rules',
+    'Link address': 'https://example.test/rules',
   });
   await form(page).getByLabel('Icon').selectOption('wrench');
   await choose(form(page), 'Accent');
@@ -105,7 +105,7 @@ test('an admin publishes a banner: the shell shows it on every page, server-rend
     tone: 'accent',
     icon: 'wrench',
     primary: { label: 'Details', href: '/about' },
-    link: { label: 'Rules', href: '/rules' },
+    link: { label: 'Rules', href: 'https://example.test/rules' },
   });
   const log = settingsLog();
   expect(log).toHaveLength(before + 1);
@@ -127,8 +127,9 @@ test('an admin publishes a banner: the shell shows it on every page, server-rend
   await expect(region.getByRole('link', { name: 'Details' })).toHaveAttribute('href', '/about');
   await region.getByRole('link', { name: 'Details' }).click();
   await landed(page, '/about');
-  await region.getByRole('link', { name: 'Rules' }).click();
-  await landed(page, '/rules');
+  // An address on another site is an ordinary link too, opened in the same tab.
+  await expect(region.getByRole('link', { name: 'Rules' })).toHaveAttribute('href', 'https://example.test/rules');
+  await expect(region.getByRole('link', { name: 'Rules' })).not.toHaveAttribute('target');
   await expectAccessible(page);
   expect(console.hydrationProblems()).toEqual([]);
 });
@@ -138,8 +139,8 @@ test('the form refuses what the banner may not hold, marks the field and focuses
   const url = page.url();
   const cases: [Parameters<typeof fillBanner>[1], string, string][] = [
     [{ Message: '' }, 'Message', 'A banner that is shown needs a message'],
-    [{ 'Link address': 'https://example.test/rules' }, 'Link address', 'A page on this site, starting with /'],
-    [{ 'Button address': '//example.test' }, 'Button address', 'A page on this site, starting with /'],
+    [{ 'Link address': 'http://example.test/rules' }, 'Link address', 'Enter a path starting with /'],
+    [{ 'Button address': '//example.test' }, 'Button address', 'Enter a path starting with /'],
     [{ 'Link label': '' }, 'Link label', 'Give the action a label'],
   ];
   for (const [fields, label, error] of cases) {
@@ -160,7 +161,7 @@ test('the form refuses what the banner may not hold, marks the field and focuses
     .newContext({ javaScriptEnabled: false, storageState: await page.context().storageState() });
   const plain = await context.newPage();
   await plain.goto('/admin/settings');
-  await fillBanner(plain, { 'Link address': 'https://example.test/rules' });
+  await fillBanner(plain, { 'Link address': 'http://example.test/rules' });
   await form(plain).getByRole('button', { name: 'Publish banner' }).click();
   await plain.waitForURL(/\?error=settings\.invalid&field=banner\.link\.href&form=banner$/);
   await expect(form(plain).getByLabel('Link address', { exact: true })).toBeFocused();

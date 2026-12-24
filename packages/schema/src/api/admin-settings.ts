@@ -1,13 +1,15 @@
 import { type } from 'arktype';
-import { bannerIcons, bannerTones } from '../banner.ts';
+import { bannerExternalHrefMax, bannerIcons, bannerTones } from '../banner.ts';
 import { SiteImagesView } from './admin-site-images.ts';
 import { siteSettings, type SiteSettingKey } from '../site-settings.ts';
 
 // /api/v1/admin/settings: every site setting, its default, and a change to any of them. The
 // values are the settings contract's own shapes, except the banner's link targets, whose
-// contract check is a predicate that does not export: here a pattern, and core checks the rest.
+// contract check is a predicate that does not export: here patterns, and core checks the rest.
 
-const ApiBannerAction = type({ '+': 'reject', label: '1 <= string <= 16', href: type(/^\/(?![/\\])[^\s\\]*$/) });
+/** A path on this site, or an https address. */
+const ApiBannerHref = type(/^\/(?![/\\])[^\s\\]*$/).or(type(/^https:\/\/[^\s\\]+$/).and(type(`string <= ${bannerExternalHrefMax}`)));
+const ApiBannerAction = type({ '+': 'reject', label: '1 <= string <= 16', href: ApiBannerHref });
 
 const ApiBanner = type({
   '+': 'reject',

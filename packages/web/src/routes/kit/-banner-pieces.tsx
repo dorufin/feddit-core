@@ -86,7 +86,7 @@ function Address({ invalid }: { invalid?: boolean }) {
     <TextField
       label={t('admin', 'settings.banner.link.href')}
       description={t('admin', 'settings.banner.href.hint')}
-      defaultValue={invalid ? 'https://example.test/rules' : '/rules'}
+      defaultValue={invalid ? 'http://example.test/rules' : '/rules'}
       invalid={invalid}
       errorMessage={invalid ? t('admin', 'settings.banner.error.href') : undefined}
     />
