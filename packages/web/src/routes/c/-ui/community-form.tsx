@@ -185,12 +185,13 @@ export function CommunityForm({ handle, initial, adminOnly, error }: CommunityFo
               description={message('form.description.hint')}
               invalid={problems.description === true}
               errorMessage={message('form.error.description')}
-              below={(apply) =>
+              below={(apply, disabled) =>
                 !hasRules(description) && (
                   <Button
                     type="button"
                     variant="neutral"
                     size="sm"
+                    disabled={disabled}
                     onActivate={() => apply((value) => startRules(value, message('form.rules.heading')))}
                   >
                     <PlusIcon />

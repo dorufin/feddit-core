@@ -783,9 +783,23 @@ test.describe('the community form', () => {
     browser,
   }) => {
     const page = await adminPage(browser);
-    await gotoHydrated(page, '/c/new');
     const text = page.locator('textarea[name="description"]');
     const add = page.getByRole('button', { name: 'Add rules' });
+    // There from the server's page on, off until the scripts have started, so nothing under it moves then.
+    let release!: () => void;
+    const later = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() === 'script') await later;
+      await route.continue();
+    });
+    await page.goto('/c/new', { waitUntil: 'commit' });
+    await expect(add).toBeDisabled();
+    await page.evaluate(() => document.fonts.ready);
+    const place = () => page.locator('#content').boundingBox();
+    const before = await place();
+    release();
+    await expect(add).toBeEnabled();
+    expect(await place()).toEqual(before);
     await add.click();
     await expect(text).toHaveValue('## Rules\n\n1. ');
     await expect(add).toHaveCount(0);
