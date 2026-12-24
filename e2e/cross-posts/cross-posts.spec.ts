@@ -132,6 +132,48 @@ test('on a phone: the number alone, and the list in a sheet', async ({ page }) =
   await expect(page).toHaveURL(`/post/${seed.posts.small.id}`);
 });
 
+test('rows on a phone, in both views: the button on the actions’ one line, and a press inside the sheet or beside it opens no post', async () => {
+  const page = await context.newPage();
+  for (const view of ['Card', 'Compact'] as const) {
+    // The view is chosen where it has a button of its own; a phone can fold it into Sort's menu.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await gotoHydrated(page, '/subscribed');
+    if ((await row(page, seed.posts.quiet).getAttribute('data-density')) !== view.toLowerCase()) {
+      await page.getByRole('button', { name: /^View: / }).click();
+      await page.getByRole('menuitemradio', { name: view }).click();
+    }
+    const quiet = row(page, seed.posts.quiet);
+    await expect(quiet).toHaveAttribute('data-density', view.toLowerCase());
+    // Beside Compact's tile a 320px window has room for the button on a second line only.
+    for (const width of [view === 'Card' ? 320 : 360, phone.width]) {
+      await page.setViewportSize({ ...phone, width });
+      // Once the page has settled at the new width.
+      await expect.poll(() => inView(page)).toBe(true);
+      const tops = await quiet.locator('.pb-post__actions > *').evaluateAll((items) =>
+        items
+          .map((item) => item.getBoundingClientRect())
+          .filter(({ width: wide }) => wide > 0)
+          .map(({ top, height }) => Math.round(top + height / 2)),
+      );
+      expect(Math.max(...tops) - Math.min(...tops), `${view} at ${width}px`).toBeLessThanOrEqual(2);
+    }
+    const here = quiet.getByRole('button', { name: 'Also in 3 communities' });
+    const sheet = page.getByRole('dialog', { name: 'Also in 3 communities' });
+    await here.click();
+    await expect(sheet.getByRole('listitem')).toHaveText(discussions);
+    await sheet.getByRole('heading').click();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+    await here.click();
+    await expect(sheet).toBeVisible();
+    await page.mouse.click(195, 40);
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL('/subscribed');
+  }
+  await page.close();
+});
+
 test('Cross-post fills Create post in; a community that has the link says so, in the list and once chosen', async () => {
   const page = await context.newPage();
   await gotoHydrated(page, `/post/${seed.posts.quiet.id}`);
@@ -208,4 +250,20 @@ test('without scripts: the button is a link that opens the list in the page, and
   await expect(page.getByRole('textbox', { name: 'Link' })).toHaveValue(seed.link);
   await expect(page.getByRole('option').filter({ hasText: `(!${seed.handles.harbour})` })).toHaveText(/Already has this link$/);
   await plain.close();
+});
+
+// Last: it adds a community to the link the tests above count.
+test('a cross-post that is posted is one more discussion, and leads back to where it is from', async () => {
+  const page = await context.newPage();
+  await gotoHydrated(page, `/submit?crosspost=${seed.posts.quiet.id}`);
+  await choose(page, seed.handles.free);
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole('button', { name: 'Also in 4 communities' })).toBeVisible();
+  await expect(page.locator('.post-text').getByRole('link', { name: 'Tidepools' })).toHaveAttribute(
+    'href',
+    new RegExp(`/post/${seed.posts.quiet.id}$`),
+  );
+  await expect(page.locator('.post-text blockquote')).toContainText('Wrong on purpose.');
+  await page.close();
 });
