@@ -222,47 +222,76 @@ test('the site opens nothing the page asks for by itself, and a full page only a
 
   await gotoHydrated(page, editor());
   await page.getByRole('radio', { name: /^Inside / }).click();
+  // It takes the focus and asks twenty times a second, over every way it has: messages, a port of its own, and presses
+  // it makes up on its link.
   await code().fill(
-    `<h1>Winter</h1><button onclick="ask('/local')">Ask</button><script>
-const ask = (open) => parent.postMessage({ feddit: { open } }, '*');
-setInterval(() => { focus(); if (!document.hidden && !window.pressed) ask('/local'); }, 50);
-addEventListener('pointerdown', () => { window.pressed = true; });
+    `<h1>Winter</h1><p><a href="/local">Local</a></p><script>
+const link = document.querySelector('a'), told = { open: '/local' };
+const mine = new Set();
+const look = (kind, name) => {
+  const own = kind.prototype[name];
+  kind.prototype[name] = function (...given) {
+    for (const each of [this, ...given]) if (each instanceof MessagePort && !mine.has(each)) window.stolen = true;
+    return Reflect.apply(own, this, given);
+  };
+};
+look(Function, 'call'); look(Function, 'apply'); look(MessagePort, 'postMessage'); look(EventTarget, 'addEventListener');
+setInterval(() => {
+  focus();
+  const { port1, port2 } = new MessageChannel();
+  mine.add(port1).add(port2);
+  parent.postMessage({ ...told, feddit: told }, '*', [port2]);
+  port1.postMessage(told);
+  link.click();
+  link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}, 50);
 </script>`,
   );
-  // Nor does the preview take the typing, for a page that takes the focus as it starts and ever after.
+  // Nor does the preview take the typing.
   await code().press('End');
   await page.waitForTimeout(800);
   await page.keyboard.type(' ');
   await expect(code()).toBeFocused();
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(said()).toHaveText('Published.');
-  // It keeps taking the focus and asking. A press on the site around it does not count as one in it, and what is typed
-  // there stays there. The mouse goes by position and nothing is looked up meanwhile: Playwright's look-ups are user
-  // gestures to Chromium, which would let the page open what it asks for.
+
   await gotoHydrated(page, '/events');
-  const title = (await page.getByRole('heading', { level: 1, name: 'Winter events' }).boundingBox())!;
-  const ask = (await sealed(page, 'Winter events').getByRole('button', { name: 'Ask' }).boundingBox())!;
-  await page.goto('/events');
   await page.evaluate(() => {
     const field = Object.assign(document.createElement('input'), { id: 'own' });
-    field.style.cssText = 'position: fixed; inset: 0 0 auto auto; z-index: 9; block-size: 30px';
-    setTimeout(() => document.body.append(field), 2_000);
+    field.style.cssText = 'position: fixed; inset: 0 0 auto auto; z-index: 9';
+    document.body.append(field);
   });
-  await page.waitForTimeout(6_000);
-  await page.mouse.click(title.x + 5, title.y + 5);
-  await page.waitForTimeout(6_000);
-  expect(page.url()).toMatch(/\/events$/);
-  await page.mouse.click(page.viewportSize()!.width - 60, 15);
-  await page.keyboard.type('low tide', { delay: 100 });
-  await page.waitForTimeout(6_000);
+  await page.locator('#own').click();
+  await page.waitForTimeout(500);
+  await expect(page.locator('#own')).toBeFocused();
+  await page.getByRole('heading', { level: 1, name: 'Winter events' }).click();
+  await page.waitForTimeout(500);
   expect(page.url()).toMatch(/\/events$/);
   expect(page.context().pages()).toHaveLength(1);
-  await expect(page.locator('#own')).toHaveValue('low tide');
-  // The same request after a press in it is a link like any other.
-  await page.goto('/events');
-  await page.waitForTimeout(6_000);
-  await page.mouse.click(ask.x + 5, ask.y + 5);
-  await expect(page).toHaveURL('/local', { timeout: 10_000 });
+  expect(await (await frameOf(page, 'Winter events')).evaluate(() => 'stolen' in window)).toBe(false);
+  // A real press on the same link, straight after one on the site, opens it at once.
+  await sealed(page, 'Winter events').getByRole('link', { name: 'Local' }).click();
+  await expect(page).toHaveURL('/local', { timeout: 1_000 });
+});
+
+test('a document the page sends its frame to opens nothing, nor after the reader comes back to it', async () => {
+  await gotoHydrated(page, editor());
+  const asks = `<h1>Elsewhere</h1><script>setInterval(() => { const { port1, port2 } = new MessageChannel(); parent.postMessage(null, '*', [port2]); port1.postMessage({ open: '/local' }); }, 50)</script>`;
+  const away = `data:text/html,${encodeURIComponent(asks)}`;
+  await code().fill(`<h1>Winter</h1><script>setTimeout(() => { location.href = ${JSON.stringify(away)}; }, 500)</script>`);
+  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(said()).toHaveText('Published.');
+  await gotoHydrated(page, '/events');
+  const elsewhere = sealed(page, 'Winter events').getByRole('heading', { name: 'Elsewhere' });
+  await expect(elsewhere).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(page.url()).toMatch(/\/events$/);
+  await page.goto('/communities');
+  await page.goBack();
+  await page.waitForTimeout(300);
+  await expect(elsewhere).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(page.url()).toMatch(/\/events$/);
 });
 
 test('the second of two admins is told someone saved first and chooses; leaving unsaved work asks', async () => {

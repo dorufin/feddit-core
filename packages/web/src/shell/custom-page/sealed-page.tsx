@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { sandbox } from './document.ts';
-import { told, type Told } from './told.ts';
-import { pressedIn, useOpening } from './use-opening.ts';
+import './first-port.ts';
+import { pressed, told, type Told } from './told.ts';
+import { useHeldField } from './use-held-field.ts';
 
 export type ScriptError = Extract<Told, { kind: 'error' }>;
 
@@ -13,8 +14,9 @@ function scrollTo(frame: HTMLIFrameElement, top: number) {
 
 /**
  * A custom page's document in its frame, sealed from the site (document.ts): as tall as what it holds, or with `full`
- * filling its place and scrolling itself. What it tells comes from an admin's code, so it is read by its source and its
- * shape (told.ts): a height, and links to open after a press, `onPage` for one of this site's own.
+ * filling its place and scrolling itself. What it tells comes from an admin's code and is read by its source and its shape
+ * (told.ts); a link opens only when it came through the port that code cannot reach (document.ts), `onPage` for one of
+ * this site's own.
  */
 export function SealedPage({
   source: first,
@@ -39,31 +41,64 @@ export function SealedPage({
   const [source] = useState(first);
   const [height, setHeight] = useState<number>();
   const frame = useRef<HTMLIFrameElement>(null);
-  const hear = useRef<(event: MessageEvent) => void>(undefined);
-  const afterPress = useOpening(frame);
+  const letGo = useHeldField(frame);
 
+  const hear = useRef<(data: unknown) => void>(undefined);
+  const follow = useRef<(data: unknown) => void>(undefined);
   useEffect(() => {
-    hear.current = (event) => {
-      const sealed = frame.current;
-      if (!sealed || event.source !== sealed.contentWindow) return;
-      const said = told(event.data, window.location.href);
-      if (said?.kind === 'height') return setHeight(said.height);
-      if (said?.kind === 'error') return onError?.(said);
-      if (!said) return;
-      if (said.kind === 'place') {
-        // Opens nothing, so any press that still counts will do.
-        if (!full && pressedIn(sealed)) onPlace(said.top, sealed);
-        return;
-      }
-      const newTab = said.kind === 'site' || said.newTab;
-      afterPress(event, () => (newTab ? void window.open(said.href, '_blank', 'noopener') : onPage(said.href)));
+    hear.current = (data) => {
+      const said = told(data);
+      if (said?.kind === 'height') setHeight(said.height);
+      else if (said) onError?.(said);
+    };
+    follow.current = (data) => {
+      const link = pressed(data, window.location.href);
+      if (link?.kind === 'press') letGo();
+      else if (link?.kind === 'place') {
+        if (!full && frame.current) onPlace(link.top, frame.current);
+      } else if (link?.kind === 'site' || link?.newTab) window.open(link.href, '_blank', 'noopener');
+      else if (link) onPage(link.href);
     };
   });
+  // After a Back the browser may fill the frame with the document it held last, which then speaks first. Only a frame put
+  // in after the load is sure to start with ours, so it is drawn again then, and nothing is heard before.
+  const [drawing, setDrawing] = useState(0);
   useEffect(() => {
-    const listen = (event: MessageEvent) => hear.current?.(event);
-    window.addEventListener('message', listen);
-    return () => window.removeEventListener('message', listen);
+    if (!window.frameRestored) return;
+    const drawAgain = () =>
+      setTimeout(() => {
+        window.frameRestored = false;
+        setDrawing(1);
+      });
+    if (document.readyState === 'complete') drawAgain();
+    else window.addEventListener('load', drawAgain, { once: true });
   }, []);
+  // Before the frame can have loaded, so its first message is not missed.
+  useLayoutEffect(() => {
+    const kept = window.firstPort;
+    window.firstPort = undefined;
+    if (window.frameRestored) return;
+    const sealed = frame.current?.contentWindow;
+    // The first port only, and for good: it is the document's own script's, sent before the page's code ran. Another
+    // document the page sends its frame to, this one loaded again included, opens nothing any more.
+    let port: MessagePort | undefined;
+    const take = (first: MessagePort | null | undefined) => {
+      if (port || !first) return;
+      port = first;
+      port.onmessage = ({ data }) => follow.current?.(data);
+    };
+    take(kept);
+    const listen = ({ source: sender, origin, data, ports }: MessageEvent) => {
+      // No sender: a document that has left its frame already. Its port counts, or the next one's would be the first.
+      if (sender === sealed || (!sender && origin === 'null')) take(ports[0]);
+      if (sender === sealed) hear.current?.(data);
+    };
+    window.addEventListener('message', listen);
+    return () => {
+      window.removeEventListener('message', listen);
+      port?.close();
+    };
+  }, [drawing]);
   // Once more as the document loads, and on mount: one that loaded before this page hydrated told its height to nobody,
   // and answers this with it.
   const tellScheme = useCallback(() => frame.current?.contentWindow?.postMessage({ feddit: { scheme } }, '*'), [scheme]);
@@ -71,6 +106,7 @@ export function SealedPage({
 
   return (
     <iframe
+      key={drawing}
       ref={frame}
       className="cp-sealed"
       title={title}

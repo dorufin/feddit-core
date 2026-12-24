@@ -70,20 +70,20 @@ function look(brand: SiteBrand): string {
 }
 
 /**
- * Runs before the page's code. In the site's frame it tells the page's height, a script's error and a link that was
- * pressed, which the site opens (or, for a place on this page, scrolls to), and takes the viewer's scheme when it
- * changes. There the page's focus() waits for a press in the page: one that focuses a field as it starts would take
- * what is being typed on the site, in the editor above all (use-opening.ts gives back what is taken all the same).
- * Alone in the window it tells nothing; it only keeps a link that asks for a new tab in this one, since a tab opened
- * from here would be sealed too, and most sites break so. On the window, so a page's own handlers come first.
+ * Runs before the page's code. In the site's frame it tells the page's height and a script's error, and takes the
+ * viewer's scheme when it changes. Alone in the window it tells nothing; it only keeps a link that asks for a new tab in
+ * this one, since a tab opened from here would be sealed too, and most sites break so. On the window, so a page's own
+ * handlers come first.
+ *
+ * A link that was pressed goes another way, which the page's code cannot use: a port of this script's own, whose other
+ * end is the first thing the document sends (sealed-page.tsx takes no later one). The code may ask and dispatch what it
+ * likes; only a real event (`isTrusted`) is told there, once. Strict, so nothing it calls can find its way back in.
  */
-const script = `{
+const script = `(() => { 'use strict';
 const framed = parent !== window, root = document.documentElement;
-const tell = (told) => framed && parent.postMessage({ feddit: told }, { targetOrigin: '*', includeUserActivation: true });
-const focus = HTMLElement.prototype.focus;
-if (framed) HTMLElement.prototype.focus = function (options) {
-  if (navigator.userActivation?.hasBeenActive) focus.call(this, options);
-};
+const { port1, port2 } = new MessageChannel(), say = port1.postMessage.bind(port1);
+if (framed) parent.postMessage(null, '*', [port2]);
+const tell = (told) => framed && parent.postMessage({ feddit: told }, '*');
 const tellHeight = () => tell({ height: Math.ceil(root.getBoundingClientRect().height) });
 const failed = (message, line) => tell({ error: String(message).replace(/^Uncaught (\\w*Error: )?/, ''), line });
 addEventListener('error', (event) => event.message && failed(event.message, event.filename === location.href ? event.lineno : 0));
@@ -98,16 +98,18 @@ const press = (event) => {
     return;
   }
   event.preventDefault();
+  if (!event.isTrusted) return;
   if (link.hash && link.href.split('#')[0] === document.baseURI.split('#')[0]) {
     const place = document.getElementById(decodeURIComponent(link.hash.slice(1)));
     if (!place) return;
     place.scrollIntoView();
-    return tell({ open: link.href, at: Math.round(place.getBoundingClientRect().top + scrollY) });
+    return say({ open: link.href, at: Math.round(place.getBoundingClientRect().top + scrollY) });
   }
-  tell({ open: link.href, newTab: elsewhere || event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey });
+  say({ open: link.href, newTab: elsewhere || event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey });
 };
 addEventListener('click', press);
 addEventListener('auxclick', press);
+for (const type of ['pointerdown', 'click']) addEventListener(type, (event) => event.isTrusted && say({ pressed: true }), true);
 addEventListener('message', (event) => {
   if (!framed || event.source !== parent || !event.data?.feddit) return;
   const { scheme } = event.data.feddit;
@@ -116,7 +118,7 @@ addEventListener('message', (event) => {
   tellHeight();
 });
 new ResizeObserver(tellHeight).observe(root);
-}`.replaceAll('\n', ' ');
+})()`.replaceAll('\n', ' ');
 
 const escaped = (text: string) => text.replace(/\s+/g, ' ').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 

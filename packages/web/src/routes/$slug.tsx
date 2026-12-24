@@ -5,6 +5,7 @@ import { DEFAULT_LOCALE } from '../i18n/negotiate.ts';
 import { useTranslate } from '../i18n/use-translate.ts';
 import { fullCustomPage } from '../server/custom-page.ts';
 import { loadDocument } from '../shell/custom-code-boundary.ts';
+import { keepFirstPort } from '../shell/custom-page/first-port.ts';
 import sealedCss from '../shell/custom-page/sealed-page.css?url';
 import { headTitle, ownTitle, rootTitleData } from '../shell/title.ts';
 import { CustomPage } from './-custom/custom-page.tsx';
@@ -48,6 +49,7 @@ export const Route = createFileRoute('/$slug')({
       return {
         meta: [...ownTitle(context, `${title} · ${site}`), { property: 'og:title', content: title }],
         links: [{ rel: 'stylesheet', href: sealedCss }],
+        scripts: [{ children: keepFirstPort }],
       };
     }
     // A published page by its own title; /about with none published is the instance's details,

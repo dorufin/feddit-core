@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 import { customPageDocument, sandbox } from './document.ts';
-import { told } from './told.ts';
+import { pressed, told } from './told.ts';
 
 const here = 'https://feddit.test/events';
-const open = (address: string, more: object = {}) => told({ feddit: { open: address, ...more } }, here);
+const open = (address: string, more: object = {}) => pressed({ open: address, ...more }, here);
 
 test('a link is a page of this site or an https address elsewhere, and nothing else', () => {
   expect(open('https://feddit.test/c/tidepools?sort=new#top')).toEqual({ kind: 'page', href: '/c/tidepools?sort=new#top', newTab: false });
@@ -30,15 +30,15 @@ test('a link is a page of this site or an https address elsewhere, and nothing e
 });
 
 test('a height is a number within bounds; an error’s line is the code’s own; anything else is nothing', () => {
-  expect(told({ feddit: { height: 812 } }, here)).toEqual({ kind: 'height', height: 812 });
-  expect(told({ feddit: { height: 9e9 } }, here)).toEqual({ kind: 'height', height: 20_000 });
-  expect(told({ feddit: { height: -5 } }, here)).toEqual({ kind: 'height', height: 0 });
-  expect(told({ feddit: { error: 'evnts is not defined', line: 12 } }, here)).toEqual({
+  expect(told({ feddit: { height: 812 } })).toEqual({ kind: 'height', height: 812 });
+  expect(told({ feddit: { height: 9e9 } })).toEqual({ kind: 'height', height: 20_000 });
+  expect(told({ feddit: { height: -5 } })).toEqual({ kind: 'height', height: 0 });
+  expect(told({ feddit: { error: 'evnts is not defined', line: 12 } })).toEqual({
     kind: 'error',
     message: 'evnts is not defined',
     line: 11,
   });
-  expect(told({ feddit: { error: 'x', line: 0 } }, here)).toEqual({ kind: 'error', message: 'x', line: null });
+  expect(told({ feddit: { error: 'x', line: 0 } })).toEqual({ kind: 'error', message: 'x', line: null });
   for (const data of [
     null,
     'x',
@@ -48,9 +48,12 @@ test('a height is a number within bounds; an error’s line is the code’s own;
     { feddit: 'x' },
     { feddit: { height: '9' } },
     { feddit: { height: NaN } },
-    { feddit: { open: 4 } },
+    { feddit: { open: 'https://elsewhere.test/' } },
+    { feddit: { pressed: true } },
   ])
-    expect(told(data, here)).toBeNull();
+    expect(told(data)).toBeNull();
+  for (const data of [null, 'x', {}, { open: 4 }, { pressed: 'x' }, { feddit: { open: '/local' } }]) expect(pressed(data, here)).toBeNull();
+  expect(pressed({ pressed: true }, here)).toEqual({ kind: 'press' });
 });
 
 test('the document never unseals itself, starts the code on its second line, and escapes the title', () => {
