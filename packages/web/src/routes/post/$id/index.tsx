@@ -3,6 +3,7 @@ import { Uuid } from '@feddit-core/schema/ids';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { type } from 'arktype';
 import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../../../server/auth.ts';
+import { alternateLinks, liveApId } from '../-alternate.ts';
 import { communityRobots } from '../-robots.ts';
 import { loadPost } from '../-load.ts';
 import { answer, type Outcome } from '../-form.ts';
@@ -57,6 +58,7 @@ export const Route = createFileRoute('/post/$id/')({
                 ...communityRobots(loaderData?.community),
               ],
       links: [
+        ...alternateLinks(loaderData?.kind === 'post' ? liveApId(loaderData.post) : null),
         { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: postCss },
         { rel: 'stylesheet', href: gateCss },

@@ -4,11 +4,11 @@ import { activities } from '@feddit-core/core/db/tables/federation';
 import { modlog } from '@feddit-core/core/db/tables/moderation';
 import { defineConsumer, type ConsumerTx } from '@feddit-core/core/outbox/consumers';
 import type { OutboxEvent } from '@feddit-core/schema/events';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { deliverableInboxes, peerInboxes } from '../delivery/followers.ts';
 import { newActivityId, publishInCommunity, sendActivity, type PublishOptions } from '../delivery/publish.ts';
-import { withdrawRemovedPosts } from '../delivery/withdraw.ts';
-import { actorRefs, mentionedBefore, type ActorRef } from '../delivery/records.ts';
+import { withdrawRemovedContent } from '../delivery/withdraw.ts';
+import { actorRefs, mentionedBefore, namedBeforeBy, type ActorRef } from '../delivery/records.ts';
 import { accountDeletion, ban, collectionChange, lock, removal, restoration, unban, unlock } from './moderation.ts';
 
 // Outbound moderation (the other half of lane FED-B's relay; announce.ts is the inbound half).
@@ -29,12 +29,23 @@ async function localCommunity(t: ConsumerTx, communityId: string): Promise<Actor
   return community?.local && !community.deleted ? community : null;
 }
 
-/** The id of the activity of `type` about `objectApId` we sent last, so its Undo embeds it; a fresh id if none is stored. */
+/**
+ * The id of the activity of `type` about `objectApId` we sent last, so its Undo embeds it; a fresh id if
+ * none is stored. Of the Deletes only a moderator's counts, which has a summary (moderation.ts): the
+ * author's own that goes to Mastodon beside it (withdraw.ts) is not the moderator's to undo.
+ */
 async function sentId(t: ConsumerTx, origin: string, type: string, objectApId: string): Promise<string> {
   const [row] = await t.db
     .select({ apId: activities.apId })
     .from(activities)
-    .where(and(eq(activities.type, type), eq(activities.objectApId, objectApId), eq(activities.local, true)))
+    .where(
+      and(
+        eq(activities.type, type),
+        eq(activities.objectApId, objectApId),
+        eq(activities.local, true),
+        type === 'Delete' ? sql`jsonb_exists(${activities.raw}, 'summary')` : undefined,
+      ),
+    )
     .orderBy(desc(activities.createdAt))
     .limit(1);
   return row?.apId ?? newActivityId(origin);
@@ -83,13 +94,13 @@ async function onModeration(
   switch (event.type) {
     case 'mod.remove': {
       const reason = await wireReason(t, event);
-      // The people a copy was sent to for a mention hear of the removal and the restoration too.
+      // The people a copy was sent to for a mention or an answer hear of the removal and the restoration too.
       const earlier = await mentionedBefore(t.db, event.targetApId);
-      // Mastodon-like followers cannot be told of a restoration: Mastodon keeps a Tombstone of what it deleted.
+      // Mastodon takes a post or comment away only on its author's Delete, which the withdrawal sends. It cannot be told of a restoration: it keeps a Tombstone of what it deleted.
       return event.removed
         ? publish(removal(as(id), event.targetApId, reason), {
             earlier,
-            microblog: event.target.kind === 'post' ? { withdraw: event.targetApId } : undefined,
+            microblog: { withdraw: event.targetApId },
           })
         : publish(restoration(as(id), await sentId(t, origin, 'Delete', event.targetApId), event.targetApId, reason), { earlier });
     }
@@ -111,9 +122,9 @@ async function onModeration(
         expires: event.expiresAt ? new Date(event.expiresAt) : null,
       };
       await publish(event.banned ? ban(as(id), details) : unban(as(id), await sentId(t, origin, 'Block', event.targetApId), details));
-      // A ban with removeContent removes the member's posts without an event each: take their boosts back, one batch.
+      // A ban with removeContent removes the member's posts and comments without an event each: take them back from Mastodon, one batch.
       if (event.banned && event.removeContent) {
-        await withdrawRemovedPosts(t, { origin, authorId: event.targetActorId, communityId: community.id });
+        await withdrawRemovedContent(t, { origin, authorId: event.targetActorId, communityId: community.id });
       }
       return;
     }
@@ -130,15 +141,15 @@ async function onModeration(
  * A site ban (no community). One a local moderator set is a Block of the person with the instance
  * actor as target, signed by the moderator, to every peer we trade follows with except those
  * where deliveries are held back (lane MODF's gate), or its Undo. With removeContent the person's
- * removed posts were taken down without an event each, so their boosts are withdrawn, also for a
- * ban a peer set on its own person (the Block came from there and goes nowhere): the first batch
- * here, the rest by a job.
+ * removed posts and comments were taken down without an event each, so they are withdrawn from
+ * Mastodon-like servers, also for a ban a peer set on its own person (the Block came from there and
+ * goes nowhere): the first batch here, the rest by a job.
  */
 async function onSiteBan(event: Of<'mod.ban'>, t: ConsumerTx, origin: string): Promise<void> {
   // The Block is ours to send only for a ban a local moderator set; the withdrawal is due either way.
   if (event.local && event.moderatorId !== null) await sendSiteBan(event, event.moderatorId, t, origin);
   // One batch here, in the outbox transaction; the withdrawal job (delivery/withdrawals/job.ts) takes the rest.
-  if (event.banned && event.removeContent) await withdrawRemovedPosts(t, { origin, authorId: event.targetActorId });
+  if (event.banned && event.removeContent) await withdrawRemovedContent(t, { origin, authorId: event.targetActorId });
 }
 
 async function sendSiteBan(event: Of<'mod.ban'>, moderatorId: string, t: ConsumerTx, origin: string): Promise<void> {
@@ -166,7 +177,9 @@ async function onAccountDeleted(event: Of<'actor.deleted'>, t: ConsumerTx, origi
   if (!event.local || event.kind !== 'Person') return;
   const person = (await actorRefs(t.db, [event.actorId])).get(event.actorId);
   if (!person) return;
-  await sendActivity(t, person, accountDeletion(newActivityId(origin), person.apId), await peerInboxes(t.db));
+  // To the peers, and to who was only sent a post or comment for a mention or an answer: their server holds the account too.
+  const inboxes = [...(await peerInboxes(t.db)), ...(await namedBeforeBy(t.db, person.id)).map(({ inbox }) => inbox)];
+  await sendActivity(t, person, accountDeletion(newActivityId(origin), person.apId), [...new Set(inboxes)]);
 }
 
 export const consumer = defineConsumer({

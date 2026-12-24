@@ -18,7 +18,7 @@ export type PublishOptions = {
   page?: PostRecord;
   /** Mention objects for the post or comment `inner` carries. */
   tags?: readonly Json[];
-  /** The remote people the body names: addressed in `cc`, and sent `inner` directly when no Announce reaches them. */
+  /** The remote people it names (records.ts `mentionsIn`, `commentMentions`): addressed in `cc`, and sent `inner` directly when no Announce reaches them. */
   mentions?: readonly Mentioned[];
   /**
    * The remote people an earlier copy was addressed to (records.ts `mentionedBefore`): sent
@@ -29,7 +29,8 @@ export type PublishOptions = {
   /**
    * What Mastodon-like followers get besides the new-post Announce(Page); by default nothing, as
    * Mastodon drops what an Announce wraps. `'inner'` sends `inner` itself, signed by the author
-   * (an edit: Update(Page)). `{ withdraw }` takes the boosts of that post back (withdraw.ts).
+   * (an edit: Update(Page)). `{ withdraw }` takes that post or comment back: its boosts, and the
+   * copies sent directly (withdraw.ts).
    */
   microblog?: 'inner' | { withdraw: string };
 };
@@ -43,7 +44,7 @@ export type PublishOptions = {
  *   outbox) and the community announces it to each threadiverse follower inbox, and to
  *   anything unknown, as Announce(activity). A Mastodon-like inbox is sent only a new post
  *   (Announce(Page)) and what `options.microblog` asks for, never an Announce of anything else.
- * - A remote person the body mentions, or an earlier copy was addressed to, gets `inner`
+ * - A remote person it names (in the text, or by answering them), or an earlier copy was addressed to, gets `inner`
  *   directly when none of the above reaches their inbox.
  */
 export async function publishInCommunity(
@@ -58,7 +59,8 @@ export async function publishInCommunity(
   const named = [...mentions, ...(options.earlier ?? [])].map(({ inbox }) => inbox);
   if (!community.local) {
     if (!community.inboxUrl) return;
-    const direct = named.filter((inbox) => inbox !== community.inboxUrl);
+    // Who shares an inbox with the community is on its server, which gets the one copy at the community's.
+    const direct = named.filter((inbox) => inbox !== community.inboxUrl && inbox !== community.sharedInboxUrl);
     await sendActivity(t, author, inner, [...new Set([community.inboxUrl, ...direct])], tags, cc);
     return;
   }
@@ -79,5 +81,5 @@ export async function publishInCommunity(
   const reached = new Set([...targets.create, ...(options.page || microblog === 'inner' ? targets.page : [])]);
   const direct = [...(microblog === 'inner' ? targets.page : []), ...named.filter((inbox) => !reached.has(inbox))];
   await sendActivity(t, author, inner, [...new Set(direct)], tags, cc);
-  if (typeof microblog === 'object') await withdrawBoosts(t, { origin, community, postApId: microblog.withdraw, announced: inner });
+  if (typeof microblog === 'object') await withdrawBoosts(t, { origin, community, objectApId: microblog.withdraw, announced: inner });
 }

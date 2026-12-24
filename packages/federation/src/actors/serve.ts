@@ -2,13 +2,17 @@ import { freshModerator } from '@feddit-core/core/authz/roles';
 import { isRemoved } from '@feddit-core/core/communities/removal';
 import type { Queryable } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
-import { posts } from '@feddit-core/core/db/tables/content';
+import { comments, posts } from '@feddit-core/core/db/tables/content';
 import { activities } from '@feddit-core/core/db/tables/federation';
 import { follows } from '@feddit-core/core/db/tables/follows';
 import { communityModerators } from '@feddit-core/core/db/tables/moderation';
+import { commentPermalink, postPermalink } from '@feddit-core/core/posts/permalink';
+import { Uuid } from '@feddit-core/schema/ids';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
-import { create, page } from '../delivery/activities.ts';
+import { announce, create, page } from '../delivery/activities.ts';
 import {
+  actorPage,
+  commentMentions,
   heldContent,
   loadCommentByApId,
   loadPost,
@@ -17,6 +21,7 @@ import {
   mentionsIn,
   withCc,
   withTags,
+  type Mentions,
 } from '../delivery/records.ts';
 import { toWire } from '../mapping/document.ts';
 import type { Json, JsonObject } from '../mapping/json.ts';
@@ -29,13 +34,14 @@ import { LEMMY_CONTEXT } from '../mapping/vocabulary.ts';
 /** A document and the status it is served with: 410 carries a Tombstone. */
 export type Served = { status: 200 | 410; json: JsonObject };
 
-/** Items an outbox lists. Lemmy's lists every post; peers read the first page to backfill. */
+/** Items an outbox lists, the newest posts. Lemmy and PieFed list 50 of theirs; peers read them to backfill. */
 export const outboxLimit = 20;
 
 const AS = 'https://www.w3.org/ns/activitystreams';
 const collectionName = /^(.*)\/(followers|outbox|featured|moderators)$/;
 const objectPath = /^\/ap\/(post|comment|activity)\/([0-9a-f-]{36})$/;
 const pagePath = /^\/([uc])\/([^/]+)$/;
+const contentPagePath = /^\/post\/([^/]+)(?:\/comments\/([^/]+))?$/;
 
 type ActorRow = typeof actors.$inferSelect;
 
@@ -93,6 +99,50 @@ export async function withheldPage(db: Queryable, origin: string, pathname: stri
   return actor !== null && withheld(db, actor);
 }
 
+/**
+ * The path of the page a person reads for the post, comment, person or community of ours whose id is
+ * `apId`, or null when we hold none. It says nothing of the state it is in: the page does. A path,
+ * not an address, so a reader stays on the host they asked.
+ */
+export async function pageOf(db: Queryable, apId: string): Promise<string | null> {
+  const [post] = await db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(eq(posts.apId, apId), eq(posts.local, true)));
+  if (post) return postPermalink('', post.id);
+  const [comment] = await db
+    .select({ id: comments.id, postId: comments.postId })
+    .from(comments)
+    .where(and(eq(comments.apId, apId), eq(comments.local, true)));
+  if (comment) return commentPermalink('', comment.postId, comment.id);
+  const actor = await actorByApId(db, apId);
+  return actor && actorPage(actor);
+}
+
+/**
+ * What a server that asks for the page of a post or comment gets: of ours, what is served at its id;
+ * of one from elsewhere, the id it has there, which is where it is served. 'withheld' where the page
+ * is ours but there is nothing to tell a peer: only its community's removal hides it, or it is a
+ * remote one we no longer show, whose id its page keeps back too. Null when no such page exists.
+ */
+export async function contentPageAnswer(
+  db: Queryable,
+  origin: string,
+  pathname: string,
+): Promise<Served | { location: string } | 'withheld' | null> {
+  const [, postId, commentId] = contentPagePath.exec(pathname) ?? [];
+  if (!Uuid.allows(postId) || (commentId !== undefined && !Uuid.allows(commentId))) return null;
+  const [row] = commentId
+    ? await db
+        .select({ apId: comments.apId, local: comments.local })
+        .from(comments)
+        .where(and(eq(comments.id, commentId), eq(comments.postId, postId)))
+    : await db.select({ apId: posts.apId, local: posts.local }).from(posts).where(eq(posts.id, postId));
+  if (!row) return null;
+  if (row.local) return (await objectDocument(db, origin, commentId ? 'comment' : 'post', row.apId)) ?? 'withheld';
+  return (await heldContent(db, row.apId))?.servable ? { location: row.apId } : 'withheld';
+}
+
 /** The document at `pathname` of this server, or null when nothing local is served there. */
 export async function localDocument(db: Queryable, origin: string, pathname: string): Promise<Served | null> {
   const object = objectPath.exec(pathname);
@@ -131,11 +181,10 @@ function carriedContentId(activity: JsonObject): string | null {
 }
 
 /**
- * A post or comment's wire document with the Mention tags and the `cc` of the remote people its
- * body names, as the copy we delivered has them, so the document a peer fetches matches it.
+ * A post or comment's wire document with its Mention tags and the `cc` of the remote people among
+ * them, as the copy we delivered has them, so the document a peer fetches matches it.
  */
-async function withMentions<T extends JsonObject>(db: Queryable, origin: string, wire: T, bodyMd: string | null): Promise<T> {
-  const { tags, people } = await mentionsIn(db, origin, bodyMd);
+function withMentions<T extends JsonObject>(wire: T, { tags, people }: Mentions): T {
   return withCc(
     withTags(wire, tags),
     people.map((person) => person.apId),
@@ -167,12 +216,15 @@ async function objectDocument(db: Queryable, origin: string, kind: 'post' | 'com
     const loaded = await loadPostByApId(db, origin, apId);
     if (!loaded || loaded.byRemovalOnly) return null;
     if (!loaded.servable) return tombstone(apId, 'Page', loaded.deletedAt);
-    return { status: 200, json: await withMentions(db, origin, toWire({ kind: 'post', post: loaded.record }), loaded.bodyMd) };
+    return { status: 200, json: withMentions(toWire({ kind: 'post', post: loaded.record }), await mentionsIn(db, origin, loaded.bodyMd)) };
   }
   const loaded = await loadCommentByApId(db, origin, apId);
   if (!loaded || loaded.byRemovalOnly) return null;
   if (!loaded.servable) return tombstone(apId, 'Note', loaded.deletedAt);
-  return { status: 200, json: await withMentions(db, origin, toWire({ kind: 'comment', comment: loaded.record }), loaded.bodyMd) };
+  return {
+    status: 200,
+    json: withMentions(toWire({ kind: 'comment', comment: loaded.record }), await commentMentions(db, origin, loaded)),
+  };
 }
 
 /**
@@ -238,17 +290,20 @@ async function pinnedPages(db: Queryable, origin: string, community: ActorRow): 
     const loaded = await loadPost(db, origin, id);
     if (!loaded?.servable) continue;
     const { '@context': _context, ...wire } = toWire({ kind: 'post', post: loaded.record });
-    pages.push(await withMentions(db, origin, wire, loaded.bodyMd));
+    pages.push(withMentions(wire, await mentionsIn(db, origin, loaded.bodyMd)));
   }
   return pages;
 }
 
 /**
- * A community's outbox: a Create activity for each of its live local posts, newest first (Lemmy's
- * lists Create(Page) too), each rebuilt from the post as it is now under the id and author of
- * the Create we stored, so an edit shows and nothing deleted or removed lingers. Empty for a
- * community that is deleted (a removed one is not served at all). A Person's or the instance actor's is empty; their
- * posts are read in their communities.
+ * A community's outbox: its Announce of the Create of each of its live local posts, newest first,
+ * as FEP-1b12 has it and Lemmy and PieFed list theirs. Lemmy reads nothing else: one item that is no
+ * Announce and it drops the whole list. Each is rebuilt from the post as it is now under the id and
+ * author of the Create we stored, so an edit shows and nothing deleted or removed lingers. The
+ * Announce's id is the Create's with a fragment: the one we sent is stored only when somebody
+ * followed the community, and an id must be the same each time the list is read. Fetched, it gives
+ * the Create. Empty for a community that is deleted (a removed one is not served at all). A Person's
+ * or the instance actor's is empty; their posts are read in their communities.
  */
 async function outboxCollection(db: Queryable, origin: string, actor: ActorRow, url: string): Promise<JsonObject> {
   const empty: JsonObject = { type: 'OrderedCollection', id: url, totalItems: 0, orderedItems: [] };
@@ -272,9 +327,12 @@ async function outboxCollection(db: Queryable, origin: string, actor: ActorRow, 
   for (const { id, actorApId, postId } of rows) {
     const loaded = await loadPost(db, origin, postId);
     if (!loaded?.servable) continue;
-    const activity = create({ id, actorApId, communityApId: loaded.community.apId }, page(loaded.record));
+    const activity = announce(
+      { id: `${id}#announce`, actorApId: actor.apId, communityApId: actor.apId },
+      create({ id, actorApId, communityApId: actor.apId }, page(loaded.record)),
+    );
     const { '@context': _context, ...wire } = toWire({ kind: 'activity', activity });
-    items.push(await withMentions(db, origin, wire, loaded.bodyMd));
+    items.push(withMentions(wire, await mentionsIn(db, origin, loaded.bodyMd)));
   }
   return { type: 'OrderedCollection', id: url, totalItems: row?.total ?? 0, orderedItems: items };
 }

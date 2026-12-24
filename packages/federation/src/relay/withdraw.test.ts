@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { siteBans } from '@feddit-core/core/bans/tables';
 import { db } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
-import { posts } from '@feddit-core/core/db/tables/content';
+import { comments, posts } from '@feddit-core/core/db/tables/content';
 import { activities } from '@feddit-core/core/db/tables/federation';
 import { follows } from '@feddit-core/core/db/tables/follows';
 import { instances } from '@feddit-core/core/db/tables/instances';
@@ -13,7 +13,7 @@ import { deliveries } from '@feddit-core/core/delivery/tables';
 import { truncateAll } from '@feddit-core/core/testing/db';
 import { deliveryBlocked } from '@feddit-core/core/peers/gate';
 import { seedActor, seedInstance } from '@feddit-core/core/testing/seed';
-import { outboxEvents, seedPost } from '@feddit-core/core/testing/seed-az';
+import { outboxEvents, seedComment, seedPost } from '@feddit-core/core/testing/seed-az';
 import { seedModlog } from '@feddit-core/core/testing/seed-e2';
 import { seedSigningKey } from '@feddit-core/core/testing/seed-fed-a';
 import { inboxState, seedFollow, seedInboundWorld, seedInboxRow, seedPeerActor } from '@feddit-core/core/testing/seed-fed-b';
@@ -21,7 +21,7 @@ import { tx } from '@feddit-core/core/tx/tx';
 import type { OutboxEvent } from '@feddit-core/schema/events';
 import { localDocument } from '../actors/serve.ts';
 import { consumer as delivery } from '../delivery/consumer.ts';
-import { BULK_WITHDRAWAL_CAP, withdrawalLock, withdrawRemaining } from '../delivery/withdraw.ts';
+import { BULK_WITHDRAWAL_CAP, removedStillHeld, withdrawalLock, withdrawRemaining } from '../delivery/withdraw.ts';
 import { processRow } from '../inbound/pipeline.ts';
 import { resetKeyFetchBudget } from '../inbound/throttle.ts';
 import { activityId, addressedToCommunity, hosts, PUBLIC } from '../inbound/test-support.ts';
@@ -194,11 +194,97 @@ describe('a moderator’s removal of a post', () => {
     expect((await sentTo(w.lemmy.inbox)).map(({ shape: s }) => s)).toHaveLength(4);
   });
 
-  test('a comment removal is not a withdrawal', async () => {
+  test('nor does the removal of a comment no Mastodon server was sent; its post stays boosted', async () => {
     const w = await world();
-    const p = await boosted(w, w.alice);
-    await runRelay({ ...removal(w, p.apId), target: { kind: 'comment', id: randomUUID() } } as OutboxEvent);
+    const c = await seedComment(w.here, await boosted(w, w.alice), w.alice);
+    await runRelay({ ...removal(w, c.apId), target: { kind: 'comment', id: c.id } } as OutboxEvent);
     expect(await sentTo(w.mastodon.inbox)).toEqual([]);
+  });
+});
+
+describe('a comment that answered somebody on Mastodon', () => {
+  /** Alice's answer to a post by the Mastodon follower, sent there and the queue then cleared. */
+  async function answer(w: World) {
+    const p = await seedPost(w.mastodon.instance, w.news, w.mastodon.actor, { title: 'Why?' });
+    const c = await seedComment(w.here, p, w.alice, { bodyMd: 'Because' });
+    const event = (type: 'comment.created' | 'comment.deleted') =>
+      ({ type, v: 1, commentId: c.id, postId: p.id, authorId: w.alice.id, parentId: null, local: true }) as OutboxEvent;
+    const own = (type: Parameters<typeof event>[0]) => tx((t) => delivery.handle(event(type), t));
+    const moderated = (removed: boolean) =>
+      runRelay({ ...removal(w, c.apId, removed), target: { kind: 'comment', id: c.id } } as OutboxEvent);
+    await own('comment.created');
+    expect((await sentTo(w.mastodon.inbox)).map(({ shape: s }) => s)).toEqual(['Create(Note)']);
+    await clearQueue();
+    return { c, own, moderated };
+  }
+  const toMastodon = async (w: World) =>
+    (await sentTo(w.mastodon.inbox)).map(({ shape: s, senderId, json }) => [s, senderId, json.summary]);
+
+  test('is taken away there by a moderator’s removal: the author’s Delete goes beside it, without the reason; a restoration undoes the moderator’s', async () => {
+    const w = await world();
+    const { c, moderated } = await answer(w);
+    await moderated(true);
+    expect(await toMastodon(w)).toEqual([
+      ['Delete', w.moderator.id, 'spam'],
+      ['Delete', w.alice.id, undefined],
+    ]);
+    const announced = (await sentTo(w.lemmy.inbox))[0]!.json;
+    await clearQueue();
+    await moderated(false);
+    const undone = (await sentTo(w.lemmy.inbox))[0]!.json;
+    expect((undone.object as Json).object).toMatchObject({ type: 'Delete', id: (announced.object as Json).id, object: c.apId });
+  });
+
+  test.each([
+    ['the community', false],
+    ['the site', true],
+  ])(
+    'goes with the posts when its author is banned from %s and the content removed: a Delete of each by the author, once',
+    async (_from, site) => {
+      const w = await world();
+      const { c } = await answer(w);
+      const p = await boosted(w, w.alice);
+      // This one was sent to no Mastodon server.
+      await seedComment(w.here, await boosted(w, w.moderator), w.alice);
+      const removedAt = new Date();
+      await writer().update(posts).set({ removedAt }).where(eq(posts.id, p.id));
+      await writer().update(comments).set({ removedAt }).where(eq(comments.authorId, w.alice.id));
+      if (site) await writer().insert(siteBans).values({ actorId: w.alice.id, source: 'local', removeContent: true });
+      const event = { ...ban(w, w.alice), ...(site && { communityId: null }) } as OutboxEvent;
+      const deletes = async () =>
+        (await sentTo(w.mastodon.inbox)).filter(({ shape: s }) => s === 'Delete').map(({ senderId, json }) => [senderId, json.object]);
+      await runRelay(event);
+      expect(await deletes()).toHaveLength(2);
+      expect(await deletes()).toEqual(expect.arrayContaining([p, c].map(({ apId }) => [w.alice.id, apId])));
+
+      await clearQueue();
+      expect(await withdrawRemaining()).toBe(0);
+      await runRelay(event);
+      expect(await deletes()).toEqual([]);
+    },
+  );
+
+  test('is taken by the site ban’s job after the first batch, under the one cap, and only while its removal stands', async () => {
+    const w = await world();
+    const { c } = await answer(w);
+    await writer().insert(siteBans).values({ actorId: w.alice.id, source: 'local', removeContent: true });
+    expect(await withdrawRemaining()).toBe(0);
+    await writer()
+      .update(comments)
+      .set({ removedAt: new Date(0) })
+      .where(eq(comments.id, c.id));
+    const newer = await boosted(w, w.alice, w.here, { removedAt: new Date() });
+    // Newest removal first, over both kinds.
+    expect(await removedStillHeld(db(), w.alice.id, { limit: 1 })).toEqual([{ apId: newer.apId, communityId: w.news.id }]);
+    expect(await withdrawRemaining()).toBe(2);
+    expect(await withdrawRemaining()).toBe(0);
+  });
+
+  test('is one Delete when its author deletes it', async () => {
+    const w = await world();
+    const { own } = await answer(w);
+    await own('comment.deleted');
+    expect(await toMastodon(w)).toEqual([['Delete', w.alice.id, undefined]]);
   });
 });
 
