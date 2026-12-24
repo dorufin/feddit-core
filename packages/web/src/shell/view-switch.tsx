@@ -52,7 +52,7 @@ export function ViewPicker<View extends string>({
     <ViewMenu
       views={views}
       view={view}
-      labels={{ group: title, current: t('feeds', 'menu.current'), trigger: t('feeds', 'header.view', { view: name }) }}
+      labels={{ group: title, trigger: t('feeds', 'header.view', { view: name }) }}
       onChange={onChange}
       disabled={!hydrated}
       placement={placement}

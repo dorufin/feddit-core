@@ -47,7 +47,6 @@
 
   .pb-comment__fold {
     flex: none;
-    color: var(--muxui-semantic-content-muted);
   }
 
   /* One chevron, pointing down while open and turned to the reading direction while folded, on Mux's interaction

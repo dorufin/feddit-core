@@ -35,15 +35,15 @@ test('on a phone Retry is at least a 24px target', async ({ page, baseURL }) => 
   expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
 });
 
-test('a menu ticks the choice in force and says so; the pending batch has no status of its own', async ({ page }) => {
+test('a menu checks the choice in force; the pending batch has no status of its own', async ({ page }) => {
   await gotoHydrated(page, '/kit/feed-sort-menu');
   const trigger = page.locator('[data-kit-state="selected"]').getByRole('button', { name: 'Sort: Top, Week' });
   await expect(trigger).toContainText('Top Week');
   await trigger.click();
   await page.getByRole('menuitem', { name: 'Top' }).hover();
-  // Mux's Menu has no checked items yet: the one in force is ticked, and "current" is its description.
-  await expect(page.getByRole('menuitem', { name: 'Week' })).toHaveAccessibleDescription('current');
-  await expect(page.getByRole('menuitem', { name: 'Day' })).toHaveAccessibleDescription('');
+  // Top opens a submenu, which Mux does not tick: its period is checked, and no other sort is.
+  await expect(page.getByRole('menuitemradio', { name: 'Week' })).toBeChecked();
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveCount(1);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await gotoHydrated(page, '/kit/feed-retry');

@@ -65,9 +65,6 @@
   .dir-view {
     margin-inline-start: auto;
   }
-  .dir-title {
-    color: var(--muxui-semantic-content-strong);
-  }
   .dir-notes {
     display: flex;
     flex-direction: column;

@@ -39,9 +39,7 @@
     column-gap: var(--muxui-semantic-layout-tight-gap);
     overflow-wrap: anywhere;
   }
-  /* Out-specifies the rail's inline-flex links below, including a `:not()` on them (three classes): as an
-     inline-flex box the link drops out of the subgrid and its handle overlaps the role and note. */
-  .cm-mods > li > .cm-mod.muxui-link {
+  .cm-mod {
     display: grid;
     grid-column: 1 / -1;
     grid-row: 1 / -1;
@@ -68,8 +66,6 @@
   /* The charter's links, in the rail (also the About tab's), are 24px targets (WCAG 2.2, 2.5.8); a
      ButtonLink keeps Mux's own button size. */
   .cm-rail .muxui-link:not(.muxui-button) {
-    display: inline-flex;
-    align-items: center;
     min-block-size: 24px;
   }
 }

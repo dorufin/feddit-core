@@ -71,10 +71,6 @@
     border-block-end: 0;
   }
 
-  .ac-outcomes .pb-badge {
-    flex: none;
-  }
-
   .ac-outcomes__what {
     display: grid;
     min-inline-size: 0;
@@ -83,7 +79,7 @@
 
   /* A narrow column has no room for the filters' counts. */
   @container page (width < 40rem) {
-    .ac-filters .pb-badge {
+    .ac-filters .muxui-badge {
       display: none;
     }
   }

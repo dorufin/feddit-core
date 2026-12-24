@@ -15,7 +15,7 @@ export const bars = (page: Page) =>
     return {
       page: document.documentElement.scrollWidth,
       brand: box(top.querySelector('.pb-bar-brand')!),
-      finder: box(top.querySelector('.pb-find')!),
+      finder: box(top.querySelector('a[href="/communities"]')!),
       menu: box(top.querySelector('.muxui-sidebar__mobile-trigger')!),
       nameCut: name ? name.scrollWidth > name.clientWidth : false,
       /** The page's heading where it is in the bar (a feed's, a PageHeader's): cut short, or whole. */

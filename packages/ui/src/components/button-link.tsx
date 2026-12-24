@@ -70,3 +70,28 @@ export function ButtonLink({
     </Link>
   );
 }
+
+/** ButtonLink's props without a `link` of its own, and always a name, since an icon has none. */
+export interface IconLinkProps extends Omit<ButtonLinkProps, 'link'> {
+  'aria-label': string;
+}
+
+/**
+ * A real link that looks exactly like a Mux `IconButton`, as ButtonLink does a Button: IconButton's class,
+ * attribute and icon box on it, so Mux draws the square and sizes the icon given as `children`. As
+ * IconButton, it is `ghost` unless told otherwise.
+ */
+export function IconLink({ variant = 'ghost', className, children, ...rest }: IconLinkProps) {
+  return (
+    <ButtonLink
+      {...rest}
+      variant={variant}
+      className={['muxui-icon-button', className].filter(Boolean).join(' ')}
+      data-muxui-icon-button=""
+    >
+      <span className="muxui-icon-button__icon" aria-hidden="true">
+        {children}
+      </span>
+    </ButtonLink>
+  );
+}

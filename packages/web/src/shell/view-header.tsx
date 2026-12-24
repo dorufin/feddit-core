@@ -1,4 +1,4 @@
-import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { IconLink } from '@feddit-core/ui/components/button-link';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import { ChevronLeft } from '@feddit-core/ui/components/icons';
 import { Text } from '@feddit-core/ui/components/text';
@@ -81,18 +81,9 @@ export function ViewHeader({
           leading={
             <>
               {up && (
-                // Mux IconButton's markup on a link (ButtonLink), as Mux draws it.
-                <ButtonLink
-                  href={up.href}
-                  variant="ghost"
-                  className="muxui-icon-button pb-frame-vh__up"
-                  data-muxui-icon-button=""
-                  aria-label={t('shell', 'up', { page: up.name })}
-                >
-                  <span className="muxui-icon-button__icon" aria-hidden="true">
-                    <ChevronLeft />
-                  </span>
-                </ButtonLink>
+                <IconLink href={up.href} className="pb-frame-vh__up" aria-label={t('shell', 'up', { page: up.name })}>
+                  <ChevronLeft />
+                </IconLink>
               )}
               {back ? (
                 <IconButton variant="ghost" aria-label={t('shell', 'back')} onActivate={() => router.history.back()}>

@@ -41,7 +41,6 @@ export function useSortMenu<S extends Sort>({ sorts, sort, period, href }: ListS
         : undefined,
     labels: {
       group: t('feeds', 'sort.group'),
-      current: t('feeds', 'menu.current'),
       trigger:
         period && sort === 'top'
           ? t('feeds', 'header.sortTop', { period: t('feeds', `period.${period}`) })
