@@ -528,7 +528,7 @@ test.describe('a viewer', () => {
     await expect(page.locator('.pb-feed-end')).toBeFocused();
   });
 
-  test('Share opens a menu whose Copy post link copies the address, says so in a toast and gives focus back; without a share sheet it is alone', async ({
+  test('Share opens a menu whose Copy post link copies the address, says so in a toast and gives focus back; without a share sheet only Cross-post is beside it', async ({
     page,
     context,
     baseURL,
@@ -542,7 +542,7 @@ test.describe('a viewer', () => {
     const share = card.getByRole('button', { name: 'Share', exact: true });
     await share.click();
     const menu = page.getByRole('menu', { name: `Share Followed ${seed.suffix} 01` });
-    await expect(menu.getByRole('menuitem')).toHaveText(['Copy post link']);
+    await expect(menu.getByRole('menuitem')).toHaveText(['Copy post link', 'Cross-post']);
     await menu.getByRole('menuitem', { name: 'Copy post link' }).click();
     await expect(page.locator('.muxui-toast[data-muxui-variant="success"]', { hasText: 'Link copied' })).toBeVisible();
     await expect(share).toBeFocused();
@@ -575,13 +575,14 @@ test.describe('a viewer', () => {
     const sheet = { title: `Followed ${seed.suffix} 02`, url: new URL(href!, baseURL).href };
     const press = expect.stringMatching(/^(click|pointerup|mouseup)$/);
     await share.click();
-    await expect(page.getByRole('menuitem')).toHaveText(['Copy post link', 'Share via…']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Copy post link', 'Cross-post', 'Share via…']);
     await page.getByRole('menuitem', { name: 'Share via…' }).click();
     await expect.poll(sheets).toEqual([{ ...sheet, during: press }]);
     await expect(share).toBeFocused();
     // The keyboard's press too.
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menuitem', { name: 'Copy post link' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect.poll(sheets).toEqual([
