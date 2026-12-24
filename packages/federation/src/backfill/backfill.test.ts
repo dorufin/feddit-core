@@ -84,8 +84,9 @@ const postIds = async () => (await db().select({ apId: posts.apId }).from(posts)
 const run = (fetch: ReturnType<typeof peers>['fetch'], extra: Parameters<typeof backfillDue>[0] = {}) =>
   backfillDue({ fetch, gapMs: 0, idleMs: 5, ...extra });
 
-/** The outbox and featured of the lab, with the posts the tests below rely on. */
-const outbox = (...pages: Json[]) => route(`${lab}/outbox`, collection(`${lab}/outbox`, pages.map(createOf)));
+/** The lab's outbox as Lemmy serves it, its Announce of the Create of each post, and its featured. */
+const listed = (page: Json) => announceOf(lab, `${lemmy}/activities/announce/${String(page.id).split('/').pop()}`, createOf(page));
+const outbox = (...pages: Json[]) => route(`${lab}/outbox`, collection(`${lab}/outbox`, pages.map(listed)));
 const featured = (...pages: Json[]) => route(`${lab}/featured`, collection(`${lab}/featured`, pages));
 
 describe('when a follow is accepted', () => {
@@ -448,7 +449,7 @@ describe('the backfill of a followed community', () => {
       ...route(
         `${lab}/outbox`,
         collection(`${lab}/outbox`, [
-          hidden(createOf(lemmyPage(560))), // embedded, as Lemmy lists it
+          hidden(createOf(lemmyPage(560))), // in its Create alone
           announceOf(lab, activityId(lemmy, 'announce-561'), hidden(createOf(lemmyPage(561)))),
           hidden(announceOf(lab, activityId(lemmy, 'announce-562'), createOf(lemmyPage(562)))),
           hidden({ ...createOf(lemmyPage(563)), id: activityId(lemmy, 'update-563'), type: 'Update' }),

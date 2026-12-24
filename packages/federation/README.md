@@ -48,24 +48,29 @@ it runs in the product:
 ## What we serve
 
 `handleFederationRequest` answers these, read-only, from the database. Web's bridge sends
-the paths in `federationPaths` before any UI route, and `/`, `/u/<name>`, `/c/<name>` only
-when Accept prefers ActivityPub JSON (`Vary: Accept` on all of them, whoever answers). A
-`null` answer from federation, such as a page path with no actor behind it, falls through to
-the UI, which renders HTML.
+the paths in `federationPaths` before any UI route, and the pages that are ActivityPub objects
+too (`/`, `/u/<name>`, `/c/<name>`, `/post/<id>`, `/post/<id>/comments/<id>`) only when Accept
+prefers ActivityPub JSON. A `null` answer from federation, such as a page path with nothing behind
+it, falls through to the UI, which renders HTML. The other way round, the id of a post, comment,
+person or community of ours (`/ap/post/<id>`, `/ap/u.<name>` and the like) answers `303` to its page
+when Accept names HTML and prefers it, as a browser's does; `*/*` or no Accept gets the document. All
+of these say `Vary: Accept`, whoever answers, and since a shared cache may ignore that, their JSON is
+`private` and their redirects are `no-store`.
 
-| Path                                             | Document                                                                                                                                      |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                              | The instance actor (Application) named after the host                                                                                         |
-| `/ap/u.<name>`, `/ap/c.<name>`                   | A new local Person or community, at its stored ap_id                                                                                          |
-| `/u/<name>`, `/c/<name>`                         | The same actor by name; an imported actor's ap_id is this path                                                                                |
-| `<actor>/followers`                              | `Collection` with `totalItems` (accepted followers) and no people                                                                             |
-| `<actor>/outbox`                                 | A community's live posts as Create activities rebuilt from their current state, 20 newest; empty for people, the site and a deleted community |
-| `<community>/featured`, `<community>/moderators` | Pinned local posts as Pages; fresh moderators, owners first                                                                                   |
-| `/ap/post/<id>`, `/ap/comment/<id>`              | Page and Note; `410` with a Tombstone once not servable, `404` while only its community's removal hides it (below)                            |
-| `/ap/activity/<id>`                              | An activity we sent, as stored; a Create, Update or Announce of content that is not servable is a `410` Tombstone, or a `404` as above        |
-| `/.well-known/webfinger`                         | `acct:<name>@<host>`, an actor URL or its page; Lemmy's link set                                                                              |
-| `/.well-known/nodeinfo`, `/nodeinfo/2.0`, `2.1`  | Software `feddit-core`, `openRegistrations: false`, usage (cached a minute)                                                                   |
-| `/inbox` and every actor's `/inbox`              | POST only, to `receiveInbound`                                                                                                                |
+| Path                                             | Document                                                                                                                                                                |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                              | The instance actor (Application) named after the host                                                                                                                   |
+| `/ap/u.<name>`, `/ap/c.<name>`                   | A new local Person or community, at its stored ap_id                                                                                                                    |
+| `/u/<name>`, `/c/<name>`                         | The same actor by name; an imported actor's ap_id is this path                                                                                                          |
+| `<actor>/followers`                              | `Collection` with `totalItems` (accepted followers) and no people                                                                                                       |
+| `<actor>/outbox`                                 | The community's Announce of the Create of each of its live local posts, rebuilt from their current state, 20 newest; empty for people, the site and a deleted community |
+| `<community>/featured`, `<community>/moderators` | Pinned local posts as Pages; fresh moderators, owners first                                                                                                             |
+| `/ap/post/<id>`, `/ap/comment/<id>`              | Page and Note; `410` with a Tombstone once not servable, `404` while only its community's removal hides it (below)                                                      |
+| `/post/<id>`, `/post/<id>/comments/<id>`         | What its id serves, when ours; `303` to the id of one from elsewhere, `404` when we no longer show it                                                                   |
+| `/ap/activity/<id>`                              | An activity we sent, as stored; a Create, Update or Announce of content that is not servable is a `410` Tombstone, or a `404` as above                                  |
+| `/.well-known/webfinger`                         | `acct:<name>@<host>`, an actor URL or its page; Lemmy's link set                                                                                                        |
+| `/.well-known/nodeinfo`, `/nodeinfo/2.0`, `2.1`  | Software `feddit-core`, `openRegistrations: false`, usage (cached a minute)                                                                                             |
+| `/inbox` and every actor's `/inbox`              | POST only, to `receiveInbound`                                                                                                                                          |
 
 An actor is served at the URLs its row advertises: a Person has no `featured`, and an
 imported actor's collections sit below its `/u/<name>` id. A deleted local actor is still
@@ -90,7 +95,10 @@ that carried it, whatever shape (Announce(Create(Page)), Announce(Page)). Delete
 follows and profile updates name content without carrying it and stay served.
 `LoadedPost.servable` and `LoadedComment.servable` (`delivery/records.ts`) say so; `live` is
 the publish path's, who asks only whether the thing itself is still there. The outbox is
-rebuilt from the posts as they are now, so an edit shows and nothing gone lingers.
+rebuilt from the posts as they are now, so an edit shows and nothing gone lingers. It lists the
+Announce, as FEP-1b12 says: Lemmy drops the whole list for one item that is anything else. An
+Announce's id there is the Create's with `#announce`, the same at every read, since the Announce we
+sent is stored only when the community had followers.
 
 A local activity can carry content someone else wrote: the community's Announce of a remote
 Page or Note (`relay/announce.ts`) embeds it. The check for the activities (`heldContent`)
@@ -194,19 +202,20 @@ instance's NodeInfo software (`delivery/software.ts`, lists as data):
 
 **What Mastodon-like inboxes get.** Mastodon drops an Announce of anything but a post it can
 resolve, so a local community's other traffic is not sent to them. A Mastodon-like inbox is
-sent posts only (`publishInCommunity`, `delivery/publish.ts`); threadiverse inboxes are
+sent posts only (`publishInCommunity`, `delivery/publish.ts`), and what names a person there
+("Mentions" below); threadiverse inboxes are
 unchanged.
 
-| Local event                                    | Threadiverse and unknown inboxes   | Mastodon-like inboxes                                               |
-| ---------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------- |
-| new post                                       | `Announce(Create(Page))`           | `Announce(Page)`                                                    |
-| edit of a post                                 | `Announce(Update(Page))`           | `Update(Page)` signed by the author, direct, not announced          |
-| author delete                                  | `Announce(Delete)`                 | `Undo(Announce)` by the community, then the author's `Delete`       |
-| moderator removal, local author                | `Announce(Delete)` with the reason | the same as an author delete (the `Delete` has no summary)          |
-| moderator removal, remote author               | `Announce(Delete)` with the reason | `Undo(Announce)` only: there is no key for the author               |
-| remote `Delete` of a post, relayed             | the received bytes, origin skipped | `Undo(Announce)`, plus the author's `Delete` if the author is local |
-| ban with `removeContent`                       | `Announce(Block)`                  | the removal's withdrawal for each of the member's removed posts     |
-| restore, lock, unlock, pin, ban, comment, vote | as before                          | nothing                                                             |
+| Local event                                    | Threadiverse and unknown inboxes   | Mastodon-like inboxes                                                        |
+| ---------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------- |
+| new post                                       | `Announce(Create(Page))`           | `Announce(Page)`                                                             |
+| edit of a post                                 | `Announce(Update(Page))`           | `Update(Page)` signed by the author, direct, not announced                   |
+| author delete                                  | `Announce(Delete)`                 | `Undo(Announce)` by the community, then the author's `Delete`                |
+| moderator removal, local author                | `Announce(Delete)` with the reason | the same as an author delete (the `Delete` has no summary)                   |
+| moderator removal, remote author               | `Announce(Delete)` with the reason | `Undo(Announce)` only: there is no key for the author                        |
+| remote `Delete` of a post, relayed             | the received bytes, origin skipped | `Undo(Announce)`, plus the author's `Delete` if the author is local          |
+| ban with `removeContent`                       | `Announce(Block)`                  | the removal's withdrawal for each of the member's removed posts and comments |
+| restore, lock, unlock, pin, ban, comment, vote | as before                          | nothing                                                                      |
 
 `delivery/withdraw.ts` does the withdrawal. The boost is the community's stored
 `Announce(Page)` of the post (`activities`: `type Announce`, `object_ap_id` the post's id);
@@ -219,15 +228,19 @@ and a post never boosted queues nothing. It follows Mastodon's `undo.rb` (an Und
 Announce is found by the Announce's id and the booster) and `delete.rb` (a Delete is found by
 the author, and `RemoveStatusService` takes the boosts with it). The author's `Delete` also goes
 to a Mastodon-like server that was sent the post directly for a mention (below), since only it
-removes the status there. A boost's `deliveries` rows are kept past the 30 day prune
+removes the status there. So does the author's `Delete` of a comment a moderator removes: a comment
+is never boosted, but the person it answered was sent it. A boost's `deliveries` rows are kept past
+the 30 day prune
 (`core/src/remote/prune.ts`) until an Undo takes the boost back, so the Undo reaches every inbox
 the boost did.
 
 Restoring is not sent to Mastodon-like inboxes: Mastodon keeps a Tombstone of what it deleted
 and refuses a `Create` of it, so a restored post stays gone there. An unlock, a pin and a ban
-change nothing a Mastodon user sees. A ban with `removeContent` removes the member's posts
-without an event each, so the relay withdraws up to 200 of the member's removed, still boosted
-posts per event (`withdrawRemovedPosts`); a second event takes the rest.
+change nothing a Mastodon user sees. A ban with `removeContent` removes the member's posts and
+comments without an event each, so the relay withdraws up to 200 of them per event
+(`withdrawRemovedContent`): the removed posts still boosted, and, of a local member, the posts and
+comments sent to a Mastodon-like server directly that the member's `Delete` has not taken back. A
+second event takes the rest.
 
 **Reasons.** A removal, a restoration, a ban and an unban carry the moderator's reason as
 `summary` only when the event's modlog row is public. A private row (an admins-only report
@@ -239,12 +252,12 @@ whole site) is a `Block` of the person with the instance actor (`<origin>/`) as 
 by the moderator and sent straight to every peer we trade follows with (`peerInboxes`), not
 announced, as an account's deletion is; an unban is the `Undo` embedding it. Inboxes of an
 instance where `deliveryBlocked` (`core/src/peers/gate.ts`, lane MODF's) is true are left out.
-With `removeContent` the person's removed posts are taken down without an event each, so their
-boosts are withdrawn from Mastodon-like followers in every local community: one batch of 200 in
+With `removeContent` the person's removed posts and comments are taken down without an event each,
+so they are withdrawn from Mastodon-like servers in every local community: one batch of 200 in
 the event's transaction, then the job `federation.boost_withdrawals` (every minute) one batch
 per transaction until none is left. Its continuation is the data (the `site_bans` row with
-`remove_content`, and the boosts no Undo has taken back), and an advisory lock per person keeps
-two transactions off the same posts. A site ban a peer sets on its own person is not ours to
+`remove_content`, and the boosts and direct copies nothing has taken back), and an advisory lock per
+person keeps two transactions off the same content. A site ban a peer sets on its own person is not ours to
 send, but with `removeData` its withdrawal runs the same way.
 
 **The federation switch.** With the `delivery.enabled` site setting off ("Sending and fetching"
@@ -257,13 +270,18 @@ missing-object and recheck jobs claim nothing, an inbox POST whose key must be f
 flight when it flips completes.
 
 **Mentions.** A post or comment that names a remote person (`@name@host`) we hold adds that
-person to the `cc` of the activity and of the Page or Note, and the Mention `tag` as before.
+person to the `cc` of the activity and of the Page or Note, and a Mention `tag`. A comment also
+names the author of what it answers (not itself, a Group, a deleted account, or the author of
+something deleted or removed), as Lemmy, PieFed and Mbin do: Mastodon tells only people who are
+tagged. And it tags its community (`@name@host`), as Lemmy 1.0 does: Mastodon copies the tags into an
+answer, which so reaches the community too. A local person is tagged only.
 When no Announce reaches the person's inbox (it is not a follower inbox the activity goes to),
-the author's own activity is also sent to it directly, signed by the author, as Lemmy does.
+the author's own activity is also sent to it directly, signed by the author, as Lemmy does. In a
+remote community, a person who shares the community's shared inbox is reached by the copy sent to it.
 Everyone an earlier copy named (the `cc` of each Create and Update we stored, `mentionedBefore`)
 is sent the edit, the deletion, the restoration and a moderator's removal the same way, also once
 the body no longer names them; they are not put back in `cc`. An
-unknown handle stays text, and a mentioned community (`!name@host`) is tagged but never
+unknown handle stays text, and a community, named in the text (`!name@host`) or not, is tagged but never
 addressed: an activity sent to a community's inbox is read as a post to it. The Page or Note served
 at its id (`actors/serve.ts`) has the same `tag` and `cc`, so what a peer fetches matches what was sent.
 
@@ -502,9 +520,10 @@ post takes its boosts back there with an `Undo(Announce)` (above); nothing else 
 rewritten into a post is relayed as the Page it was stored as, never as the original Note bytes.
 `relay/consumer.ts` turns a moderation event taken here (`local: true`, in a local community)
 into Delete, Lock, Add or Remove on the featured and moderators collections, Block, and their
-Undos, announced to followers, and, for the removal of a post and a ban with `removeContent`, the
-withdrawal of its boosts from Mastodon-like followers; a local account's deletion becomes a
-Delete of the account; a site ban becomes a `Block` to the peers (above).
+Undos, announced to followers, and, for the removal of a post or comment and a ban with
+`removeContent`, the withdrawal from Mastodon-like servers; a local account's deletion becomes a
+Delete of the account, to the peers and to every server its posts and comments were sent to for a
+person they named or answered (`namedBeforeBy`); a site ban becomes a `Block` to the peers (above).
 
 ### Remote moderators
 

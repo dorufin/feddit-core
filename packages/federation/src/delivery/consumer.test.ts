@@ -17,6 +17,7 @@ import { actorDocument, nodeInfoRoutes, rsaKeys, seedLocalInstance, seedSigningK
 import { receiveFollow } from '@feddit-core/core/follows/follow';
 import type { OutboxEvent } from '@feddit-core/schema/events';
 import { resolveRemoteActor } from '../actors/resolve.ts';
+import { localDocument } from '../actors/serve.ts';
 import { consumer } from './consumer.ts';
 
 type Json = Record<string, unknown>;
@@ -114,6 +115,7 @@ describe('a new post in a local community', () => {
     expect(announce).toMatchObject({ actor: w.news.apId, cc: [`${w.news.apId}/followers`] });
     expect(announce.object).toMatchObject({ type: 'Create', actor: w.alice.apId, id: create[0]!.apId });
     expect(announce.object.object).toMatchObject({ type: 'Page', id: p.apId, name: 'Hello', audience: w.news.apId });
+    expect(announce.object.object.url).toBe(`https://fed-a.test/post/${p.id}`);
     expect(announce.object.object.content).toContain('<strong>text</strong>');
     expect((announce.object.object.source as Json).content).toBe('Some **text**');
     expect(announce.object.object.attachment).toEqual([{ href: 'https://example.com/a', type: 'Link' }]);
@@ -307,6 +309,98 @@ describe('a person a post or comment names', () => {
     await writer().delete(deliveries);
     await run(post(p.id, w.news.id, w.alice.id, 'updated'));
     expect((await queued()).filter((row) => row.inbox === w.mastodon.shared).map((row) => shape(row.json))).toEqual(['Update(Page)']);
+  });
+});
+
+describe('the person a comment answers', () => {
+  const cc = (json: unknown) => (json as Json).cc;
+  const tag = (apId: string, name: string) => ({ type: 'Mention', href: apId, name });
+
+  test('is named, addressed and sent it, and its edit, deletion and restoration; the served comment says the same', async () => {
+    const w = await world();
+    const p = await seedPost(w.here, w.news, w.alice, { title: 'Hello' });
+    const question = await seedComment(w.mastodon.instance, p, w.mastodon.person, { bodyMd: 'why?' });
+    const c = await seedComment(w.here, p, w.alice, { bodyMd: 'because', parentId: question.id });
+    const toDave = async () => {
+      const rows = (await queued()).filter((row) => row.inbox === w.mastodon.shared);
+      await writer().delete(deliveries);
+      return rows;
+    };
+    await run(comment(c.id, p.id, w.alice.id, 'created'));
+    const announced = (await queued()).find((row) => row.inbox === w.lemmy.shared)!.json;
+    const [direct, ...more] = await toDave();
+    expect(more).toEqual([]);
+    expect([shape(direct!.json), direct!.senderId]).toEqual(['Create(Note)', w.alice.id]);
+    const { '@context': _context, ...sent } = direct!.json;
+    const addressed = [w.news.apId, w.mastodon.person.apId];
+    const tags = [tag(w.mastodon.person.apId, '@dave@masto.test'), tag(w.news.apId, '@news@fed-a.test')];
+    expect(sent).toMatchObject({ cc: addressed, object: { inReplyTo: question.apId, cc: addressed, tag: tags } });
+    expect(announced.object).toEqual(sent);
+    const { '@context': _served, ...served } = (await localDocument(db(), 'https://fed-a.test', new URL(c.apId).pathname))!.json;
+    expect(served).toEqual(sent.object);
+    expect(served.url).toBe(`https://fed-a.test/post/${p.id}/comments/${c.id}`);
+
+    await run(comment(c.id, p.id, w.alice.id, 'updated'));
+    expect((await toDave()).map(({ json }) => [shape(json), cc(json)])).toEqual([['Update(Note)', addressed]]);
+    await run(comment(c.id, p.id, w.alice.id, 'deleted'));
+    expect((await toDave()).map(({ json }) => shape(json))).toEqual(['Delete']);
+    await run(comment(c.id, p.id, w.alice.id, 'restored'));
+    expect((await toDave()).map(({ json }) => shape(json))).toEqual(['Undo(Delete)']);
+  });
+
+  test('of a top-level comment is the post’s author; a server the Announce reaches gets no second copy, and a name typed too is one tag', async () => {
+    const w = await world();
+    const p = await seedPost(w.lemmy.instance, w.news, w.lemmy.person, { title: 'Theirs' });
+    const c = await seedComment(w.here, p, w.alice, { bodyMd: 'welcome @bob@lemmy.test, to !news@fed-a.test' });
+    await run(comment(c.id, p.id, w.alice.id, 'created'));
+    const rows = await queued();
+    expect(rows.filter((row) => row.inbox === w.lemmy.shared).map((row) => shape(row.json))).toEqual(['Announce(Create(Note))']);
+    expect(rows.filter((row) => row.senderId === w.alice.id)).toEqual([]);
+    const { object: create } = rows[0]!.json as { object: Json & { object: Json } };
+    expect(create.object.cc).toEqual([w.news.apId, w.lemmy.person.apId]);
+    expect(create.object.tag).toEqual([tag(w.lemmy.person.apId, '@bob@lemmy.test'), tag(w.news.apId, '@news@fed-a.test')]);
+  });
+
+  test('is no longer named once what it answers is deleted, but still gets the edit', async () => {
+    const w = await world();
+    const p = await seedPost(w.here, w.news, w.alice, { title: 'Hello' });
+    const question = await seedComment(w.mastodon.instance, p, w.mastodon.person, { bodyMd: 'why?' });
+    const c = await seedComment(w.here, p, w.alice, { bodyMd: 'because', parentId: question.id });
+    await run(comment(c.id, p.id, w.alice.id, 'created'));
+    await writer().delete(deliveries);
+    await writer().update(comments).set({ deletedAt: new Date() }).where(eq(comments.id, question.id));
+    await run(comment(c.id, p.id, w.alice.id, 'updated'));
+    const { json } = (await queued()).find((row) => row.inbox === w.mastodon.shared)!;
+    expect(json.object).toMatchObject({ cc: [w.news.apId], tag: [tag(w.news.apId, '@news@fed-a.test')] });
+  });
+
+  test('is nobody when it is oneself, a deleted account or a Group: only the community is named', async () => {
+    const w = await world();
+    const gone = await seedActor(w.mastodon.instance, 'Person', 'gone', { sharedInboxUrl: w.mastodon.shared, deletedAt: new Date() });
+    for (const author of [w.alice, gone, w.lab]) {
+      const p = await seedPost(w.here, w.news, author, { title: 'Hello' });
+      const c = await seedComment(w.here, p, w.alice, { bodyMd: 'a comment' });
+      await run(comment(c.id, p.id, w.alice.id, 'created'));
+      const rows = await queued();
+      expect(rows.filter((row) => row.senderId === w.alice.id)).toEqual([]);
+      const { object: create } = rows[0]!.json as { object: Json & { object: Json } };
+      expect(create.object).toMatchObject({ cc: [w.news.apId], tag: [tag(w.news.apId, '@news@fed-a.test')] });
+      await writer().delete(deliveries);
+    }
+  });
+
+  test('in a community elsewhere is sent it beside the community, unless they are on its server: that is one copy', async () => {
+    const w = await world();
+    const inboxes = async (author: { id: string }) => {
+      const p = await seedPost(w.lemmy.instance, w.lab, author, { title: 'Theirs' });
+      const c = await seedComment(w.here, p, w.alice, { bodyMd: 'a comment' });
+      await run(comment(c.id, p.id, w.alice.id, 'created'));
+      const rows = await queued();
+      await writer().delete(deliveries);
+      return rows.map((row) => row.inbox);
+    };
+    expect(await inboxes(w.mastodon.person)).toEqual(['https://lemmy.test/c/lab/inbox', w.mastodon.shared]);
+    expect(await inboxes(w.lemmy.person)).toEqual(['https://lemmy.test/c/lab/inbox']);
   });
 });
 
@@ -565,7 +659,7 @@ describe('profile edits', () => {
     expect(group).toMatchObject({
       type: 'Update',
       actor: w.news.apId,
-      object: { type: 'Group', id: w.news.apId, name: 'News', summary: '<p>All the news</p>\n' },
+      object: { type: 'Group', id: w.news.apId, url: 'https://fed-a.test/c/news', name: 'News', summary: '<p>All the news</p>\n' },
     });
     expect(group.object.publicKey).toMatchObject({ id: `${w.news.apId}#main-key`, owner: w.news.apId });
     expect(JSON.stringify(group.object)).not.toContain('PRIVATE');
@@ -580,6 +674,7 @@ describe('profile edits', () => {
       [w.lemmy.shared, w.mastodon.shared, w.piefed.shared, w.unknown.shared].sort(),
     );
     expect(shape((await queued())[0]!.json)).toBe('Update(Person)');
+    expect((await queued())[0]!.json.object).toMatchObject({ id: w.alice.apId, url: 'https://fed-a.test/u/alice' });
     await writer().delete(deliveries);
     await run({ type: 'actor.updated', v: 1, actorId: w.lemmy.person.id, kind: 'Person', local: false });
     expect(await queued()).toEqual([]);

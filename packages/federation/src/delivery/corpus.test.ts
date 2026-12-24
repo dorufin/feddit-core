@@ -47,6 +47,10 @@ const dialect: { change: Change; pattern: string }[] = [
   { change: 'added', pattern: '**.stickied' },
   { change: 'added', pattern: '**.nsfl' },
   { change: 'added', pattern: '**.distinguished' },
+  // A comment names who it answers and its community, as Lemmy 1.0's does.
+  { change: 'added', pattern: '**.tag' },
+  // The page a person reads: Lemmy ignores it, PieFed and Mbin send one themselves.
+  { change: 'added', pattern: '**.object.url' },
   { change: 'dropped', pattern: '**.sensitive' },
   { change: 'dropped', pattern: '**.@context' },
   // A moderator's restore carries the reason; an author's Undo(Delete) has none.
@@ -205,11 +209,12 @@ describe('the copy for Mastodon is the shape Lemmy sends', () => {
       structural('Announce(Page)', ours, {
         reference: 'lemmy',
         allowed: [
-          // Our Page names the link, and PieFed's flags; Lemmy's embeds the author again as `actor` and tags the community.
+          // Our Page names the link, PieFed's flags and the page a person reads; Lemmy's embeds the author again as `actor` and tags the community.
           { change: 'added', pattern: 'object.attachment[]' },
           { change: 'added', pattern: 'object.commentsEnabled' },
           { change: 'added', pattern: 'object.stickied' },
           { change: 'added', pattern: 'object.nsfl' },
+          { change: 'added', pattern: 'object.url' },
           { change: 'dropped', pattern: 'object.actor' },
           { change: 'dropped', pattern: 'object.tag' },
         ],

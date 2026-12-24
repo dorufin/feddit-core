@@ -198,7 +198,7 @@ takes sign-ups. `uploads.enabled` stays off outside a test.
 - `/readyz` is readiness: 200 when the database answers, else 503 with `Retry-After`.
 - Federation endpoints (lane FED-A) must never answer 410, 418 or other 5xx on inbox,
   actor, WebFinger or NodeInfo URLs; maintenance answers 503 with `Retry-After`.
-- Cloudflare in front: no cache rules on `/u`, `/c`, `/post` or any page; the one cache rule is
+- Cloudflare in front: no cache rules on `/u`, `/c`, `/post`, `/ap/*` or any page (each answers a browser and a server differently); the one cache rule is
   `/media/proxy/*` ([edge-cache.md](edge-cache.md)), added only once the two edge variables are
   set on web and worker and the real-edge checklist in its section 3 has passed. The WAF must not
   block `POST /inbox`; forward real client IPs.

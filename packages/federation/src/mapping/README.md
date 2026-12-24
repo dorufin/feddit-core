@@ -96,7 +96,9 @@ Each item: the difference, who shows it, and where the mapping deals with it.
   so do Delete (Lemmy checks the Public IRI in a Delete's `to`), Lock, Add, Remove and Block.
   Like and Dislike carry `audience` only; Follow goes to the followee, Accept to the follower,
   Flag to the community, Announce to Public with the followers collection in `cc`:
-  `addressing()` in `activity.ts`.
+  `addressing()` in `activity.ts`. The mapping writes no `tag`: the Mention tags of a post or
+  comment, and the remote people among them in `cc`, are added in `delivery/records.ts` (who its
+  text names, and for a comment also who it answers and, as a tag only, its community).
 - **Links and images.** A post has one link: its first attachment that can be used. A link post
   sends a `Link` with `href`, and Lemmy's `mediaType` when it knows it; an image post an `Image`
   with `url`, usually `mediaType` and the alt text in `name` (Lemmy, PieFed, Mbin). Mastodon,
@@ -113,8 +115,9 @@ Each item: the difference, who shows it, and where the mapping deals with it.
   other files as links, leaving out what the text already holds (`bodyOf()`). On a Note marked
   `sensitive` a picture is a link too, since a comment has no mark to hide it by. The body is
   rendered or sanitised by core like any other; what is relayed is the document as received.
-- **The page a person reads.** `url`, sent for our own objects when the record has a `pageUrl`. A
-  peer's `url` is not read.
+- **The page a person reads.** `url`, sent when the record has a `pageUrl`: our own posts, comments,
+  people and communities do (`delivery/records.ts`). A peer's `url` is not read, so a post we relay
+  has none added.
 - **Not safe for life.** PieFed's `nsfl`, sent on every Page and kept per community too:
   `posts.nsfl` and, for a Group, `actors.nsfl`. Outbound sends it on every Page and Group.
 - **Search consent.** `discoverable` and `indexable` (Mastodon, PieFed Persons). Absent reads
