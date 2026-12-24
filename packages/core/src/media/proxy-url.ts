@@ -36,7 +36,7 @@ const HOUR_SECONDS = 3600;
 
 /**
  * The content an image is shown for. `actor` is a profile (avatar, bio) or a community page
- * (icon, banner, sidebar, rules). `supplier` is the host of the peer the content came from, null
+ * (icon, banner, sidebar). `supplier` is the host of the peer the content came from, null
  * for this instance's own.
  */
 export type MediaContent = { kind: 'post' | 'comment' | 'actor'; id: Uuid; supplier: string | null };

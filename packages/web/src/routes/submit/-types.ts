@@ -34,11 +34,11 @@ export interface ChooserLine {
 }
 
 /** What the page beside the form shows about the chosen community. */
-export interface CommunityPanel extends Pick<CommunityDetails, 'title' | 'initial' | 'stats' | 'rules'> {
+export interface CommunityPanel extends Pick<CommunityDetails, 'title' | 'initial' | 'stats'> {
   id: string;
   handle: string;
   picture: string | null;
-  /** The first lines of the sidebar text, as plain text. */
+  /** Its whole description, as HTML to print (c/-details.ts, aboutHtml). */
   about: string | null;
   /** Local communities only: what the moderators ask posters to read first. */
   warning: string | null;

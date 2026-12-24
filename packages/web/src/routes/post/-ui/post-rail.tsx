@@ -14,7 +14,7 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { communityPath, userPath } from '../../../shell/paths.ts';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
-import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, RulesPanel } from '../../c/-ui/details.tsx';
+import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome } from '../../c/-ui/details.tsx';
 import type { PostCommunity } from '../-community.ts';
 
 type Named = Pick<ActorRef, 'handle'> & Partial<Pick<ActorRef, 'name' | 'displayName'>>;
@@ -34,7 +34,7 @@ interface AsideProps {
 
 /**
  * The post's right rail: the community it is in, a moderator's and an admin's tools (`moderation`, modlog/-ui/mod-tools.tsx), the
- * thread's facts, then the community's rules and moderators, each as the community's own page draws it
+ * thread's facts, then the community's moderators, each as the community's own page draws it
  * (c/-ui/details.tsx). A comment's page (permalink-page.tsx) draws the same rail, its tools the comment's.
  */
 export function PostAside({ moderation, ...aside }: AsideProps & { moderation?: ReactNode }) {
@@ -51,32 +51,18 @@ export function PostInfo(aside: AsideProps) {
   const { t } = useTranslate();
   return (
     <RailInfo label={t('posts', 'rail.label')} className="cm-rail">
-      <Sections {...aside} idPrefix="info-" />
+      <Sections {...aside} />
     </RailInfo>
   );
 }
 
-function Sections({
-  post,
-  authorAvatar,
-  community,
-  withheld,
-  facts,
-  back,
-  moderation,
-  idPrefix,
-}: AsideProps & { moderation?: ReactNode; idPrefix?: string }) {
+function Sections({ post, authorAvatar, community, withheld, facts, back, moderation }: AsideProps & { moderation?: ReactNode }) {
   return (
     <>
       <CommunityPanel community={community} back={back} />
       {moderation}
       {!withheld && <ThreadPanel post={post} authorAvatar={authorAvatar} facts={facts} />}
-      {!community.blocked && (
-        <>
-          {community.rules.length > 0 && <RulesPanel rules={community.rules} idPrefix={idPrefix} />}
-          {community.moderators.length > 0 && <ModeratorsPanel moderators={community.moderators} />}
-        </>
-      )}
+      {!community.blocked && community.moderators.length > 0 && <ModeratorsPanel moderators={community.moderators} />}
     </>
   );
 }

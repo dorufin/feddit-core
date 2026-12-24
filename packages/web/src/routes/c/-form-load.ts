@@ -58,7 +58,6 @@ export const loadEditCommunity = createServerFn({ method: 'GET' })
         name: community.actor.name,
         displayName: community.actor.displayName ?? '',
         description: community.summaryMd ?? '',
-        rules: community.rules.map((rule) => ({ title: rule.title, body: rule.bodyMd ?? '' })),
         languages: community.languages,
         sensitive: community.sensitive,
         nsfl: community.nsfl,

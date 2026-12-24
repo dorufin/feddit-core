@@ -47,11 +47,5 @@ export async function readCommunity(id: Uuid, viewer: NonNullable<Viewer>, nsfw:
     createdAt: page.createdAt,
     refreshedAt: actor.local ? undefined : (page.fetchedAt ?? undefined),
     languages: page.languages,
-    rules: page.rules.map((rule) =>
-      present({
-        title: rule.title,
-        body: rule.bodyMd ? site.body({ kind: 'markdown', source: rule.bodyMd }, content, `rule-${rule.position}`) : undefined,
-      }),
-    ),
   });
 }

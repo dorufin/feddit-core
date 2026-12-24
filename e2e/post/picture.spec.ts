@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectAccessible } from '../auth/support.ts';
-import { opensAndCloses, openPost, reach, seedPictures, viewer, type PictureSeed } from '../support/pictures.ts';
+import { expectAccessible, landed, signIn } from '../auth/support.ts';
+import { opensAndCloses, openPost, openWithPictures, reach, seedPictures, viewer, type PictureSeed } from '../support/pictures.ts';
+import { gotoHydrated } from '../support/route-marker.ts';
 
 // The pictures of a post's own page in the viewer: an image post's, those in a post's text (prose.tsx), and one in the
-// community's rules. The viewer itself, its zoom and its swipe are e2e/feeds/picture-viewer.spec.ts's.
+// community's description beside Create post. The viewer itself, its zoom and its swipe are e2e/feeds/picture-viewer.spec.ts's.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
 let seed: PictureSeed;
@@ -173,11 +174,14 @@ for (const [what, viewport] of [
   ['sheet', { width: 600, height: 844 }],
   ['popover', { width: 1000, height: 900 }],
 ] as const)
-  test(`a picture in a rule opens over the ${what} it is in, which is still open after`, async ({ page }) => {
+  test(`a picture in a community’s description opens over the ${what} it is in, which is still open after`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await openPost(page, seed.image);
-    await page.getByRole('button', { name: 'About this post' }).click();
-    const info = page.getByRole('dialog', { name: 'About this post', exact: true });
+    await gotoHydrated(page, '/auth/sign-in');
+    await signIn(page, `@${seed.reader.name}`, seed.reader.password);
+    await landed(page, '/');
+    await openWithPictures(page, `/submit?community=${seed.community}`);
+    await page.getByRole('button', { name: 'About this community' }).click();
+    const info = page.getByRole('dialog', { name: 'About this community', exact: true });
     const picture = info.getByRole('button', { name: 'View picture: A tag' });
     const close = viewer(page).getByRole('button', { name: 'Close' });
     for (const leave of [() => page.keyboard.press('Escape'), () => close.click(), () => page.goBack()]) {

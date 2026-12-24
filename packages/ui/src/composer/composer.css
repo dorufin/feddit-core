@@ -17,6 +17,13 @@
     flex-wrap: wrap;
   }
 
+  /* The caller's controls under the text need scripts. */
+  @media (scripting: none) {
+    .pb-md__below {
+      display: none;
+    }
+  }
+
   /* The text and its preview stand on the ground of Mux UI's own TextEditor in dark, asked for by design: a lighter
      one than a TextArea's. In light both are white. Hover, focus and an error stay as Mux UI draws them. */
   [data-muxui-color-scheme='dark'] .pb-md {

@@ -285,7 +285,7 @@ test('while a post is on its way no draft can be opened in its place, and postin
   await context.close();
 });
 
-test('a draft without a community leaves the rules and marks of the one before it behind', async ({ browser, baseURL }) => {
+test('a draft without a community leaves the description and marks of the one before it behind', async ({ browser, baseURL }) => {
   const { context, page } = await start(browser, baseURL!);
   await page.setViewportSize({ width: 1440, height: 900 });
   await title(page).fill('For nowhere yet');
@@ -296,7 +296,9 @@ test('a draft without a community leaves the rules and marks of the one before i
   await menu(page).click();
   await entry(page, 'For nowhere yet').click();
   await expect(pill(page)).toHaveText('Choose community');
-  await expect(page.getByRole('complementary', { name: 'Community rules' })).toHaveText('Choose a community to see its rules.');
+  await expect(page.getByRole('complementary', { name: 'About this community' })).toHaveText(
+    'Choose a community to see its description and rules.',
+  );
   await expect(nsfw).toBeEnabled();
   await expect(nsfw).toHaveAttribute('aria-pressed', 'false');
   await context.close();

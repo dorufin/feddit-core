@@ -56,7 +56,7 @@ const seededPermalink = () => {
   return `/post/${posts.thread}/comments/${comments.first}`;
 };
 
-/** The community page and its edit form need a community: lane COMM's seed (testing/seed-comm.ts) makes one with rules, languages and posts. */
+/** The community page and its edit form need a community: lane COMM's seed (testing/seed-comm.ts) makes one with a description, languages and posts. */
 const seededCommunity = (suffix = '') => {
   const out = execFileSync('node', ['packages/core/src/testing/seed-comm.ts', 'e2e'], {
     cwd: join(import.meta.dirname, '../..'),

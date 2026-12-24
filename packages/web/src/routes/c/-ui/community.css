@@ -204,26 +204,6 @@
   .cm-language-boxes {
     align-items: stretch;
   }
-  .cm-rule-rows {
-    display: flex;
-    flex-direction: column;
-    gap: var(--muxui-semantic-layout-control-gap);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .cm-rule-rows li {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--muxui-semantic-layout-control-gap);
-  }
-  .cm-rule-rows li > :first-child {
-    flex: 1 1 auto;
-  }
-  .cm-rule-buttons {
-    display: inline-flex;
-    gap: var(--muxui-semantic-layout-micro-gap);
-  }
   .cm-savebar {
     position: sticky;
     inset-block-end: 0;

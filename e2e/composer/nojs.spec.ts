@@ -84,8 +84,8 @@ test('a refusal comes back to the form by its reason, with what was typed', asyn
   await expect(page.getByLabel('Title')).toHaveValue('Turned away');
   await expect(text(page)).toHaveValue('Still here\n\nafter the refusal');
   await expect(page.getByRole('combobox', { name: 'Community' })).toHaveValue(world.communities.closed.id);
-  // The community chosen is the one the rules aside shows.
-  await expect(page.getByRole('complementary', { name: 'Community rules' })).toContainText(world.communities.closed.handle);
+  // The community chosen is the one the aside shows.
+  await expect(page.getByRole('complementary', { name: 'About this community' })).toContainText(world.communities.closed.handle);
 });
 
 test('a long body is kept through a refusal, and the words are not in the URL', async ({ page }) => {
@@ -163,13 +163,12 @@ test('someone else does not get the words from a refusal link', async ({ page, b
   await other.close();
 });
 
-test("a community's rules can be read without JavaScript", async ({ page }) => {
+test("a community's description, rules and all, can be read without JavaScript", async ({ page }) => {
   await signIn(page, world.people.poster);
   await page.goto(`/submit?community=${world.communities.open.handle}`);
-  const aside = page.getByRole('complementary', { name: 'Community rules' });
+  const aside = page.getByRole('complementary', { name: 'About this community' });
   await expect(aside.getByRole('heading', { level: 2 }).first()).toContainText(world.communities.open.handle);
-  // A rule's title and its text are both on the page, not behind a control that needs scripts.
-  await expect(aside.getByText('Be civil')).toBeVisible();
+  await expect(aside.getByText('Local news that matters')).toBeVisible();
   await expect(aside.getByText('No harassment, slurs or')).toBeVisible();
   await expect(aside.getByText('Stay on topic')).toBeVisible();
 });

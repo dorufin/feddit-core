@@ -11,7 +11,6 @@ import { Image } from '@feddit-core/ui/components/image';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkTabs } from '@feddit-core/ui/components/link-tabs';
 import { Notice } from '@feddit-core/ui/components/notice';
-import { Prose } from '@feddit-core/ui/components/prose';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { Text } from '@feddit-core/ui/components/text';
 import { useTranslate } from '../../../i18n/use-translate.ts';
@@ -28,13 +27,13 @@ import { removalErrorKey } from '../-errors.ts';
 import type { CommunityPageData } from '../-load.ts';
 import { communityModLinks } from './actions/moderate.tsx';
 import { CommunityMenu, CommunityMenuFallback } from './community-menu.tsx';
-import { CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome, RulesPanel } from './details.tsx';
+import { AboutPanel, CommunityStats, JoinControl, ModeratorsPanel, OpenOnHome } from './details.tsx';
 import { HideNsfwForm } from './gate.tsx';
 import { RemoveDialog } from './remove.tsx';
 
 // The community page (Commons, the mock's Community.tsx): who the community is and whether you are
 // in it (the header, with the way to post and Join), and its posts, one list at every width, sorted and
-// with its Top period as the address says. The charter (about, rules, moderators) is the rail; where
+// with its Top period as the address says. The charter (about, moderators) is the rail; where
 // the page is too narrow for the rail, Posts and About are link tabs (?tab=about), so the charter is
 // never dropped and both work without script. Counts are local: what this server holds. Join, Leave
 // and Cancel are plain form posts to this page (c/-intents.ts); hydrated, they post by fetch and
@@ -186,8 +185,8 @@ export function CommunityPage({
 
 /**
  * The community's charter (the mock's Charter): About this community, with its numbers, its languages and who posts, and
- * a button to it on its own server (for one from another); its own text, however long, as the next section; a moderator's and an admin's tools; its rules
- * (always shown in full: they are content); its moderators (with Manage for an owner or a site admin); and the modlog,
+ * a button to it on its own server (for one from another); its own text, however long, as the next section (its rules are
+ * part of it); a moderator's and an admin's tools; its moderators (with Manage for an owner or a site admin); and the modlog,
  * unless the viewer's Moderation panel has it already. In the rail, which on a narrower page is the About tab's
  * content.
  */
@@ -215,17 +214,8 @@ function Charter({ data, moderation, modlog }: { data: CommunityPageData; modera
           </Text>
         )}
       </RailPanel>
-      <RailPanel>
-        {data.about ? (
-          <Prose className="cm-about" size="sm" html={data.about} />
-        ) : (
-          <Text as="p" size="sm" color="muted">
-            {t('communities', 'page.noAbout')}
-          </Text>
-        )}
-      </RailPanel>
+      <AboutPanel about={data.about} />
       {moderation}
-      <RulesPanel rules={data.rules} />
       <ModeratorsPanel
         moderators={data.moderators}
         action={

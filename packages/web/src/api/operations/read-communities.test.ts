@@ -43,7 +43,6 @@ const page = {
   createdAt: '2026-10-01T00:00:00.000Z',
   fetchedAt: null,
   languages: ['en'],
-  rules: [{ position: 1, title: 'Be kind', bodyMd: null, bodyHtml: null }],
   moderators: [
     { actor: mira, role: 'owner', state: 'local', verifiedAt: null, since: '2026-10-01T00:00:00.000Z' },
     { actor: remotePerson, role: 'moderator', state: 'fresh', verifiedAt: '2026-12-01T00:00:00.000Z', since: '2026-11-01T00:00:00.000Z' },
@@ -54,7 +53,7 @@ test('each needs the read scope', () => {
   expect(Object.values(operations).every(({ scope }) => scope === 'read')).toBe(true);
 });
 
-test('a community by handle, with its sidebar, icon and rules', async () => {
+test('a community by handle, with its sidebar and icon', async () => {
   core.findCommunityId.mockResolvedValue(tea.id);
   core.communityGate.mockResolvedValue('none');
   core.readCommunityPage.mockResolvedValue(page);
@@ -66,7 +65,6 @@ test('a community by handle, with its sidebar, icon and rules', async () => {
     title: 'Tea',
     description: { markdown: 'All about **tea**.' },
     icon: 'https://feddit.test/media/tea.webp',
-    rules: [{ title: 'Be kind' }],
   });
   expect(body).not.toHaveProperty('refreshedAt');
 });

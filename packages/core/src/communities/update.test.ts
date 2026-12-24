@@ -14,7 +14,6 @@ import { person, remote, sampleCommunity, seedCommunityWorld } from '../testing/
 import { seedActor } from '../testing/seed.ts';
 import { Refused } from '../tx/refused.ts';
 import { createCommunityAs } from './create.ts';
-import { communityRules } from './tables.ts';
 import { updateCommunity, updateCommunityAs } from './update.ts';
 
 beforeEach(truncateAll);
@@ -103,10 +102,9 @@ describe('community.update', () => {
     expect(after.updatedAt).toBeInstanceOf(Date);
     const languages = await db().select({ language: communityLanguages.language }).from(communityLanguages);
     expect(languages.map((entry) => entry.language).sort()).toEqual(['de', 'en']);
-    expect(await db().select({ title: communityRules.title }).from(communityRules)).toHaveLength(3);
   });
 
-  test('every field can change: Markdown re-rendered, null clears, languages and rules replaced in the order given', async () => {
+  test('every field can change: Markdown re-rendered, null clears, languages replaced', async () => {
     const { people, community } = await setup();
     const result = await updateCommunityAs(person(people.member.id), community.id, {
       displayName: null,
@@ -114,7 +112,6 @@ describe('community.update', () => {
       sensitive: true,
       postingWarning: null,
       languages: ['fr'],
-      rules: [{ title: 'Second', body: '**bold**' }, { title: 'First' }],
     });
     expect(result).toEqual({ ok: true });
     expect(await row(community.id)).toMatchObject({
@@ -125,17 +122,9 @@ describe('community.update', () => {
     });
     expect((await row(community.id)).summaryHtml).toContain('<a href="https://example.test/"');
     expect(await db().select({ language: communityLanguages.language }).from(communityLanguages)).toEqual([{ language: 'fr' }]);
-    const rules = await db().select().from(communityRules).orderBy(communityRules.position);
-    expect(
-      rules.map(({ position, title, bodyHtml }) => ({ position, title, hasHtml: bodyHtml?.includes('<strong>bold</strong>') ?? false })),
-    ).toEqual([
-      { position: 1, title: 'Second', hasHtml: true },
-      { position: 2, title: 'First', hasHtml: false },
-    ]);
 
-    await updateCommunityAs(person(people.member.id), community.id, { description: null, rules: [], languages: [] });
+    await updateCommunityAs(person(people.member.id), community.id, { description: null, languages: [] });
     expect(await row(community.id)).toMatchObject({ summaryMd: null, summaryHtml: null });
-    expect(await db().select().from(communityRules)).toEqual([]);
     expect(await db().select().from(communityLanguages)).toEqual([]);
   });
 
@@ -164,7 +153,7 @@ describe('community.update', () => {
     const { people, admin, community } = await setup();
     await updateCommunityAs(person(people.member.id), community.id, { displayName: 'By the owner' });
     await updateCommunityAs(person(people.moderator.id), community.id, { postingWarning: null });
-    await updateCommunityAs(admin, community.id, { rules: [] });
+    await updateCommunityAs(admin, community.id, { description: null });
     const edits = await readModlog({ communityId: community.id, action: 'community.update' }, { audience: 'public' });
     expect(
       edits.map(({ actorId, authority, communityApId, targetActorId, reason }) => ({
@@ -217,11 +206,10 @@ describe('community.update', () => {
       discoverable: false,
       indexable: true,
       languages: ['de', 'en'],
-      rules: [{ title: 'Be civil', body: 'Changed' }, { title: 'Stay on topic' }, { title: 'No spam' }],
     });
     expect(await row(community.id)).toMatchObject({ discoverable: false, indexable: true, postingRestrictedToMods: true });
     const entries = await db().select({ details: modlog.details }).from(modlog).orderBy(modlog.createdAt);
-    expect(entries.at(-1)?.details).toEqual({ fields: ['postingRestrictedToMods', 'discoverable', 'description', 'rules'] });
+    expect(entries.at(-1)?.details).toEqual({ fields: ['postingRestrictedToMods', 'discoverable', 'description'] });
   });
 
   test('an edit that changes no field succeeds and writes nothing: no update, no modlog row, no event', async () => {
@@ -256,7 +244,7 @@ describe('community.update', () => {
       reason: 'community.invalid',
     });
     // Text the database cannot store (U+0000) is refused here too, before the write.
-    for (const patch of [{ displayName: 'a\u0000b' }, { description: '\u0000' }, { rules: [{ title: 'Rule', body: 'x\u0000' }] }])
+    for (const patch of [{ displayName: 'a\u0000b' }, { description: '\u0000' }])
       expect(await updateCommunityAs(person(people.member.id), community.id, patch)).toEqual({ ok: false, reason: 'community.invalid' });
     expect(await readModlog({ communityId: community.id, action: 'community.update' }, { audience: 'staff' })).toEqual([]);
     expect(await outboxEvents()).toEqual([]);

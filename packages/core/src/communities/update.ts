@@ -1,7 +1,7 @@
 import type { Principal } from '@feddit-core/schema/authz';
 import type { Uuid } from '@feddit-core/schema/ids';
 import { type } from 'arktype';
-import { asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { authorize } from '../authz/authorize.ts';
 import { localInstance } from '../db/local-instance.ts';
 import { actors, communityLanguages } from '../db/tables/actors.ts';
@@ -9,10 +9,9 @@ import { refusedAsResult, type Result } from '../identity/result.ts';
 import { vanished } from '../moderation/shared.ts';
 import { writeModlog } from '../modlog/write.ts';
 import { defineMutation } from '../tx/mutation.ts';
-import { markdown, replaceLanguages, replaceRules } from './fields.ts';
+import { markdown, replaceLanguages } from './fields.ts';
 import type { WriteTx } from '../db/write.ts';
 import { CommunityInput, type CommunityFields, type CommunityPatch } from './input.ts';
-import { communityRules } from './tables.ts';
 
 /**
  * Edits a local community with a patch: a field that is present replaces the stored value,
@@ -69,7 +68,6 @@ export const updateCommunity = defineMutation({
     if (fields.length === 0) return;
     await t.db.update(actors).set(set).where(eq(actors.id, communityId));
     if (patch.languages) await replaceLanguages(t.db, communityId, patch.languages);
-    if (patch.rules) await replaceRules(t.db, communityId, origin, patch.rules);
     await writeModlog(t.db, grant, {
       community: { id: communityId, apId: current.apId },
       target: null,
@@ -108,15 +106,6 @@ async function changedFields(
     const same = new Set(stored.map((row) => row.language));
     const next = new Set(patch.languages);
     if (same.size !== next.size || [...next].some((language) => !same.has(language))) fields.push('languages');
-  }
-  if (patch.rules) {
-    const stored = await db
-      .select({ title: communityRules.title, bodyMd: communityRules.bodyMd })
-      .from(communityRules)
-      .where(eq(communityRules.communityId, communityId))
-      .orderBy(asc(communityRules.position));
-    const next = patch.rules.map((rule) => ({ title: rule.title, bodyMd: rule.body || null }));
-    if (JSON.stringify(stored) !== JSON.stringify(next)) fields.push('rules');
   }
   return fields;
 }

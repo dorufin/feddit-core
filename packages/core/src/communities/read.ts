@@ -11,21 +11,17 @@ import { communityModerators } from '../db/tables/moderation.ts';
 import { sanitizeRemoteHtml, type SanitizeHooks } from '../markdown/sanitize.ts';
 import { communityRemovals } from '../moderation/tables.ts';
 import { blockedHosts } from '../resolve/blocked.ts';
-import { communityRules } from './tables.ts';
 
 // Read models of communities (lane F). A community that is deleted or removed by an admin reads
 // as absent. Every URL and id comes from the stored row: an imported community keeps the
 // ap_id it had (G0 contract 6), so nothing here rebuilds one from a name.
-
-export type CommunityRule = { position: number; title: string; bodyMd: string | null; bodyHtml: string | null };
 
 /**
  * One community for its page and its edit form: the shared CommunityView plus what only a
  * page needs. `summaryMd` is the Markdown source of a local sidebar, which pages render
  * themselves; `summaryHtml` is the HTML to print: federation's form as stored for a local
  * community, and for a remote one the peer's HTML sanitised on read (see readCommunity).
- * Rules and the posting warning exist for local communities only; a remote community's are
- * empty.
+ * The posting warning exists for local communities only.
  */
 export type CommunityDetail = CommunityView & {
   nsfl: boolean;
@@ -45,7 +41,6 @@ export type CommunityDetail = CommunityView & {
   bannerUrl: string | null;
   /** ISO 639 codes, sorted. */
   languages: string[];
-  rules: CommunityRule[];
 };
 
 /** A row of the community list: what the composer's picker and the sidebar show. */
@@ -106,19 +101,6 @@ function remoteSummary(html: string | null, apId: string, hooks: SanitizeHooks):
   return sanitizeRemoteHtml(html, { baseUrl: apId, images: hooks.rewriteImageUrl ? 'inline' : 'link', ...hooks }).html;
 }
 
-/** A community's rules, in their order. */
-export const communityRulesOf = (communityId: Uuid, q: Queryable): Promise<CommunityRule[]> =>
-  q
-    .select({
-      position: communityRules.position,
-      title: communityRules.title,
-      bodyMd: communityRules.bodyMd,
-      bodyHtml: communityRules.bodyHtml,
-    })
-    .from(communityRules)
-    .where(eq(communityRules.communityId, communityId))
-    .orderBy(asc(communityRules.position));
-
 /**
  * A community by id (any Group, local or remote) or by local name (any case), or null. A local
  * community's `summaryHtml` is returned as stored; a remote one's is sanitised on read, with
@@ -152,14 +134,11 @@ export async function readCommunity(
       ),
     );
   if (!row) return null;
-  const [languages, rules] = await Promise.all([
-    q
-      .select({ language: communityLanguages.language })
-      .from(communityLanguages)
-      .where(eq(communityLanguages.communityId, row.id))
-      .orderBy(asc(communityLanguages.language)),
-    communityRulesOf(row.id, q),
-  ]);
+  const languages = await q
+    .select({ language: communityLanguages.language })
+    .from(communityLanguages)
+    .where(eq(communityLanguages.communityId, row.id))
+    .orderBy(asc(communityLanguages.language));
   return {
     actor: actorRef(row),
     summaryHtml: row.local ? row.summaryHtml : remoteSummary(row.summaryHtml, row.apId, hooks),
@@ -174,13 +153,12 @@ export async function readCommunity(
     postingWarning: row.postingWarning,
     subscribers: row.subscribers,
     languages: languages.map((entry) => entry.language),
-    rules,
   };
 }
 
 /**
  * A live community's reference and whether it is flagged (sensitive or NSFL), by readCommunity's
- * rule (deleted or removed reads as absent), without its text, rules, languages or counts.
+ * rule (deleted or removed reads as absent), without its text, languages or counts.
  */
 export async function readCommunityRef(id: Uuid, q: Queryable = readDb()): Promise<{ actor: ActorRef; flagged: boolean } | null> {
   const [row] = await q

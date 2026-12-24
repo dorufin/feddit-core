@@ -22,9 +22,9 @@ const hour = 3_600_000;
  * - people (all sign in with `password`): `admin` (two-factor, owner of the communities),
  *   `moderator`, `member`, `declared` (a 16+ declaration, no role), `undeclared` and `young`
  *   (none), `banned`;
- * - communities: `open` (rules, languages, a sidebar, posts, a flagged post), `restricted`
+ * - communities: `open` (a sidebar with rules, languages, posts, a flagged post), `restricted`
  *   (only staff post), `empty`, `quiet` (not indexable), `nsfw` and `nsfwOther` (flagged, with `secret` in their name,
- *   sidebar, rules, moderators and posts), `remote` (a Lemmy community seen from here);
+ *   sidebar, moderators and posts), `remote` (a Lemmy community seen from here);
  * - posts: `flaggedInOpen` (sensitive, in the open community), `inNsfw`, `inNsfwOther`, `plain`, `quiet` (in the quiet
  *   community, with the comment `quietComment`).
  * Every run uses fresh names, so the lane database can keep earlier runs.
@@ -53,9 +53,8 @@ async function e2e() {
   };
   const open = await create('open', {
     displayName: `Open ${suffix}`,
-    description: `A **friendly** place, ${suffix}.`,
+    description: `A **friendly** place, ${suffix}.\n\n## Rules\n\n1. Be civil. No harassment.\n2. Stay on topic.`,
     languages: ['en', 'de'],
-    rules: [{ title: 'Be civil', body: 'No harassment.' }, { title: 'Stay on topic' }],
   });
   const restricted = await create('notices', { displayName: `Notices ${suffix}`, postingRestrictedToMods: true });
   const empty = await create('empty', { displayName: `Empty ${suffix}` });
@@ -65,7 +64,6 @@ async function e2e() {
     description: `${secret} sidebar`,
     sensitive: true,
     languages: ['en'],
-    rules: [{ title: `${secret} rule`, body: `${secret} rule body` }],
   });
   const nsfwOther = await create('nsfw2', { displayName: `${secret} other`, sensitive: true });
   await seedModerator(open, { id: moderator!.actorId });
