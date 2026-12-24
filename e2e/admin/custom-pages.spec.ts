@@ -246,6 +246,8 @@ test('the second of two admins is told someone saved first and chooses; leaving 
   await page.getByLabel('Title').fill('First');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(said()).toHaveText('Draft saved.');
+  await expect(page.getByRole('heading', { level: 1, name: 'First' })).toBeVisible();
+  await expect(said()).toHaveText('Draft saved.');
 
   await other.getByLabel('Title').fill('Second');
   await other.getByRole('button', { name: 'Publish' }).click();

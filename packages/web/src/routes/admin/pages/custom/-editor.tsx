@@ -248,6 +248,8 @@ export function CustomPageEditor({
       await router.preloadRoute(to);
       await router.navigate({ ...to, replace: true, resetScroll: false, ignoreBlocker: true });
     }
+    // The bar's title, the other pages' addresses and the shell's lists come again; the form keeps what it holds.
+    void router.invalidate();
   }
 
   async function unpublish() {
@@ -258,6 +260,7 @@ export function CustomPageEditor({
     // The draft is as it was, but for what someone else saved: the version it is made from stays.
     setPage({ ...answer.page, version: page.version });
     setSaid('unpublished');
+    void router.invalidate();
   }
 
   async function remove() {
