@@ -254,11 +254,10 @@ export const routes: readonly PayloadRoute[] = [
     target: () => '/admin/pages/rules/en',
     admin: true,
   },
-  // Not measured yet: its dialogs, tabs, menu and switches are the sidebar editor's, so it starts at that page's figure.
   {
     route: '/admin/pages/custom/$id',
     path: '/admin/pages/custom/<id>',
-    js: { budget: 323.7, measured: 308.2, on: '2026-12-21' },
+    js: { budget: 334.7, measured: 318.7, on: '2026-12-24' },
     target: () => '/admin/pages/custom/new',
     admin: true,
   },

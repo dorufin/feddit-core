@@ -77,7 +77,7 @@ function look(brand: SiteBrand): string {
  */
 const script = `{
 const framed = parent !== window, root = document.documentElement;
-const tell = (told) => framed && parent.postMessage({ feddit: told }, '*');
+const tell = (told) => framed && parent.postMessage({ feddit: told }, { targetOrigin: '*', includeUserActivation: true });
 const tellHeight = () => tell({ height: Math.ceil(root.getBoundingClientRect().height) });
 const failed = (message, line) => tell({ error: String(message).replace(/^Uncaught (\\w*Error: )?/, ''), line });
 addEventListener('error', (event) => event.message && failed(event.message, event.filename === location.href ? event.lineno : 0));

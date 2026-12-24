@@ -225,19 +225,32 @@ test('the site opens nothing the page asks for by itself, and a full page only a
   await code().fill(
     `<h1>Winter</h1><button onclick="ask('/local')">Ask</button><script>
 const ask = (open) => parent.postMessage({ feddit: { open } }, '*');
-ask('/local'); ask('https://elsewhere.test/'); addEventListener('message', () => ask('/local'));
+setInterval(() => { focus(); if (!document.hidden && !window.pressed) ask('/local'); }, 50);
+addEventListener('pointerdown', () => { window.pressed = true; });
 </script>`,
   );
+  // Nor does the preview take the typing, for a page that takes the focus as it starts and ever after.
+  await code().press('End');
+  await page.waitForTimeout(800);
+  await page.keyboard.type(' ');
+  await expect(code()).toBeFocused();
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(said()).toHaveText('Published.');
   await gotoHydrated(page, '/events');
   await expect(sealed(page, 'Winter events').getByRole('button', { name: 'Ask' })).toBeVisible();
-  await page.waitForTimeout(500);
+  // It keeps taking the focus and asking, and a press on the site around it does not count as one in it,
+  // nor does it get what is typed there.
+  await page.getByRole('heading', { level: 1, name: 'Winter events' }).click();
+  await page.waitForTimeout(6_000);
+  await page.evaluate(() => document.querySelector('main')!.prepend(document.createElement('input')));
+  await page.locator('main > input').click();
+  await page.keyboard.type('low tide', { delay: 60 });
+  await expect(page.locator('main > input')).toHaveValue('low tide');
   await expect(page).toHaveURL('/events');
   expect(page.context().pages()).toHaveLength(1);
-  // The same request after a press is a link like any other.
+  // The same request after a press in it opens, once the last key on the site can no longer be the press that counts.
   await sealed(page, 'Winter events').getByRole('button', { name: 'Ask' }).click();
-  await expect(page).toHaveURL('/local');
+  await expect(page).toHaveURL('/local', { timeout: 10_000 });
 });
 
 test('the second of two admins is told someone saved first and chooses; leaving unsaved work asks', async () => {

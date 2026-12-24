@@ -1,16 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sandbox } from './document.ts';
 import { told, type Told } from './told.ts';
+import { pressedIn, useOpening } from './use-opening.ts';
 
 export type ScriptError = Extract<Told, { kind: 'error' }>;
-
-/**
- * Whether the reader has just pressed something inside `frame`: the page in it may ask for a link to be opened, and
- * only a press may open one. A press in a frame counts, for a few seconds, for the page around it too, and takes the
- * focus into the frame.
- */
-const pressedIn = (frame: HTMLIFrameElement) =>
-  document.activeElement === frame && (!('userActivation' in navigator) || navigator.userActivation.isActive);
 
 /** Scrolls the window so that what is `top` pixels down the frame stands under the page's bar. */
 function scrollTo(frame: HTMLIFrameElement, top: number) {
@@ -47,19 +40,23 @@ export function SealedPage({
   const [height, setHeight] = useState<number>();
   const frame = useRef<HTMLIFrameElement>(null);
   const hear = useRef<(event: MessageEvent) => void>(undefined);
+  const afterPress = useOpening(frame);
 
   useEffect(() => {
-    hear.current = ({ source: sender, data }) => {
+    hear.current = (event) => {
       const sealed = frame.current;
-      if (!sealed || sender !== sealed.contentWindow) return;
-      const said = told(data, window.location.href);
+      if (!sealed || event.source !== sealed.contentWindow) return;
+      const said = told(event.data, window.location.href);
       if (said?.kind === 'height') return setHeight(said.height);
       if (said?.kind === 'error') return onError?.(said);
-      if (!said || !pressedIn(sealed)) return;
+      if (!said) return;
       if (said.kind === 'place') {
-        if (!full) onPlace(said.top, sealed);
-      } else if (said.kind === 'site' || said.newTab) window.open(said.href, '_blank', 'noopener');
-      else onPage(said.href);
+        // Opens nothing, so any press that still counts will do.
+        if (!full && pressedIn(sealed)) onPlace(said.top, sealed);
+        return;
+      }
+      const newTab = said.kind === 'site' || said.newTab;
+      afterPress(event, () => (newTab ? void window.open(said.href, '_blank', 'noopener') : onPage(said.href)));
     };
   });
   useEffect(() => {

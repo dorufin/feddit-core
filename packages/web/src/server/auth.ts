@@ -12,6 +12,7 @@ import { type } from 'arktype';
 import type { FormError } from '../routes/auth/-ui/errors.ts';
 import { editable } from './fetch.ts';
 import { noteSession } from './timing.ts';
+import { isSitePath, onePath } from '../shell/site-path.ts';
 
 // Lane A's server glue between the auth pages and core (better-auth lives in
 // core/identity/auth.ts). Only route server handlers and server functions import this
@@ -226,11 +227,6 @@ export function ageGated(request: Request): boolean {
   return (request.headers.get('cookie') ?? '').split(/;\s*/).includes(`${cookieNames().ageGate}=1`);
 }
 
-const hasControlCharacter = (text: string) => [...text].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f);
-
-/** One slash, then not a slash or a backslash, and no backslash or control character anywhere. */
-const onePath = (path: string) => /^\/(?![/\\])/.test(path) && !path.includes('\\') && !hasControlCharacter(path);
-
 /**
  * Where to go after signing in (or after any form that names its way back): a path on this
  * site, else '/'. An open redirect would turn the sign-in page into a phishing aid, and browsers
@@ -244,12 +240,6 @@ const onePath = (path: string) => /^\/(?![/\\])/.test(path) && !path.includes('\
 export function safeRedirect(target: string | undefined, origin: string): string {
   if (!target || !onePath(target)) return '/';
   const url = new URL(target, origin);
-  if (url.origin !== new URL(origin).origin || !onePath(url.pathname)) return '/';
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(url.pathname);
-  } catch {
-    return '/';
-  }
-  return onePath(decoded) ? url.pathname + url.search + url.hash : '/';
+  if (url.origin !== new URL(origin).origin || !isSitePath(url.pathname)) return '/';
+  return url.pathname + url.search + url.hash;
 }

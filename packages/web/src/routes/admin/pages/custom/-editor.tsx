@@ -147,6 +147,8 @@ export function CustomPageEditor({
     scheme: reads === 'dark' || (reads === 'system' && systemDark) ? 'dark' : 'light',
   };
   const area = useRef<HTMLTextAreaElement>(null);
+  /** The focus is in the code, and the pointer has not gone to the preview since the last key: the preview is out of reach meanwhile. */
+  const [typing, setTyping] = useState(false);
   const fields = useRef<HTMLElement>(null);
   const focusField = (name: 'title' | 'address') => fields.current?.querySelector<HTMLInputElement>(`input[name=${name}]`)?.focus();
   const shownId = useId();
@@ -360,6 +362,10 @@ export function CustomPageEditor({
               autoCapitalize="off"
               autoComplete="off"
               className="adm-code__area"
+              onFocus={() => setTyping(true)}
+              onKeyDown={({ key }) => setTyping(key !== 'Tab')}
+              // After the event: a page in the preview that took the focus has given it back by then (use-opening.ts).
+              onBlur={() => setTimeout(() => setTyping(document.activeElement === area.current))}
             />
             {tooLarge ? (
               <TextArea.Error role="alert">{t('admin', 'customPages.code.tooLarge', { size: size(bytes) })}</TextArea.Error>
@@ -382,6 +388,8 @@ export function CustomPageEditor({
             look={look}
             brand={site.brand}
             siteName={site.name}
+            quiet={typing}
+            onReach={(over) => setTyping(!over && document.activeElement === area.current)}
             onLine={(line) => {
               flushSync(() => setTab('code'));
               if (area.current) toLine(area.current, line);

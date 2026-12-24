@@ -138,6 +138,8 @@ test('an address is one page’s, live or in a draft, and never one the site use
     expect(await saveCustomPageAs(admin, null, { ...events, address }), address).toEqual(refused('custom_page.address_reserved'));
   for (const address of ['', 'Events', 'a--b', '-a', 'a-', 'a_b', 'a/b', 'ä', 'a'.repeat(65)])
     expect(await saveCustomPageAs(admin, null, { ...events, address }), address).toEqual(refused('custom_page.address_invalid'));
+  for (const address of ['a\u0000b', 'Winter', '', '../winter']) expect(await customPageAt(address), JSON.stringify(address)).toBeNull();
+  expect(await customPageDocument('a\u0000b')).toBeNull();
   expect(addressProblem('about')).toEqual({ kind: 'built-in', slug: 'about' });
   expect(addressProblem('a'.repeat(64))).toBeNull();
 });

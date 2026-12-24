@@ -20,6 +20,11 @@ test('a link is a page of this site or an https address elsewhere, and nothing e
     'mailto:a@b.test',
     'file:///etc/hosts',
     'https://',
+    'https://feddit.test//evil.example/login',
+    'https://feddit.test/\\evil.example',
+    '/.//evil.example',
+    '/%2Fevil.example',
+    '/%5Cevil.example',
   ])
     expect(open(address), address).toBeNull();
 });

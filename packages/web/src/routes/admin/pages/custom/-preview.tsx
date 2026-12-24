@@ -55,6 +55,8 @@ export function Preview({
   look,
   brand,
   siteName,
+  quiet,
+  onReach,
   onLine,
 }: {
   title: string;
@@ -64,6 +66,10 @@ export function Preview({
   look: PreviewLook;
   brand: SiteBrand;
   siteName: string;
+  /** The code is being typed: the preview is out of the pointer's and the focus's reach until the pointer moves over it, so one that only rests there is not taken for a press. */
+  quiet: boolean;
+  /** The pointer moves over the preview (true), or leaves it. */
+  onReach: (over: boolean) => void;
   onLine: (line: number) => void;
 }) {
   const { t } = useTranslate();
@@ -100,9 +106,11 @@ export function Preview({
         role={full ? undefined : 'group'}
         aria-label={full ? undefined : t('admin', 'customPages.preview.page')}
         tabIndex={full ? undefined : 0}
+        onPointerMove={() => onReach(true)}
+        onPointerLeave={() => onReach(false)}
       >
         {room > 0 && (
-          <div className="cpe-view__page" style={{ '--cpe-width': `${width}px`, '--cpe-scale': scale } as CSSProperties}>
+          <div className="cpe-view__page" inert={quiet} style={{ '--cpe-width': `${width}px`, '--cpe-scale': scale } as CSSProperties}>
             {!full && (
               <div className="cpe-view__bar">
                 <Text variant="label">{title || t('admin', 'customPages.untitled')}</Text>

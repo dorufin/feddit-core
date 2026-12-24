@@ -1,3 +1,4 @@
+import { isSitePath } from '../site-path.ts';
 import { CODE_STARTS } from './document.ts';
 
 // What a sealed page tells the page around it (document.ts). It runs an admin's code, so nothing it sends is trusted:
@@ -35,6 +36,6 @@ export function told(data: unknown, here: string): Told | null {
   const site = new URL(here);
   // The scheme as well: a blob: address has its maker's origin.
   if (url.origin === site.origin && url.protocol === site.protocol)
-    return { kind: 'page', href: url.pathname + url.search + url.hash, newTab: newTab === true };
+    return isSitePath(url.pathname) ? { kind: 'page', href: url.pathname + url.search + url.hash, newTab: newTab === true } : null;
   return url.protocol === 'https:' ? { kind: 'site', href: url.href } : null;
 }

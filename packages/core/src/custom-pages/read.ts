@@ -1,5 +1,5 @@
 import type { ActingPrincipal } from '@feddit-core/schema/authz';
-import type { CustomPageShown, CustomPageStatus } from '@feddit-core/schema/custom-pages';
+import { customPageAddressForm, type CustomPageShown, type CustomPageStatus } from '@feddit-core/schema/custom-pages';
 import { Uuid } from '@feddit-core/schema/ids';
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -98,6 +98,8 @@ const live = (q: Queryable) =>
 
 /** The page live at an address, or null: `/<address>` asks on every visit, so an unpublish holds at once. */
 export async function customPageAt(address: string, q: Queryable = db()): Promise<LiveCustomPage | null> {
+  // Whatever a visitor typed: an address no page can have, one the database cannot hold among them, is not asked for.
+  if (!customPageAddressForm.test(address)) return null;
   return (await live(q).where(eq(customPageRevisions.address, address)))[0] ?? null;
 }
 
