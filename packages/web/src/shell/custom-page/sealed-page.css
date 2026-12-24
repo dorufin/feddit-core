@@ -1,0 +1,18 @@
+/* A custom page's sealed frame (sealed-page.tsx), on its page and in the editor's preview. Layout only. */
+@layer app {
+  .cp-sealed {
+    display: block;
+    inline-size: 100%;
+    border: 0;
+    background: var(--muxui-semantic-surface-background);
+  }
+
+  /* Until the document says how tall it is, and for good where scripts are off: most of the window, scrolling itself. */
+  .cp-sealed:not([data-full]) {
+    block-size: max(20rem, 100dvh - 10rem);
+  }
+
+  .cp-sealed[data-full] {
+    block-size: 100%;
+  }
+}

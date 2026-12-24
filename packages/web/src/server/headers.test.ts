@@ -22,3 +22,12 @@ test('other responses are left alone, and a route keeps its own value', async ()
   const own = await respond('text/html', { 'referrer-policy': 'no-referrer' })(request);
   expect(own.headers.get('referrer-policy')).toBe('no-referrer');
 });
+
+test('a response with a policy of its own keeps it, and is not reported against the app pages’ policy', async () => {
+  const policy = "sandbox allow-scripts; frame-ancestors 'self'";
+  const own = await respond('text/html', { 'content-security-policy': policy, 'x-frame-options': 'SAMEORIGIN' })(request);
+  expect(own.headers.get('content-security-policy')).toBe(policy);
+  expect(own.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+  expect(own.headers.get('content-security-policy-report-only')).toBeNull();
+  expect(own.headers.get('x-content-type-options')).toBe('nosniff');
+});

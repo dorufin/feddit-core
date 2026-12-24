@@ -74,6 +74,7 @@ describe('who the cap counts', () => {
       '/media/0190',
       '/media/site/0190',
       '/media/proxy/sig/target',
+      '/custom-pages/fonts/inter-latin',
     ]) {
       expect(isSignedOutPageRender(page(path))).toBe(false);
     }
