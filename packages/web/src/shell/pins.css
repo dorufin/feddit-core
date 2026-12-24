@@ -1,16 +1,32 @@
-/* The sidebar's pins (sidebar-communities.tsx): a pending follow's dashed ring, which the folded rail
-   keeps where Mux hides the badge, just outside the picture or initial (Mux's picture slot clips nothing),
-   and a pinned row's menu. Every rule names the sidebar's own classes. */
+/* The star that keeps a community on top (pin-toggle.tsx), and in the sidebar (sidebar-communities.tsx) a pending
+   follow's dashed ring, which the folded rail keeps where Mux hides the badge, just outside the picture or initial
+   (Mux's picture slot clips nothing). Every rule names the app's own classes. */
 @layer app {
   .pb-nav__avatar--pending.muxui-avatar {
     outline: 1px dashed var(--muxui-semantic-content-muted);
     outline-offset: 1px;
   }
 
-  /* The menu needs scripts; without them the directory's pinned group moves and unpins with forms. */
-  @media (scripting: none) {
-    .pb-nav__pin-menu {
-      display: none;
-    }
+  /* The form takes no box, so its star sits in the row it is in. */
+  .pb-star__form {
+    display: contents;
+  }
+
+  /* Quiet: a muted outline off; on, the text colour and the star filled (never colour alone). */
+  .pb-star[data-pinned] .lucide-star {
+    fill: currentColor;
+  }
+
+  /* Once a press's change shows, the star tilts in (confirm-motion.css). */
+  .pb-star {
+    --pb-confirm-rotate: -15deg;
+  }
+
+  .pb-star[aria-disabled='true'] {
+    cursor: progress;
+  }
+
+  .pb-star__error {
+    flex-basis: 100%;
   }
 }

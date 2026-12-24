@@ -22,11 +22,12 @@ import { Switch } from '@feddit-core/ui/components/switch';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
+import { Reorder, type Moved } from '@feddit-core/ui/motion/reorder';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseStatus } from '@tanstack/react-start/server';
 import { type } from 'arktype';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { translatePlural } from '../../../../i18n/translate.ts';
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { forbidden, formSession, pageSession, principalOf, readForm, sameOrigin } from '../../../../server/auth.ts';
@@ -224,13 +225,17 @@ function QuestionForm({
     ...values.options.map((option) => ({ key: nextKey++, id: option.id, label: option.label })),
     ...(values.options.length < SIGNUP_OPTIONS_MAX ? [{ key: nextKey++, id: '', label: '' }] : []),
   ]);
-  const move = (index: number, by: -1 | 1) =>
+  const list = useRef<HTMLOListElement>(null);
+  const moved: Moved = useRef(null);
+  const move = (index: number, by: -1 | 1) => {
+    moved.current = () => [...(list.current?.children ?? [])].slice(index + by, index + by + 1);
     setRows((current) => {
       const next = [...current];
       const [row] = next.splice(index, 1);
       if (row) next.splice(index + by, 0, row);
       return next;
     });
+  };
   // Without scripts both kinds' fields show (-admin.css); the server keeps the options only for a choice.
   const choice = !hydrated || kind === 'choice';
   const noScript = kind === 'choice' ? undefined : 'adm-no-script';
@@ -272,52 +277,54 @@ function QuestionForm({
             <Text as="p" variant="label" size="md" id="question-options">
               {t('admin', 'questions.options')}
             </Text>
-            <ol className="adm-option-rows">
-              {rows.map((row, index) => (
-                <li key={row.key}>
-                  <TextField
-                    label={t('admin', 'questions.option', { n: index + 1 })}
-                    hideLabel
-                    name={`options.${index}.label`}
-                    value={row.label}
-                    onChange={(label) =>
-                      setRows((current) => current.map((other) => (other.key === row.key ? { ...other, label } : other)))
-                    }
-                    maxLength={SIGNUP_OPTION_LABEL_MAX}
-                  />
-                  <input type="hidden" name={`options.${index}.id`} value={row.id} />
-                  <span className="adm-option-buttons">
-                    <IconButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={!hydrated || index === 0}
-                      onActivate={() => move(index, -1)}
-                      aria-label={t('admin', 'questions.option.up', { n: index + 1 })}
-                    >
-                      <ArrowUp />
-                    </IconButton>
-                    <IconButton
-                      variant="ghost"
-                      size="sm"
-                      disabled={!hydrated || index === rows.length - 1}
-                      onActivate={() => move(index, 1)}
-                      aria-label={t('admin', 'questions.option.down', { n: index + 1 })}
-                    >
-                      <ArrowDown />
-                    </IconButton>
-                    <IconButton
-                      variant="danger-ghost"
-                      size="sm"
-                      disabled={!hydrated}
-                      onActivate={() => setRows((current) => current.filter((other) => other.key !== row.key))}
-                      aria-label={t('admin', 'questions.option.remove', { n: index + 1 })}
-                    >
-                      <CloseIcon />
-                    </IconButton>
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <Reorder order={rows.map(({ key }) => key).join(' ')} rows={() => list.current?.children} moved={moved}>
+              <ol ref={list} className="adm-option-rows">
+                {rows.map((row, index) => (
+                  <li key={row.key}>
+                    <TextField
+                      label={t('admin', 'questions.option', { n: index + 1 })}
+                      hideLabel
+                      name={`options.${index}.label`}
+                      value={row.label}
+                      onChange={(label) =>
+                        setRows((current) => current.map((other) => (other.key === row.key ? { ...other, label } : other)))
+                      }
+                      maxLength={SIGNUP_OPTION_LABEL_MAX}
+                    />
+                    <input type="hidden" name={`options.${index}.id`} value={row.id} />
+                    <span className="adm-option-buttons">
+                      <IconButton
+                        variant="ghost"
+                        size="sm"
+                        disabled={!hydrated || index === 0}
+                        onActivate={() => move(index, -1)}
+                        aria-label={t('admin', 'questions.option.up', { n: index + 1 })}
+                      >
+                        <ArrowUp />
+                      </IconButton>
+                      <IconButton
+                        variant="ghost"
+                        size="sm"
+                        disabled={!hydrated || index === rows.length - 1}
+                        onActivate={() => move(index, 1)}
+                        aria-label={t('admin', 'questions.option.down', { n: index + 1 })}
+                      >
+                        <ArrowDown />
+                      </IconButton>
+                      <IconButton
+                        variant="danger-ghost"
+                        size="sm"
+                        disabled={!hydrated}
+                        onActivate={() => setRows((current) => current.filter((other) => other.key !== row.key))}
+                        aria-label={t('admin', 'questions.option.remove', { n: index + 1 })}
+                      >
+                        <CloseIcon />
+                      </IconButton>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </Reorder>
             <div>
               <Button
                 type="button"

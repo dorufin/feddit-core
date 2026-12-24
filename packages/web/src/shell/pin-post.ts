@@ -2,8 +2,8 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { MessageKey } from '../i18n/translate.ts';
 
-// The hydrated side of Pin, Unpin and Move (routes/communities/pins.ts): the directory's forms and
-// the sidebar's row menus post the same fields by fetch, then reload the page's data (the shell's
+// The hydrated side of a star and a move (routes/communities/pins.ts; pins in the data): the forms of the
+// directory and the sidebar post the same fields by fetch, then reload the page's data (the shell's
 // pins come with it) instead of navigating. Without scripts the forms post themselves. A move names
 // only its direction; where the pin went comes back in the answer, as committed.
 
@@ -29,7 +29,7 @@ const placeOf = (answer: object): PinPlace | null =>
     ? { position: answer.position, order: answer.order }
     : null;
 
-/** Posts one pin action: its refusal, or what it committed (a move's place; null for Pin and Unpin). */
+/** Posts one pin action: its refusal, or what it committed (a move's place; null for a star). */
 export async function postPin(fields: PinFields): Promise<{ error: PinError } | { place: PinPlace | null }> {
   const body = new URLSearchParams({ community: fields.community, intent: fields.intent });
   if (fields.intent === 'move') body.set('direction', fields.direction);
@@ -50,9 +50,10 @@ export async function postPin(fields: PinFields): Promise<{ error: PinError } | 
  * One pin action at a time for a control: `run` posts, reloads the router's data and then calls
  * `done` with what it committed (to put focus back and say what changed); a press while one is on
  * its way does nothing, so the control locks while pending. `error` is the last refusal, cleared when
- * the next action starts, so the same refusal twice is said twice.
+ * the next action starts, so the same refusal twice is said twice. `accepted` runs between the answer and the
+ * reload, to say what moves as the new order is drawn (motion/reorder.tsx).
  */
-export function usePinAction() {
+export function usePinAction(accepted?: () => void) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PinError>();
@@ -63,6 +64,7 @@ export function usePinAction() {
     try {
       const answer = await postPin(fields);
       if ('error' in answer) return setError(answer.error);
+      accepted?.();
       await router.invalidate();
       // The reloaded rows are drawn in the next frame; focus waits for them.
       await new Promise((resolve) => requestAnimationFrame(resolve));

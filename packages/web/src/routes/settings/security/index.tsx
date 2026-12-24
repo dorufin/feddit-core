@@ -29,6 +29,7 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { clientIp, forbidden, formSession, forwardedHeaders, pageSession, readForm, sameOrigin } from '../../../server/auth.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { PageSection } from '../../../shell/page-section.tsx';
+import { useShownOnce } from '../../../shell/shown-once.ts';
 import { asFormError, type FormError } from '../../auth/-ui/errors.ts';
 import { AuthForm, CodeField, Field, Hidden } from '../../auth/-ui/form.tsx';
 import { GoogleButton } from '../../auth/-ui/google-button.tsx';
@@ -428,6 +429,7 @@ function SignInMethods({
 function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: FormErrorFor; sent: (action: string) => boolean }) {
   const { t } = useTranslate();
   const { hasPassword } = data.methods;
+  const [codes, forget] = useShownOnce(data.recoveryCodes);
   return (
     <PageSection
       id="two-factor"
@@ -446,7 +448,7 @@ function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: Fo
     >
       {data.twoFactorEnabled ? (
         <>
-          {data.recoveryCodes && <RecoveryCodes codes={data.recoveryCodes} host={data.host} />}
+          {codes && <RecoveryCodes codes={codes} host={data.host} onDone={forget} />}
           <AuthForm action={page} label={t('settings', 'security.turnOff')} error={error('totp-off')}>
             {hasPassword ? (
               <Field
@@ -560,7 +562,7 @@ function TwoFactorSection({ data, error, sent }: { data: SecurityData; error: Fo
 }
 
 /** Step 3, after confirming: the codes, shown once, with copy and download once hydrated. */
-function RecoveryCodes({ codes, host }: { codes: string[]; host: string }) {
+function RecoveryCodes({ codes, host, onDone }: { codes: string[]; host: string; onDone: () => void }) {
   const { t } = useTranslate();
   const [copied, setCopied] = useState(false);
   const text = `${host} recovery codes\n\n${codes.join('\n')}\n`;
@@ -598,7 +600,9 @@ function RecoveryCodes({ codes, host }: { codes: string[]; host: string }) {
       </div>
       <Checkbox description={t('settings', 'security.savedHint')}>{t('settings', 'security.saved')}</Checkbox>
       <div>
-        <ButtonLink href="/settings/security">{t('settings', 'security.done')}</ButtonLink>
+        <ButtonLink href="/settings/security" onClick={onDone}>
+          {t('settings', 'security.done')}
+        </ButtonLink>
       </div>
     </Card.Root>
   );

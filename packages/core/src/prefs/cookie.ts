@@ -9,11 +9,17 @@ import { cookieNames } from '../site-names.ts';
 const Density = type("'card' | 'classic' | 'compact'").pipe((density) => (density === 'classic' ? 'compact' : density));
 const Scheme = type("'system' | 'light' | 'dark' | 'black'");
 
-/** The feed density and the colour scheme ('black' is an old cookie's value: the choice is gone and it renders as dark). */
-export const Prefs = type({ density: Density, scheme: Scheme });
+// 'mine' is the stored order of the pins, which their moves change.
+const Starred = type("'az' | 'mine'");
+
+/**
+ * The feed density, the colour scheme ('black' is an old cookie's value: the choice is gone and it renders as dark) and
+ * the order of the starred communities, which a page from before there was one leaves out.
+ */
+export const Prefs = type({ density: Density, scheme: Scheme, starred: Starred.default('az') });
 export type Prefs = typeof Prefs.infer;
 
-export const defaultPrefs: Prefs = { density: 'card', scheme: 'system' };
+export const defaultPrefs: Prefs = { density: 'card', scheme: 'system', starred: 'az' };
 
 const oneYear = 365 * 24 * 60 * 60;
 
@@ -29,14 +35,16 @@ export function parsePrefs(cookieHeader: string | null | undefined): Prefs {
   const fields = new URLSearchParams(raw ?? '');
   const density = Density(fields.get('density'));
   const scheme = Scheme(fields.get('scheme'));
+  const starred = Starred(fields.get('starred'));
   return {
     density: density instanceof type.errors ? defaultPrefs.density : density,
     scheme: scheme instanceof type.errors ? defaultPrefs.scheme : scheme,
+    starred: starred instanceof type.errors ? defaultPrefs.starred : starred,
   };
 }
 
 /** A Set-Cookie value that stores `prefs` for a year. HttpOnly: only the server reads it. */
 export function prefsSetCookie(prefs: Prefs, { secure }: { secure: boolean }): string {
-  const value = new URLSearchParams({ density: prefs.density, scheme: prefs.scheme }).toString();
+  const value = new URLSearchParams({ density: prefs.density, scheme: prefs.scheme, starred: prefs.starred }).toString();
   return `${cookieNames().prefs}=${value}; Path=/; Max-Age=${oneYear}; SameSite=Lax; HttpOnly${secure ? '; Secure' : ''}`;
 }

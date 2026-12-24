@@ -38,6 +38,7 @@ import { areaPage } from '../../../shell/area-page.ts';
 import { adminPending } from '../-pending.tsx';
 import { AdminRow, AdminRows, Whole } from '../-rows.tsx';
 import { takesOnce } from '../../../shell/kept-pages.ts';
+import { useShownOnce } from '../../../shell/shown-once.ts';
 import { QuestionsSection } from './-questions.tsx';
 import { CreateAccount } from './create-account/-control.tsx';
 import { rich } from '../../modlog/-ui/rich.tsx';
@@ -161,6 +162,7 @@ function Registration() {
   const search = Route.useSearch();
   const router = useRouter();
   useRouteHydrated();
+  const [created] = useShownOnce(data.access === 'ok' ? data.created : null);
   if (data.access !== 'ok')
     return (
       <div className="adm-page">
@@ -196,10 +198,8 @@ function Registration() {
         <CreateAccount
           paused={!registration.enabled}
           origin={data.origin}
-          // The count of accounts, read again; but not while a new invite's code is on the page, which shows it once.
-          onMade={() => {
-            if (!data.created) void router.invalidate();
-          }}
+          // The count of accounts, read again.
+          onMade={() => void router.invalidate()}
         />
         {/* The switch and the cap are changed in the admin settings. */}
         <ButtonLink href={adminPaths.settings} variant="neutral">
@@ -242,7 +242,7 @@ function Registration() {
           </Button>
         </form>
       </PageSection>
-      {data.created && <CreatedInvite created={data.created} origin={data.origin} />}
+      {created && <CreatedInvite created={created} origin={data.origin} />}
       <InvitesList invites={data.invites} open={search.usedBy} />
     </div>
   );

@@ -3,12 +3,13 @@ import { Sidebar } from '@feddit-core/ui/components/sidebar';
 import { useState, type ReactNode } from 'react';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import type { SidebarCommunity } from '../../shell/data.ts';
+import { PinButton } from '../../shell/pin-toggle.tsx';
 import { SidebarCommunities } from '../../shell/sidebar-communities.tsx';
-import { MoveButton, PinButton, PinnedGroup } from '../communities/-ui/pin-controls.tsx';
+import { MoveButton, PinnedGroup } from '../communities/-ui/pin-controls.tsx';
 import type { Composition } from './-states.tsx';
 
-// The pins lane's state pages (/kit/<key>), registered in -states.tsx: the directory's Pin and Move controls,
-// its pinned group, and the sidebar's Communities rows with pins, a pending follow and a pinned row's menu.
+// The pins lane's state pages (/kit/<key>), registered in -states.tsx: the star, the directory's Move controls
+// and starred group, and the sidebar's Communities rows, starred, pending and neither, each with its star.
 // Sample content is invented; the words come from the pins catalogue. The samples' forms never post.
 
 const sample = (form: ReactNode) => (
@@ -70,7 +71,7 @@ function Side({ folded }: { folded: boolean }) {
   const state = folded ? 'folded' : 'open';
   return (
     <Sidebar.Provider collapsed={collapsed} onCollapsedChange={setCollapsed} pictures>
-      <Sidebar.Root aria-label={`Sample sidebar with pins, ${state}`}>
+      <Sidebar.Root aria-label={`Sample sidebar with stars, ${state}`}>
         <Sidebar.NavList navLabel={`Sample communities, ${state}`}>
           <Sidebar.Section label="Communities">
             <SidebarCommunities local={followed} remote={[]} pathname="/c/tidepools" signedIn />
@@ -88,7 +89,7 @@ const pinnedOnly = followed.filter((c) => c.pinned).sort((a, b) => (a.pinPositio
 
 export const pinsPieces: Readonly<Record<string, Composition>> = {
   'pin-toggle': {
-    name: 'Pin',
+    name: 'Star a community',
     states: {
       rest: () => <Pin />,
       selected: () => <Pin pinned />,
@@ -105,14 +106,14 @@ export const pinsPieces: Readonly<Record<string, Composition>> = {
     },
   },
   'pinned-group': {
-    name: 'Pinned communities',
+    name: 'Starred communities',
     states: {
       rest: () => <PinnedGroup pinned={pinnedOnly} view="list" next="/kit/pinned-group" onStatus={ignore} />,
       selected: () => <PinnedGroup pinned={pinnedOnly} view="cards" next="/kit/pinned-group" onStatus={ignore} />,
     },
   },
   'sidebar-pins': {
-    name: 'Sidebar with pins',
+    name: 'Sidebar with stars',
     states: { rest: () => <Side folded={false} />, selected: () => <Side folded /> },
   },
 };
