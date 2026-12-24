@@ -206,7 +206,7 @@ test('its code never runs with the site’s origin or the reader’s session, at
   expect(sent.withCookie).toEqual([]);
 });
 
-test('the site opens nothing the page asks for by itself, and a full page only as a document of its own', async () => {
+test('the site opens nothing the page asks for by itself, and a full page only as a document of its own', async ({ browser }) => {
   await gotoHydrated(page, '/communities');
   await page.evaluate(() => {
     const link = Object.assign(document.createElement('a'), { href: '/events', textContent: 'To the full page' });
@@ -256,14 +256,6 @@ setInterval(() => {
   await expect(said()).toHaveText('Published.');
 
   await gotoHydrated(page, '/events');
-  await page.evaluate(() => {
-    const field = Object.assign(document.createElement('input'), { id: 'own' });
-    field.style.cssText = 'position: fixed; inset: 0 0 auto auto; z-index: 9';
-    document.body.append(field);
-  });
-  await page.locator('#own').click();
-  await page.waitForTimeout(500);
-  await expect(page.locator('#own')).toBeFocused();
   await page.getByRole('heading', { level: 1, name: 'Winter events' }).click();
   await page.waitForTimeout(500);
   expect(page.url()).toMatch(/\/events$/);
@@ -272,6 +264,25 @@ setInterval(() => {
   // A real press on the same link, straight after one on the site, opens it at once.
   await sealed(page, 'Winter events').getByRole('link', { name: 'Local' }).click();
   await expect(page).toHaveURL('/local', { timeout: 1_000 });
+
+  // Nor is a port heard whose sender is gone, as a document can send one while it is removed, before the page's own.
+  const { context, page: reader } = await visitor(browser);
+  await reader.route('**/custom-pages/*', async (route) => {
+    await reader.waitForTimeout(300);
+    await route.continue();
+  });
+  await reader.addInitScript(() =>
+    document.addEventListener('DOMContentLoaded', () => {
+      const { port1, port2 } = new MessageChannel();
+      port1.postMessage({ open: '/local' });
+      dispatchEvent(new MessageEvent('message', { origin: 'null', ports: [port2] }));
+    }),
+  );
+  await gotoHydrated(reader, '/events');
+  await expect(sealed(reader, 'Winter events').getByRole('link', { name: 'Local' })).toBeVisible();
+  await reader.waitForTimeout(300);
+  expect(reader.url()).toMatch(/\/events$/);
+  await context.close();
 });
 
 test('a document the page sends its frame to opens nothing, nor after the reader comes back to it', async () => {

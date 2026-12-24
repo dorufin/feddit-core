@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useTranslate } from '../../../../i18n/use-translate.ts';
 import { customPageDocument } from '../../../../shell/custom-page/document.ts';
 import { SealedPage, type ScriptError } from '../../../../shell/custom-page/sealed-page.tsx';
+import { useHeldField } from '../../../../shell/custom-page/use-held-field.ts';
 
 export type Device = 'computer' | 'phone';
 export type PreviewLook = { device: Device; scheme: 'light' | 'dark' };
@@ -68,6 +69,7 @@ export function Preview({
 }) {
   const { t } = useTranslate();
   const box = useRef<HTMLDivElement>(null);
+  const letGo = useHeldField();
   const [room, setRoom] = useState(0);
   // The document it stopped in, so the notice goes when another is drawn.
   const [error, setError] = useState<{ in: string; error: ScriptError } | null>(null);
@@ -116,6 +118,7 @@ export function Preview({
               full={full}
               onPlace={(top, frame) => box.current?.scrollTo({ top: (frame.offsetTop + top) * scale })}
               onPage={(href) => window.open(href, '_blank', 'noopener')}
+              onPress={letGo}
               onError={(stop) => setError({ in: srcDoc, error: stop })}
             />
           </div>

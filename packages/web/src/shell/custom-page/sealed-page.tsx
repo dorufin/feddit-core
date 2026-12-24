@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { sandbox } from './document.ts';
 import './first-port.ts';
 import { pressed, told, type Told } from './told.ts';
-import { useHeldField } from './use-held-field.ts';
 
 export type ScriptError = Extract<Told, { kind: 'error' }>;
 
@@ -25,6 +24,7 @@ export function SealedPage({
   full = false,
   onPage,
   onPlace = (top, frame) => scrollTo(frame, top),
+  onPress,
   onError,
 }: {
   /** Read once: give the component a new key for another document. */
@@ -36,12 +36,13 @@ export function SealedPage({
   onPage: (href: string) => void;
   /** A link to a place on the page itself, `top` pixels down it; left out, the window scrolls there. */
   onPlace?: (top: number, frame: HTMLIFrameElement) => void;
+  /** The reader pressed something in the page. */
+  onPress?: (frame: HTMLIFrameElement) => void;
   onError?: (error: ScriptError) => void;
 }) {
   const [source] = useState(first);
   const [height, setHeight] = useState<number>();
   const frame = useRef<HTMLIFrameElement>(null);
-  const letGo = useHeldField(frame);
 
   const hear = useRef<(data: unknown) => void>(undefined);
   const follow = useRef<(data: unknown) => void>(undefined);
@@ -53,32 +54,30 @@ export function SealedPage({
     };
     follow.current = (data) => {
       const link = pressed(data, window.location.href);
-      if (link?.kind === 'press') letGo();
-      else if (link?.kind === 'place') {
+      if (link?.kind === 'press') {
+        if (frame.current) onPress?.(frame.current);
+      } else if (link?.kind === 'place') {
         if (!full && frame.current) onPlace(link.top, frame.current);
       } else if (link?.kind === 'site' || link?.newTab) window.open(link.href, '_blank', 'noopener');
       else if (link) onPage(link.href);
     };
   });
-  // After a Back the browser may fill the frame with the document it held last, which then speaks first. Only a frame put
-  // in after the load is sure to start with ours, so it is drawn again then, and nothing is heard before.
   const [drawing, setDrawing] = useState(0);
-  useEffect(() => {
-    if (!window.frameRestored) return;
-    const drawAgain = () =>
-      setTimeout(() => {
-        window.frameRestored = false;
-        setDrawing(1);
-      });
-    if (document.readyState === 'complete') drawAgain();
-    else window.addEventListener('load', drawAgain, { once: true });
-  }, []);
   // Before the frame can have loaded, so its first message is not missed.
   useLayoutEffect(() => {
+    const sealed = frame.current?.contentWindow;
     const kept = window.firstPort;
     window.firstPort = undefined;
-    if (window.frameRestored) return;
-    const sealed = frame.current?.contentWindow;
+    // After a Back the browser may fill a frame with the document it held last, which then speaks first. Only one put in
+    // after the load is sure to start with ours, so it is drawn again then, and opens nothing before. `kept` is there
+    // for a frame drawn on the server, however late this runs.
+    const restored =
+      drawing === 0 &&
+      performance.getEntriesByType('navigation').some((entry) => 'type' in entry && entry.type === 'back_forward') &&
+      (kept !== undefined || document.readyState !== 'complete');
+    const drawAgain = () => setTimeout(() => setDrawing(1));
+    if (restored && document.readyState === 'complete') drawAgain();
+    else if (restored) window.addEventListener('load', drawAgain, { once: true });
     // The first port only, and for good: it is the document's own script's, sent before the page's code ran. Another
     // document the page sends its frame to, this one loaded again included, opens nothing any more.
     let port: MessagePort | undefined;
@@ -87,15 +86,22 @@ export function SealedPage({
       port = first;
       port.onmessage = ({ data }) => follow.current?.(data);
     };
-    take(kept);
+    const takeNone = () => take(new MessageChannel().port1);
+    if (restored) takeNone();
+    else take(kept);
     const listen = ({ source: sender, origin, data, ports }: MessageEvent) => {
-      // No sender: a document that has left its frame already. Its port counts, or the next one's would be the first.
-      if (sender === sealed || (!sender && origin === 'null')) take(ports[0]);
-      if (sender === sealed) hear.current?.(data);
+      if (sender === sealed) {
+        take(ports[0]);
+        hear.current?.(data);
+      }
+      // No sender: a document that has left its frame, this one's or the one before it. Whose is not known, so nobody's
+      // port is taken: it is not listened to, nor is the next one, which would not be the first.
+      else if (!sender && origin === 'null' && ports[0]) takeNone();
     };
     window.addEventListener('message', listen);
     return () => {
       window.removeEventListener('message', listen);
+      window.removeEventListener('load', drawAgain);
       port?.close();
     };
   }, [drawing]);
