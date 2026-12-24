@@ -142,14 +142,7 @@ function TokenForm({ data, initialError, search }: { data: NewTokenData; initial
   }
 
   return (
-    <form
-      method="post"
-      action={tokensPath}
-      className="pb-fields tok-form"
-      aria-label={t('tokens', 'new')}
-      aria-busy={busy}
-      onSubmit={submit}
-    >
+    <form method="post" action={tokensPath} className="pb-fields" aria-label={t('tokens', 'new')} aria-busy={busy} onSubmit={submit}>
       {error && (
         <Notice tone="danger" role="alert">
           {t('tokens', `error.${error}`)}
