@@ -1,7 +1,7 @@
 import { communityAside } from '@feddit-core/core/communities/aside';
 import { communityLines, moderatedAmong, readCommunity } from '@feddit-core/core/communities/read';
 import { composerCommunity } from '@feddit-core/core/communities/start';
-import { showNsfw } from '@feddit-core/core/communities/gate';
+import { shows, showNsfw } from '@feddit-core/core/communities/gate';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { readPost } from '@feddit-core/core/posts/read';
 import { readSetting } from '@feddit-core/core/settings/read';
@@ -16,6 +16,7 @@ import { translate } from '../../i18n/translate.ts';
 import { clientIp, pageSession, principalOf, sameOrigin } from '../../server/auth.ts';
 import { createMarkdownRenderer, type MarkdownRenderer } from '../../server/markdown.ts';
 import { readsOnly } from '../../shell/kept-pages.ts';
+import { requestNsfw } from '../c/-gate.ts';
 import { aboutHtml, communityDetails } from '../c/-details.ts';
 import { postMedia } from '../post/-page-data.ts';
 import { alreadyThere } from '../-cross-posts/discussions.ts';
@@ -93,14 +94,17 @@ async function editTarget(
 
 /**
  * The post `id` as a cross-post starts from it; null for one the person cannot read as any member would (gone, gated, or
- * removed, also where they moderate), so its id gives nothing of it away: they get an empty form.
+ * removed, also where they moderate), so its id gives nothing of it away: they get an empty form. An NSFW post under Hide
+ * NSFW gives its title and link, which the person came with, without its words, as its own page shows them none.
  */
 async function crossSource(id: string, viewer: SessionView, renderer: MarkdownRenderer): Promise<Kept | null> {
   const page = await readPost(id, { actorId: viewer.actorId, siteRole: viewer.siteRole, asMember: true }, undefined, showNsfw);
   if (!page || page.gate !== 'none' || page.view.deleted || page.view.removed) return null;
-  const { body } = page;
+  const { view, altText } = page;
+  const hidden = (view.sensitive || view.nsfl) && !shows(requestNsfw(), view.community.id);
+  const body = hidden ? null : page.body;
   return crossPosted(
-    page,
+    { view, altText: hidden ? null : altText },
     body?.kind === 'html' ? { ...body, html: renderer.sanitize(body.html, { baseUrl: body.baseUrl }).html } : body,
     (source) => translate(DEFAULT_LOCALE, 'composer', 'cross.from', { source }),
   );

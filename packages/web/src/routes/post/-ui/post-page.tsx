@@ -22,7 +22,7 @@ import { acknowledgeVote } from '../../index/-feed/votes.ts';
 import { castVoteFn } from '../-vote.ts';
 import type { PostPageData } from '../-load.ts';
 import type { ContentActionProps } from '../../-actions/props.ts';
-import { AlsoInPage, BusiestDiscussion } from '../../-cross-posts/also-in-page.tsx';
+import { AlsoInPage } from '../../-cross-posts/also-in-page.tsx';
 import { NameCardsProvider } from '../../-cards/name-cards.tsx';
 import { contentModForms, ModDialogs, ModMenu, ModRailPanel, useModDialog } from '../../modlog/-ui/mod-tools.tsx';
 import { ThreadSection } from '../$id/comments/-ui/thread-section.tsx';
@@ -271,11 +271,7 @@ function PostContent({ data, error }: { data: Extract<PostPageData, { kind: 'pos
           </article>
           {/* Lane D's thread: sent and mounted only while data.threadVisible (the gate shows the post and no moderator removed it). The div keeps the #comments anchor. */}
           {data.threadVisible && data.thread ? (
-            <ThreadSection
-              data={data.thread}
-              heading={countLabel}
-              elsewhere={data.also && <BusiestDiscussion id={post.id} found={data.also} />}
-            />
+            <ThreadSection data={data.thread} heading={countLabel} elsewhere={data.also ? { id: post.id, found: data.also } : undefined} />
           ) : (
             <div id="comments" className="post-thread" data-slot="thread" />
           )}

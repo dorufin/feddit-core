@@ -36,7 +36,7 @@ export interface FieldValues {
   title: string;
   url: string;
   body: string;
-  /** An image post's description; an edit has none. */
+  /** A picture's description, uploaded or cross-posted; an edit has none. */
   alt?: string;
   hasImage: boolean;
 }
@@ -53,7 +53,7 @@ export function problemsOf(values: FieldValues): ComposerError[] {
     [...title].length > postTitleMaxLength && 'title.too_long',
     type === 'link' && (url === '' ? 'url.required' : !httpUrl(url) && 'url.invalid'),
     type === 'image' && creating && !values.hasImage && 'image.required',
-    type === 'image' && creating && (values.alt ?? '').length > altTextMaxLength && 'alt.too_long',
+    type !== 'text' && creating && (values.alt ?? '').length > altTextMaxLength && 'alt.too_long',
     values.body.length > markdownMaxLength && 'body.too_long',
   ];
   return found.filter((code) => code !== false);

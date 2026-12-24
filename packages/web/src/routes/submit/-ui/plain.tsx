@@ -124,8 +124,11 @@ export function PlainAttachments({
             description={t('composer', 'picture.hint')}
             error={imageError}
           />
-          <PlainField label={t('composer', 'alt.label')} name="alt" type="text" value={alt} error={altError} />
         </>
+      )}
+      {/* A cross-posted picture has its alt text while uploads are off, too. */}
+      {!editing && (uploads || alt !== '') && (
+        <PlainField label={t('composer', 'alt.label')} name="alt" type="text" value={alt} error={altError} />
       )}
       {!editing && !uploads && (
         <Text as="p" size="sm" color="muted" className="cmp__flat">

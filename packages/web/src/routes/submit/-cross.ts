@@ -1,7 +1,8 @@
+import { isImageContentType } from '@feddit-core/core/media/image-src';
 import { postTitleMaxLength } from '@feddit-core/core/posts/input';
 import type { PostBody, PostPage } from '@feddit-core/core/posts/read';
 import { markdownMaxLength } from '@feddit-core/schema/markdown';
-import { actorName, handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
+import { actorName, handleHost, neutraliseBidi } from '@feddit-core/ui/components/names.ts';
 import type { Kept } from './-types.ts';
 
 // What Create post opens with for a cross-post (/submit?crosspost=<post id>): the title, the link and, under a line that says
@@ -28,13 +29,14 @@ const wordsOf = (html: string) =>
 
 const quoted = (text: string) =>
   text
-    .split('\n')
+    // Every line break Markdown knows, or what follows a lone carriage return would stand outside the quote.
+    .split(/\r\n?|\n/)
     .map((line) => (line === '' ? '>' : `> ${line}`))
     .join('\n');
 
 /** `body` is core's, its HTML already sanitised. */
 export function crossPosted(
-  { view }: Pick<PostPage, 'view'>,
+  { view, altText }: Pick<PostPage, 'view' | 'altText'>,
   body: PostBody | null,
   /** "Cross-posted from {source}", in the site's language: it is part of the post. */
   from: (source: string) => string,
@@ -52,7 +54,8 @@ export function crossPosted(
     title: [...view.title].slice(0, postTitleMaxLength).join(''),
     url: view.url ?? '',
     body: text.slice(0, markdownMaxLength),
-    alt: '',
+    // A picture keeps what its author says it shows.
+    alt: isImageContentType(view.urlContentType) ? (altText ?? '') : '',
     nsfw: view.sensitive || view.nsfl,
   };
 }

@@ -11,7 +11,8 @@ import { seedActor, seedInstance } from './seed.ts';
 // - `quiet`: the post most tests start from, in the local community `tide`, with no comments;
 // - `busy` in `harbour` (152 comments), `remote` on another server (9), `small` in `clocks` (2);
 // - a removed post of the link in `hidden`, which nobody is told of;
-// - `alone`: a post whose link nobody else has.
+// - `alone`: a post whose link nobody else has;
+// - `empty`: a post without comments, whose link is also in `long`, a community named in one long word.
 // The viewer has joined the local communities, so their Subscribed holds the local posts and nothing else, whatever the
 // database has. Test code only.
 async function e2e() {
@@ -29,6 +30,7 @@ async function e2e() {
     clocks: await group('clocks', 'Clocks'),
     hidden: await group('hidden', 'Hidden Bay'),
     free: await group('free', 'Reading Group'),
+    long: await group('long', 'Harbourandestuaryheritagevolunteersnorthandsouth'),
   };
   const remote = await seedActor(there, 'Group', `xpremote_${suffix}`, { displayName: 'Far Shore' });
   const remoteAuthor = await seedActor(there, 'Person', `xprauthor_${suffix}`);
@@ -53,7 +55,9 @@ async function e2e() {
     busy: await post('Busy clock', communities.harbour, 90, { commentCount: 152, upvotes: 487, downvotes: 1 }),
     small: await post('Small clock', communities.clocks, 60, { commentCount: 2, upvotes: 1 }),
     alone: await post('Lone map', communities.harbour, 40, {}, `https://maps.example/${suffix}`),
+    empty: await post('Empty pier', communities.tide, 45, {}, `https://pier.example/${suffix}`),
   };
+  await post('Long pier', communities.long, 46, { commentCount: 1204 }, `https://pier.example/${suffix}`);
   await post('Removed clock', communities.hidden, 20, { commentCount: 900, removedAt: new Date() });
   // The same page, written another way.
   const other = `http://www.news.example/${suffix}/clock/?utm_source=feed`;

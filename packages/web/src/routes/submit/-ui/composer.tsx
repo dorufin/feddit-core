@@ -519,6 +519,8 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
 
   // ---------- sending ----------
 
+  /** The link is a cross-posted picture, whose alt text came with it. */
+  const describes = Boolean(kept?.alt) && form.link !== null && form.link === kept?.url.trim();
   const kind: PostType = form.picture ? 'image' : form.link !== null || form.linking !== null || edit?.url ? 'link' : 'text';
   const url = form.link ?? form.linking?.trim() ?? '';
 
@@ -566,6 +568,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     if (kind === 'link') body.set('url', url);
     body.set('body', form.body);
     if (form.nsfw || panel?.sensitive) body.set('nsfw', 'on');
+    if (describes) body.set('alt', form.alt);
     if (form.picture) {
       body.set('alt', form.alt);
       body.set('image', form.picture.file);
@@ -764,7 +767,14 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                 />
               ) : (
                 <div className="cmp__attachment cmp-scripted">
-                  {form.link !== null && <LinkAttached url={form.link} {...card} onRemove={detach} />}
+                  {form.link !== null && (
+                    <LinkAttached
+                      url={form.link}
+                      {...card}
+                      alt={describes ? { value: form.alt, error: altError, onChange: (alt) => change({ alt }) } : undefined}
+                      onRemove={detach}
+                    />
+                  )}
                   {form.linking !== null && (
                     <LinkField
                       value={form.linking}

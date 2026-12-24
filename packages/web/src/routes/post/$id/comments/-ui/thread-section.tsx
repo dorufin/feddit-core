@@ -5,7 +5,6 @@ import { sorts } from '@feddit-core/core/feeds/input';
 import { pageFold, setFold } from '@feddit-core/ui/components/comment-folds.ts';
 import { CommentThread, type CommentTreeLabels } from '@feddit-core/ui/components/comment-thread';
 import type { Vote } from '@feddit-core/ui/components/vote-control';
-import { EmptyState } from '@feddit-core/ui/components/empty-state';
 import { Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import { LockIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
@@ -29,6 +28,8 @@ import { useCommentThreadLabels, useReplyBarLabels } from '../../../../../shell/
 import { useMarkdownHelp } from '../../../../../shell/markdown-help.ts';
 import { commentPath, postPath, userPath } from '../../../../../shell/paths.ts';
 import { SortLinks, SortSwitch, type ListSort } from '../../../../../shell/sort-switch.tsx';
+import { NoComments } from '../../../../-cross-posts/no-comments.tsx';
+import type { Discussions } from '../../../../-cross-posts/discussions.ts';
 import { rich } from '../../../../modlog/-ui/rich.tsx';
 import { loadThreadFn } from '../-thread-fn.ts';
 import { CommentBlock } from './actions/block.tsx';
@@ -109,8 +110,8 @@ const vote = (comment: CommentView, value: Vote) => voteOnComment(comment.id, va
 /**
  * `heading` names the thread ("11 comments" on the post page); the permalink page keeps the catalogue's
  * "Comments", and puts its `focusActions` (Mod tools, where the aside gives way) in the action row of the
- * comment it starts from, after the slots. `elsewhere` stands under "No comments yet": the way to where the post's link
- * is discussed.
+ * comment it starts from, after the slots. `elsewhere`, where the post's link is discussed besides, is
+ * named under "No comments yet".
  */
 export function ThreadSection({
   data: loaded,
@@ -121,7 +122,7 @@ export function ThreadSection({
   data: ThreadData;
   heading?: string;
   focusActions?: ReactNode;
-  elsewhere?: ReactNode;
+  elsewhere?: { id: string; found: Discussions } | undefined;
 }) {
   const { t, locale } = useTranslate();
   const router = useRouter();
@@ -376,7 +377,7 @@ export function ThreadSection({
         </div>
       )}
       {data.comments.length === 0 ? (
-        <EmptyState level={none ? 2 : 3} title={t('comments', 'empty')} action={elsewhere} />
+        <NoComments level={none ? 2 : 3} elsewhere={elsewhere} />
       ) : (
         <CommentThread
           comments={data.comments}

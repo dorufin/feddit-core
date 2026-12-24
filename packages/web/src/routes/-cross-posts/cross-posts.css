@@ -22,6 +22,11 @@
     display: block;
   }
 
+  /* A community's name can be one long word. */
+  .also-busiest {
+    overflow-wrap: anywhere;
+  }
+
   /* A long list scrolls inside the popover. */
   .also-popover {
     max-block-size: min(30rem, 60dvh);

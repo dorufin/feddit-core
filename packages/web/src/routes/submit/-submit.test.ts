@@ -165,6 +165,16 @@ test('an image post stores the file first, then links it from this instance with
   expect(refused.calls).toEqual(['precheck']);
 });
 
+test('a cross-posted picture is a link that keeps its alt text; a link to a page has none', async () => {
+  const input = parsed({ community, type: 'link', title: 'Pic', url: 'https://img.test/a.png', alt: 'A clock' });
+  const picture = fakes({ preview: async () => ({ ...page, urlContentType: 'image/png' }) });
+  await submit(who, input, picture.deps);
+  expect(picture.created[0]).toMatchObject({ url: 'https://img.test/a.png', urlContentType: 'image/png', altText: 'A clock' });
+  const other = fakes();
+  await submit(who, input, other.deps);
+  expect(other.created[0]).not.toHaveProperty('altText');
+});
+
 test('alt text the database cannot store is refused before the upload, so nothing is stored', () => {
   expect(parseSubmission({ community, type: 'image', title: 'Pic', alt: 'A\u0000pixel' }, new Uint8Array([1]))).toBe('text.nul');
   expect(parsed({ community, type: 'image', title: 'Pic', alt: 'A pixel' }, new Uint8Array([1])).alt).toBe('A pixel');

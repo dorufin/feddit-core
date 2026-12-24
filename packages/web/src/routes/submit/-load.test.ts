@@ -1,3 +1,4 @@
+import { cookieNames } from '@feddit-core/core/site-names';
 import { describe, expect, test, vi } from 'vitest';
 
 // The composer's panel loader itself (its handler, with createServerFn handing it back as it is):
@@ -12,7 +13,7 @@ vi.mock('@tanstack/react-start', () => {
   };
 });
 vi.mock('@tanstack/react-start/server', () => ({
-  getRequest: () => new Request('https://feddit.test/submit'),
+  getRequest: () => new Request('https://feddit.test/submit', { headers: { cookie: state.cookie } }),
   getRequestHeader: () => 'en',
 }));
 vi.mock('../../server/auth.ts', () => ({
@@ -28,7 +29,15 @@ vi.mock('../../server/markdown.ts', () => ({
     image: (url: string | null) => url && `/media/proxy/${url}`,
   }),
 }));
-const state = vi.hoisted(() => ({ blocked: false, restricted: false, follow: 'none' as string | null, url: '' }));
+const state = vi.hoisted(() => ({
+  blocked: false,
+  restricted: false,
+  follow: 'none' as string | null,
+  url: '',
+  cookie: '',
+  page: {},
+  asked: [] as unknown[],
+}));
 vi.mock('@feddit-core/core/communities/read', () => ({
   moderatedAmong: async () => new Set(),
   readCommunity: async () => null,
@@ -70,21 +79,29 @@ vi.mock('@feddit-core/core/communities/start', () => ({
 }));
 vi.mock('@feddit-core/core/identity/handles', () => ({ localHandles: async () => ({ origin: 'https://feddit.test' }) }));
 vi.mock('@feddit-core/core/posts/read', () => ({
-  readPost: async () => ({
-    view: {
-      id: '019a0000-0000-7000-8000-000000000b05',
-      apId: 'https://feddit.test/post/1',
-      title: 'A picture',
-      url: state.url,
-      urlContentType: 'image/png',
-      thumbnailUrl: null,
-      author: { id: 'me' },
-      community: { id: '019a0000-0000-7000-8000-0000000c0111' },
-    },
-    body: null,
-    gate: 'none',
-  }),
+  readPost: async (...asked: unknown[]) => {
+    state.asked = asked;
+    const { view = {}, ...page } = state.page as { view?: object };
+    return {
+      view: {
+        id: '019a0000-0000-7000-8000-000000000b05',
+        apId: 'https://feddit.test/post/1',
+        title: 'A picture',
+        url: state.url,
+        urlContentType: 'image/png',
+        thumbnailUrl: null,
+        author: { id: 'me' },
+        community: { id: '019a0000-0000-7000-8000-0000000c0111', name: 'lab', displayName: 'Lab', local: false, handle: 'lab@lemmy.test' },
+        ...view,
+      },
+      body: null,
+      altText: null,
+      gate: 'none',
+      ...page,
+    };
+  },
 }));
+vi.mock('../-cross-posts/discussions.ts', () => ({ alreadyThere: async () => ({ now: '', posts: {} }) }));
 vi.mock('@feddit-core/core/settings/read', () => ({ readSetting: async () => true }));
 vi.mock('./-picker.ts', () => ({
   composerViewer: () => ({ actorId: 'me', declared: true }),
@@ -135,4 +152,44 @@ test('an edited picture is fixed when it was uploaded here; one elsewhere is a l
   expect(await target(here)).toEqual({ image: `/media/proxy/${here}`, thumbnail: null });
   for (const url of ['https://img.test/media/a.png', 'https://feddit.test/icon.png'])
     expect(await target(url)).toEqual({ image: null, thumbnail: `/media/proxy/${url}` });
+});
+
+describe('a post to cross-post', () => {
+  const crossPost = async (page: object, cookie = '') => {
+    Object.assign(state, { url: 'https://img.test/a.png', page, cookie });
+    const data = await loadComposer({ data: { crosspost: '019a0000-0000-7000-8000-000000000b05' } });
+    return data.status === 'ready' ? { kept: data.kept, crossPosted: data.crossPosted } : data;
+  };
+  const written = { body: { kind: 'markdown', source: 'Its words.' }, altText: 'What it shows' };
+  const from = 'Cross-posted from [Lab (lemmy.test)](https://feddit.test/post/1)';
+
+  test('gives its title, link, words and alt text; it is read as any member reads it, with NSFW shown', async () => {
+    expect(await crossPost(written)).toEqual({
+      crossPosted: true,
+      kept: expect.objectContaining({
+        title: 'A picture',
+        url: 'https://img.test/a.png',
+        body: `${from}\n\n> Its words.`,
+        alt: 'What it shows',
+      }),
+    });
+    expect(state.asked[1]).toEqual({ actorId: 'me', siteRole: 'user', asMember: true });
+  });
+
+  test.each([
+    ['removed', { view: { removed: true } }],
+    ['deleted', { view: { deleted: true } }],
+    ['NSFW, without a 16+ declaration', { gate: 'age', view: { sensitive: true } }],
+  ])('one that is %s is no source: an empty form', async (_, page) => {
+    expect(await crossPost({ ...written, ...page })).toEqual({ crossPosted: false, kept: null });
+  });
+
+  test('an NSFW one gives title and link alone under Hide NSFW, and its words once NSFW is shown', async () => {
+    const page = { ...written, view: { sensitive: true } };
+    const { nsfwAlways } = cookieNames();
+    expect(await crossPost(page)).toMatchObject({
+      kept: { title: 'A picture', url: 'https://img.test/a.png', body: from, alt: '', nsfw: true },
+    });
+    expect(await crossPost(page, `${nsfwAlways}=show`)).toMatchObject({ kept: { body: `${from}\n\n> Its words.`, alt: 'What it shows' } });
+  });
 });

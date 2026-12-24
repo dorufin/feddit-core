@@ -14,8 +14,8 @@ type Seed = {
   viewer: string;
   author: string;
   link: string;
-  handles: Record<'tide' | 'harbour' | 'clocks' | 'hidden' | 'free', string>;
-  posts: Record<'quiet' | 'busy' | 'small' | 'alone', Row>;
+  handles: Record<'tide' | 'harbour' | 'clocks' | 'hidden' | 'free' | 'long', string>;
+  posts: Record<'quiet' | 'busy' | 'small' | 'alone' | 'empty', Row>;
 };
 
 let seed: Seed;
@@ -53,7 +53,8 @@ test('the post’s page, signed out: the button in words opens the list, and an 
   await expect(button(page)).toBeFocused();
 
   // An empty thread names the busiest.
-  await expect(page.locator('#comments').getByRole('link', { name: '152 comments in Harbour Towns' })).toHaveAttribute(
+  await expect(page.locator('#comments').getByText('152 comments in Harbour Towns.')).toBeVisible();
+  await expect(page.locator('#comments').getByRole('link', { name: 'See that post' })).toHaveAttribute(
     'href',
     `/post/${seed.posts.busy.id}`,
   );
@@ -99,24 +100,67 @@ for (const view of ['card', 'compact'] as const)
     await page.close();
   });
 
-test('a list that does not come: the press leads to it in the page, also when the pointer asked for it before', async ({ page }) => {
-  await gotoHydrated(page, `/post/${seed.posts.quiet.id}`);
-  // The pointer's own question is answered, with a failure, only once the button is pressed.
-  let fail = () => {};
-  const pressed = new Promise<void>((resolve) => (fail = resolve));
+/** The requests for a list that this page sends; `answer` decides each, by its number from 1. */
+async function lists(page: Page, answer: (n: number) => 'pass' | 'fail' = () => 'pass') {
+  const asked = { times: 0 };
   await page.route(
-    (address) => address.pathname.startsWith('/_serverFn/'),
-    async (route) => {
-      await pressed;
-      await route.abort();
-    },
+    (address) => address.pathname.startsWith('/_serverFn/') && decodeURIComponent(address.search).includes(seed.posts.quiet.id),
+    (route) => (answer(++asked.times) === 'pass' ? route.continue() : route.abort()),
   );
+  return asked;
+}
+
+test('the list is asked for as the pointer rests on the button, not as it passes over', async ({ page }) => {
+  await gotoHydrated(page, `/post/${seed.posts.quiet.id}`);
+  const asked = await lists(page);
   await button(page).hover();
+  await page.waitForTimeout(200);
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(800);
+  expect(asked.times).toBe(0);
+  await button(page).hover();
+  await expect.poll(() => asked.times).toBe(1);
   await button(page).click();
-  await expect(page.getByRole('dialog', { name: 'Also in 3 communities' })).toBeVisible();
-  fail();
+  await expect(list(page).getByRole('listitem')).toHaveText(discussions);
+  expect(asked.times).toBe(1);
+});
+
+test('a list the pointer asked for in vain is asked for again at the press, which stays on the page', async ({ page }) => {
+  await gotoHydrated(page, `/post/${seed.posts.quiet.id}`);
+  const asked = await lists(page, (n) => (n === 1 ? 'fail' : 'pass'));
+  await button(page).hover();
+  await expect.poll(() => asked.times).toBe(1);
+  await button(page).click();
+  await expect(list(page).getByRole('listitem')).toHaveText(discussions);
+  await expect(page).toHaveURL(`/post/${seed.posts.quiet.id}`);
+});
+
+test('a list that does not come at all: the press leads to it in the page; one that is on screen already stays', async ({ page }) => {
+  await gotoHydrated(page, `/post/${seed.posts.quiet.id}`);
+  let failing = false;
+  const asked = await lists(page, () => (failing ? 'fail' : 'pass'));
+  await button(page).click();
+  await expect(list(page).getByRole('listitem')).toHaveText(discussions);
+  await page.keyboard.press('Escape');
+  failing = true;
+  await button(page).click();
+  await expect.poll(() => asked.times).toBe(3);
+  await expect(list(page).getByRole('listitem')).toHaveText(discussions);
+  await expect(page).toHaveURL(`/post/${seed.posts.quiet.id}`);
+
+  await page.reload();
+  await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+  await button(page).click();
   await expect(page).toHaveURL(`/post/${seed.posts.quiet.id}?also=1#also`);
   await expect(list(page).getByRole('listitem')).toHaveText(discussions);
+});
+
+test('a community named in one long word wraps under an empty thread, on a narrow phone too', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await gotoHydrated(page, `/post/${seed.posts.empty.id}`);
+  await expect(page.getByText('1,204 comments in Harbourandestuary')).toBeVisible();
+  await expect(page.locator('#comments').getByRole('link', { name: 'See that post' })).toBeVisible();
+  expect(await inView(page)).toBe(true);
 });
 
 test('on a phone: the number alone, and the list in a sheet', async ({ page }) => {
