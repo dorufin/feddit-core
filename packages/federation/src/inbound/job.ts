@@ -3,7 +3,7 @@ import { readSetting } from '@feddit-core/core/settings/read';
 import { processRow } from './pipeline.ts';
 import { ClaimLost, leasePending, renewLease, retryLater } from './queue.ts';
 
-// The inbound worker: takes the rows receive.ts stored, oldest first, and runs each through
+// The inbound worker: takes the rows receive.ts stored, new ones before those tried earlier, and runs each through
 // the pipeline. It polls, so an activity is applied within a second of arriving. Every worker
 // runs it; rows are claimed with SKIP LOCKED under a lease (queue.ts). While the inbox kill
 // switch is off nothing is processed, so what arrived waits.
