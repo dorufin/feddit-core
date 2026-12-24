@@ -68,6 +68,44 @@ test('an admin adds the starter question and a text question, makes the first re
   await expect(rows.first()).toContainText('What do you want to talk about here?');
 });
 
+test('a refused move is said, and goes with the next one that works, which says the place and leaves a new invite’s code', async ({
+  page,
+}) => {
+  await signedInAdmin(page, world);
+  await gotoHydrated(page, '/admin/registration');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  const code = page.getByTestId('invite-code');
+  await expect(code).toBeVisible();
+  await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+  const shown = await code.textContent();
+  const rows = section(page).getByRole('list', { name: 'Sign-up questions' }).getByRole('listitem');
+  const down = section(page).getByRole('button', { name: 'Move down: What do you want to talk about here?' });
+  await page.route('**/admin/registration', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+  await down.click();
+  const alert = section(page).getByRole('alert');
+  await expect(alert).toBeVisible();
+  await expect(rows.first()).toContainText('What do you want to talk about here?');
+  await page.unroute('**/admin/registration');
+
+  await down.click();
+  await expect(rows.last()).toContainText('What do you want to talk about here?');
+  await expect(alert).toHaveCount(0);
+  await expect(section(page).getByRole('status')).toHaveText('What do you want to talk about here?, position 2 of 2');
+  // Last now, so its Move down is off: focus is on the other.
+  const up = section(page).getByRole('button', { name: 'Move up: What do you want to talk about here?' });
+  await expect(up).toBeFocused();
+  await expect(code).toHaveText(shown ?? '');
+
+  // A refusal left in the address, as a form posted without scripts leaves it, goes too.
+  await gotoHydrated(page, '/admin/registration?error=generic');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(1);
+  await up.click();
+  await expect(rows.first()).toContainText('What do you want to talk about here?');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  await expect(page).toHaveURL('/admin/registration');
+  await expect(down).toBeFocused();
+});
+
 test('Finish your account asks them, Where? only for Somewhere else, and the answers page counts them without names', async ({
   page,
   browser,

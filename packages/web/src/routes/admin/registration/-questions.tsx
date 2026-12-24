@@ -5,14 +5,17 @@ import { Card } from '@feddit-core/ui/components/card';
 import { IconButton } from '@feddit-core/ui/components/icon-button';
 import { ArrowDown, ArrowUp } from '@feddit-core/ui/components/icons';
 import { Input } from '@feddit-core/ui/components/input';
+import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { Reorder, type Moved } from '@feddit-core/ui/motion/reorder';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type SubmitEvent } from 'react';
 import { translatePlural } from '../../../i18n/translate.ts';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { PageSection } from '../../../shell/page-section.tsx';
 import { adminPaths } from '../../../shell/paths.ts';
+import { stillAt } from '../../../shell/still-at.ts';
+import { asFormError, errorKey, type FormError } from '../../auth/-ui/errors.ts';
 import { AdminRow, AdminRows } from '../-rows.tsx';
 
 // The Sign-up questions section of Registration and invites: the questions in the order Finish your
@@ -32,19 +35,34 @@ const moveId = (question: string, way: Way) => `${moveForm(way)}-${question}`;
 /** The starter question's options, in the admin catalogue: `questions.starter.option.<n>`. */
 export const starterOptions = [1, 2, 3, 4, 5, 6] as const;
 
+/** Posts one move as the page's form does: a refusal, or where the server sends the browser next. */
+async function postMove(question: string, direction: Way): Promise<{ error: FormError } | { redirect: string }> {
+  const body = new URLSearchParams({ intent: 'question-move', direction, question });
+  try {
+    const response = await fetch(adminPaths.registration, { method: 'POST', body, headers: { accept: 'application/json' } });
+    const answer: { redirect?: string; error?: string } = await response.json();
+    return answer.redirect ? { redirect: answer.redirect } : { error: asFormError(answer.error) ?? 'generic' };
+  } catch {
+    return { error: 'network' };
+  }
+}
+
 /**
  * The hydrated side of a move: `submit` takes the form's press over and posts it, then draws the page's data
- * again. The row glides to its place, focus stays on the button pressed, or goes to the other at an end, and
- * `status` says the place. A refusal shows as it does without scripts, by the page's address. `busy` is the question on its way.
+ * again. The row glides to its place, focus stays on the button pressed, or goes to the other at an end (unless the
+ * person has gone elsewhere meanwhile), and `status` says the place. `error` is the last move's refusal, until the next
+ * one starts; `busy` is the question on its way.
  */
 function useMove(questions: SignupQuestionAdmin[]) {
   const { t } = useTranslate();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState('');
+  const [error, setError] = useState<FormError>();
   const moved: Moved = useRef(null);
+  // The questions as drawn, set with them: read after the reload, it must not be one behind.
   const latest = useRef(questions);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = questions;
   });
   const submit = (way: Way) => async (event: SubmitEvent<HTMLFormElement>) => {
@@ -52,21 +70,19 @@ function useMove(questions: SignupQuestionAdmin[]) {
     const pressed = event.nativeEvent.submitter;
     if (busy || !(pressed instanceof HTMLButtonElement)) return;
     const id = pressed.value;
-    const fields = new URLSearchParams({ intent: 'question-move', direction: way, question: id });
     setBusy(id);
     setStatus('');
+    setError(undefined);
     try {
-      const answer: { redirect?: string; error?: string } = await fetch(adminPaths.registration, {
-        method: 'POST',
-        body: fields,
-        headers: { accept: 'application/json' },
-      })
-        .then((response) => response.json())
-        .catch(() => ({ error: 'generic' }));
-      if (answer.error) return void (await router.navigate({ to: '/admin/registration', search: { error: answer.error } }));
+      const answer = await postMove(id, way);
+      if ('error' in answer) return setError(answer.error);
       // Signed out meanwhile: the answer names the sign-in page.
-      if (!answer.redirect?.startsWith(adminPaths.registration)) return window.location.assign(answer.redirect ?? adminPaths.registration);
-      moved.current = () => [document.getElementById(moveId(id, way))?.closest('li')].filter((row) => row != null);
+      if (!answer.redirect.startsWith(adminPaths.registration)) return window.location.assign(answer.redirect);
+      const button = (which: Way) => document.getElementById(moveId(id, which));
+      moved.current = () => [button(way)?.closest('li')].filter((row) => row != null);
+      // A refusal that a form posted without scripts left in the address goes too, which loads nothing by itself.
+      const { error: left, ...search } = router.state.location.search;
+      if (left !== undefined) await router.navigate({ to: '/admin/registration', search, hash: true, replace: true, resetScroll: false });
       await router.invalidate();
       // The reloaded rows are drawn in the next frame; focus waits for them.
       await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -74,19 +90,19 @@ function useMove(questions: SignupQuestionAdmin[]) {
       const question = latest.current[index];
       if (!question) return;
       const ended = way === 'up' ? index === 0 : index === latest.current.length - 1;
-      document.getElementById(moveId(id, ended ? (way === 'up' ? 'down' : 'up') : way))?.focus({ preventScroll: true });
+      if (stillAt(button('up'), button('down'))) button(ended ? (way === 'up' ? 'down' : 'up') : way)?.focus({ preventScroll: true });
       setStatus(t('admin', 'questions.place', { question: question.text, place: index + 1, total: latest.current.length }));
     } finally {
       setBusy(null);
     }
   };
-  return { busy, status, moved, submit };
+  return { busy, status, error, moved, submit };
 }
 
 export function QuestionsSection({ questions, site }: { questions: SignupQuestionAdmin[]; site: string }) {
   const { t, locale } = useTranslate();
   const list = useRef<HTMLUListElement>(null);
-  const { busy, status, moved, submit } = useMove(questions);
+  const { busy, status, error, moved, submit } = useMove(questions);
   const kindLine = (question: SignupQuestionAdmin) =>
     question.kind === 'text'
       ? t('admin', 'questions.kind.text')
@@ -125,7 +141,17 @@ export function QuestionsSection({ questions, site }: { questions: SignupQuestio
               <Input.Input type="hidden" name="direction" value={way} />
             </form>
           ))}
-          <Reorder order={questions.map(({ id }) => id).join(' ')} rows={() => list.current?.children} moved={moved}>
+          {error && (
+            <Notice role="alert" tone="danger">
+              {t('auth', errorKey(error))}
+            </Notice>
+          )}
+          <Reorder
+            order={questions.map(({ id }) => id).join(' ')}
+            rows={() => list.current?.children}
+            moved={moved}
+            follow={(row) => stillAt(row)}
+          >
             <AdminRows ref={list} label={t('admin', 'questions.title')}>
               {questions.map((question, index) => (
                 <AdminRow
