@@ -278,6 +278,8 @@ describe('migration 0001 identity spine', () => {
     expect(triggers.map(({ name }) => name)).toEqual([
       'actors_immutable_identity',
       'comments_immutable_identity',
+      'custom_page_revisions_append_only',
+      'custom_page_revisions_no_truncate',
       'deletion_ledger_append_only',
       'deletion_ledger_no_truncate',
       'media_evidence_log_append_only',

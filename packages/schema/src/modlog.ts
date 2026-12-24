@@ -73,6 +73,8 @@ export const ModlogDetails = type({
   'resolution?': "'resolved' | 'dismissed' | 'removed'",
   /** page.publish: the page and the revision that went live. */
   'page?': { slug: 'string', language: 'string', revision: Uuid },
+  /** custom_page.*: the page, and the revisions (custom_page_revisions) that were live before and after. */
+  'customPage?': { id: Uuid, title: 'string', address: 'string', before: Uuid.or('null'), after: Uuid.or('null') },
 });
 export type ModlogDetails = typeof ModlogDetails.infer;
 

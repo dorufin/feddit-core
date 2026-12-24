@@ -1,4 +1,5 @@
 import { findActorByHandle } from '@feddit-core/core/bans/read';
+import { customPageRevisionCode } from '@feddit-core/core/custom-pages/read';
 import { describeTargets, labelActors, type ActorLabel, type ModlogLine, type ModlogTarget } from '@feddit-core/core/modlog/describe';
 import { actionGroups, isActionGroup, type ActionGroup } from '@feddit-core/core/modlog/groups';
 import { modlogFacets, readModlogPage, type ModlogFacets } from '@feddit-core/core/modlog/page';
@@ -8,6 +9,7 @@ import type { ModlogDetails, ModlogFilter } from '@feddit-core/schema/modlog';
 import { createServerFn } from '@tanstack/react-start';
 import { type } from 'arktype';
 import { customCodeChange, type CustomCodeChange, type Reader } from './-custom-code.ts';
+import { customPageChange, revisionsShown, type CustomPageChange } from './-custom-page.ts';
 import { pageSession, principalOf } from '../../server/auth.ts';
 import { requestNsfw } from '../c/-gate.ts';
 import { input } from '../../server/input.ts';
@@ -43,14 +45,18 @@ export type LineView = Omit<ModlogLine, 'entry'> & {
     };
   };
   customCode?: CustomCodeChange;
+  customPage?: CustomPageChange;
 };
 export type { CustomCodeChange, ModlogTarget };
 
-export function lineView({ entry, ...rest }: ModlogLine, reader: Reader): LineView {
+/** `code`: that of the custom page revisions the reader is shown (revisionsShown). */
+export function lineView({ entry, ...rest }: ModlogLine, reader: Reader, code: ReadonlyMap<string, string> = new Map()): LineView {
   const customCode = customCodeChange(entry, reader);
+  const customPage = customPageChange(entry, reader, code);
   return {
     ...rest,
     ...(customCode && { customCode }),
+    ...(customPage && { customPage }),
     entry: {
       id: entry.id,
       action: entry.action,
@@ -111,12 +117,14 @@ export const loadModlog = createServerFn({ method: 'GET' })
       ...(data.cursor ? { cursor: data.cursor } : {}),
     };
     const [page, facets] = await Promise.all([readModlogPage(filter, { viewer }), modlogFacets(filter, { viewer })]);
-    const [lines, labels] = await Promise.all([
+    const reader: Reader = { admin: viewer?.admin === true, single: Boolean(data.entry) };
+    const [lines, labels, code] = await Promise.all([
       describeTargets(page.entries, { viewer, nsfw: requestNsfw() }),
       labelActors(facets.communities.map((row) => row.id)),
+      customPageRevisionCode(page.entries.flatMap((entry) => revisionsShown(entry, reader))),
     ]);
     return {
-      lines: lines.map((line) => lineView(line, { admin: viewer?.admin === true, single: Boolean(data.entry) })),
+      lines: lines.map((line) => lineView(line, reader, code)),
       facets: { ...facets, communities: facets.communities.map((row) => ({ ...row, label: labels.get(row.id) ?? null })) },
       total: page.total,
       from: page.from,

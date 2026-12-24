@@ -26,9 +26,7 @@ export function noteCustomCode(codeSet: boolean, routeIdsOf: RouteIdsOf, rendere
 
 /**
  * The root route's beforeLoad: a navigation (a link, a redirect, Back) to a page that should have code when this
- * document has none, or none when it has some, becomes a full load of that address. The router has usually put the
- * address in the bar already, and going to the same address with a #fragment would only scroll, so then the
- * document reloads and the router waits for it to go; otherwise a full load replaces the router's history entry.
+ * document has none, or none when it has some, becomes a full load of that address (loadDocument).
  * A hover's preload is left alone.
  */
 export function reloadAcrossCustomCode({
@@ -42,6 +40,15 @@ export function reloadAcrossCustomCode({
   // Code taken away since this document loaded counts too: the next page loads without it.
   const wanted = page.codeSet && customCodeApplies(page.routeIdsOf(location.pathname));
   if (wanted === page.hasCode) return;
+  return loadDocument(location);
+}
+
+/**
+ * Loads the whole document at a navigation's address in place of rendering it here: from beforeLoad or a loader, in
+ * the browser only. Never returns; at the address already in the bar it reloads, as going there again with a #fragment
+ * would only scroll.
+ */
+export function loadDocument(location: Pick<ParsedLocation, 'publicHref'>): Promise<never> {
   if (new URL(location.publicHref, window.location.href).href !== window.location.href)
     throw redirect({ href: location.publicHref, reloadDocument: true });
   window.location.reload();

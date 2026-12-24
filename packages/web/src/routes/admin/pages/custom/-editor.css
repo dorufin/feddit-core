@@ -1,0 +1,157 @@
+/* The custom page editor (-editor.tsx, -preview.tsx): layout only, on Mux tokens. */
+@layer app {
+  /* Side by side it takes the frame's whole width, the empty rail's too. */
+  .pb-frame:has(> .cpe-wide) {
+    --pb-frame-w: var(--pb-page-max);
+    max-inline-size: var(--pb-page-max);
+  }
+
+  .cpe {
+    /* The code and the preview take what the window has left between the fields and the foot. */
+    --cpe-tall: max(22rem, 100dvh - 32rem);
+    /* The previewed page's own width and how much smaller it is drawn: -preview.tsx sets both. */
+    --cpe-width: 100%;
+    --cpe-scale: 1;
+  }
+
+  .cpe-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    align-items: start;
+    gap: var(--muxui-semantic-layout-group-gap);
+  }
+
+  .cpe-field {
+    display: grid;
+    justify-items: start;
+    gap: var(--muxui-semantic-layout-description-gap);
+  }
+
+  .cpe-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-group-gap);
+    align-items: start;
+  }
+
+  /* The two headings stand level, one with switches beside it and one without. */
+  .cpe-split .pb-section__row {
+    min-block-size: var(--muxui-semantic-control-size-md);
+  }
+
+  .cpe-code .pb-section__body {
+    padding: var(--muxui-semantic-layout-inset-small);
+  }
+
+  .cpe-code .adm-code__area {
+    block-size: var(--cpe-tall);
+  }
+
+  .cpe-switches {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  /* These switch what stands under them, which stays in the page: they have no panels of their own. */
+  .cpe-turns .muxui-tabs__panels,
+  .cpe-switches .muxui-tabs__panels {
+    display: none;
+  }
+
+  .cpe-view {
+    position: relative;
+    box-sizing: border-box;
+    block-size: calc(var(--cpe-tall) + 3rem);
+    padding: 0;
+    overflow: auto;
+    background: var(--muxui-semantic-surface-background);
+    color: var(--muxui-semantic-content-default);
+  }
+
+  /* A script's error stands under it, still above the foot. */
+  .cpe-view:not(:last-child) {
+    block-size: max(14rem, var(--cpe-tall) - 5.5rem);
+  }
+
+  .cpe-view:focus-visible {
+    outline: 2px solid var(--muxui-semantic-focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* A full page scrolls itself. */
+  .cpe-view[data-shown='full'] {
+    overflow: hidden;
+  }
+
+  /* Drawn at its real width and made smaller: out of the flow, so the box scrolls by the smaller height. */
+  .cpe-view__page {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: calc((100% - var(--cpe-width) * var(--cpe-scale)) / 2);
+    inline-size: var(--cpe-width);
+    transform: scale(var(--cpe-scale));
+    transform-origin: 0 0;
+  }
+
+  .cpe-view[data-shown='full'] > .cpe-view__page {
+    block-size: calc(100% / var(--cpe-scale));
+  }
+
+  .cpe-view__bar {
+    display: grid;
+    place-items: center;
+    min-block-size: 3.75rem;
+    border-block-end: 1px solid var(--muxui-semantic-border-subtle);
+  }
+
+  .cpe-foot {
+    flex-wrap: wrap;
+  }
+
+  /* What a write was refused for: a row of its own over the buttons. */
+  .cpe-foot__why {
+    flex: 1 0 100%;
+  }
+
+  .cpe-foot__said,
+  .cpe-foot__acts {
+    display: flex;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+  }
+
+  .cpe-foot__acts {
+    margin-inline-start: auto;
+  }
+
+  @media (min-width: 1100px) {
+    .cpe-fields {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+
+    .cpe-split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--muxui-semantic-layout-inset-large);
+    }
+
+    .cpe-turns {
+      display: none;
+    }
+  }
+
+  /* Too narrow for the two beside each other: one at a time, named by the switch above them. */
+  @media (max-width: 1099.98px) {
+    .cpe-split[data-tab='code'] > .cpe-preview,
+    .cpe-split[data-tab='preview'] > .cpe-code,
+    .cpe-code > .pb-section__head,
+    .cpe-preview .pb-section__title {
+      display: none;
+    }
+
+    .cpe-switches {
+      flex: 1;
+    }
+  }
+}

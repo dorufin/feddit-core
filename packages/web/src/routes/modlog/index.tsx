@@ -291,6 +291,7 @@ function Entry({ line }: { line: LineView }) {
   const moderator = line.moderator;
   const host = new URL(entry.actorApId).host;
   const adminRole = adminRoleLabel(t, line);
+  const codeChanges = line.customCode?.changes ?? line.customPage?.changes;
   return (
     <article className="modlog-entry" data-testid="modlog-entry" data-action={entry.action}>
       <div className="modlog-l1">
@@ -316,6 +317,11 @@ function Entry({ line }: { line: LineView }) {
           )}
         </Text>
         {!adminRole && <Target line={line} />}
+        {line.customPage && (
+          <Text className="modlog-target">
+            {line.customPage.title} <Note>/{line.customPage.address}</Note>
+          </Text>
+        )}
       </div>
       <div className="modlog-l2">
         {moderator && (!line.relayed || line.staff) ? (
@@ -352,14 +358,14 @@ function Entry({ line }: { line: LineView }) {
           </Text>
         )}
       </div>
-      {line.customCode?.changes && <CustomCodeChanges id={entry.id} changes={line.customCode.changes} />}
+      {codeChanges && <CustomCodeChanges id={entry.id} changes={codeChanges} />}
     </article>
   );
 }
 
 /**
- * A custom code change's text before and after, for admins (modlog/-load.ts customCodeChange): in full on the
- * entry's own view, and a link to that view in a list.
+ * The text before and after a change of custom code or of a custom page, for admins (-custom-code.ts,
+ * -custom-page.ts): in full on the entry's own view, and a link to that view in a list.
  */
 function CustomCodeChanges({ id, changes }: { id: string; changes: NonNullable<CustomCodeChange['changes']> }) {
   const { t } = useTranslate();
