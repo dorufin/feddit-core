@@ -42,7 +42,6 @@
     "header.sortTop": "Sort: Top, {period}",
     "header.view": "View: {view}",
     "header.sortView": "{sort}; View: {view}",
-    "menu.current": "current",
     "more.loaded.one": "{count} more post loaded.",
     "more.loaded.other": "{count} more posts loaded.",
     "more.failed": "More posts did not load.",

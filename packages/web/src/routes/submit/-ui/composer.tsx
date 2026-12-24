@@ -2,7 +2,7 @@ import { insertSpoiler } from '@feddit-core/core/markdown/toolbar';
 import { normalizeTitle, postTitleMaxLength } from '@feddit-core/core/posts/input';
 import { markdownMaxLength } from '@feddit-core/schema/markdown';
 import { Button } from '@feddit-core/ui/components/button';
-import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { ButtonLink, IconLink } from '@feddit-core/ui/components/button-link';
 import { CloseIcon, TypeIcon } from '@feddit-core/ui/components/icons';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
@@ -637,18 +637,14 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
           onSubmit={(event) => void submit(event)}
         >
           <div className="cmp__bar">
-            <ButtonLink
+            <IconLink
               href={out}
-              variant="ghost"
-              className="muxui-icon-button cmp__close"
-              data-muxui-icon-button=""
+              className="cmp__close"
               aria-label={t('composer', edit ? 'actions.cancel' : 'close')}
               onClick={edit ? undefined : close}
             >
-              <span className="muxui-icon-button__icon" aria-hidden="true">
-                <CloseIcon />
-              </span>
-            </ButtonLink>
+              <CloseIcon />
+            </IconLink>
             <Text as="h1" variant="label" className="cmp__name">
               {name}
             </Text>

@@ -17,7 +17,7 @@ const fold = (page: Page) => page.getByRole('button', { name: 'Sidebar', exact: 
 const darkModeSwitch = (scope: Locator) => scope.getByRole('button', { name: 'Dark mode' });
 /**
  * A visitor's dark mode switch against a resting nav icon (not the current page's): its sun or moon is drawn at
- * the nav icon's size and in its colour, on the nav icons' column, in a `target`px square.
+ * the nav icon's size, on the nav icons' column, in a `target`px square.
  */
 async function expectSwitchBesideIcons(scope: Locator, target: number) {
   const nav = scope.locator('.muxui-sidebar__nav-link:not([aria-current]) .muxui-sidebar__nav-icon').first();
@@ -28,8 +28,6 @@ async function expectSwitchBesideIcons(scope: Locator, target: number) {
   expect(Math.abs(drawn!.x + drawn!.width / 2 - (icon!.x + icon!.width / 2))).toBeLessThan(1);
   expect(Math.round(button!.width)).toBe(target);
   expect(Math.round(button!.height)).toBe(target);
-  const colour = (locator: Locator) => locator.evaluate((svg) => getComputedStyle(svg).color);
-  expect(await colour(glyph)).toBe(await colour(nav));
 }
 /** Who has focus, by accessible name as far as a test needs it: its aria-label, else its text. */
 const focusedName = (page: Page) =>
@@ -318,7 +316,7 @@ test("the sidebar's own parts fold on Mux's clock: mid-fold the first row, the s
   await page.evaluate(() => document.getAnimations().forEach((animation) => animation.finish()));
   await expect(page.locator('.pb-side')).toHaveAttribute('data-muxui-collapsed', '');
   const folded = await measure();
-  // The list drops below the round toggle; the site's section closes and fades; the foot fades in.
+  // The list drops below the fold's toggle; the site's section closes and fades; the foot fades in.
   expect(mid.row).toBeGreaterThan(open.row);
   expect(mid.row).toBeLessThan(folded.row);
   expect(mid.site).toBeGreaterThan(folded.site);

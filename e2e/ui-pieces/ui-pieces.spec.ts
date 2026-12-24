@@ -29,7 +29,9 @@ mkdirSync(shots, { recursive: true });
 
 const widths = [320, 1280] as const;
 const schemes = ['light', 'dark'] as const;
-const tones = ['neutral', 'brand', 'success', 'warning', 'danger', 'admin', 'moderator', 'op', 'bot'] as const;
+/** Mux's tones, and the roles we colour ourselves (badge.css). */
+const tones = ['neutral', 'brand', 'success', 'warning', 'error'] as const;
+const roles = ['admin', 'moderator', 'op', 'bot'] as const;
 /** A label as long as a German translation can get, with a word too long for a phone line. */
 const longLabel = 'Beiträge und Kommentare der abonnierten Gemeinschaften Gemeinschaftsmoderationsprotokolleinträge';
 
@@ -37,7 +39,7 @@ const longLabel = 'Beiträge und Kommentare der abonnierten Gemeinschaften Gemei
 const pages = () => [
   // The facts are the About tab's where the aside gives way.
   { name: 'profile', path: `/u/${seed.owner.name}?tab=about`, pieces: ['.pb-link-tabs', '.pb-facts'] },
-  { name: 'bot', path: `/u/${seed.bot.handle}?tab=about`, pieces: ['.pb-badge', '.pb-facts'] },
+  { name: 'bot', path: `/u/${seed.bot.handle}?tab=about`, pieces: ['.muxui-badge', '.pb-facts'] },
   // A search that matches nothing on page 2: segment tabs, the empty state and a pager with Previous.
   { name: 'directory', path: '/communities?q=zzqq-no-such-community&page=2', pieces: ['.pb-link-tabs', '.pb-empty-state', '.pb-pager'] },
   { name: 'sign-in-refused', path: '/auth/sign-in?error=credentials.invalid', pieces: ['.muxui-banner[data-muxui-placement="inline"]'] },
@@ -108,28 +110,33 @@ function badgeContrasts(page: Page) {
       });
       return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
     };
-    return [...document.querySelectorAll('.pb-badge')].map((badge) => {
+    return [...document.querySelectorAll<HTMLElement>('.muxui-badge')].map((badge) => {
       const fill = behind(badge);
       const text = over(rgba(getComputedStyle(badge).color), fill);
       const [light, dark] = [luminance(text), luminance(fill)].sort((a, b) => b - a);
-      return { badge: badge.className, ratio: Math.round(((light! + 0.05) / (dark! + 0.05)) * 100) / 100 };
+      return { badge: `${badge.className} ${badge.dataset.muxuiTone}`, ratio: Math.round(((light! + 0.05) / (dark! + 0.05)) * 100) / 100 };
     });
   });
 }
 
 /** Adds one badge of every tone to the page, so each tone is measured on the real stylesheet. */
 function addEveryTone(page: Page) {
-  return page.evaluate((all) => {
-    const row = document.createElement('p');
-    row.dataset.testid = 'every-tone';
-    for (const tone of all) {
-      const badge = document.createElement('span');
-      badge.className = `pb-badge pb-badge--${tone}`;
-      badge.textContent = tone;
-      row.append(badge, ' ');
-    }
-    document.querySelector('main')!.prepend(row);
-  }, tones);
+  return page.evaluate(
+    (all) => {
+      const row = document.createElement('p');
+      row.dataset.testid = 'every-tone';
+      for (const { tone, role } of all) {
+        const badge = document.createElement('span');
+        badge.className = role ? `muxui-badge pb-badge--${role}` : 'muxui-badge';
+        badge.dataset.muxuiTone = tone;
+        badge.dataset.muxuiVariant = 'soft';
+        badge.textContent = role ?? tone;
+        row.append(badge, ' ');
+      }
+      document.querySelector('main')!.prepend(row);
+    },
+    [...tones.map((tone) => ({ tone, role: undefined })), ...roles.map((role) => ({ tone: 'neutral', role }))],
+  );
 }
 
 for (const scheme of schemes) {

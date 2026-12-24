@@ -173,7 +173,7 @@ export function DirectoryPage({
         <ViewHeader
           root
           title={
-            <Text as="h1" variant="label" size="md" className="dir-title">
+            <Text as="h1" variant="label" size="md">
               {t('directory', 'directory.title')}
             </Text>
           }

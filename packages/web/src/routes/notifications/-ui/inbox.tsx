@@ -304,7 +304,7 @@ function SignedInbox({ data, search, loading }: { data: Signed; search: InboxSea
                   {unread > 0 && (
                     <>
                       {' '}
-                      <Badge tone="brand" role="img" aria-label={t('notifications', 'filter.badge', { count: badgeText(unread) })}>
+                      <Badge tone="brand" label={t('notifications', 'filter.badge', { count: badgeText(unread) })}>
                         {badgeText(unread)}
                       </Badge>
                     </>

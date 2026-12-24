@@ -294,10 +294,6 @@
     margin-block-start: calc(0.5rem - var(--muxui-semantic-layout-tight-gap)); /* layout */
   }
 
-  .pb-post__action svg {
-    color: var(--muxui-semantic-content-muted);
-  }
-
   /* Share is a script's (its menu, share-menu.tsx): disabled until the page has hydrated, and gone without scripts,
      where the post's own link is the way to it. */
   @media (scripting: none) {

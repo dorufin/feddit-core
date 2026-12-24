@@ -226,8 +226,8 @@ test.describe('List and Cards', () => {
     // Keyboard only: the menu opens on Enter, and an arrow reaches Cards.
     await page.getByRole('button', { name: 'View: List', exact: true }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menuitem')).toHaveText([/^List/, /^Cards/]);
-    await expect(page.getByRole('menuitem', { name: 'List', exact: true })).toBeFocused();
+    await expect(page.getByRole('menuitemradio')).toHaveText(['List', 'Cards']);
+    await expect(page.getByRole('menuitemradio', { name: 'List', exact: true })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: 'View: Cards', exact: true })).toBeFocused();
@@ -261,7 +261,7 @@ test.describe('List and Cards', () => {
 
     // Back to List, which clears the cookie.
     await page.getByRole('button', { name: 'View: Cards', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'List', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: 'List', exact: true }).click();
     await expect(page.getByRole('main').getByRole('list', { name: 'Communities' })).toHaveAttribute('data-view', 'list');
     expect((await context.cookies()).find(({ name }) => name === 'feddit_core_dir_view')).toBeUndefined();
     await context.close();
@@ -303,7 +303,7 @@ test.describe('List and Cards', () => {
     await join().click();
     await expect(join()).toHaveAttribute('aria-busy', 'true');
     await page.getByRole('button', { name: 'View: List', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Cards', exact: true }).click();
+    await page.getByRole('menuitemradio', { name: 'Cards', exact: true }).click();
     await expect(page.getByRole('main').getByRole('list', { name: 'Communities' })).toHaveAttribute('data-view', 'cards');
     await expect(join()).toHaveAttribute('aria-busy', 'true');
     await join().click({ force: true });

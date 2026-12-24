@@ -28,7 +28,6 @@ function Sort({ top = false, disabled }: { top?: boolean; disabled?: boolean }) 
       periods={{ sort: 'top', group: t('feeds', 'period.group'), choices: periods, current: 'week' }}
       labels={{
         group: t('feeds', 'sort.group'),
-        current: t('feeds', 'menu.current'),
         trigger: top
           ? t('feeds', 'header.sortTop', { period: t('feeds', 'period.week') })
           : t('feeds', 'header.sort', { sort: t('feeds', 'sort.hot') }),
@@ -48,7 +47,7 @@ function View({ disabled }: { disabled?: boolean }) {
     <ViewMenu
       views={views}
       view="compact"
-      labels={{ group: labels.group, current: t('feeds', 'menu.current'), trigger: t('feeds', 'header.view', { view: labels.compact }) }}
+      labels={{ group: labels.group, trigger: t('feeds', 'header.view', { view: labels.compact }) }}
       onChange={() => undefined}
       disabled={disabled}
     />
