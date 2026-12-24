@@ -36,7 +36,6 @@ const page = (extra: Partial<CommunityPage> = {}): CommunityPage => ({
   iconUrl: 'https://lemmy.test/pictrs/icon.png',
   bannerUrl: 'https://lemmy.test/pictrs/banner.png',
   languages: ['en'],
-  rules: [{ position: 0, title: 'secret rule', bodyMd: null, bodyHtml: null }],
   postCount: 212,
   createdAt: '2023-06-02T00:00:00.000Z',
   fetchedAt: '2026-12-06T08:00:00.000Z',

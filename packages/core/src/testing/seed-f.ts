@@ -66,9 +66,4 @@ export const sampleCommunity = {
   postingRestrictedToMods: false,
   postingWarning: 'Read the rules before you post.',
   languages: ['en', 'de'],
-  rules: [
-    { title: 'Be civil', body: 'No harassment, slurs or *dogpiling*.' },
-    { title: 'Stay on topic' },
-    { title: 'No spam', body: null },
-  ],
 };

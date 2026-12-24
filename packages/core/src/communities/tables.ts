@@ -2,14 +2,9 @@ import { check, integer, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-
 import { sql } from 'drizzle-orm';
 import { actors } from '../db/tables/actors.ts';
 
-// Lane F's table; root generates its migration. A local community's rules are replaced as a
-// list by community.update, which holds the community's actor row FOR NO KEY UPDATE, so no
-// policy needs to lock these rows.
-
 /**
- * The rules of a local community, in display order: position counts from 1 with no gaps. A
- * rule is a short statement (title) with an optional longer explanation. body_html is
- * rendered from body_md when the rule is saved. Remote communities keep theirs inside `raw`.
+ * Unused: a community's rules are part of its description. The table stays for one release, because the version before
+ * this one still reads it while a deploy is under way and after a rollback; the next release drops it.
  */
 export const communityRules = pgTable(
   'community_rules',

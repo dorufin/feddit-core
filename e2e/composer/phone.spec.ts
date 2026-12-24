@@ -61,15 +61,15 @@ test('it fills the window between its two bars, which stay as the text runs past
   await page.close();
 });
 
-test('the community is chosen from a sheet, its rules open beside it, and the post goes out from the top', async () => {
+test('the community is chosen from a sheet, its description opens beside it, and the post goes out from the top', async () => {
   const page = await poster.newPage();
   await gotoHydrated(page, '/');
   await page.getByRole('link', { name: 'Create', exact: true }).click();
   await page.waitForURL('**/submit');
   await choose(page, world.communities.open.handle);
   await expect(pill(page)).toBeFocused();
-  await page.getByRole('button', { name: 'Community rules' }).click();
-  await expect(page.getByRole('dialog', { name: 'Community rules' })).toContainText('Be civil');
+  await page.getByRole('button', { name: 'About this community' }).click();
+  await expect(page.getByRole('dialog', { name: 'About this community' })).toContainText('Be civil');
   await page.keyboard.press('Escape');
   await title(page).fill('From a phone');
   await paste(page, 'https://example.test/phone');
@@ -144,10 +144,10 @@ test('at 320px a name with nothing to break at stays inside the list, the pill a
   await community(page, world.communities.long.handle).click();
   await expect(pill(page)).toBeFocused();
   await inside(pill(page), page.locator('.cmp__top'));
-  for (const name of ['Community rules', 'Drafts']) await inside(page.getByRole('button', { name }), page.locator('.cmp__top'));
+  for (const name of ['About this community', 'Drafts']) await inside(page.getByRole('button', { name }), page.locator('.cmp__top'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Community rules' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Community rules' });
+  await page.getByRole('button', { name: 'About this community' }).click();
+  const sheet = page.getByRole('dialog', { name: 'About this community' });
   for (const part of await sheet.locator('.cmp-who > .muxui-text').all()) await inside(part, sheet);
   await page.close();
 });

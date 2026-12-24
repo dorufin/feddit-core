@@ -7,7 +7,7 @@ import { instances } from '../db/tables/instances.ts';
 import { followState, type FollowState } from '../follows/read.ts';
 import type { PostBody, PostPage, Viewer } from '../posts/read.ts';
 import { bannedFrom, pageModerators, postCountOf, type PageModerator } from './page.ts';
-import { actorRef, communityRulesOf, liveCommunity, refColumns, subscriberCount, type CommunityRule } from './read.ts';
+import { actorRef, liveCommunity, refColumns, subscriberCount } from './read.ts';
 
 // The community a post is in, for the aside beside the post and its comments' pages: what the community page's own
 // aside says of it, from the same queries, without what only that page needs (its banner, languages, staff rights).
@@ -28,7 +28,6 @@ export type CommunityAside =
       home: string;
       /** False when the community asks search engines to leave it and its posts out: their pages are then `noindex`. */
       indexable: boolean;
-      rules: CommunityRule[];
       moderators: PageModerator[];
       /** The viewer's subscription, or null when they are banned from it and get no Join. */
       follow: FollowState | null;
@@ -37,7 +36,7 @@ export type CommunityAside =
 /**
  * The community of `post`, as readPost decided it for the same viewer: null behind the NSFW gate, where a page names
  * the community by its handle alone, and when the community is deleted or removed. A deleted or removed post is still
- * in its community, so its page keeps this. Three queries signed out, five signed in.
+ * in its community, so its page keeps this. Two queries signed out, four signed in.
  */
 export async function readCommunityAside(
   { gate, view }: Pick<PostPage, 'gate' | 'view'>,
@@ -53,7 +52,7 @@ export async function communityAside(
   viewer: Viewer,
   q: Queryable = readDb(),
 ): Promise<CommunityAside | null> {
-  const [[row], rules, moderators, banned, follow] = await Promise.all([
+  const [[row], moderators, banned, follow] = await Promise.all([
     q
       .select({
         ...refColumns,
@@ -68,7 +67,6 @@ export async function communityAside(
       .from(actors)
       .innerJoin(instances, eq(instances.id, actors.instanceId))
       .where(liveCommunity(eq(actors.id, id))),
-    communityRulesOf(id, q),
     pageModerators(id, q),
     viewer ? bannedFrom(id, viewer.actorId, q) : false,
     viewer ? followState(viewer.actorId, id) : ('none' as const),
@@ -89,7 +87,6 @@ export async function communityAside(
     postCount: row.postCount,
     home: row.host,
     indexable: row.indexable,
-    rules,
     moderators,
     follow: banned ? null : follow,
   };

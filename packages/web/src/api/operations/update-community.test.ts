@@ -24,7 +24,6 @@ test("takes communities:write; the patch core gets is the form's, blank text as 
     postingRestricted: true,
     nsfl: false,
     languages: ['en', 'und'],
-    rules: [{ title: 'Be kind', body: '' }, { title: 'No spam' }],
   };
   expect((await callOperation(edit, { caller, params: { id }, body })).status).toBe(204);
   const patch = core.updateCommunityAs.mock.lastCall?.[2];
@@ -34,10 +33,6 @@ test("takes communities:write; the patch core gets is the form's, blank text as 
     postingRestrictedToMods: true,
     nsfl: false,
     languages: ['en', 'und'],
-    rules: [
-      { title: 'Be kind', body: null },
-      { title: 'No spam', body: null },
-    ],
   });
   expect(CommunityInput.allows(patch)).toBe(true);
   expect(core.updateCommunityAs).toHaveBeenCalledWith(caller.principal, id, patch);
@@ -50,17 +45,17 @@ test('someone who does not moderate it is refused by core; a field core will not
     body: { code: 'mod.moderator_required' },
   });
   core.updateCommunityAs.mockResolvedValueOnce({ ok: false, reason: 'community.invalid' });
-  expect((await callOperation(edit, { caller, params: { id }, body: { rules: [{ title: '   ' }] } })).status).toBe(422);
+  expect((await callOperation(edit, { caller, params: { id }, body: { displayName: 'Tea\u0000' } })).status).toBe(422);
 });
 
-test('an edit of nothing, an unknown field, an upload or a list too long is a 422 before core', async () => {
+test('an edit of nothing, an unknown field, an upload or a text too long is a 422 before core', async () => {
   for (const body of [
     {},
     { name: 'coffee' },
     { icon: 'https://images.example/i.png' },
     { postingWarning: 'Careful' },
     { languages: ['English'] },
-    { rules: Array.from({ length: 16 }, () => ({ title: 'Rule' })) },
+    { rules: [{ title: 'Be kind' }] },
     { displayName: 'x'.repeat(101) },
   ]) {
     expect((await callOperation(edit, { caller, params: { id }, body })).status, JSON.stringify(body).slice(0, 40)).toBe(422);

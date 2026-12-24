@@ -21,7 +21,6 @@ import { seedActor } from '../testing/seed.ts';
 import { Refused } from '../tx/refused.ts';
 import { communityCreateAccess, createCommunity, createCommunityAs } from './create.ts';
 import { MEMBER_COMMUNITY_CAP, MEMBER_CREATE_RATE, membersCanCreateCommunities } from './member-create.ts';
-import { communityRules } from './tables.ts';
 
 // The real key generator, counted, so a test can tell whether a create got as far as a key.
 vi.mock('../actor-keys.ts', async (importOriginal) => {
@@ -112,7 +111,7 @@ describe('community.create policy', () => {
 });
 
 describe('community.create', () => {
-  test('writes the Group with its endpoints, sidebar, languages, rules in order and the admin as owner, and emits actor.created in the same transaction', async () => {
+  test('writes the Group with its endpoints, sidebar, languages and the admin as owner, and emits actor.created in the same transaction', async () => {
     const { people, admin } = await world();
     const community = await created(admin, { name: 'news', ...sampleCommunity, sensitive: true });
     expect(community).toMatchObject({ name: 'news', apId: 'https://feddit.test/ap/c.news' });
@@ -143,19 +142,6 @@ describe('community.create', () => {
 
     const languages = await db().select({ language: communityLanguages.language }).from(communityLanguages);
     expect(languages.map((entry) => entry.language).sort()).toEqual(['de', 'en']);
-
-    const rules = await db()
-      .select()
-      .from(communityRules)
-      .where(eq(communityRules.communityId, community.id))
-      .orderBy(communityRules.position);
-    expect(rules.map(({ position, title, bodyMd }) => ({ position, title, bodyMd }))).toEqual([
-      { position: 1, title: 'Be civil', bodyMd: 'No harassment, slurs or *dogpiling*.' },
-      { position: 2, title: 'Stay on topic', bodyMd: null },
-      { position: 3, title: 'No spam', bodyMd: null },
-    ]);
-    expect(rules[0]?.bodyHtml).toContain('<em>dogpiling</em>');
-    expect(rules[1]?.bodyHtml).toBeNull();
 
     const moderators = await db().select().from(communityModerators).where(eq(communityModerators.communityId, community.id));
     expect(moderators).toMatchObject([{ moderatorId: people.admin.id, role: 'owner', source: 'local', expiresAt: null }]);
@@ -223,8 +209,6 @@ describe('community.create', () => {
   });
 
   test.each([
-    ['sixteen rules', { rules: Array.from({ length: 16 }, (_, index) => ({ title: `Rule ${index}` })) }],
-    ['a rule without a title', { rules: [{ title: '   ' }] }],
     ['an upper-case language', { languages: ['EN'] }],
     ['a blank display name', { displayName: '  ' }],
     ['a sidebar over 10,000 characters', { description: 'x'.repeat(10_001) }],
@@ -233,8 +217,6 @@ describe('community.create', () => {
     ['a title the database cannot store', { displayName: 'a\u0000b' }],
     ['a sidebar the database cannot store', { description: 'text\u0000' }],
     ['a posting warning the database cannot store', { postingWarning: '\u0000' }],
-    ['a rule title the database cannot store', { rules: [{ title: 'Be\u0000civil' }] }],
-    ['a rule text the database cannot store', { rules: [{ title: 'Be civil', body: '\u0000' }] }],
   ])('%s is community.invalid and writes nothing', async (_, fields) => {
     const { admin } = await world();
     expect(await createCommunityAs(admin, { name: 'bad', ...fields })).toEqual({ ok: false, reason: 'community.invalid' });

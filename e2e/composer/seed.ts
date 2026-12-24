@@ -1,4 +1,3 @@
-import { communityRules } from '../../packages/core/src/communities/tables.ts';
 import { closePools } from '../../packages/core/src/db/pools.ts';
 import { db } from '../../packages/core/src/db/read.ts';
 import { localInstance } from '../../packages/core/src/db/local-instance.ts';
@@ -31,40 +30,32 @@ async function world() {
   // Registration records the 16+ declaration; this account has none.
   await writer().execute(`delete from age_declarations where actor_id = '${young.actorId}'`);
   const open = await seedActor(local, 'Group', pickerName('open', suffix), {
-    summaryMd: 'Local news that matters to the fediverse.',
+    summaryMd:
+      'Local news that matters to the fediverse.\n\n## Rules\n\n1. Be civil. No harassment, slurs or *dogpiling*.[^1]\n2. Stay on topic.\n\n[^1]: Many on one.',
     // As the community form stores it beside its source: the chooser takes its line from this.
     summaryHtml: '<p>Local news that matters to the fediverse.</p>',
     postingWarning: 'Read the rules before you post.',
   });
-  await writer()
-    .insert(communityRules)
-    .values([
-      { communityId: open.id, position: 1, title: 'Be civil', bodyMd: 'No harassment, slurs or *dogpiling*.' },
-      { communityId: open.id, position: 2, title: 'Stay on topic', bodyMd: null },
-    ]);
   const staff = await seedActor(local, 'Group', pickerName('staff', suffix), { postingRestrictedToMods: true });
   await seedModerator(staff, { id: moderator.actorId });
   const closed = await seedActor(local, 'Group', pickerName('closed', suffix));
   await seedBan(closed, { id: banned.actorId });
-  const remote = await seedActor(lemmy, 'Group', `tech_${suffix}`);
+  // Its description as its own server sends it, rules, a script and a picture among it.
+  const remote = await seedActor(lemmy, 'Group', `tech_${suffix}`, {
+    summaryHtml:
+      '<p>Gadgets, old and new.</p><script>document.title = "owned"</script><p><img src="https://pictures.test/a.png" alt="A radio"></p><h2>Rules</h2><ol><li>No sales.</li><li>Say what broke.</li></ol>',
+  });
   // Age-gated here, and the remote Groups a person can follow without being able to post in them.
   const adult = await seedActor(local, 'Group', pickerName('adult', suffix), { sensitive: true });
   const gated = await seedActor(lemmy, 'Group', `lewd_${suffix}`, { nsfl: true });
   const gone = await seedActor(lemmy, 'Group', `gone_${suffix}`);
   await seedCommunityRemoval(gone);
   const remoteStaff = await seedActor(lemmy, 'Group', `modsonly_${suffix}`, { postingRestrictedToMods: true });
-  // Names with no break in them, for the 320px layout: a local one with a long rule, a remote one on a long host.
-  const long = await seedActor(local, 'Group', pickerName('averylongcommunitynamewithnospaces', suffix));
-  await writer()
-    .insert(communityRules)
-    .values([
-      {
-        communityId: long.id,
-        position: 1,
-        title: 'Postsabouttheweatherbelongintheweathercommunityplease',
-        bodyMd: 'See https://weather.far-away.test/a/very/long/path/without/any/spaces/in/it/at/all for that.',
-      },
-    ]);
+  // Names with no break in them, for the 320px layout: a local one whose rules have such words too, a remote one on a long host.
+  const long = await seedActor(local, 'Group', pickerName('averylongcommunitynamewithnospaces', suffix), {
+    summaryMd:
+      '## Rules\n\n1. Postsabouttheweatherbelongintheweathercommunityplease. See https://weather.far-away.test/a/very/long/path/without/any/spaces/in/it/at/all for that.',
+  });
   const farHost = await seedInstance(`a-very-long-instance-host-name-${suffix}.far-away.test`, false);
   const farAway = await seedActor(farHost, 'Group', `anotherlongremotecommunityname_${suffix}`);
   // A joined one with a display name, which the picker shows over its handle.

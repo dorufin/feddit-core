@@ -4,14 +4,12 @@ import { Button } from '@feddit-core/ui/components/button';
 import { Card } from '@feddit-core/ui/components/card';
 import { Checkbox } from '@feddit-core/ui/components/checkbox';
 import { Group } from '@feddit-core/ui/components/group';
-import { IconButton } from '@feddit-core/ui/components/icon-button';
-import { ArrowDown, ArrowUp, CloseIcon } from '@feddit-core/ui/components/icons';
+import { PlusIcon } from '@feddit-core/ui/components/icons';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { Link } from '@feddit-core/ui/components/link';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
 import { TextField } from '@feddit-core/ui/components/text-field';
-import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { MarkdownEditor } from '@feddit-core/ui/composer/markdown-editor';
 import { useRouter } from '@tanstack/react-router';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -23,7 +21,7 @@ import { communityPath, editCommunityPath, newCommunityPath } from '../../../she
 import { previewBody } from '../../submit/-load.ts';
 import { useEditorLabels } from '../../submit/-ui/labels.ts';
 import { errorKey } from '../-errors.ts';
-import { communityRulesMax, formLanguages, problemsOf, readFormValues, type FieldProblem, type FormValues } from '../-form.ts';
+import { formLanguages, hasRules, problemsOf, readFormValues, startRules, type FieldProblem, type FormValues } from '../-form.ts';
 import { PageHeader } from '../../../shell/view-header.tsx';
 
 // The community form after the R2 mock community-form-page, in Mux UI: one page with a section
@@ -42,17 +40,14 @@ export interface CommunityFormProps {
   error: string | undefined;
 }
 
-let nextKey = 0;
-type Row = { key: number; title: string; body: string };
-
 // No icon and banner section: nothing can store a local community's images yet, so the form offers no picker.
-const sections = ['basics', 'rules', 'content', 'visibility'] as const;
+const sections = ['basics', 'content', 'visibility'] as const;
 type Section = (typeof sections)[number];
 
-/** One part of the form: a named section holding an outlined Card with its heading. `describedBy` names a message about the whole section. */
-function FormSection({ id, title, describedBy, children }: { id: Section; title: string; describedBy?: string; children: ReactNode }) {
+/** One part of the form: a named section holding an outlined Card with its heading. */
+function FormSection({ id, title, children }: { id: Section; title: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} aria-describedby={describedBy}>
+    <section id={id} aria-labelledby={`${id}-title`}>
       <Card.Root variant="outlined" className="cm-section">
         <Card.Header>
           <Text as="h2" variant="title" size="sm" id={`${id}-title`}>
@@ -69,30 +64,16 @@ export function CommunityForm({ handle, initial, adminOnly, error }: CommunityFo
   const { t } = useTranslate();
   useRouteHydrated();
   const router = useRouter();
-  const hydrated = useHydrated();
   const editorLabels = useEditorLabels();
   const creating = handle === null;
   const action = creating ? newCommunityPath : editCommunityPath(handle);
   const [description, setDescription] = useState(initial.description);
-  // One empty row at the end keeps adding a rule possible before the page has hydrated.
-  const [rows, setRows] = useState<Row[]>(() => [
-    ...initial.rules.map((rule) => ({ key: nextKey++, ...rule })),
-    ...(initial.rules.length < communityRulesMax ? [{ key: nextKey++, title: '', body: '' }] : []),
-  ]);
   const [nsfl, setNsfl] = useState(initial.nsfl);
   const [nsfw, setNsfw] = useState(initial.sensitive || initial.nsfl);
   const [problems, setProblems] = useState<Partial<Record<FieldProblem, true>>>({});
   const [failure, setFailure] = useState<string | undefined>(error);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const filledRules = rows.filter((row) => row.title.trim() !== '').length;
-  const move = (index: number, by: -1 | 1) =>
-    setRows((current) => {
-      const next = [...current];
-      const [row] = next.splice(index, 1);
-      if (row) next.splice(index + by, 0, row);
-      return next;
-    });
   const message = (key: string, params?: Record<string, string | number>) => t('communities', key as MessageKey<'communities'>, params);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -204,77 +185,21 @@ export function CommunityForm({ handle, initial, adminOnly, error }: CommunityFo
               description={message('form.description.hint')}
               invalid={problems.description === true}
               errorMessage={message('form.error.description')}
+              below={(apply, disabled) =>
+                !hasRules(description) && (
+                  <Button
+                    type="button"
+                    variant="neutral"
+                    size="sm"
+                    disabled={disabled}
+                    onActivate={() => apply((value) => startRules(value, message('form.rules.heading')))}
+                  >
+                    <PlusIcon />
+                    {message('form.rules.add')}
+                  </Button>
+                )
+              }
             />
-          </FormSection>
-
-          {/* The rules' own error is about the list as a whole, so it describes the section. */}
-          <FormSection id="rules" title={message('form.section.rules')} describedBy={problems.rules ? 'rules-error' : undefined}>
-            <ol className="cm-rule-rows">
-              {rows.map((row, index) => (
-                <li key={row.key}>
-                  <TextField
-                    label={message('form.rule.label', { n: index + 1 })}
-                    name={`rules.${index}.title`}
-                    value={row.title}
-                    onChange={(title) =>
-                      setRows((current) => current.map((other) => (other.key === row.key ? { ...other, title } : other)))
-                    }
-                    maxLength={200}
-                  />
-                  {/* The rule's text is kept as it was: this form edits titles only. */}
-                  <input type="hidden" name={`rules.${index}.body`} value={row.body} />
-                  <span className="cm-rule-buttons">
-                    <IconButton
-                      variant="ghost"
-                      disabled={!hydrated || index === 0}
-                      onActivate={() => move(index, -1)}
-                      aria-label={message('form.rule.up', { n: index + 1 })}
-                    >
-                      <ArrowUp />
-                    </IconButton>
-                    <IconButton
-                      variant="ghost"
-                      disabled={!hydrated || index === rows.length - 1}
-                      onActivate={() => move(index, 1)}
-                      aria-label={message('form.rule.down', { n: index + 1 })}
-                    >
-                      <ArrowDown />
-                    </IconButton>
-                    <IconButton
-                      variant="danger-ghost"
-                      disabled={!hydrated}
-                      onActivate={() => {
-                        setRows((current) => current.filter((other) => other.key !== row.key));
-                        setDirty(true);
-                      }}
-                      aria-label={message('form.rule.remove', { n: index + 1 })}
-                    >
-                      <CloseIcon />
-                    </IconButton>
-                  </span>
-                </li>
-              ))}
-            </ol>
-            {problems.rules ? (
-              <Notice tone="danger" role="alert" id="rules-error">
-                {message('form.error.rules')}
-              </Notice>
-            ) : (
-              <Text as="p" size="sm" color="muted">
-                {message('form.rules.count', { count: filledRules, max: communityRulesMax })}
-              </Text>
-            )}
-            <Button
-              type="button"
-              variant="neutral"
-              disabled={!hydrated || rows.length >= communityRulesMax}
-              onActivate={() => {
-                setRows((current) => [...current, { key: nextKey++, title: '', body: '' }]);
-                setDirty(true);
-              }}
-            >
-              {message('form.rules.add')}
-            </Button>
           </FormSection>
 
           <FormSection id="content" title={message('form.section.content')}>

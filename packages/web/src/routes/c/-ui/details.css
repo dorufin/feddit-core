@@ -1,5 +1,5 @@
 /* What a community's page and its posts' pages both draw of it (details.tsx): Join, and in the aside, or the info button's
-   panel (`cm-rail`), its facts, rules and moderators. Layout only; colours, radii and type come from Mux. */
+   panel (`cm-rail`), its facts, description and moderators. Layout only; colours, radii and type come from Mux. */
 @layer app {
   /* As in community.css: the gaps space these parts, so Text rendered as a paragraph keeps no margin of its own. */
   .cm-rail .muxui-text {
@@ -21,16 +21,6 @@
   }
   .cm-rail .cm-open + * {
     margin-block-start: var(--muxui-semantic-layout-group-gap);
-  }
-  .cm-rules {
-    display: flex;
-    flex-direction: column;
-    gap: var(--muxui-semantic-layout-group-gap);
-    margin: 0;
-    padding-inline-start: var(--muxui-semantic-layout-inset-large);
-  }
-  .cm-rule-body {
-    color: var(--muxui-semantic-content-muted);
   }
   .cm-mods {
     display: flex;

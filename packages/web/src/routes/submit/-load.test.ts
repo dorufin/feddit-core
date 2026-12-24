@@ -23,8 +23,8 @@ vi.mock('../../server/auth.ts', () => ({
 }));
 vi.mock('../../server/markdown.ts', () => ({
   createMarkdownRenderer: async () => ({
-    render: () => ({ html: '<p>Be kind</p>', excerpt: 'Our rules' }),
-    sanitize: () => ({ html: '', excerpt: '' }),
+    render: () => ({ html: '<p>Rendered</p>', excerpt: '' }),
+    sanitize: (html: string) => ({ html: `sanitised ${html}`, excerpt: '' }),
     image: (url: string | null) => url && `/media/proxy/${url}`,
   }),
 }));
@@ -39,12 +39,11 @@ vi.mock('@feddit-core/core/communities/aside', () => ({
   communityAside: async (actor: { id: string }) => ({
     blocked: false,
     actor,
-    about: { kind: 'markdown', source: 'Our rules' },
+    about: { kind: 'html', html: '<h2>Rules</h2><p>Be kind</p>', baseUrl: 'https://lemmy.test/c/lab' },
     iconUrl: 'https://lemmy.test/icon.png',
     subscribers: 1204,
     postCount: null,
     home: 'lemmy.test',
-    rules: [{ position: 1, title: 'Be kind', bodyMd: 'Be kind', bodyHtml: null }],
     moderators: [],
     follow: state.follow,
   }),
@@ -103,16 +102,15 @@ describe("a community's panel", () => {
     expect(await panel(true)).toBeNull();
   });
 
-  test('is sent, with its rules and its picture through the proxy, otherwise', async () => {
+  test('is sent, with its whole description sanitised and its picture through the proxy, otherwise', async () => {
     expect(await panel(false)).toEqual({
       id: '019a0000-0000-7000-8000-0000000c0111',
       handle: 'lab@lemmy.test',
       title: 'lab',
       initial: 'L',
       picture: '/media/proxy/https://lemmy.test/icon.png',
-      about: 'Our rules',
+      about: 'sanitised <h2>Rules</h2><p>Be kind</p>',
       stats: [{ key: 'subscribers', label: 'Subscribers here', value: '1,204' }],
-      rules: [{ title: 'Be kind', html: '<p>Be kind</p>' }],
       warning: 'Read them first',
       sensitive: false,
       closed: null,

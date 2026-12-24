@@ -107,36 +107,20 @@ export function OpenOnHome({ remote }: Pick<CommunityDetails, 'remote'>) {
 }
 
 /**
- * The community's rules, always in full: they are content. `idPrefix` is for a second copy on a page (the info button's,
- * beside the aside's hidden one), so a footnote's link finds the note in its own copy; footnotes have the only ids there are.
+ * The community's own text, its rules included, always in full. `idPrefix` is for a page with several copies of it or
+ * other texts beside it (Create post), so a footnote's link finds the note in its own copy; footnotes have the only ids
+ * there are.
  */
-export function RulesPanel({ rules, idPrefix = '' }: Pick<CommunityDetails, 'rules'> & { idPrefix?: string | undefined }) {
+export function AboutPanel({ about, idPrefix }: { about: string | null; idPrefix?: string }) {
   const { t } = useTranslate();
   return (
-    <RailPanel title={t('communities', 'page.rules')}>
-      {rules.length === 0 ? (
-        <Text as="p" size="sm" color="muted">
-          {t('communities', 'page.noRules')}
-        </Text>
+    <RailPanel>
+      {about ? (
+        <Prose className="cm-about" size="sm" html={idPrefix ? about.replace(/( id="| href="#)(?=fn)/g, `$1${idPrefix}`) : about} />
       ) : (
-        <ol className="cm-rules">
-          {rules.map((rule, index) => (
-            <li key={index}>
-              {rule.html ? (
-                <>
-                  <Text as="p" variant="label" size="sm">
-                    {rule.title}
-                  </Text>
-                  <Prose className="cm-rule-body" size="sm" html={rule.html.replace(/( id="| href="#)(?=fn)/g, `$1${idPrefix}`)} />
-                </>
-              ) : (
-                <Text as="p" size="sm">
-                  {rule.title}
-                </Text>
-              )}
-            </li>
-          ))}
-        </ol>
+        <Text as="p" size="sm" color="muted">
+          {t('communities', 'page.noAbout')}
+        </Text>
       )}
     </RailPanel>
   );

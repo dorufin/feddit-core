@@ -36,7 +36,7 @@ export const DirectoryQuery = type({
 export const Community = CommunityRef.merge({
   /** The community's address on its home server. */
   apId: 'string',
-  /** The sidebar. */
+  /** The sidebar, the community's rules included. */
   'description?': Body,
   /** Absolute addresses as the site serves them; left out where it would load none. */
   'icon?': 'string',
@@ -52,7 +52,6 @@ export const Community = CommunityRef.merge({
   'refreshedAt?': Timestamp,
   /** ISO 639 codes. */
   languages: 'string[]',
-  rules: type({ title: 'string', 'body?': Body }).array(),
 });
 export type Community = typeof Community.infer;
 
@@ -73,13 +72,10 @@ export const CommunityModerator = type({
   'verifiedAt?': Timestamp,
 });
 
-/** A community rule as an edit sends it: the title, and its longer text in Markdown (empty or null for none). */
-const RuleInput = type({ '+': 'reject', title: '0 < string <= 200', 'body?': type('string <= 5000').or('null') });
-
 /**
  * An edit of a community (PATCH /communities/{id}), the fields its form offers but uploads: a key
  * that is sent replaces the stored value, one left out stays. Text is trimmed before it is held
- * to its length; an empty title is no title. `languages` and `rules` replace the whole list.
+ * to its length; an empty title is no title. `languages` replaces the whole list.
  * `nsfl` implies `sensitive`. The name never changes.
  */
 export const CommunityEdit = type({
@@ -98,5 +94,4 @@ export const CommunityEdit = type({
   'languages?': type(/^[a-z]{2,3}$/)
     .array()
     .atMostLength(50),
-  'rules?': RuleInput.array().atMostLength(15),
 });

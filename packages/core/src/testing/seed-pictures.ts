@@ -1,8 +1,7 @@
-import { communityRules } from '../communities/tables.ts';
 import { localInstance } from '../db/local-instance.ts';
 import { closePools } from '../db/pools.ts';
 import { db } from '../db/read.ts';
-import { writer } from '../db/write.ts';
+import { PASSWORD, seedAccount } from './seed-a.ts';
 import { seedPost } from './seed-az.ts';
 import { seedReply } from './seed-d.ts';
 import { seedActor } from './seed.ts';
@@ -15,16 +14,14 @@ try {
   const local = await localInstance(db());
   const instance = { ...local, domain: new URL(local.origin).host, local: true };
   const author = await seedActor(instance, 'Person', `pic_${suffix}`);
-  const community = await seedActor(instance, 'Group', `pics_${suffix}`);
   const picture = (name: string) => `${local.origin}/media/${name}.svg`;
+  // A description with a picture, which Create post shows beside the form, in a sheet of its own on a phone.
+  const community = await seedActor(instance, 'Group', `pics_${suffix}`, { summaryMd: `Tag it like this: ![A tag](${picture('tall')})` });
+  const reader = await seedAccount(`picr_${suffix}`);
   const img = (name: string, alt: string, rest = '') => `<img src="${picture(name)}" alt="${alt}"${rest}>`;
   // A body kept as HTML, as another server's is: Markdown of our own has no inline spoiler.
   const html = (contentHtml: string) => ({ bodyMd: null, contentHtml });
   const filler = (count: number) => '<p>A line of the text around it.</p>'.repeat(count);
-  // A rule with a picture, which the post's aside shows, in a sheet of its own on a phone.
-  await writer()
-    .insert(communityRules)
-    .values({ communityId: community.id, position: 1, title: 'Tag it', bodyMd: `Like this: ![A tag](${picture('tall')})` });
 
   const image = await seedPost(instance, community, author, {
     title: `Picture ${suffix}`,
@@ -59,7 +56,16 @@ try {
       ),
     );
   console.log(
-    JSON.stringify({ suffix, image: image.id, described: described.id, text: text.id, thread: thread.id, comment: comments[6]!.id }),
+    JSON.stringify({
+      suffix,
+      community: community.name,
+      reader: { name: reader.name, password: PASSWORD },
+      image: image.id,
+      described: described.id,
+      text: text.id,
+      thread: thread.id,
+      comment: comments[6]!.id,
+    }),
   );
 } finally {
   await closePools();

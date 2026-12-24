@@ -137,8 +137,8 @@ export default function PictureViewer({ from, title, src, close: closeLabel, bar
   }, [from, src]);
 
   return createPortal(
-    // The top layer mark is React Aria's: a dialog or popover the picture was opened from (a community's rules on a phone)
-    // neither hides the viewer, nor takes a press in it for one outside itself, nor takes focus back.
+    // The top layer mark is React Aria's: a dialog or popover the picture was opened from (the community
+    // on Create post, on a phone) neither hides the viewer, nor takes a press in it for one outside itself, nor takes focus back.
     <div
       ref={root}
       className="pb-viewer"

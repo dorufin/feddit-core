@@ -12,7 +12,7 @@ import settingsCss from '../settings/-ui/settings.css?url';
 import { AppearanceChoice } from '../settings/account/-appearance.tsx';
 import detailsCss from '../c/-ui/details.css?url';
 import submitCss from '../submit/-ui/submit.css?url';
-import { CommunityRules } from '../submit/-ui/community-rules.tsx';
+import { CommunityAbout } from '../submit/-ui/community-about.tsx';
 import type { CommunityPanel } from '../submit/-types.ts';
 import type { Composition } from './-states.tsx';
 
@@ -110,22 +110,19 @@ const panel: CommunityPanel = {
   title: 'Bushwalking',
   initial: 'B',
   picture: null,
-  about: 'Tracks, huts and weather in the ranges.',
+  about:
+    '<p>Tracks, huts and weather in the ranges.</p><h2>Rules</h2><ol><li>Argue the point, not the person.</li><li>Stay on topic.</li></ol>',
   stats: [{ key: 'subscribers', label: 'Subscribers', value: '1,204' }],
   warning: 'Name the track, not your camp.',
   sensitive: false,
   closed: null,
-  rules: [
-    { title: 'Be civil', html: '<p>Argue the point, not the person.</p>' },
-    { title: 'Stay on topic', html: null },
-  ],
 };
 
-function Rules({ loading }: { loading?: boolean }) {
+function About({ loading }: { loading?: boolean }) {
   return (
     <Styled page="cmp-page">
-      <aside className="pb-panels cm-rail" aria-label={`Community rules, ${loading ? 'loading' : 'chosen'}`} aria-busy={loading}>
-        <CommunityRules panel={loading ? null : panel} without="loading" />
+      <aside className="pb-panels cm-rail" aria-label={`About this community, ${loading ? 'loading' : 'chosen'}`} aria-busy={loading}>
+        <CommunityAbout panel={loading ? null : panel} without="loading" idPrefix="kit-" />
       </aside>
     </Styled>
   );
@@ -152,9 +149,9 @@ export const accountPieces: Readonly<Record<string, Composition>> = {
     name: 'Appearance on the Account tab',
     states: { rest: () => <Appearance />, selected: () => <Appearance initial="dark" />, disabled: () => <Appearance disabled /> },
   },
-  'community-rules': {
-    name: 'Community rules on Create post',
+  'community-about': {
+    name: 'The community on Create post',
     // Nothing in it to press: no `rest`, which the state specs would hover and focus.
-    states: { selected: () => <Rules />, pending: () => <Rules loading /> },
+    states: { selected: () => <About />, pending: () => <About loading /> },
   },
 };
