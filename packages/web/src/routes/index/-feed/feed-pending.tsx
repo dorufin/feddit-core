@@ -13,7 +13,7 @@ export function feedPending(route: FeedRoute) {
   return function FeedPagePending() {
     const { t } = useTranslate();
     const title = (
-      <Text as="h1" variant="label" truncate className="pb-frame-vh__title">
+      <Text as="h1" variant="label" truncate>
         {t('shell', feedTitleKeys[route])}
       </Text>
     );

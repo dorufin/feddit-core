@@ -24,9 +24,4 @@
   .pb-rail-links__count {
     font-variant-numeric: tabular-nums;
   }
-
-  /* Weight as well as Mux Link's current colour, so the current place does not rest on colour alone. */
-  .pb-rail-links__link[aria-current] .pb-rail-links__label {
-    font-weight: var(--muxui-semantic-typography-strong-font-weight);
-  }
 }

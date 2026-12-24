@@ -32,7 +32,6 @@
     gap: var(--muxui-semantic-layout-control-gap);
   }
 
-  /* Mux gap: Text sets its own colour and type, with no tone that takes them from the control around it. */
   /* A form in a dialog takes the dialog's room; the padding above is for a form under a disclosure. */
   .mod-dialog .mod-form {
     padding-block: 0;

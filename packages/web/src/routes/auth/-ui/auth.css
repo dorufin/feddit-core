@@ -41,8 +41,6 @@
      pieces' links are. */
   .auth-field__head .muxui-link,
   .auth-form [role='alert'] .muxui-link {
-    display: inline-flex;
-    align-items: center;
     max-inline-size: 100%;
     min-block-size: 24px;
   }

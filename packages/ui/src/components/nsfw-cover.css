@@ -36,7 +36,6 @@
 
   .pb-cover[data-size='thumb'] .pb-cover__text {
     flex: none;
-    font-size: var(--muxui-semantic-typography-tiny-size);
   }
 
   /* The glyph alone (NsfwCoverMark), centred in the box its page sizes. */

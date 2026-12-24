@@ -62,42 +62,18 @@
     gap: var(--muxui-semantic-layout-tight-gap);
   }
 
-  .post-pill {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-tight-gap);
-    min-block-size: var(--muxui-semantic-control-size-sm);
-    border-radius: var(--muxui-semantic-shape-pill-radius);
-  }
-
+  /* Its figures are one width. */
   .post-pill--count {
-    padding-inline: var(--muxui-semantic-layout-inset-small);
-    background: var(--muxui-semantic-action-neutral-background);
-    color: var(--muxui-semantic-content-default);
-    font-size: var(--muxui-semantic-typography-label-s-font-size);
-    font-weight: var(--muxui-semantic-typography-label-font-weight);
-    line-height: var(--muxui-semantic-typography-label-s-line-height);
     font-variant-numeric: tabular-nums;
-    text-decoration: none;
   }
 
-  .post-pill--count:hover {
-    background: var(--muxui-semantic-action-neutral-background-hover);
-    text-decoration: none;
-  }
-
-  /* Mux gap: Text sets its own colour and type, with no tone that takes them from the control around it. */
-  .post-pill__label,
-  .post-pill__count {
+  /* A Text, so it can be hidden on a phone, but Text sets its own colour and type: it takes its button's here. */
+  .post-pill__label {
     color: inherit;
     font: inherit;
   }
 
   .post-pill svg {
-    flex: none;
-    inline-size: var(--muxui-semantic-typography-label-m-font-size);
-    block-size: var(--muxui-semantic-typography-label-m-font-size);
     color: var(--muxui-semantic-content-muted);
   }
 
@@ -138,10 +114,6 @@
     min-inline-size: 0;
     max-inline-size: 100%;
     text-decoration: none;
-  }
-
-  .post-vh__title {
-    color: var(--muxui-semantic-content-strong);
   }
 
   /* The aside's community (post-rail.tsx): the picture, the name directly over the address, and Join beside both. One link
@@ -254,7 +226,7 @@
     }
   }
 
-  /* The phone: the pills' words give way to their icons (their names stay). */
+  /* The phone: Share's word gives way to its icon (its name stays). */
   @media (max-width: 859.98px) {
     .post-pill {
       justify-content: center;

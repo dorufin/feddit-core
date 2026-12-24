@@ -53,7 +53,7 @@ function SavedPending() {
         <ViewHeader
           root
           title={
-            <Text as="h1" variant="label" className="pb-frame-vh__title">
+            <Text as="h1" variant="label">
               {t('saves', 'title')}
             </Text>
           }

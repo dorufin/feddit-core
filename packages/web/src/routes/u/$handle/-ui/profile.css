@@ -49,7 +49,6 @@
 
   .prof-name {
     min-inline-size: 0;
-    color: var(--muxui-semantic-content-strong);
     overflow-wrap: anywhere;
   }
 

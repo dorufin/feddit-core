@@ -149,7 +149,7 @@ export function PageHeader({ title, root, lang, up }: { title: ReactNode; root?:
       root={root}
       up={up}
       title={
-        <Text as="h1" variant="label" className="pb-frame-vh__title" lang={lang}>
+        <Text as="h1" variant="label" lang={lang}>
           {title}
         </Text>
       }
@@ -227,7 +227,7 @@ export function DefaultViewHeader({ siteName, root }: { siteName: string; root: 
       quiet={quiet}
       title={
         title && (
-          <Text variant="label" truncate className="pb-frame-vh__title">
+          <Text variant="label" truncate>
             {title}
           </Text>
         )
