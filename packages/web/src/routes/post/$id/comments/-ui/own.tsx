@@ -349,7 +349,7 @@ export function useOwnComments({
                 void actions.current.restore(comment.id);
               }}
             >
-              <Button type="submit" variant="ghost" size="sm" pending={busy} showTextWhileLoading aria-busy={busy || undefined}>
+              <Button type="submit" variant="ghost" size="xs" pending={busy} showTextWhileLoading aria-busy={busy || undefined}>
                 {t('posts', 'action.restore')}
               </Button>
             </form>
@@ -368,10 +368,10 @@ export function useOwnComments({
             <Text size="sm" variant="label">
               {t('comments', 'own.deleteAsk')}
             </Text>
-            <Button type="submit" variant="danger" size="sm">
+            <Button type="submit" variant="danger" size="xs">
               {t('comments', 'own.delete')}
             </Button>
-            <ButtonLink href={plainHref({}, comment.id)} variant="ghost" size="sm">
+            <ButtonLink href={plainHref({}, comment.id)} variant="ghost" size="xs">
               {t('modlog', 'panel.cancel')}
             </ButtonLink>
           </form>
@@ -382,11 +382,11 @@ export function useOwnComments({
           {!hydrated && (
             <span className="th-row-fallback">
               {own[comment.id] !== undefined && (
-                <ButtonLink href={plainHref({ edit: comment.id }, comment.id)} variant="ghost" size="sm">
+                <ButtonLink href={plainHref({ edit: comment.id }, comment.id)} variant="ghost" size="xs">
                   {t('comments', 'own.edit')}
                 </ButtonLink>
               )}
-              <ButtonLink href={plainHref({ delete: comment.id }, comment.id)} variant="danger-ghost" size="sm">
+              <ButtonLink href={plainHref({ delete: comment.id }, comment.id)} variant="danger-ghost" size="xs">
                 {t('comments', 'own.delete')}
               </ButtonLink>
             </span>

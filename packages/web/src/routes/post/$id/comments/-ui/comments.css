@@ -54,14 +54,24 @@
   .th-row-fallback {
     display: contents;
   }
+  /* Block's form: as a line of text it would stand taller than its button, and so lower than Report. */
+  .th-row-fallback > :not(.muxui-button) {
+    display: inline-flex;
+  }
+  /* A moderator's forms without scripts are words, so they start where the text does. */
+  .pb-comment__actions > .mod-slot {
+    margin-inline-start: calc(var(--muxui-semantic-layout-tight-gap) + var(--muxui-semantic-layout-dense-gap));
+  }
+  /* First in the row, its word starts where the text does: 8px of button stand before it, 2px more than the row is pulled. */
+  .th-restore:first-child > .muxui-button {
+    margin-inline-start: calc(-1 * var(--muxui-semantic-layout-dense-gap));
+  }
   .th-ask {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--muxui-semantic-layout-dense-gap);
-  }
-  .th-ask > .muxui-text {
-    padding-inline-end: var(--muxui-semantic-layout-tight-gap);
+    gap: var(--muxui-semantic-layout-tight-gap);
+    margin-inline-start: calc(var(--muxui-semantic-layout-tight-gap) + var(--muxui-semantic-layout-dense-gap));
   }
 
   /* Edit and Delete as links, and Report and Block, stand in for the menu without scripts: while scripts run, the page

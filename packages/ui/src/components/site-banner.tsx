@@ -59,8 +59,8 @@ export function SiteBanner({ banner, label, dismissLabel, onDismiss, className }
       {/* Mux's Banner actions are buttons with a callback, so the button action would be dead with scripts off and
           no ordinary link with them on. Both actions are real links here (the button one the facade's ButtonLink),
           after the message, in a group with Mux's own actions class: Mux's banner recipe draws them (the filled
-          button, the link in the banner's colours) as it draws its own. Dismiss is a button among them in place of
-          Mux's own, an icon alone. site-banner.css places the group. */}
+          button, the link in the banner's colours) as it draws its own. Dismiss is a button among them, which Mux outlines
+          by its dismiss-action class, also alone. site-banner.css places the group. */}
       {primary || link || banner.dismissible ? (
         <span className="muxui-banner__actions pb-banner__actions">
           {primary ? (
@@ -69,7 +69,12 @@ export function SiteBanner({ banner, label, dismissLabel, onDismiss, className }
             </ButtonLink>
           ) : null}
           {banner.dismissible ? (
-            <Button variant="neutral" size="sm" className="muxui-banner__action pb-banner__dismiss" onActivate={onDismiss}>
+            <Button
+              variant="neutral"
+              size="sm"
+              className="muxui-banner__action muxui-banner__dismiss-action pb-banner__dismiss"
+              onActivate={onDismiss}
+            >
               {dismissLabel}
             </Button>
           ) : null}
