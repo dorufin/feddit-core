@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { landed, signIn } from '../auth/support.ts';
+import { base32, freshTotp, landed, signIn } from '../auth/support.ts';
 import { galleryStates, stateProblems } from '../support/states.ts';
 import { skipWithoutKit } from '../support/kit.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
@@ -41,6 +41,20 @@ const said = (page: Page) =>
   page.evaluate(() =>
     ((window as Window & { said?: string[] }).said ?? []).filter((text, index, all) => text !== '' && text !== all[index - 1]),
   );
+
+/** Keeps the name of every sidebar row that is ever under way, from now on; answers with a reader of them, A to Z. */
+async function watchGlides(page: Page) {
+  await page.locator('.pb-side').evaluate((nav) => {
+    const w = window as Window & { glided?: Set<string> };
+    w.glided = new Set();
+    new MutationObserver((changes) => {
+      for (const { target } of changes)
+        if (target instanceof HTMLElement && target.hasAttribute('data-gliding'))
+          w.glided!.add(target.querySelector('bdi')?.textContent?.split(' ')[0] ?? '');
+    }).observe(nav, { subtree: true, attributeFilter: ['data-gliding'] });
+  });
+  return () => page.evaluate(() => [...(window as Window & { glided?: Set<string> }).glided!].sort());
+}
 
 async function signedIn(
   browser: Browser,
@@ -148,17 +162,7 @@ test.describe('seeded', () => {
     const side = page.locator('.pb-side');
     const status = side.locator('[aria-live="polite"]').filter({ hasText: /./ });
     const damson = starOf(side, `Damson ${seed.suffix}`);
-    // Every row that is ever under way, by name.
-    await side.evaluate((nav) => {
-      const w = window as Window & { glided?: Set<string> };
-      w.glided = new Set();
-      new MutationObserver((changes) => {
-        for (const { target } of changes)
-          if (target instanceof HTMLElement && target.hasAttribute('data-gliding'))
-            w.glided!.add(target.querySelector('bdi')?.textContent?.split(' ')[0] ?? '');
-      }).observe(nav, { subtree: true, attributeFilter: ['data-gliding'] });
-    });
-    const glided = () => page.evaluate(() => [...(window as Window & { glided?: Set<string> }).glided!].sort());
+    const glided = await watchGlides(page);
 
     await damson.focus();
     await page.keyboard.press('Enter');
@@ -175,6 +179,64 @@ test.describe('seeded', () => {
     await expect(damson).toHaveAttribute('aria-pressed', 'false');
     await expect(damson).toBeFocused();
     await expect(status).toHaveText(`Damson ${seed.suffix} no longer starred`);
+    await context.close();
+  });
+
+  test('stars pressed one right after the other all take, each pending on its own, and typing meanwhile is left alone', async ({
+    browser,
+  }) => {
+    const seed = seedWorld();
+    const { context, page } = await signedIn(browser, seed);
+    await gotoHydrated(page, '/communities');
+    const side = page.locator('.pb-side');
+    const star = (title: string) => starOf(side, `${title} ${seed.suffix}`);
+    // The answers wait until both are pressed and the person is typing.
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/communities/pins', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await star('Damson').click();
+    await star('Ash').click();
+    for (const title of ['Damson', 'Ash']) await expect(star(title)).toHaveAttribute('aria-disabled', 'true');
+    await expect(star('Cedar')).not.toHaveAttribute('aria-disabled');
+    const search = page.getByRole('main').getByRole('searchbox');
+    await search.click();
+    await page.keyboard.type('wood');
+    const glided = await watchGlides(page);
+    answer();
+    await expect.poll(() => titles(page, seed)).toEqual(['Ash', 'Birch', 'Damson', 'Elm', 'Yew', 'Cedar']);
+    await expect(side.locator('[aria-live="polite"]')).toHaveText(`Damson ${seed.suffix} starred Ash ${seed.suffix} starred`);
+    expect(await glided()).toEqual(expect.arrayContaining(['Ash', 'Damson']));
+    await expect(search).toBeFocused();
+    await page.keyboard.type('land');
+    await expect(search).toHaveValue('woodland');
+    await expect(star('Ash')).toHaveAttribute('aria-pressed', 'true');
+    await context.close();
+  });
+
+  test('recovery codes, shown once, stay on the page as a star is pressed, until Done', async ({ browser }) => {
+    test.setTimeout(60_000);
+    const seed = seedWorld();
+    const { context, page } = await signedIn(browser, seed);
+    await gotoHydrated(page, '/settings/security');
+    await page.getByLabel('Confirm your password to start').fill(seed.password);
+    await page.getByLabel('Confirm your password to start').press('Enter');
+    const key = base32((await page.getByTestId('totp-key').textContent()) ?? '');
+    await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+    await page.getByRole('textbox', { name: 'Code', exact: true }).fill(await freshTotp(key));
+    await page.getByRole('button', { name: 'Verify and turn on' }).click();
+    const codes = page.getByTestId('recovery-codes').locator('li');
+    await expect(codes).toHaveCount(10);
+    await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
+    const shown = await codes.allTextContents();
+    const ash = starOf(page.locator('.pb-side'), `Ash ${seed.suffix}`);
+    await ash.click();
+    await expect(ash).toHaveAttribute('aria-pressed', 'true');
+    expect(await codes.allTextContents()).toEqual(shown);
+    await page.getByRole('link', { name: 'Done' }).click();
+    await expect(codes).toHaveCount(0);
     await context.close();
   });
 

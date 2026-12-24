@@ -15,6 +15,7 @@ import { communityPath } from '../../../shell/paths.ts';
 import { pinErrorKey, usePinAction, type PinPlace } from '../../../shell/pin-post.ts';
 import { PinActionForm, PinToggle, usePinOrder } from '../../../shell/pin-toggle.tsx';
 import { usePrefs } from '../../../shell/prefs.tsx';
+import { stillAt } from '../../../shell/still-at.ts';
 
 // The directory's starred group (Commons, notes/community.md "Pin" and "The pinned group"): above the list, the
 // viewer's starred communities in the sidebar's order, each with its star (shell/pin-toggle.tsx, which the rows of the
@@ -93,7 +94,8 @@ function MoveButtons({
   const done = (way: 'up' | 'down') => (at: PinPlace | null) => {
     if (!at) return;
     const keep = way === 'up' ? at.position > 0 : at.position < at.order.length - 1;
-    document.getElementById(idFor(community.id, keep ? way : way === 'up' ? 'down' : 'up'))?.focus({ preventScroll: true });
+    const button = (which: 'up' | 'down') => document.getElementById(idFor(community.id, which));
+    if (stillAt(button('up'), button('down'))) button(keep ? way : way === 'up' ? 'down' : 'up')?.focus({ preventScroll: true });
     onStatus(t('pins', 'pins.place', { name, place: at.position + 1, total: at.order.length }));
   };
   const button = (way: 'up' | 'down') => {
@@ -189,13 +191,14 @@ export function PinnedGroup({
             onStatus={onStatus}
             // The row leaves the group: focus its star in the list below, else the group's heading, else (the
             // group is gone with its last star) the directory's search field.
-            onDone={() =>
+            onDone={() => {
+              if (!stillAt(document.getElementById(linkId)?.closest('li'))) return;
               (
                 document.getElementById(rowPinId(community.id)) ??
                 document.getElementById(headingId) ??
                 document.querySelector<HTMLElement>('.dir-search input')
-              )?.focus()
-            }
+              )?.focus();
+            }}
           />
         </span>
       ),
@@ -206,7 +209,12 @@ export function PinnedGroup({
       <Text as="h2" variant="label" size="sm" id={headingId} tabIndex={-1}>
         {t('pins', 'pins.group.title')}
       </Text>
-      <Reorder order={pinned.map(({ id }) => id).join(' ')} rows={() => group.current?.querySelectorAll('.pb-clist__item')} moved={moved}>
+      <Reorder
+        order={pinned.map(({ id }) => id).join(' ')}
+        rows={() => group.current?.querySelectorAll('.pb-clist__item')}
+        moved={moved}
+        follow={(row) => stillAt(row)}
+      >
         <CommunityList view={view} label={t('pins', 'pins.group.label')} items={items} />
       </Reorder>
     </section>

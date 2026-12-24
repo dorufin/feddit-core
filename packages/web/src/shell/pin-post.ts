@@ -53,7 +53,7 @@ export async function postPin(fields: PinFields): Promise<{ error: PinError } | 
  * the next action starts, so the same refusal twice is said twice. `accepted` runs between the answer and the
  * reload, to say what moves as the new order is drawn (motion/reorder.tsx).
  */
-export function usePinAction(accepted?: (fields: PinFields) => void) {
+export function usePinAction(accepted?: () => void) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PinError>();
@@ -64,7 +64,7 @@ export function usePinAction(accepted?: (fields: PinFields) => void) {
     try {
       const answer = await postPin(fields);
       if ('error' in answer) return setError(answer.error);
-      accepted?.(fields);
+      accepted?.();
       await router.invalidate();
       // The reloaded rows are drawn in the next frame; focus waits for them.
       await new Promise((resolve) => requestAnimationFrame(resolve));

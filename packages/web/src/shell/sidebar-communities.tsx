@@ -3,12 +3,14 @@ import { RowAvatar } from '@feddit-core/ui/components/row-avatar';
 import { Sidebar } from '@feddit-core/ui/components/sidebar';
 import { Text } from '@feddit-core/ui/components/text';
 import { Reorder, type Moved } from '@feddit-core/ui/motion/reorder';
+import { useRouter } from '@tanstack/react-router';
 import { useId, useRef, useState } from 'react';
 import { useTranslate } from '../i18n/use-translate.ts';
 import type { SidebarCommunity } from './data.ts';
 import { communityPath } from './paths.ts';
-import { pinErrorKey, usePinAction, type PinFields, type PinPlace } from './pin-post.ts';
+import { pinErrorKey, postPin, type PinFields } from './pin-post.ts';
 import { PinActionForm, PinButton, usePinOrder } from './pin-toggle.tsx';
+import { stillAt } from './still-at.ts';
 
 /** The Communities section's most rows while unstarred ones show; starred ones always show in full (Commons). */
 export const communityRows = 50;
@@ -53,45 +55,62 @@ export function SidebarCommunities({
 }) {
   const { t } = useTranslate();
   const prefix = useId();
-  const [status, setStatus] = useState('');
+  const router = useRouter();
   const anchor = useRef<HTMLLIElement>(null);
   const starId = (id: string) => `${prefix}-star-${id}`;
   const items = () => [...(anchor.current?.parentElement?.children ?? [])].filter((item) => item !== anchor.current);
-
-  const moved: Moved = useRef(null);
-  // Pressed by keyboard, the star is where the reader is, so the page goes along with it; by a pointer they are still
-  // looking at the rows around the press, perhaps to star another.
-  const byKeyboard = useRef(false);
-  // The community on its way: one press at a time, for the whole list.
-  const [pressed, setPressed] = useState('');
-  const action = usePinAction(({ community }) => {
-    moved.current = () => [document.getElementById(starId(community))?.closest('li')].filter((row) => row != null);
-  });
   const { by, pinned, rest } = usePinOrder([...local, ...remote]);
   const rows = [...pinned, ...(signedIn ? rest.slice(0, Math.max(0, communityRows - pinned.length)) : rest)];
 
-  // One outcome per action: the last one's words go before it posts, so clearing a failure never says them again.
-  const run = async (fields: PinFields, done?: (place: PinPlace | null) => void) => {
-    if (action.busy) return;
-    byKeyboard.current = document.activeElement?.matches(':focus-visible') ?? false;
-    setPressed(fields.community);
-    setStatus('');
-    await action.run(fields, done);
-  };
-  // Once the router has the new order: focus the star, which its row's move took it from. A row that went past the rows
-  // shown has none any more: focus goes to the row now in its place, else the last one.
-  const settle = (id: string, message: string, on: boolean, place: number) => () => {
-    setStatus(message);
-    const focus = (frames: number) => {
-      const star = document.getElementById(starId(id));
-      // Not drawn yet: a few frames at most.
-      if (star && star.getAttribute('aria-pressed') !== String(on) && frames > 0)
-        return void requestAnimationFrame(() => focus(frames - 1));
-      if (star) return star.focus({ preventScroll: true });
-      const links = items().flatMap((item) => item.querySelector<HTMLElement>('a[href]') ?? []);
-      links[Math.min(place, links.length - 1)]?.focus();
+  const moved: Moved = useRef(null);
+  // The communities whose star was pressed and is not drawn yet, for the press after and for the page.
+  const onTheirWay = useRef(new Set<string>());
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  // What came of each press since nothing was on its way, each said once, a refusal too.
+  const [said, setSaid] = useState<readonly string[]>([]);
+  const turn = useRef<Promise<void>>(Promise.resolve());
+
+  /**
+   * One star's press. Every press counts, however quickly they come: each posts at once, and their answers are drawn in
+   * turn, so every row glides and is said. Focus is left alone where the person has gone on to something else.
+   */
+  const run = async (fields: PinFields) => {
+    const { community: id } = fields;
+    const on = fields.intent === 'pin';
+    const place = rows.findIndex(({ community }) => community.id === id);
+    const waiting = onTheirWay.current;
+    if (waiting.has(id)) return;
+    if (waiting.size === 0) setSaid([]);
+    waiting.add(id);
+    setBusy(new Set(waiting));
+    const posted = postPin(fields);
+    const say = (message: string) => setSaid((before) => [...before, message]);
+    const star = () => document.getElementById(starId(id));
+    // A row that went past the rows shown has no star any more.
+    const drawn = () => (star()?.getAttribute('aria-pressed') ?? String(on)) === String(on);
+    const draw = async () => {
+      try {
+        const answer = await posted;
+        if ('error' in answer) return say(t('pins', pinErrorKey(answer.error)));
+        // The reload may bring those of the presses after this one with it.
+        moved.current = () => [id, ...waiting].flatMap((each) => document.getElementById(starId(each))?.closest('li') ?? []);
+        if (!drawn()) await router.invalidate();
+        // The router draws the new order a moment later: a few frames at most.
+        for (let frames = 0; frames < 30 && !drawn(); frames++) await new Promise((resolve) => requestAnimationFrame(resolve));
+        say(t('pins', on ? 'pins.pinned' : 'pins.unpinned', { name: rows[place]?.label ?? '' }));
+        if (!stillAt(star())) return;
+        const links = items().flatMap((item) => item.querySelector<HTMLElement>('a[href]') ?? []);
+        if (star()) star()?.focus({ preventScroll: true });
+        // Focus goes to the row now in its place, else the last one.
+        else links[Math.min(place, links.length - 1)]?.focus();
+      } finally {
+        waiting.delete(id);
+        setBusy(new Set(waiting));
+        if (waiting.size === 0) moved.current = null;
+      }
     };
-    focus(30);
+    turn.current = turn.current.then(draw, draw);
+    await turn.current;
   };
 
   return (
@@ -101,9 +120,11 @@ export function SidebarCommunities({
         by={by}
         rows={items}
         moved={moved}
-        follow={() => byKeyboard.current}
+        // Pressed by keyboard, the star is where the reader is, so the page goes along with it; by a pointer they are still
+        // looking at the rows around the press, perhaps to star another.
+        follow={(row) => row.querySelector('.pb-star:focus-visible') !== null}
       >
-        {rows.map(({ community, label }, place) => {
+        {rows.map(({ community, label }) => {
           const href = communityPath(community);
           const pending = community.followState === 'pending';
           const on = community.pinned === true;
@@ -116,13 +137,8 @@ export function SidebarCommunities({
               badge={pending ? t('pins', 'pins.pending') : undefined}
               action={
                 signedIn && (
-                  <PinActionForm
-                    fields={{ community: community.id, intent: on ? 'unpin' : 'pin' }}
-                    next={pathname}
-                    run={run}
-                    done={settle(community.id, t('pins', on ? 'pins.unpinned' : 'pins.pinned', { name: label }), !on, place)}
-                  >
-                    <PinButton pinned={on} name={label} busy={action.busy && pressed === community.id} id={starId(community.id)} />
+                  <PinActionForm fields={{ community: community.id, intent: on ? 'unpin' : 'pin' }} next={pathname} run={run}>
+                    <PinButton pinned={on} name={label} busy={busy.has(community.id)} id={starId(community.id)} />
                   </PinActionForm>
                 )
               }
@@ -133,11 +149,16 @@ export function SidebarCommunities({
           );
         })}
       </Reorder>
-      {/* Out of the flow, so it takes no room in the list; a change to it is read out once. A live region
+      {/* Out of the flow, so it takes no room in the list; each thing added to it is read out once. A live region
           rather than role="status": the sidebar is on every page, and a page's own status stays the only one. */}
       <li className="pb-sr" ref={anchor}>
-        <Text aria-live="polite" aria-atomic="true">
-          {action.error ? t('pins', pinErrorKey(action.error)) : status}
+        <Text aria-live="polite">
+          {said.map((message, index) => (
+            <Text key={index}>
+              {index > 0 && ' '}
+              {message}
+            </Text>
+          ))}
         </Text>
       </li>
     </>

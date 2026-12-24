@@ -18,6 +18,11 @@
     --pb-ground-tint: var(--muxui-semantic-color-neutral-14);
   }
 
+  /* Their layers are the list's own: a row lifted over the others still goes under the page's bars. */
+  :has(> [data-gliding]) {
+    isolation: isolate;
+  }
+
   [data-gliding] {
     position: relative;
     background: linear-gradient(var(--pb-ground-tint) 0 0) var(--muxui-semantic-surface-background);

@@ -24,8 +24,8 @@ export interface ReorderProps {
   moved: Moved;
   /** What the rows are ordered by, where a person may choose: another choice glides them too. */
   by?: string;
-  /** Whether the page scrolls to the moved row's new place when that is out of view (it does by default). */
-  follow?: () => boolean;
+  /** Whether the page scrolls to the new place of the moved `row` when that is out of view (it does by default). */
+  follow?: (row: HTMLElement) => boolean;
   /** The row a pointer holds, which stays where the pointer puts it (its own inline transform) while the others glide. */
   held?: RefObject<HTMLElement | null>;
   children: ReactNode;
@@ -69,7 +69,7 @@ export class Reorder extends Component<ReorderProps> {
     held?.setAttribute(mark, 'lead');
     const lead = moving[0];
     // Focus stays with the row, which a glide would have the browser look for where it was.
-    if (!held && (this.props.follow?.() ?? true)) lead?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    if (lead && !held && (this.props.follow?.(lead) ?? true)) lead.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     const spring = rows[0] ? timing('interaction', rows[0]) : null;
     if (!spring) return;
     const after = rows.map(placeOf);
