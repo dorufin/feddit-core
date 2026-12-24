@@ -6,8 +6,13 @@ export interface PageSectionProps {
   title?: ReactNode;
   /** One line of explanation under the heading. */
   hint?: ReactNode;
+  /** What stands at the heading's end: a button for the section, or a switch of what it shows. */
+  end?: ReactNode;
+  /** What it holds stands on the page itself, in no container. */
+  open?: boolean;
   /** Where a link or an answer lands. The heading's own id is then `<id>-title`, for a form it names. */
   id?: string;
+  className?: string;
   children: ReactNode;
 }
 
@@ -17,17 +22,20 @@ export interface PageSectionProps {
  * of them; a form inside a section stacks its fields as the section does with `.pb-fields`, and a list whose items are
  * rows takes `.pb-section__rows` (page-section.css).
  */
-export function PageSection({ title, hint, id, children }: PageSectionProps) {
+export function PageSection({ title, hint, end, open = false, id, className, children }: PageSectionProps) {
   const own = useId();
   const titleId = id ? `${id}-title` : own;
-  const body = <div className="pb-section__body pb-fields pb-panels">{children}</div>;
+  const body = open ? children : <div className="pb-section__body pb-fields pb-panels">{children}</div>;
   if (!title) return body;
   return (
-    <section className="pb-section" id={id} aria-labelledby={titleId}>
+    <section className={['pb-section', className].filter(Boolean).join(' ')} id={id} aria-labelledby={titleId}>
       <div className="pb-section__head">
-        <Text as="h2" variant="title" size="sm" id={titleId}>
-          {title}
-        </Text>
+        <div className="pb-section__row">
+          <Text as="h2" variant="title" size="sm" id={titleId} className="pb-section__title">
+            {title}
+          </Text>
+          {end}
+        </div>
         {hint && (
           <Text as="p" color="muted" size="sm">
             {hint}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { sandbox } from './document.ts';
 import { told, type Told } from './told.ts';
 
@@ -29,6 +29,7 @@ export function SealedPage({
   title,
   full = false,
   onPage,
+  onPlace = (top, frame) => scrollTo(frame, top),
   onError,
 }: {
   /** Read once: give the component a new key for another document. */
@@ -38,6 +39,8 @@ export function SealedPage({
   title: string;
   full?: boolean;
   onPage: (href: string) => void;
+  /** A link to a place on the page itself, `top` pixels down it; left out, the window scrolls there. */
+  onPlace?: (top: number, frame: HTMLIFrameElement) => void;
   onError?: (error: ScriptError) => void;
 }) {
   const [source] = useState(first);
@@ -54,7 +57,7 @@ export function SealedPage({
       if (said?.kind === 'error') return onError?.(said);
       if (!said || !pressedIn(sealed)) return;
       if (said.kind === 'place') {
-        if (!full) scrollTo(sealed, said.top);
+        if (!full) onPlace(said.top, sealed);
       } else if (said.kind === 'site' || said.newTab) window.open(said.href, '_blank', 'noopener');
       else onPage(said.href);
     };
@@ -64,10 +67,10 @@ export function SealedPage({
     window.addEventListener('message', listen);
     return () => window.removeEventListener('message', listen);
   }, []);
-  // On mount too: a document that loaded before this page hydrated told its height to nobody, and now tells it again.
-  useEffect(() => {
-    frame.current?.contentWindow?.postMessage({ feddit: { scheme } }, '*');
-  }, [scheme]);
+  // Once more as the document loads, and on mount: one that loaded before this page hydrated told its height to nobody,
+  // and answers this with it.
+  const tellScheme = useCallback(() => frame.current?.contentWindow?.postMessage({ feddit: { scheme } }, '*'), [scheme]);
+  useEffect(tellScheme, [tellScheme]);
 
   return (
     <iframe
@@ -76,6 +79,7 @@ export function SealedPage({
       title={title}
       sandbox={sandbox}
       {...source}
+      onLoad={tellScheme}
       data-full={full || undefined}
       style={full || height === undefined ? undefined : { blockSize: height }}
     />

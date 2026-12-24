@@ -20,7 +20,7 @@ export type CustomPageRow = {
   version: number;
   /** What visitors get, and who published it when; null while the page is not live. */
   published: { title: string; address: string; at: string; by: string | null } | null;
-  edited: { at: string; by: string | null };
+  edited: { at: string; by: string };
 };
 
 const editor = alias(actors, 'editor');

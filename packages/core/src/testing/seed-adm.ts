@@ -6,13 +6,14 @@ import { actors } from '../db/tables/actors.ts';
 import { modlog } from '../db/tables/moderation.ts';
 import { siteSettings } from '../db/tables/site.ts';
 import { writer } from '../db/write.ts';
+import { customPageRevisions, customPages } from '../custom-pages/tables.ts';
 import { pageRevisions, pages } from '../pages/tables.ts';
 import { localInstance } from '../db/local-instance.ts';
 import { PASSWORD, seedAccount, seedTwoFactor } from './seed-a.ts';
 import { seedModerator, seedPost } from './seed-az.ts';
 import { seedActor } from './seed.ts';
 
-// Lane ADM's seed, a CLI for the e2e run (`node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google | e2e-custom-code | e2e-sidebar`).
+// Lane ADM's seed, a CLI for the e2e run (`node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-custom-pages | e2e-switches | e2e-google | e2e-custom-code | e2e-sidebar`).
 // Test code only.
 
 /** The settings the Settings spec saves, and those the Pages spec fills: back to their contract defaults (a missing row is the default). */
@@ -55,6 +56,16 @@ async function resetPages(): Promise<void> {
     await t.delete(pageRevisions);
     await t.execute(sql`alter table page_revisions enable trigger page_revisions_append_only`);
     await t.delete(pages);
+  });
+}
+
+/** No custom pages and none of what was published, as resetPages does for the built-in ones (triggers in 0027). */
+async function resetCustomPages(): Promise<void> {
+  await writer().transaction(async (t) => {
+    await t.delete(customPages);
+    await t.execute(sql`alter table custom_page_revisions disable trigger custom_page_revisions_append_only`);
+    await t.delete(customPageRevisions);
+    await t.execute(sql`alter table custom_page_revisions enable trigger custom_page_revisions_append_only`);
   });
 }
 
@@ -149,9 +160,13 @@ if (import.meta.main) {
     } else if (command === 'e2e-pages') {
       await resetSettings(filledByPagesSpec);
       await resetPages();
+      await resetCustomPages();
       console.log(
         JSON.stringify({ admin: await seedAdmin('adm_pages_admin', 'feddit-core-e2e-adm-pages-secret-01'), member: await seedAdmMember() }),
       );
+    } else if (command === 'e2e-custom-pages') {
+      await resetCustomPages();
+      console.log(JSON.stringify({ admin: await seedAdmin('adm_own_admin', 'feddit-core-e2e-adm-own-pages-secret1') }));
     } else if (command === 'e2e-switches') {
       console.log(JSON.stringify({ admin: await seedAdmin('adm_switch_admin', 'feddit-core-e2e-adm-switch-secret-01') }));
     } else if (command === 'e2e-google') {
@@ -179,7 +194,7 @@ if (import.meta.main) {
     } else if (command === 'settings-log') console.log(JSON.stringify(await settingsLog()));
     else
       throw new Error(
-        'usage: node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-switches | e2e-google | google-reset | e2e-custom-code | custom-code-set <json> | custom-code-reset | e2e-sidebar | sidebar-reset | settings-log',
+        'usage: node packages/core/src/testing/seed-adm.ts e2e | e2e-pages | e2e-custom-pages | e2e-switches | e2e-google | google-reset | e2e-custom-code | custom-code-set <json> | custom-code-reset | e2e-sidebar | sidebar-reset | settings-log',
       );
   } finally {
     await closePools();
