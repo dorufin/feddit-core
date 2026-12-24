@@ -16,7 +16,8 @@ import { coreCursor, nextCursor, nsfwOf, present, readSite } from './_read-site.
 
 /** One post and its body; a flagged post behind its gate for this account and choice is not found, as a list leaves it out. */
 export async function postAnswer(id: Uuid, query: typeof NsfwQuery.infer, viewer: NonNullable<Viewer>): Promise<typeof PostDetail.infer> {
-  const page = await readPost(id, viewer, undefined, nsfwOf(query));
+  const nsfw = nsfwOf(query);
+  const page = await readPost(id, viewer, undefined, nsfw, nsfw);
   if (!page || page.gate !== 'none') return refuse('target.not_found');
   const site = await readSite();
   const { view } = page;

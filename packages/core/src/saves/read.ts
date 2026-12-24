@@ -2,6 +2,7 @@ import { Uuid } from '@feddit-core/schema/ids';
 import type { SavedPage } from '@feddit-core/schema/views';
 import { type } from 'arktype';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import type { NsfwChoice } from '../communities/gate.ts';
 import { db, type Queryable } from '../db/read.ts';
 import { posts } from '../db/tables/content.ts';
 import { visible } from '../feeds/read.ts';
@@ -40,10 +41,10 @@ export const isSavedCursor = (text: string): boolean => decodeCursor(text) !== n
 const savedMicros = sql<number>`(extract(epoch from ${savedPosts.savedAt}) * 1000000)::float8`.mapWith(Number);
 const microsToInstant = (micros: number) => sql`('epoch'::timestamptz + ${micros}::bigint * interval '1 microsecond')`;
 
-/** One page of the viewer's saved posts; `nextCursor` is null on the last page. */
+/** One page of the viewer's saved posts; `nextCursor` is null on the last page. `counted` is postViews' (the API's choice). */
 export async function readSaved(
   viewer: NonNullable<Viewer>,
-  request: { cursor?: string | undefined; limit?: number } = {},
+  request: { cursor?: string | undefined; limit?: number; counted?: NsfwChoice } = {},
   q: Queryable = db(),
 ): Promise<SavedPage> {
   const limit = Math.min(Math.max(Math.trunc(request.limit ?? savedPageSize), 1), 100);
@@ -81,6 +82,7 @@ export async function readSaved(
         page.flatMap(({ id }) => byId.get(id) ?? []),
         viewer,
         q,
+        request.counted,
       )
     ).map((view) => [view.id, view]),
   );

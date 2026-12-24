@@ -1,5 +1,5 @@
 import { authorize } from '@feddit-core/core/authz/authorize';
-import { showNsfw } from '@feddit-core/core/communities/gate';
+import { hideNsfw, showNsfw } from '@feddit-core/core/communities/gate';
 import { fetchLinkPreview, type LinkPreview } from '@feddit-core/core/links/preview';
 import { readPost } from '@feddit-core/core/posts/read';
 import type { Comment } from '@feddit-core/schema/api/comments';
@@ -51,7 +51,7 @@ export async function savedLink(caller: ApiCaller, postId: Uuid): Promise<string
  */
 export async function writtenPost(caller: ApiCaller, id: Uuid): Promise<PostDetail> {
   const viewer = viewerOf(caller);
-  const page = await readPost(id, viewer, undefined, showNsfw);
+  const page = await readPost(id, viewer, undefined, showNsfw, hideNsfw);
   if (!page) return refuse('target.not_found');
   const site = await readSite();
   const { view } = page;

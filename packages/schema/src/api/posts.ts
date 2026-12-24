@@ -56,6 +56,8 @@ export const Post = type({
   /** The caller's own vote. */
   myVote: '-1 | 0 | 1',
   commentCount: 'number.integer >= 0',
+  /** In how many other communities the caller can see this post's link discussed (GET /posts/{id}/cross-posts); 0 where the post is withheld. */
+  crossPostCount: 'number.integer >= 0',
   /** The discussion's address on this server; left out where the post is withheld. */
   'permalink?': 'string',
 });
