@@ -33,7 +33,7 @@ export const posts = pgTable(
     url: text('url'),
     /**
      * The key of the link `url` is (links/key.ts): posts of one link share it. Null without one, and on a post from
-     * before the column until the worker fills it in (links/fill.ts). Set wherever `url` is.
+     * before the column until the worker gets to it (links/fill.ts). Set wherever `url` is.
      */
     linkKey: uuid('link_key'),
     /** MIME type of what url points at, such as image/png for an image post (Lemmy's url_content_type). */

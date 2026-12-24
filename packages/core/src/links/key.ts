@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 // What counts as the same link (cross-posts): posts whose addresses give one key share one link. Pure; server only
 // (the hash). `posts.link_key` holds the key, set by every writer of a post's `url` and filled in for older posts by
-// links/fill.ts. A change to the rules here leaves the stored keys as they were: empty the column to have them made again.
+// links/fill.ts. A change to the rules here is taken up by the worker's next pass.
 
 /** As core's own limit for a post's link (posts/input.ts); a longer address is not worth a key. */
 const longest = 2000;
@@ -23,9 +23,20 @@ function nameOf(pair: string): string {
 }
 
 /**
+ * The fragment where it is what the page shows: a one-page app's route (`#!`, `#/`), or a word and its value, as a map's
+ * place or an editor's document (`#map=`, `#code/`, `#pako:`). An anchor on the page is not, nor is a text the browser
+ * is asked to find (`#:~:text=`), alone or after an anchor.
+ */
+function pageInFragment(hash: string): string {
+  const fragment = hash.replace(/:~:.*$/s, '');
+  const word = /^#([\w-]+)[=/:]/.exec(fragment)?.[1];
+  return /^#[!/]/.test(fragment) || (word !== undefined && !tracking.test(word)) ? fragment : '';
+}
+
+/**
  * The address without what does not change the page: the scheme (http and https alike), `www.`, a default port,
- * trailing slashes, tracking parameters and the fragment. The rest of the query keeps its order, and a fragment that is
- * the page of a one-page app (`#!`, `#/`) stays. Null for anything but http and https, and for an address too long.
+ * trailing slashes, tracking parameters and the fragment. The rest of the query keeps its order, and a fragment that
+ * carries the page stays (pageInFragment). Null for anything but http and https, and for an address too long.
  */
 export function plainLink(address: string): string | null {
   if (address.length > longest) return null;
@@ -40,8 +51,7 @@ export function plainLink(address: string): string | null {
       return pair !== '' && !tracking.test(name) && !(name === 'si' && shareTag.test(url.hostname));
     });
   const query = kept.length > 0 ? `?${kept.join('&')}` : '';
-  const page = /^#[!/]/.test(url.hash) ? url.hash : '';
-  return `${host}${url.pathname.replace(/\/+$/, '')}${query}${page}`;
+  return `${host}${url.pathname.replace(/\/+$/, '')}${query}${pageInFragment(url.hash)}`;
 }
 
 /**
