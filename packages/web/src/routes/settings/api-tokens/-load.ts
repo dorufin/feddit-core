@@ -19,14 +19,12 @@ export type TokenCard = {
   createdAt: string;
   expiresAt: string;
   lastUsedAt: string | null;
+  /** An expired token is listed for 30 days, after the live ones; a revoked one never is. */
   expired: boolean;
-  /** When it was revoked; a revoked or expired token is listed for 30 days, after the live ones. */
-  revokedAt: string | null;
 };
 
-/** Neither revoked nor expired: counts against tokenLimit and can be revoked. */
-export const isLive = (token: { revokedAt: unknown; expiresAt: Date }, now: number) =>
-  token.revokedAt === null && token.expiresAt.getTime() > now;
+/** Whether a listed token (never a revoked one) has not expired: it counts against tokenLimit and can be revoked. */
+export const isLive = (token: { expiresAt: Date }, now: number) => token.expiresAt.getTime() > now;
 
 export type TokensData = {
   admin: boolean;
@@ -56,8 +54,7 @@ export const loadTokens = createServerFn({ method: 'GET' }).handler(async (): Pr
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
-    expired: row.expiresAt.getTime() <= now,
-    revokedAt: row.revokedAt?.toISOString() ?? null,
+    expired: !isLive(row, now),
   }));
   const created = flash === null ? null : Created(JSON.parse(flash));
   return {
