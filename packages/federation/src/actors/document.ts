@@ -44,7 +44,11 @@ async function signatures(url: string): Promise<Headers> {
   }
 }
 
-export const activityAccept = 'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams"';
+/**
+ * What an ActivityPub read asks for: this one type, never a list. The proxy setup Lemmy documents
+ * compares the whole header with a single type and answers anything else with the web page.
+ */
+export const activityAccept = 'application/activity+json';
 
 /** A document read from a peer: `url` is where it finally came from and `hops` the redirects followed to get there. */
 export type FetchedDocument = { json: unknown; url: string; hops: number };

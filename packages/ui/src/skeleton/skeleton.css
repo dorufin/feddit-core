@@ -165,7 +165,6 @@
 
   .pb-skel__field {
     gap: var(--muxui-semantic-layout-tight-gap);
-    max-inline-size: 24rem;
   }
 
   /* A text field: as tall as Mux's field (its large control size), with a picture's corners. */

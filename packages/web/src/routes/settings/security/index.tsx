@@ -100,7 +100,7 @@ const loadSecurity = createServerFn({ method: 'GET' }).handler(async () => {
     methods: await signInMethods(userId),
     googleEnabled: await googleEnabled(),
     // A password change revokes every API token (identity/two-factor.ts); the form says so when there are live ones.
-    liveTokens: (await listTokens(userId)).some((token) => token.revokedAt === null && token.expiresAt.getTime() > Date.now()),
+    liveTokens: (await listTokens(userId)).some((token) => token.expiresAt.getTime() > Date.now()),
   };
 });
 

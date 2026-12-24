@@ -24,6 +24,17 @@ beforeEach(async () => {
 });
 
 describe('fetchActivity', () => {
+  test('reads a server whose proxy compares the Accept header whole, and a web page all the same is no document', async () => {
+    const page = { type: 'text/html; charset=utf-8', body: '<!doctype html>' };
+    const strict = stubFetch({
+      [start]: ({ headers }) => (new Headers(headers).get('accept') === 'application/activity+json' ? { body: doc } : page),
+    });
+    expect(await fetchActivity(start, strict.fetch)).toMatchObject({ json: doc });
+    const site = stubFetch({ [start]: page });
+    expect(await fetchActivity(start, site.fetch).catch((caught: unknown) => caught)).toMatchObject({ reason: 'not_json' });
+    expect([strict.requests.length, site.requests.length]).toEqual([1, 1]);
+  });
+
   test('follows no redirect unless the caller allows some', async () => {
     const { fetch, requests } = chain(1);
     const error = await fetchActivity(start, fetch).catch((caught: unknown) => caught);

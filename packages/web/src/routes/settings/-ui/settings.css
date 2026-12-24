@@ -28,12 +28,11 @@
   .settings__body > :where(.muxui-text) {
     margin: 0;
   }
-  /* Forms keep a readable measure in the column. */
+  /* Forms fill the section's container, as the admin settings do. */
   .settings__body form,
   .settings__main .pb-section__body form {
     display: grid;
     gap: var(--muxui-semantic-layout-group-gap);
-    max-width: 24rem;
     margin: 0;
   }
   .settings__body form > :where(.muxui-button),
