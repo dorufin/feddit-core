@@ -129,6 +129,11 @@ const gated = async (request: PolicyRequest<unknown>, post: PostState): Promise<
 
 export const policies = {
   'post.create': create,
+  /** The worker fills in the link keys of older posts (links/fill.ts): the instance's own work, never a person's. */
+  'post.fill_link_keys': async ({ principal }: PolicyRequest<Record<string, never>>): Promise<PolicyResult> =>
+    principal.kind === 'system' && principal.job === 'scheduled'
+      ? allow({ kind: 'system', actorId: principal.actorId, job: 'scheduled', ref: null })
+      : deny('auth.required'),
   'post.update': authorAction(async (request, post) => (await banned(request, post)) ?? gone(post) ?? (await gated(request, post))),
   'post.delete': authorAction(async (_request, post) => gone(post), true),
   'post.restore': authorAction(

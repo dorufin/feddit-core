@@ -3,6 +3,7 @@ import { uuidv7 } from 'uuidv7';
 import { localInstance } from '../db/local-instance.ts';
 import { actors } from '../db/tables/actors.ts';
 import { posts } from '../db/tables/content.ts';
+import { linkKey } from '../links/key.ts';
 import { sameMentions } from '../mentions/scan.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { nextEditedAt, olderThanHeld } from '../remote/revision.ts';
@@ -118,6 +119,7 @@ export const storeRemotePost = defineMutation({
       authorId: grant.actorId,
       communityId: grant.subject.communityId,
       ...fields,
+      linkKey: linkKey(fields.url, origin),
       publishedAt: post.publishedAt ?? new Date(),
       editedAt: post.editedAt,
     });
@@ -168,7 +170,7 @@ export const updateRemotePost = defineMutation({
     if (same && (post.editedAt === null || post.editedAt.getTime() === current.editedAt?.getTime())) return { id: postId };
     await t.db
       .update(posts)
-      .set({ raw: post.raw, ...fields, editedAt: nextEditedAt(post.editedAt, current.editedAt) })
+      .set({ raw: post.raw, ...fields, linkKey: linkKey(fields.url, origin), editedAt: nextEditedAt(post.editedAt, current.editedAt) })
       .where(eq(posts.id, postId));
     await t.emit({ type: 'post.updated', v: 1, postId, communityId: current.communityId, authorId: current.authorId, local: false });
     return { id: postId };

@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { localInstance } from '../db/local-instance.ts';
 import { actors } from '../db/tables/actors.ts';
 import { posts } from '../db/tables/content.ts';
+import { linkKey } from '../links/key.ts';
 import { defineMutation } from '../tx/mutation.ts';
 import { Refused } from '../tx/refused.ts';
 import { renderLocalBody } from './body.ts';
@@ -54,6 +55,7 @@ export const updatePost = defineMutation({
       .update(posts)
       .set({
         ...next,
+        linkKey: linkKey(next.url, origin),
         contentHtml: next.bodyMd === post.bodyMd ? post.contentHtml : renderLocalBody(next.bodyMd, origin, postId),
         editedAt: new Date(),
       })
