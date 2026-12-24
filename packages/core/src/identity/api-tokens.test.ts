@@ -232,33 +232,36 @@ test("revoking is the owner's only", async () => {
   expect(await revokeToken(nova.userId, created.id)).toBe(false);
   expect(await revokeToken(mira.userId, created.id)).toBe(true);
   expect(await revokeToken(mira.userId, created.id)).toBe(false);
-  expect(await listTokens(mira.userId)).toMatchObject([{ id: created.id, revokedAt: expect.any(Date) }]);
+  expect(await listTokens(mira.userId)).toEqual([]);
 });
 
-test('the list shows live tokens first, then those revoked or expired in the last 30 days; a create deletes older ones', async () => {
+test('the list shows live tokens first, then those expired in the last 30 days, and no revoked one; a create deletes rows dead for longer', async () => {
   const mira = await owner('mira');
   const ids = [];
-  for (let i = 0; i < 5; i++) ids.push((await issued(mira, ['read'])).id);
-  const [oldRevoked, oldExpired, revoked, expired, live] = ids as [string, string, string, string, string];
+  for (let i = 0; i < 6; i++) ids.push((await issued(mira, ['read'])).id);
+  const [oldRevoked, oldExpired, revoked, expiredThenRevoked, expired, live] = ids as [string, string, string, string, string, string];
   const ago = (days: number) => new Date(Date.now() - days * day);
   const set = (id: string, values: Partial<typeof apiTokens.$inferInsert>) =>
     writer().update(apiTokens).set(values).where(eq(apiTokens.id, id));
   await set(oldRevoked, { revokedAt: ago(31) });
   await set(oldExpired, { createdAt: ago(60), expiresAt: ago(31) });
   await set(revoked, { revokedAt: ago(1) });
+  await set(expiredThenRevoked, { createdAt: ago(60), expiresAt: ago(2), revokedAt: ago(1) });
   await set(expired, { createdAt: ago(60), expiresAt: ago(1) });
 
-  expect((await listTokens(mira.userId)).map((token) => token.id)).toEqual([live, revoked, expired]);
-  expect(await db().select().from(apiTokens).where(eq(apiTokens.userId, mira.userId))).toHaveLength(5);
+  expect((await listTokens(mira.userId)).map((token) => token.id)).toEqual([live, expired]);
+  expect(await db().select().from(apiTokens).where(eq(apiTokens.userId, mira.userId))).toHaveLength(6);
   const newest = await issued(mira);
   expect(
     (await db().select({ id: apiTokens.id }).from(apiTokens).where(eq(apiTokens.userId, mira.userId))).map((row) => row.id).sort(),
-  ).toEqual([newest.id, live, revoked, expired].sort());
+  ).toEqual([newest.id, live, revoked, expiredThenRevoked, expired].sort());
 
-  // Only tokens dead for longer than 30 days leave the list, and the tokens tab with them.
+  // The tokens tab goes with the last listed token.
   const nova = await owner('nova');
   expect(await hasTokens(nova.userId)).toBe(false);
-  await set((await issued(nova)).id, { revokedAt: ago(31) });
+  const only = await issued(nova);
+  expect(await hasTokens(nova.userId)).toBe(true);
+  await revokeToken(nova.userId, only.id);
   expect(await hasTokens(nova.userId)).toBe(false);
   expect(await hasTokens(mira.userId)).toBe(true);
 });

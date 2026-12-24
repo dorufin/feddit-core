@@ -126,11 +126,7 @@ function Badges({ token, fresh }: { token: TokenCard; fresh: boolean }) {
       {token.scopes.some(isAdminScope) && <Badge tone="admin">{t('tokens', 'badge.admin')}</Badge>}
       {token.scopes.some(isModScope) && <Badge tone="moderator">{t('tokens', 'badge.mod')}</Badge>}
       {fresh && <Badge tone="success">{t('tokens', 'badge.new')}</Badge>}
-      {token.revokedAt ? (
-        <Badge tone="neutral">{t('tokens', 'badge.revoked')}</Badge>
-      ) : (
-        token.expired && <Badge tone="neutral">{t('tokens', 'badge.expired')}</Badge>
-      )}
+      {token.expired && <Badge tone="neutral">{t('tokens', 'badge.expired')}</Badge>}
     </>
   );
 }
@@ -156,12 +152,11 @@ function LastUsed({ token }: { token: TokenCard }) {
   return token.lastUsedAt ? <Time iso={token.lastUsedAt} locale={locale} format="date" /> : t('tokens', 'never');
 }
 
-/** A token's card; a revoked or expired one has no Revoke and is not a `token` to the browser specs. */
+/** A token's card; an expired one has no Revoke and is not a `token` to the browser specs. */
 function TokenCardView({ token, fresh }: { token: TokenCard; fresh: boolean }) {
   const { locale, t } = useTranslate();
-  const dead = token.revokedAt !== null || token.expired;
   return (
-    <Card.Root variant="outlined" padding="sm" className="tok-card" data-testid={dead ? 'dead-token' : 'token'}>
+    <Card.Root variant="outlined" padding="sm" className="tok-card" data-testid={token.expired ? 'expired-token' : 'token'}>
       <div className="tok-card__head">
         <Text variant="label" size="md">
           <bdi>{token.name}</bdi>
@@ -179,12 +174,10 @@ function TokenCardView({ token, fresh }: { token: TokenCard; fresh: boolean }) {
         items={[
           { key: 'created', label: t('tokens', 'fact.created'), value: <Time iso={token.createdAt} locale={locale} format="date" /> },
           { key: 'used', label: t('tokens', 'fact.used'), value: <LastUsed token={token} /> },
-          token.revokedAt
-            ? { key: 'revoked', label: t('tokens', 'fact.revoked'), value: <Time iso={token.revokedAt} locale={locale} format="date" /> }
-            : { key: 'expires', label: t('tokens', token.expired ? 'fact.expired' : 'fact.expires'), value: <Expires token={token} /> },
+          { key: 'expires', label: t('tokens', token.expired ? 'fact.expired' : 'fact.expires'), value: <Expires token={token} /> },
         ]}
       />
-      {!dead && (
+      {!token.expired && (
         <div className="tok-card__foot">
           <Revoke token={token} />
         </div>
