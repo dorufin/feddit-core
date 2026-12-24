@@ -141,10 +141,8 @@
     font-size: var(--muxui-semantic-typography-label-l-font-size);
   }
 
-  /* Mux gap: Text always sets its own colour and type, with no tone that takes them from the control
-     around it, so each label takes its control's here. */
-  .pb-top__label,
-  .pb-action__label {
+  /* A Text, so it can be hidden on a narrow header, but Text sets its own colour and type: it takes its link's here. */
+  .pb-top__label {
     color: inherit;
     font: inherit;
   }
@@ -191,11 +189,6 @@
   .pb-find__icon {
     flex: none;
     font-size: var(--muxui-semantic-typography-label-l-font-size);
-  }
-
-  .pb-find__text {
-    color: inherit;
-    font: inherit;
   }
 
   /* On the phone's top bar: the icon alone, round, at Mux's control size, as the bar's other buttons. */
@@ -524,10 +517,6 @@
   .pb-frame-vh__menu,
   .pb-frame-vh__up {
     display: none;
-  }
-
-  .pb-frame-vh__title {
-    color: var(--muxui-semantic-content-strong);
   }
 
   /* An area's tab column (TabColumn: the admin pages, the settings): sticky under the header and the page's bar, so

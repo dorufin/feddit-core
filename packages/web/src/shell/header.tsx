@@ -90,7 +90,7 @@ export function FindLink({ compact = false }: { compact?: boolean }) {
       ) : (
         <Link className="pb-find pb-link-quiet" {...opener}>
           <SearchIcon className="pb-find__icon" />
-          <Text className="pb-find__text">{label}</Text>
+          <span>{label}</span>
         </Link>
       )}
       {open &&

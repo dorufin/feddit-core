@@ -62,8 +62,6 @@
   }
   /* WCAG 2.2 target size: a link standing alone in a cell is at least 24px tall (Reporters and details). */
   .rq-toggle {
-    display: inline-flex;
-    align-items: center;
     min-height: 24px;
     min-width: 24px;
   }
@@ -111,8 +109,6 @@
   }
   /* WCAG 2.2 target size (24px). */
   .rq-group__title .muxui-link {
-    display: inline-flex;
-    align-items: center;
     min-block-size: 24px;
   }
 }

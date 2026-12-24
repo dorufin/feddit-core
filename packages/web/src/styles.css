@@ -5,7 +5,6 @@
 @import '@feddit-core/ui/components/link.css';
 @import '@feddit-core/ui/brand/brand.css';
 @import '@feddit-core/ui/brand/feddit/wordmark.css';
-@import '@feddit-core/ui/components/sidebar.css';
 /* The Commons frame's compositions (frame lane). */
 @import '@feddit-core/ui/components/view-header.css';
 @import '@feddit-core/ui/components/bottom-tab-bar.css';

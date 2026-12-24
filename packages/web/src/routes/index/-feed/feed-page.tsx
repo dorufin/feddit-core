@@ -105,7 +105,7 @@ function FeedHeader({ path, feed, search: address }: { path: string; feed: FeedR
       <ViewHeader
         root
         title={
-          <Text as="h1" variant="label" truncate className="pb-frame-vh__title">
+          <Text as="h1" variant="label" truncate>
             {t('shell', feedTitleKeys[feed])}
           </Text>
         }

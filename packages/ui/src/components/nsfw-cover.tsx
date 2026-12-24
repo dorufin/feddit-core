@@ -57,7 +57,7 @@ export function NsfwCover({ revealed, onReveal, eligible, pending, size = 'slot'
   return (
     <div className={['pb-cover', className].filter(Boolean).join(' ')} data-size={size}>
       <CoverIcon />
-      <Text size="sm" color="muted" className="pb-cover__text">
+      <Text size={size === 'thumb' ? 'xs' : 'sm'} color="muted" className="pb-cover__text">
         {labels.hidden}
       </Text>
       <Button ref={show} variant="neutral" size="sm" disabled={!eligible || !hydrated} pending={pending} onActivate={onReveal}>

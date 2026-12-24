@@ -19,6 +19,7 @@ import { following, glide, play, settle, timing } from '../motion/core.ts';
 import { keepInView } from '../motion/mark.ts';
 import { Badge, type BadgeLabels } from './badge.tsx';
 import { Button } from './button.tsx';
+import { ButtonLink } from './button-link.tsx';
 import { forgetFold, pageFold, setFold, useFold } from './comment-folds.ts';
 import { createCommentTaps, fingerOnPhone, type CommentTaps } from './comment-taps.ts';
 import { buildCommentTree, type CommentNode } from './comment-tree.ts';
@@ -624,10 +625,10 @@ const CommentRow = memo(function CommentRowBody({
           )}
           {href && (
             <div className="pb-comment__kids pb-comment__more">
-              <Link className="pb-comment__continue" href={href}>
+              <ButtonLink href={href} variant="neutral" size="sm">
                 {labels.continueThread}
                 <ChevronRight />
-              </Link>{' '}
+              </ButtonLink>{' '}
               <Text size="sm" color="muted">
                 {labels.moreReplies(more)}
               </Text>

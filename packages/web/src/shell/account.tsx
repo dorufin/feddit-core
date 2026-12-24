@@ -66,11 +66,11 @@ export function SignedOutActions() {
     <nav className="pb-account" aria-label={t('shell', 'account.menu')}>
       <ButtonLink className="pb-sign-in" href="/auth/sign-in" variant="neutral">
         <LogInIcon />
-        <Text className="pb-action__label">{t('shell', 'account.signIn')}</Text>
+        {t('shell', 'account.signIn')}
       </ButtonLink>
       <ButtonLink className="pb-cta" href="/auth/sign-up">
         <UserPlusIcon />
-        <Text className="pb-action__label">{t('shell', 'account.signUp')}</Text>
+        {t('shell', 'account.signUp')}
       </ButtonLink>
     </nav>
   );

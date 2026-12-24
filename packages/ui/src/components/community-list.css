@@ -86,10 +86,6 @@
     overflow-wrap: anywhere;
   }
 
-  .pb-clist__title {
-    color: var(--muxui-semantic-content-strong);
-  }
-
   .pb-clist__badges {
     display: inline-flex;
     flex: none;

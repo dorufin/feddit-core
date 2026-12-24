@@ -82,7 +82,7 @@ export function Welcome({ welcome }: { welcome: WelcomeData }) {
           <div className="welcome__actions">
             <ButtonLink href="/auth/sign-up">
               <UserPlusIcon />
-              <Text className="pb-action__label">{t('feeds', 'welcome.signUp')}</Text>
+              {t('feeds', 'welcome.signUp')}
             </ButtonLink>
             <ButtonLink href={directoryPaths.browse} variant="neutral">
               {t('feeds', 'welcome.browse')}
@@ -101,7 +101,7 @@ export function Welcome({ welcome }: { welcome: WelcomeData }) {
             <ButtonLink href={directoryPaths.browse}>{t('feeds', 'welcome.browse')}</ButtonLink>
             <ButtonLink href="/auth/sign-in" variant="neutral">
               <LogInIcon />
-              <Text className="pb-action__label">{signInLabel}</Text>
+              {signInLabel}
             </ButtonLink>
           </div>
           <Text as="p" size="sm">

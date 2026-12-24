@@ -186,10 +186,7 @@ function Replying({ state }: { state: 'rest' | 'selected' | 'pending' | 'invalid
             <Text as="span" className="pb-sr">
               {t('notifications', 'unread.hidden')}{' '}
             </Text>
-            <Text variant="label" className="pb-notice__actor">
-              {actor}
-            </Text>{' '}
-            {t('notifications', 'verb.reply.post')}
+            <Text variant="label">{actor}</Text> {t('notifications', 'verb.reply.post')}
           </>
         }
         age="2 hours ago"
