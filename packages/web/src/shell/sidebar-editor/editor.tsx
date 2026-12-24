@@ -23,6 +23,7 @@ import { MinusIcon, sidebarIcons } from '@feddit-core/ui/components/icons-sideba
 import { Menu } from '@feddit-core/ui/components/menu';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
+import { Reorder, type Moved } from '@feddit-core/ui/motion/reorder';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { translatePlural } from '../../i18n/translate.ts';
@@ -48,7 +49,7 @@ import { entryIcon, entryName, groupName, sectionName } from './names.ts';
 import { SidebarPreview, type PreviewViewer } from './preview.tsx';
 import { saveSidebarLayout } from './save.ts';
 import { useSidebarDraft } from './store.ts';
-import { useRowDrag } from './use-row-drag.ts';
+import { itemsOf, useRowDrag } from './use-row-drag.ts';
 
 // The sidebar editor (admin Sidebar tab; mocks A and C, "settings page first"). SidebarEditorList is the editor
 // itself, one list mirroring the sidebar with its moves, options, additions and dialogs, working on the shared draft
@@ -110,6 +111,7 @@ export function SidebarEditorList({
   // Where focus goes once the change it follows is drawn: a move's button or handle, or Add link after a deletion.
   const focusAfter = useRef<{ id: string; direction: Direction } | { handle: string } | { add: true } | null>(null);
   const list = useRef<HTMLOListElement>(null);
+  const movedItems: Moved = useRef(null);
   const gripHint = useId();
   const said = useRef(0);
 
@@ -137,7 +139,7 @@ export function SidebarEditorList({
     else say(t('sidebar', 'moved', place));
   };
 
-  const { drag, press } = useRowDrag(list, layout, (id, place) => {
+  const { drag, press, held } = useRowDrag(list, layout, movedItems, (id, place) => {
     focusAfter.current = { handle: id };
     const next = place && movedTo(layout, id, place.group, place.index);
     // Back where it was is no change.
@@ -152,17 +154,20 @@ export function SidebarEditorList({
     focusAfter.current = null;
     if (!target) return;
     if ('add' in target) return void document.getElementById(addLinkId)?.focus();
+    // Reorder has the moved row in view already; while it glides, focus would scroll to where it was.
+    const inView = { preventScroll: true };
     if ('handle' in target)
-      return void list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(target.handle)}"] .se-row__grip`)?.focus();
+      return void list.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(target.handle)}"] .se-row__grip`)?.focus(inView);
     const other: Direction = target.direction === 'up' ? 'down' : 'up';
     const pressed = document.getElementById(moveId(target.id, target.direction));
     const usable = (button: HTMLElement | null) => button instanceof HTMLButtonElement && !button.disabled;
-    (usable(pressed) ? pressed : document.getElementById(moveId(target.id, other)))?.focus();
+    (usable(pressed) ? pressed : document.getElementById(moveId(target.id, other)))?.focus(inView);
   }, [layout, drag]);
 
   const move = (id: string, direction: Direction, by: MovedBy) => {
     const next = drag ? null : moved(layout, id, direction);
     if (!next) return;
+    movedItems.current = () => itemsOf(list.current, id);
     change((from) => moved(from, id, direction) ?? from);
     if (by === 'handle') focusAfter.current = { handle: id };
     // In Options, the menu gives focus back to its button, which stays with the row.
@@ -283,31 +288,39 @@ export function SidebarEditorList({
 
   return (
     <div className="se-editor" data-narrow={narrow || undefined}>
-      <ol ref={list} className="se-list" aria-label={t('sidebar', 'list.label')} data-dragging={drag !== null || undefined}>
-        {rows.map((row) => (
-          <EditorRow
-            key={row.key}
-            row={row}
-            name={'section' in row ? sectionName(t, row.section, siteName) : entryName(t, row.entry)}
-            canUp={moved(layout, row.key, 'up') !== null}
-            canDown={moved(layout, row.key, 'down') !== null}
-            onMove={(direction, by) => move(row.key, direction, by)}
-            onGrip={(event) => press(row.key, event)}
-            gripHint={gripHint}
-            dragged={drag?.id === row.key}
-            empty={'section' in row && isEmpty(row.section)}
-            onEdit={() => {
-              if ('section' in row) setOpen({ kind: 'section', id: row.key });
-              else if (row.entry.kind === 'builtin') setOpen({ kind: 'builtin', id: row.key });
-              else setOpen({ kind: 'link', id: row.key, group: row.group });
-            }}
-            onToggleHidden={() => toggleHidden(row.key)}
-            onDelete={() => setOpen({ kind: 'delete', id: row.key })}
-            onAddLink={() => setOpen({ kind: 'link', group: row.key })}
-            narrow={narrow}
-          />
-        ))}
-      </ol>
+      <Reorder
+        // The held row too: taken up, its section's rows fold away, and dropped where it was it still has to get there.
+        order={[drag?.id, ...rows.map(({ key }) => key)].join(' ')}
+        rows={() => list.current?.children}
+        moved={movedItems}
+        held={held}
+      >
+        <ol ref={list} className="se-list" aria-label={t('sidebar', 'list.label')} data-dragging={drag !== null || undefined}>
+          {rows.map((row) => (
+            <EditorRow
+              key={row.key}
+              row={row}
+              name={'section' in row ? sectionName(t, row.section, siteName) : entryName(t, row.entry)}
+              canUp={moved(layout, row.key, 'up') !== null}
+              canDown={moved(layout, row.key, 'down') !== null}
+              onMove={(direction, by) => move(row.key, direction, by)}
+              onGrip={(event) => press(row.key, event)}
+              gripHint={gripHint}
+              dragged={drag?.id === row.key}
+              empty={'section' in row && isEmpty(row.section)}
+              onEdit={() => {
+                if ('section' in row) setOpen({ kind: 'section', id: row.key });
+                else if (row.entry.kind === 'builtin') setOpen({ kind: 'builtin', id: row.key });
+                else setOpen({ kind: 'link', id: row.key, group: row.group });
+              }}
+              onToggleHidden={() => toggleHidden(row.key)}
+              onDelete={() => setOpen({ kind: 'delete', id: row.key })}
+              onAddLink={() => setOpen({ kind: 'link', group: row.key })}
+              narrow={narrow}
+            />
+          ))}
+        </ol>
+      </Reorder>
       <Text id={gripHint} className="pb-sr">
         {t('sidebar', 'row.gripHint')}
       </Text>
@@ -402,7 +415,7 @@ function EditorRow({
   const iconName = 'entry' in row ? entryIcon(t, row.entry) : null;
   const Icon = iconName ? sidebarIcons[iconName] : kind === 'divider' ? MinusIcon : null;
   return (
-    <li className="se-li">
+    <li className="se-li" data-item={row.key} data-within={row.depth === 1 ? row.group : undefined}>
       <div
         className="se-row"
         data-kind={kind}

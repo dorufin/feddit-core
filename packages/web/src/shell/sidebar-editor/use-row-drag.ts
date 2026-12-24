@@ -1,9 +1,14 @@
 import { topGroup, type SidebarLayout } from '@feddit-core/schema/sidebar';
+import { settle } from '@feddit-core/ui/motion/core.ts';
+import type { Moved } from '@feddit-core/ui/motion/reorder';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { find, groupsOf, movedTo, removed, sectionsGroup } from './draft.ts';
 
-// Dragging a row or section of the editor's list by its handle, with a mouse, touch or a pen. The list itself reorders
-// under the pointer, from the layout as it was when the drag began; only the drop changes the draft.
+// Dragging a row or section of the editor's list by its handle, with a mouse, touch or a pen. The held row follows the
+// pointer, and the list itself reorders under it, from the layout as it was when the drag began; only the drop changes
+// the draft. The other rows glide aside, and the held one into its place at the end (motion/reorder.tsx, which draws
+// the list's changes).
 
 /** How far the pointer goes before a press becomes a drag, in pixels. */
 const DRAG_FROM_PX = 4;
@@ -56,6 +61,10 @@ function slotsOf(layout: SidebarLayout, id: string, heights: Heights): Slot[] {
   return slots.filter((slot) => movedTo(layout, id, slot.group, slot.index) !== null);
 }
 
+/** The list items of `id`: a row's own, or a section's heading and then its rows (those drawn). */
+export const itemsOf = (list: HTMLElement | null, id: string) =>
+  [...(list?.children ?? [])].filter((item) => item instanceof HTMLElement && (item.dataset.item === id || item.dataset.within === id));
+
 /** What scrolls `list`: the nearest scrolling box around it, else the page. */
 function scrollerOf(list: HTMLElement): { box: Element; top: () => number; bottom: () => number } {
   for (let box = list.parentElement; box && box !== document.body; box = box.parentElement) {
@@ -69,44 +78,51 @@ function scrollerOf(list: HTMLElement): { box: Element; top: () => number; botto
 /**
  * Drags the rows of `list` (its `li`s hold an element with `data-id`). `press` is a handle's pointer down; `drag` is
  * the row held and the layout to draw meanwhile, null when none is. `onEnd` runs once a drag ends, with where the row
- * was dropped, or null when Escape or a lost pointer put it back.
+ * was dropped, or null when Escape or a lost pointer put it back. `moved` is the list's Reorder's; `held` is for it too.
  */
 export function useRowDrag(
   list: RefObject<HTMLElement | null>,
   layout: SidebarLayout,
+  moved: Moved,
   onEnd: (id: string, place: DropPlace | null) => void,
 ) {
   const [drag, setDrag] = useState<{ id: string; layout: SidebarLayout } | null>(null);
+  const held = useRef<HTMLElement | null>(null);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
 
   const press = (id: string, event: ReactPointerEvent) => {
     const box = list.current;
-    const row = box?.querySelector(`[data-id="${CSS.escape(id)}"]`);
-    if (!box || !row || stop.current || event.button !== 0 || !event.isPrimary) return;
+    const [item] = itemsOf(box, id);
+    if (!box || !(item instanceof HTMLElement) || stop.current || event.button !== 0 || !event.isPrimary) return;
     const { pointerId, clientX: startX, clientY: startY } = event;
-    const grab = startY - row.getBoundingClientRect().top;
+    const grab = startY - item.getBoundingClientRect().top;
     const listening = new AbortController();
-    let held: { slots: Slot[]; at: Slot; scroller: ReturnType<typeof scrollerOf> } | null = null;
+    let dragging: { slots: Slot[]; at: Slot; scroller: ReturnType<typeof scrollerOf> } | null = null;
     let pointerY = startY;
     let frame = 0;
 
-    /** Puts the row in the place nearest the pointer. */
+    /** Draws the row where the pointer holds it, and the list with it in the place nearest there. */
     const follow = () => {
-      if (!held) return;
+      if (!dragging) return;
       const top = pointerY - grab - box.getBoundingClientRect().top - box.clientTop;
-      const at = held.slots.reduce((near, slot) => (Math.abs(slot.top - top) < Math.abs(near.top - top) ? slot : near));
-      if (at === held.at) return;
-      held.at = at;
-      setDrag({ id, layout: movedTo(layout, id, at.group, at.index) ?? layout });
+      const at = dragging.slots.reduce((near, slot) => (Math.abs(slot.top - top) < Math.abs(near.top - top) ? slot : near));
+      if (at !== dragging.at) {
+        dragging.at = at;
+        // Drawn before the row is put back under the pointer, which is from its new place.
+        flushSync(() => setDrag({ id, layout: movedTo(layout, id, at.group, at.index) ?? layout }));
+      }
+      // No further than the list's ends: past them the box that scrolls would cut it off, and grow by it.
+      const within = Math.max(0, Math.min(top, box.clientHeight - item.offsetHeight));
+      item.style.transform = `translateY(${within - at.top}px)`;
     };
 
     /** Scrolls while the pointer is near an edge and there is more of the list past it. */
     const scroll = (last: number) => {
       frame = requestAnimationFrame((now) => {
         frame = 0;
-        if (!held) return;
-        const { scroller } = held;
+        if (!dragging) return;
+        const { scroller } = dragging;
         const [top, bottom] = [scroller.top(), scroller.bottom()];
         const { top: listTop, bottom: listBottom } = box.getBoundingClientRect();
         const above = listTop < top + SCROLL_EDGE_PX ? pointerY - (top + SCROLL_EDGE_PX) : 0;
@@ -126,9 +142,10 @@ export function useRowDrag(
       listening.abort();
       cancelAnimationFrame(frame);
       stop.current = null;
-      if (!held) return;
-      const { at } = held;
-      held = null;
+      if (!dragging) return;
+      const { at } = dragging;
+      dragging = null;
+      held.current = null;
       if (box.hasPointerCapture(pointerId)) box.releasePointerCapture(pointerId);
       onEnd(id, dropped ? { group: at.group, index: at.index } : null);
       setDrag(null);
@@ -141,17 +158,20 @@ export function useRowDrag(
       'pointermove',
       ours(({ clientX, clientY }) => {
         pointerY = clientY;
-        if (!held) {
+        if (!dragging) {
           if (Math.hypot(clientX - startX, clientY - startY) < DRAG_FROM_PX) return;
           const found = find(layout, id);
           const slots = slotsOf(layout, id, measure(box));
           const group = found?.kind === 'entry' ? found.group : sectionsGroup;
           const at = slots.find((slot) => slot.group === group && slot.index === found?.index);
           if (!at) return end(false);
-          held = { slots, at, scroller: scrollerOf(box) };
+          dragging = { slots, at, scroller: scrollerOf(box) };
           // The list keeps the pointer: the handle moves in the document with its row, and would lose it.
           box.setPointerCapture(pointerId);
-          setDrag({ id, layout });
+          settle(item);
+          held.current = item;
+          moved.current = () => itemsOf(box, id);
+          flushSync(() => setDrag({ id, layout }));
         }
         follow();
         if (!frame) scroll(performance.now());
@@ -179,7 +199,7 @@ export function useRowDrag(
     window.addEventListener(
       'keydown',
       (event) => {
-        if (!held || event.key !== 'Escape') return;
+        if (!dragging || event.key !== 'Escape') return;
         // Escape is the drag's alone, not also a dialog's around the list.
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -189,5 +209,5 @@ export function useRowDrag(
     );
   };
 
-  return { drag, press };
+  return { drag, press, held };
 }

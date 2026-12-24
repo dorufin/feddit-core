@@ -320,7 +320,7 @@ export const notPages: Readonly<Record<string, string>> = {
   '/auth/sign-out': 'a form post that answers with a redirect',
   '/auth/google/return': "Google's return, which answers with a redirect",
   '/communities/follow': 'the POST endpoint of Join and Leave; a GET answers 404',
-  '/communities/pins': 'the POST endpoint of Pin, Unpin and Move; a GET answers 404',
+  '/communities/pins': 'the POST endpoint of the stars and their moves; a GET answers 404',
   '/post/$id/comments/': 'the POST endpoint of the comment forms; a GET redirects to the post page',
   '/post/$id/visit': 'the POST endpoint that records a thread visit; a GET redirects to the post page',
   '/admin/settings/images/$slot': "the POST endpoint of the site's logo and favicon; it answers with a redirect or JSON",

@@ -4,6 +4,7 @@ import { type } from 'arktype';
 import detailsCss from '../../../c/-ui/details.css?url';
 import gateCss from '../../../c/-ui/gate.css?url';
 import postCss from '../../-ui/post.css?url';
+import { alternateLinks } from '../../-alternate.ts';
 import { communityRobots } from '../../-robots.ts';
 import { loadPermalinkFn } from './-thread-fn.ts';
 import { PermalinkPage } from './-ui/permalink-page.tsx';
@@ -51,6 +52,7 @@ export const Route = createFileRoute('/post/$id/comments/$commentId')({
                 ...communityRobots(loaderData?.rail.community),
               ],
       links: [
+        ...alternateLinks(loaderData?.kind === 'thread' ? loaderData.apId : null),
         { rel: 'stylesheet', href: detailsCss },
         { rel: 'stylesheet', href: postCss },
         { rel: 'stylesheet', href: gateCss },

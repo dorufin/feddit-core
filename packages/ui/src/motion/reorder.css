@@ -1,0 +1,39 @@
+/* Rows changing places (reorder.tsx). While they move they have a ground of their own, so one's text never shows
+   through another's: the page's, under the tint of the container the list stands in where it has one. */
+@layer app {
+  :root {
+    --pb-ground-tint: transparent;
+  }
+
+  .pb-panels {
+    --pb-ground-tint: var(--muxui-semantic-surface-subtle);
+  }
+
+  /* The phone's navigation drawer, on the ground Mux gives it in each scheme. */
+  .muxui-sidebar__mobile-drawer {
+    --pb-ground-tint: var(--muxui-semantic-color-neutral-10);
+  }
+
+  [data-muxui-color-scheme='dark'] .muxui-sidebar__mobile-drawer {
+    --pb-ground-tint: var(--muxui-semantic-color-neutral-14);
+  }
+
+  /* Their layers are the list's own: a row lifted over the others still goes under the page's bars. */
+  :has(> [data-gliding]) {
+    isolation: isolate;
+  }
+
+  [data-gliding] {
+    position: relative;
+    background: linear-gradient(var(--pb-ground-tint) 0 0) var(--muxui-semantic-surface-background);
+  }
+
+  /* The moved rows pass over the ones that make room, the leading one over those moving with it. */
+  [data-gliding='with'] {
+    z-index: 1;
+  }
+
+  [data-gliding='lead'] {
+    z-index: 2;
+  }
+}

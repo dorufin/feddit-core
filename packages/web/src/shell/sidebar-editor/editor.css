@@ -29,7 +29,13 @@
     justify-items: start;
   }
 
+  /* The preview stands as far below its tabs as the list's parts stand from each other. */
+  .se-split__preview .muxui-tabs__panel {
+    padding-block: var(--muxui-semantic-layout-group-gap) 0;
+  }
+
   .se-preview {
+    inline-size: fit-content;
     border: 1px solid var(--muxui-semantic-border-subtle);
     border-radius: var(--muxui-semantic-shape-container-radius);
     overflow: hidden;

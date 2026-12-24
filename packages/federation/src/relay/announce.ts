@@ -91,11 +91,12 @@ export async function relayToFollowers(t: OpenTx, relayed: Relayed): Promise<voi
     const base = { id: newActivityId(origin), actorApId: community.apId, communityApId: community.apId };
     await sendActivity(t, community, announce(base, { type: 'Page', post: relayed.page }), targets.page);
   }
-  // A Delete of a post takes its boosts back. Of a comment or an actor it finds none.
+  // A Delete of a post takes its boosts back, and a remote moderator's of a local person's post or comment
+  // the copies sent directly to Mastodon-like servers. Of an actor it finds nothing.
   if (relayed.json.type === 'Delete') {
     const object = relayed.json.object;
     const deleted =
       typeof object === 'string' ? object : typeof object === 'object' && object !== null && 'id' in object ? object.id : null;
-    if (typeof deleted === 'string') await withdrawBoosts(t, { origin, community, postApId: deleted });
+    if (typeof deleted === 'string') await withdrawBoosts(t, { origin, community, objectApId: deleted });
   }
 }

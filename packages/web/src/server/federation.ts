@@ -25,8 +25,11 @@ function inboxPeer(request: Request): string | undefined {
  * An inbox POST is handed the client address web resolves (clientIp: the proxy's header only when
  * FEDDIT_CORE_TRUSTED_PROXY names that proxy, otherwise the connection's peer), so the inbox's
  * admission counts the same address the sign-in limits do.
- * Every response on a path that negotiates (`/`, `/u/<name>`, `/c/<name>`), from federation
- * or the UI, says Vary: Accept, so a cache never hands JSON to a browser or HTML to a server.
+ * Every response on a path that negotiates, from federation or the UI, says Vary: Accept: the
+ * pages that are ActivityPub objects too (`/`, `/u/<name>`, `/c/<name>`, `/post/<id>` and a
+ * comment's page) and the ids of ours that send a browser on to one (`/ap/post/<id>` and the
+ * like). Vary keeps a browser's own cache from mixing the two; a shared cache that ignores it holds
+ * neither, since both kinds of answer are private or no-store there.
  */
 export function withFederation<O>(ui: Fetch<O>, federation = handleFederationRequest) {
   const route = async (request: Request, opts?: O): Promise<Response> => {

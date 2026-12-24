@@ -1,5 +1,5 @@
 /* The confirmation a toggle plays once its change is saved (confirm-motion.ts): the follow bell, Join, Save and
-   Pin. Turned on, the icon makes one springy move from where its toggle puts it (--pb-confirm-rotate, -scale or
+   the star. Turned on, the icon makes one springy move from where its toggle puts it (--pb-confirm-rotate, -scale or
    -translate, about --pb-confirm-origin) and settles; turned off, it (or Join's word) settles from a little
    smaller. Nothing moves as the page loads, nothing loops, and under reduced motion (the system's or Mux's
    setting) the toggle only changes. */

@@ -210,8 +210,8 @@ export const ArrowUpIcon = icon(LucideArrowUp);
 export const CornerDownRightIcon = icon(CornerDownRight);
 // The site banner's icons (site banner lane).
 export { AlertIcon, CalendarIcon, MegaphoneIcon, SparklesIcon, WrenchIcon } from './icons-banner.tsx';
-// The sidebar's pins and the directory's pin controls (pins lane): Pin and Move up.
-export { ChevronUpIcon, PinIcon } from './icons-pins.tsx';
+// The sidebar's pins and the directory's pin controls (pins lane): the star and Move up.
+export { ChevronUpIcon, StarIcon } from './icons-pins.tsx';
 // Following a thread (lane f-notify): the post's bell, off and on.
 export { BellIcon, BellRingIcon } from './icons-watches.tsx';
 // Compact's expand toggle (post-row.tsx): open and close a post's picture or text in its row.

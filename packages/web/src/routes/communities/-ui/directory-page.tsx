@@ -32,6 +32,7 @@ import { useTranslate } from '../../../i18n/use-translate.ts';
 import { useRouteHydrated } from '../../../shell/hydration.ts';
 import { useViewState } from '../../../shell/kept-page.ts';
 import { communityPath, directoryPaths, newCommunityPath } from '../../../shell/paths.ts';
+import { PinToggle } from '../../../shell/pin-toggle.tsx';
 import { Rail } from '../../../shell/rail.tsx';
 import { RailInfo } from '../../../shell/rail-info.tsx';
 import { ViewHeader } from '../../../shell/view-header.tsx';
@@ -40,7 +41,7 @@ import type { DirectoryData } from '../-load.ts';
 import { storeView } from '../-view.ts';
 import { asDirectoryError, errorKey, type DirectoryError } from './errors.ts';
 import { FollowForm } from './follow-form.tsx';
-import { PinnedGroup, PinToggle, rowPinId, useShellPins } from './pin-controls.tsx';
+import { PinnedGroup, rowPinId, useShellPins } from './pin-controls.tsx';
 
 type DirectoryRow = DirectoryData['rows'][number];
 
@@ -414,7 +415,7 @@ function Action({
       />
     </FollowForm>
   );
-  // Pin before Join, for a community the viewer follows or asked to join (pin-controls.tsx). One wrapper in
+  // The star before Join, for a community the viewer follows or asked to join (shell/pin-toggle.tsx). One wrapper in
   // every state, so joining or leaving never remounts the Join form under the press.
   return (
     <span className="dir-pin__actions">

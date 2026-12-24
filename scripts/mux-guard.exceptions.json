@@ -224,6 +224,13 @@
     "reason": "The comment box's opening: the field's and its row's height and the row's opacity are worked out each frame from the text's own height, which no stylesheet can hold; they are taken off at rest."
   },
   {
+    "file": "packages/web/src/shell/sidebar-editor/use-row-drag.ts",
+    "rule": "inline-style",
+    "match": "item.style.transform =",
+    "anchor": "useRowDrag",
+    "reason": "The row a pointer drags follows it: its transform is worked out from each move of the pointer, which no stylesheet can hold, and is taken off as it is dropped."
+  },
+  {
     "file": "packages/ui/src/picture-viewer/flight.ts",
     "rule": "inline-style",
     "match": ".style.",

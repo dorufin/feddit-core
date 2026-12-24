@@ -1,5 +1,5 @@
 import { Text } from '@feddit-core/ui/components/text';
-import { Fragment, useId, type ReactNode } from 'react';
+import { Fragment, useId, type ReactNode, type Ref } from 'react';
 
 // The staff lists as two-line rows (pick A, 2026-11-25): Invites, Bans, the report queue, Peers and
 // Media's Failed and Blocked hashes. Each item is a list item named by its first line: the item's name with its
@@ -13,15 +13,17 @@ export function AdminRows({
   label,
   className,
   testId,
+  ref,
   children,
 }: {
   label: string;
   className?: string;
   testId?: string;
+  ref?: Ref<HTMLUListElement>;
   children: ReactNode;
 }) {
   return (
-    <ul className={['adm-rows pb-section__rows', className].filter(Boolean).join(' ')} aria-label={label} data-testid={testId}>
+    <ul ref={ref} className={['adm-rows pb-section__rows', className].filter(Boolean).join(' ')} aria-label={label} data-testid={testId}>
       {children}
     </ul>
   );

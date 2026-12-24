@@ -4,7 +4,7 @@
 import { db, type Queryable } from '@feddit-core/core/db/read';
 import { actors } from '@feddit-core/core/db/tables/actors';
 import { and, eq } from 'drizzle-orm';
-import { localDocument, withheldPage } from './actors/serve.ts';
+import { contentPageAnswer, localDocument, pageOf, withheldPage, type Served } from './actors/serve.ts';
 import { localOrigin } from './federation.ts';
 import { receiveInbound } from './inbound/receive.ts';
 import { serveNodeInfo } from './nodeinfo/serve.ts';
@@ -34,15 +34,22 @@ const inboxPaths = [/^\/inbox$/, /^\/ap\/[uc]\.[^/]+\/inbox$/, /^\/[uc]\/[^/]+\/
 /**
  * Pages that are also ActivityPub objects, chosen by Accept: the instance actor (at the root, or
  * at /actor when it was imported from PieFed, whose key /actor#main-key peers fetch to check our
- * signed requests), users and communities. Each is served by its stored ap_id, so on a fresh
- * feddit-core /actor names nothing and the UI renders its not-found page.
+ * signed requests), users, communities, and the pages of a post and of a comment, whose address is
+ * what people copy into another server's search. An actor is served by its stored ap_id, so on a
+ * fresh feddit-core /actor names nothing and the UI renders its not-found page.
  */
-const negotiatedPaths = [/^\/$/, /^\/actor$/, /^\/[uc]\/[^/]+$/];
+const pagePaths = [/^\/$/, /^\/actor$/, /^\/[uc]\/[^/]+$/, /^\/post\/[^/]+$/, /^\/post\/[^/]+\/comments\/[^/]+$/];
+/**
+ * The other way round: the ids of our posts, comments, people and communities, which other servers
+ * link to. A browser is sent on to the page; everyone else gets the document. Activities and
+ * collections have no page.
+ */
+const idPaths = [/^\/ap\/(post|comment)\/[^/]+$/, /^\/ap\/[uc]\.[^/]+$/];
 
 const activityTypes = new Set(['application/activity+json', 'application/ld+json']);
 
-/** True when the Accept header prefers ActivityPub JSON to HTML. q=0 means "not acceptable". */
-export function prefersActivityJson(accept: string | null): boolean {
+/** The highest quality the Accept header gives ActivityPub JSON and HTML, each by name. q=0 means "not acceptable". */
+function qualities(accept: string | null): { activity: number; html: number } {
   let activity = 0;
   let html = 0;
   for (const range of (accept ?? '').split(',')) {
@@ -53,19 +60,33 @@ export function prefersActivityJson(accept: string | null): boolean {
     if (activityTypes.has(type)) activity = Math.max(activity, quality);
     if (type === 'text/html') html = Math.max(html, quality);
   }
+  return { activity, html };
+}
+
+/** True when the Accept header prefers ActivityPub JSON to HTML. */
+export function prefersActivityJson(accept: string | null): boolean {
+  const { activity, html } = qualities(accept);
   return activity > 0 && activity >= html;
 }
 
-/** True for a page path whose response depends on Accept (the bridge adds Vary: Accept). */
+/** True when it names HTML and prefers it to ActivityPub JSON, as a browser does; a wildcard or no header names neither. */
+export function prefersHtml(accept: string | null): boolean {
+  const { activity, html } = qualities(accept);
+  return html > activity;
+}
+
+const isPage = (pathname: string) => pagePaths.some((path) => path.test(pathname));
+
+/** True for a path whose response depends on Accept (the bridge adds Vary: Accept). */
 export function negotiatesByAccept(pathname: string): boolean {
-  return negotiatedPaths.some((path) => path.test(pathname));
+  return isPage(pathname) || idPaths.some((path) => path.test(pathname));
 }
 
 /** True for requests the bridge hands to handleFederationRequest before any UI route. */
 export function isFederationRequest(request: Request): boolean {
   const { pathname } = new URL(request.url);
   if (federationPaths.some((path) => path.test(pathname))) return true;
-  return negotiatesByAccept(pathname) && prefersActivityJson(request.headers.get('accept'));
+  return isPage(pathname) && prefersActivityJson(request.headers.get('accept'));
 }
 
 /** Seconds a peer waits before retrying when the database is out of reach. */
@@ -73,12 +94,18 @@ const retryAfterSeconds = 60;
 
 const activityJson = 'application/activity+json; charset=utf-8';
 
-function jsonResponse(status: number, json: object): Response {
-  return new Response(JSON.stringify(json), {
-    status,
-    headers: { 'content-type': activityJson, 'cache-control': 'public, max-age=60' },
-  });
+/**
+ * A document. Where the answer depends on Accept no shared cache may hold it: Cloudflare, for one,
+ * keys on the address and not on Vary, and would hand it to a browser.
+ */
+function jsonResponse(pathname: string, { status, json }: Served): Response {
+  const cacheControl = `${negotiatesByAccept(pathname) ? 'private' : 'public'}, max-age=60`;
+  return new Response(JSON.stringify(json), { status, headers: { 'content-type': activityJson, 'cache-control': cacheControl } });
 }
+
+/** To the page of an object, or from a page to the object's own server. Never cached, for the same reason. */
+const redirect = (location: string) => new Response(null, { status: 303, headers: { location, 'cache-control': 'no-store' } });
+const notFound = () => new Response('not found', { status: 404, headers: { 'cache-control': 'no-store' } });
 
 /** What the server knows about the connection that the request itself does not carry. */
 export type FederationContext = {
@@ -100,24 +127,32 @@ async function answer(request: Request, context: FederationContext): Promise<Res
   const { pathname } = url;
   if (inboxPaths.some((path) => path.test(pathname))) {
     if (instanceActorInbox.test(pathname) && !(await instanceInboxHere(db(), `${await localOrigin()}${pathname}`))) {
-      return new Response('not found', { status: 404 });
+      return notFound();
     }
     if (request.method === 'POST') return receiveInbound(request, { peer: context.peer });
     return new Response('inboxes take POST', { status: 405, headers: { Allow: 'POST' } });
   }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     // A page path that is not ours to refuse: the UI decides what a POST to it means.
-    if (negotiatesByAccept(pathname)) return null;
+    if (isPage(pathname)) return null;
     return new Response('read only', { status: 405, headers: { Allow: 'GET, HEAD' } });
   }
   const origin = await localOrigin();
   if (pathname === '/.well-known/webfinger') return serveWebFinger(db(), origin, url);
   if (pathname === '/.well-known/nodeinfo' || pathname.startsWith('/nodeinfo/')) return serveNodeInfo(db(), origin, pathname);
+  if (idPaths.some((path) => path.test(pathname)) && prefersHtml(request.headers.get('accept'))) {
+    // Any row of ours has a page, a removed or deleted one too: the page decides what its reader may see.
+    const page = await pageOf(db(), `${origin}${pathname}`);
+    return page ? redirect(page) : notFound();
+  }
+  const content = await contentPageAnswer(db(), origin, pathname);
+  if (content === 'withheld') return notFound();
+  if (content) return 'location' in content ? redirect(content.location) : jsonResponse(pathname, content);
   const served = await localDocument(db(), origin, pathname);
-  if (served) return jsonResponse(served.status, served.json);
+  if (served) return jsonResponse(pathname, served);
   // A page path nobody here owns is the UI's to render (its own not-found page); the rest of
   // ours is plain: there is no such document. So is a removed community's, whose page is a 410.
-  return negotiatesByAccept(pathname) && !(await withheldPage(db(), origin, pathname)) ? null : new Response('not found', { status: 404 });
+  return isPage(pathname) && !(await withheldPage(db(), origin, pathname)) ? null : notFound();
 }
 
 /**

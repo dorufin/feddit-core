@@ -28,6 +28,17 @@ describe('federation bridge', () => {
     expect((await fetch(get('/c/news', json))).headers.get('vary')).toBe('Accept, Accept-Encoding');
   });
 
+  test('a post is answered to a server on its page, and its id sends a browser on; both say Vary: Accept', async () => {
+    const fetch = withFederation(ui, async () => new Response(null, { status: 303, headers: { location: '/post/1' } }));
+    for (const path of ['/post/1', '/post/1/comments/2']) {
+      expect(await (await fetch(get(path))).text(), path).toBe('<!doctype html> accept=text/html');
+      const asked = await fetch(get(path, json));
+      expect([asked.status, asked.headers.get('vary')], path).toEqual([303, 'Accept']);
+    }
+    const id = await fetch(get('/ap/post/1'));
+    expect([id.status, id.headers.get('vary')]).toEqual([303, 'Accept']);
+  });
+
   test('a declined request renders the page as HTML, with Vary: Accept', async () => {
     const fetch = withFederation(ui, async () => null);
     const page = await fetch(get('/u/avery', json));
