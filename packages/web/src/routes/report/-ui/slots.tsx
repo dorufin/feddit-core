@@ -1,3 +1,4 @@
+import type { ButtonLinkSize } from '@feddit-core/ui/components/button-link';
 import type { ContentActionProps, CommunityActionProps, ProfileActionProps } from '../../-actions/props.ts';
 import { ReportControl } from './report-control.tsx';
 import { reportable } from './reportable.ts';
@@ -5,9 +6,9 @@ import { reportable } from './reportable.ts';
 // The Report slots (lane REP). One control on every surface; the slot hides itself where there
 // is nothing to report: one's own content, content already removed or deleted.
 
-export function ContentReport(props: ContentActionProps) {
+export function ContentReport({ size, ...props }: ContentActionProps & { size?: ButtonLinkSize }) {
   if (!reportable(props)) return null;
-  return <ReportControl target={props.target} back={props.back} />;
+  return <ReportControl target={props.target} back={props.back} size={size} />;
 }
 
 export function PersonReport({ person, viewer, back }: ProfileActionProps) {

@@ -30,6 +30,8 @@ export interface VoteControlProps {
   orientation?: 'vertical' | 'horizontal';
   /** `pill` sits the arrows and score on a neutral pill (a post's action row); `plain` has no fill (comments, Compact rows). */
   variant?: 'pill' | 'plain';
+  /** Beside Mux's buttons of the same size: `xs` in a comment's action row, `sm` elsewhere. */
+  size?: 'sm' | 'xs';
   labels: VoteControlLabels;
   /** The group's name when it should say what the vote is on ("Vote on <title>"); `labels.group` otherwise. */
   label?: string;
@@ -53,6 +55,7 @@ export function VoteControl({
   disabled,
   orientation = 'vertical',
   variant = 'plain',
+  size = 'sm',
   labels,
   label,
   locale,
@@ -86,7 +89,13 @@ export function VoteControl({
     if (seen.base === state.base && seen.vote !== state.vote)
       setRoll({ key: (roll?.key ?? 0) + 1, way: state.vote > seen.vote ? 'up' : 'down', was: format(score - myVote + seen.vote) });
   }
-  const classes = ['pb-vote', orientation === 'horizontal' && 'pb-vote--row', variant === 'pill' && 'pb-vote--pill', className]
+  const classes = [
+    'pb-vote',
+    orientation === 'horizontal' && 'pb-vote--row',
+    variant === 'pill' && 'pb-vote--pill',
+    size === 'xs' && 'pb-vote--xs',
+    className,
+  ]
     .filter(Boolean)
     .join(' ');
   return (
@@ -107,7 +116,7 @@ export function VoteControl({
       >
         <VoteUpIcon />
       </ToggleButton>
-      <Text variant="label" size="sm" className="pb-vote__score">
+      <Text variant="label" size={size} className="pb-vote__score">
         {/* Keyed by the roll, so each roll starts again; the number it replaced is drawn by CSS, not read. */}
         <span
           key={roll?.key}

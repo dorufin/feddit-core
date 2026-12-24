@@ -285,7 +285,7 @@ function MoreButton({ id, label, onOpen }: { id: string; label: string; onOpen: 
     <IconButton
       ref={button}
       variant="ghost"
-      size="sm"
+      size="xs"
       className="pb-comment__menu"
       aria-label={label}
       aria-haspopup="menu"
@@ -593,6 +593,7 @@ const CommentRow = memo(function CommentRowBody({
               {!quiet && (
                 <VoteControl
                   orientation="horizontal"
+                  size="xs"
                   score={scoreOf(comment)}
                   myVote={comment.myVote}
                   onVote={ctx.canVote ? (value) => ctx.events.current.onVote?.(comment, value) : undefined}
@@ -602,7 +603,7 @@ const CommentRow = memo(function CommentRowBody({
                 />
               )}
               {ctx.canReply && !quiet && (
-                <Button variant="ghost" size="sm" className="pb-comment__reply" onActivate={() => ctx.events.current.onReply?.(comment)}>
+                <Button variant="ghost" size="xs" className="pb-comment__reply" onActivate={() => ctx.events.current.onReply?.(comment)}>
                   <CommentsIcon />
                   {labels.reply}
                 </Button>

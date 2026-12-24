@@ -6,7 +6,7 @@ import type { ComponentType, ReactNode } from 'react';
  * action that is a link (a row's Remove without scripts), drawn by Mux's own Button variant styling.
  */
 export type ButtonLinkVariant = 'primary' | 'neutral' | 'outline' | 'ghost' | 'danger-neutral' | 'danger-ghost';
-export type ButtonLinkSize = 'md' | 'sm';
+export type ButtonLinkSize = 'md' | 'sm' | 'xs';
 
 /** Anchor attributes, as Mux's `Link` takes them; `disabled` and `onActivate` are Mux Link's own and left out. */
 type Native = Omit<LinkProps, 'href' | 'current' | 'disabled' | 'onActivate' | 'children' | 'className' | 'aria-current'>;
