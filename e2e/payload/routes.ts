@@ -254,6 +254,14 @@ export const routes: readonly PayloadRoute[] = [
     target: () => '/admin/pages/rules/en',
     admin: true,
   },
+  // Not measured yet: its dialogs, tabs, menu and switches are the sidebar editor's, so it starts at that page's figure.
+  {
+    route: '/admin/pages/custom/$id',
+    path: '/admin/pages/custom/<id>',
+    js: { budget: 323.7, measured: 308.2, on: '2026-12-21' },
+    target: () => '/admin/pages/custom/new',
+    admin: true,
+  },
   { route: '/$slug', path: '/about', js: { budget: 228.6, measured: 217.7, on: '2026-12-14' }, target: () => '/about' },
   { route: '/instances/', path: '/instances', js: { budget: 228.6, measured: 217.7, on: '2026-12-14' } },
   { route: '/admin/media/', path: '/admin/media', js: { budget: 238.5, measured: 227.1, on: '2026-12-14' }, admin: true },
@@ -319,6 +327,8 @@ export const notPages: Readonly<Record<string, string>> = {
   '/media/proxy/$signature/$target': 'an image endpoint, not a page',
   '/modlog/act': 'the POST endpoint of the moderator forms; it answers with a redirect or JSON',
   '/media/$id': 'an uploaded image endpoint, not a page',
+  '/custom-pages/$id': "a custom page's sealed document, an admin's own code with none of the app's script",
+  '/custom-pages/fonts/$name': "a custom page's fonts, not a page",
   '/media/site/$hash': "the site's own logo and favicon, an image endpoint, not a page",
   '/api/$': 'the JSON API under /api/v1; every answer is JSON, never a page',
   '/all/': "All's old address, now a permanent redirect to Home (`/`)",

@@ -29,10 +29,9 @@ async function visitor(browser: Browser, locale = 'en-US') {
 
 const rules = '/admin/pages/rules/en';
 
-/** A page's row in the pages table, found by its name in the row header. */
-const pageRow = (on: Page, name: string) => on.getByRole('row').filter({ has: on.getByRole('rowheader', { name, exact: true }) });
-/** One language's cell in a page's row: its status and Edit link. */
-const languageCell = (on: Page, name: string, language: 'en') => pageRow(on, name).locator(`[data-language="${language}"]`);
+/** The built-in pages' rows, and one of them by its name. */
+const builtIn = (on: Page) => on.getByRole('list', { name: 'Built-in pages' }).getByRole('listitem');
+const pageRow = (on: Page, name: string) => on.getByRole('list', { name: 'Built-in pages' }).getByRole('listitem', { name, exact: true });
 
 /** The editor's Preview tab, opened: the typed text as visitors will see it. */
 async function openPreview(on: Page) {
@@ -40,11 +39,13 @@ async function openPreview(on: Page) {
   return on.getByRole('tabpanel', { name: 'Preview' });
 }
 
-test('a fresh instance has no pages: the list says so and offers the shipped drafts, and nothing is public yet', async ({ browser }) => {
+test('a fresh instance has no pages: the lists say so and offer the shipped drafts, and nothing is public yet', async ({ browser }) => {
   const console = recordConsole(page);
   await gotoHydrated(page, '/admin/pages');
   await expect(page.getByRole('heading', { level: 1, name: 'Pages' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'No pages yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No custom pages yet' })).toBeVisible();
+  await expect(builtIn(page)).toHaveCount(10);
+  await expect(builtIn(page).filter({ hasText: 'Not added' })).toHaveCount(10);
   await expect(page.getByRole('button', { name: 'Add the shipped drafts' })).toBeVisible();
   await expectAccessible(page);
   expect(console.hydrationProblems()).toEqual([]);
@@ -57,10 +58,10 @@ test('adding the shipped drafts fills the list: nine English drafts, About not a
   await page.getByRole('button', { name: 'Add the shipped drafts' }).click();
   await page.waitForURL(/added=/);
   await expect(page.getByRole('status')).toHaveText('Added 9 drafts.');
-  await expect(page.getByRole('rowheader')).toHaveCount(10);
-  await expect(languageCell(page, 'Community rules', 'en')).toContainText('Draft');
-  await expect(languageCell(page, 'About', 'en')).toContainText('Not added');
-  await expect(page.getByRole('link', { name: 'View' })).toHaveCount(0);
+  await expect(builtIn(page)).toHaveCount(10);
+  await expect(pageRow(page, 'Community rules')).toContainText('Draft');
+  await expect(pageRow(page, 'About')).toContainText('Not added');
+  await expect(page.getByRole('link', { name: /^View / })).toHaveCount(0);
   // Every shipped draft is there, so there is nothing left to add.
   await expect(page.getByRole('button', { name: 'Add the shipped drafts' })).toHaveCount(0);
   await expectAccessible(page);
@@ -116,9 +117,8 @@ test('with the operator details filled in, rules publishes, and a signed-out vis
   await expect(page.getByRole('status')).toHaveText('Published.');
   await expect(page.getByRole('button', { name: 'Unpublish' })).toBeVisible();
   await gotoHydrated(page, '/admin/pages');
-  await expect(languageCell(page, 'Community rules', 'en')).toContainText('Published');
-  await expect(languageCell(page, 'Community rules', 'en')).toContainText('adm_pages_admin');
-  await expect(pageRow(page, 'Community rules').getByRole('link', { name: 'View' })).toHaveAttribute('href', '/rules');
+  await expect(pageRow(page, 'Community rules')).toContainText('Published');
+  await expect(pageRow(page, 'Community rules').getByRole('link', { name: 'View Community rules' })).toHaveAttribute('href', '/rules');
 
   const { context, page: reader } = await visitor(browser);
   const console = recordConsole(reader);
@@ -146,7 +146,7 @@ test('an edit stays a draft until it is published: the list says so and visitors
   await expect(page.getByRole('status')).toHaveText('Draft saved.');
   await expect((await openPreview(page)).getByRole('heading', { level: 1 })).toHaveText('House rules');
   await gotoHydrated(page, '/admin/pages');
-  await expect(languageCell(page, 'Community rules', 'en')).toContainText('Unpublished changes');
+  await expect(pageRow(page, 'Community rules')).toContainText('Unpublished changes');
   const { context, page: reader } = await visitor(browser);
   await gotoHydrated(reader, '/rules');
   await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Community rules');
@@ -211,7 +211,7 @@ test('unpublishing takes the page off the site and keeps the draft', async ({ br
   expect((await reader.goto('/rules'))?.status()).toBe(404);
   await context.close();
   await gotoHydrated(page, '/admin/pages');
-  await expect(languageCell(page, 'Community rules', 'en')).toContainText('Draft');
+  await expect(pageRow(page, 'Community rules')).toContainText('Draft');
 });
 
 test('with no About page, /about shows the name and description from Settings', async ({ browser }) => {
