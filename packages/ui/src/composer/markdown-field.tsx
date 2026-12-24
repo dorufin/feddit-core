@@ -1,4 +1,5 @@
 import { useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Card } from '../components/card.tsx';
 import { useFieldProblem } from '../components/field-problem.tsx';
 import { TextArea } from '../components/mux-text-area.tsx';
@@ -55,6 +56,8 @@ export interface MarkdownEditorProps {
   disabled?: boolean;
   /** Ctrl or Command with Enter in the text. */
   onSubmitShortcut?: () => void;
+  /** The caller's own controls under the text, once scripts run: `apply` makes an edit as the tools do, in Write. */
+  below?: (apply: (insert: Insert) => void) => ReactNode;
   placeholder?: string;
   required?: boolean;
   readOnly?: boolean;
@@ -97,6 +100,7 @@ export function MarkdownField({
   errorMessage,
   disabled,
   onSubmitShortcut,
+  below,
   placeholder,
   required,
   readOnly,
@@ -127,6 +131,13 @@ export function MarkdownField({
     void text.show(next);
   }
 
+  function applyInWrite(insert: Insert) {
+    // The hidden text takes neither the focus nor the browser's edit, so it is shown first.
+    if (view === 'preview') flushSync(() => setView('write'));
+    text.apply(insert);
+  }
+
+  const under = enhanced && below?.(applyInWrite);
   const tools = (
     <Tools
       labels={labels}
@@ -182,6 +193,7 @@ export function MarkdownField({
           <PreviewText preview={preview} labels={labels} size={previewSize} lead={previewLead} />
         </Card.Root>
       )}
+      {under && <div>{under}</div>}
       {compact && (
         <div className="pb-md__foot">
           {enhanced && !closed && tools}

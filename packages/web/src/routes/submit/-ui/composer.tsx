@@ -35,7 +35,7 @@ import {
 } from '../-types.ts';
 import { AttachButtons, LinkAttached, LinkField, PictureAttached } from './attachment.tsx';
 import { CommunityPill, type Chosen } from './community-pill.tsx';
-import { CommunityRules } from './community-rules.tsx';
+import { CommunityAbout } from './community-about.tsx';
 import { DraftsMenu } from './drafts-menu.tsx';
 import {
   forgetDraft,
@@ -621,7 +621,6 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
       {t('composer', 'nsfw.forced')}
     </Text>
   );
-  const rules = <CommunityRules panel={panel} without={without} />;
 
   return (
     <>
@@ -690,7 +689,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
               {form.community && (
                 <span className="cmp__info cmp-scripted">
                   <RailInfo label={t('composer', 'panel.label')} className="cm-rail">
-                    <CommunityRules panel={panel} without={without} idPrefix="info-" />
+                    <CommunityAbout panel={panel} without={without} idPrefix="info-" />
                   </RailInfo>
                 </span>
               )}
@@ -905,10 +904,10 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
           </div>
           {!hydrated && (
             <div className="cmp-plain">
-              {/* The rail holds them where it is shown; its info button needs scripts. */}
+              {/* The rail holds it where it is shown; its info button needs scripts. */}
               <aside className="pb-without-rail" aria-label={t('composer', 'panel.label')}>
                 <div className="pb-panels cm-rail">
-                  <CommunityRules panel={panel} without={without} idPrefix="plain-" />
+                  <CommunityAbout panel={panel} without={without} idPrefix="plain-" />
                 </div>
               </aside>
             </div>
@@ -944,9 +943,9 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
           />
         )}
       </main>
-      {/* The community's rules beside the form; where the rail gives way, the info button by the pill has them. */}
+      {/* The community beside the form; where the rail gives way, the info button by the pill has it. */}
       <Rail label={t('composer', 'panel.label')} className="cm-rail">
-        {rules}
+        <CommunityAbout panel={panel} without={without} idPrefix="rail-" />
       </Rail>
     </>
   );

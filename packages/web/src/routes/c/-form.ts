@@ -1,4 +1,4 @@
-import { CommunityInput, communityRulesMax, type CommunityPatch } from '@feddit-core/core/communities/input';
+import { CommunityInput, type CommunityPatch } from '@feddit-core/core/communities/input';
 import { ACTOR_NAME } from '@feddit-core/schema/actor-urls';
 import { type } from 'arktype';
 
@@ -14,8 +14,6 @@ export interface FormValues {
   name: string;
   displayName: string;
   description: string;
-  /** Titles are edited here; a rule's longer text (`body`, Markdown) rides along unchanged. */
-  rules: { title: string; body: string }[];
   languages: string[];
   sensitive: boolean;
   nsfl: boolean;
@@ -28,7 +26,6 @@ export const emptyValues: FormValues = {
   name: '',
   displayName: '',
   description: '',
-  rules: [],
   languages: [],
   sensitive: false,
   nsfl: false,
@@ -38,30 +35,21 @@ export const emptyValues: FormValues = {
 };
 
 /** A form field that can be wrong, for the message beside it. */
-export type FieldProblem = 'name' | 'displayName' | 'description' | 'rules' | 'languages';
+export type FieldProblem = 'name' | 'displayName' | 'description' | 'languages';
 
 /** Browsers send a textarea's line breaks as CRLF; the community keeps LF. */
 const lineFeeds = (text: string) => text.replace(/\r\n?/g, '\n');
 
-/** The most rule rows a post can carry; more are a mistake or abuse, not a rule list. */
-const ruleRowsMax = communityRulesMax * 4;
-
-/** The values a posted form carries. Field names: `name`, `displayName`, `description`, `rules.<i>.title` and `.body`, `lang.<code>`, and the checkboxes. */
+/** The values a posted form carries. Field names: `name`, `displayName`, `description`, `lang.<code>`, and the checkboxes. */
 export function readFormValues(form: FormData): FormValues {
   const text = (key: string) => {
     const value = form.get(key);
     return typeof value === 'string' ? lineFeeds(value) : '';
   };
-  const rules: FormValues['rules'] = [];
-  for (let index = 0; index < ruleRowsMax; index++) {
-    if (!form.has(`rules.${index}.title`)) continue;
-    rules.push({ title: text(`rules.${index}.title`), body: text(`rules.${index}.body`) });
-  }
   return {
     name: text('name').trim(),
     displayName: text('displayName'),
     description: text('description'),
-    rules,
     languages: formLanguages.filter((code) => form.has(`lang.${code}`)),
     sensitive: form.has('sensitive'),
     nsfl: form.has('nsfl'),
@@ -71,12 +59,11 @@ export function readFormValues(form: FormData): FormValues {
   };
 }
 
-/** The patch for core: every field is sent, so an edit replaces what is stored. A row without a title is no rule; an empty title or text clears. */
+/** The patch for core: every field is sent, so an edit replaces what is stored. An empty title or description clears. */
 export function toPatch(values: FormValues): CommunityPatch {
   return {
     displayName: values.displayName.trim() || null,
     description: values.description.trim() || null,
-    rules: values.rules.filter((rule) => rule.title.trim() !== '').map((rule) => ({ title: rule.title, body: rule.body.trim() || null })),
     languages: values.languages,
     sensitive: values.sensitive || values.nsfl,
     nsfl: values.nsfl,
@@ -86,7 +73,7 @@ export function toPatch(values: FormValues): CommunityPatch {
   };
 }
 
-const problemFields = new Set<string>(['displayName', 'description', 'rules', 'languages']);
+const problemFields = new Set<string>(['displayName', 'description', 'languages']);
 
 /** What is wrong with the values, by field; empty when core would take them. `creating` also judges the name. */
 export function problemsOf(values: FormValues, creating: boolean): Partial<Record<FieldProblem, true>> {
@@ -102,4 +89,12 @@ export function problemsOf(values: FormValues, creating: boolean): Partial<Recor
   return problems;
 }
 
-export { communityRulesMax };
+/** Whether the description has a heading "Rules" already, at any level and in any case. */
+export const hasRules = (description: string) => /^ {0,3}#{1,6}[ \t]+rules:?[ \t]*#*[ \t]*$/im.test(description);
+
+/** Starts the rules at the end of the description: `heading` and a numbered list, the caret where the first is typed (Insert). */
+export function startRules(description: string, heading: string) {
+  const before = description.trimEnd();
+  const value = `${before}${before && '\n\n'}## ${heading}\n\n1. `;
+  return { value, selectionStart: value.length, selectionEnd: value.length };
+}

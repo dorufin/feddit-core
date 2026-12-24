@@ -5,14 +5,14 @@ import { RowAvatar } from '@feddit-core/ui/components/row-avatar';
 import { Text } from '@feddit-core/ui/components/text';
 import { useId } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
-import { CommunityStats, RulesPanel } from '../../c/-ui/details.tsx';
+import { AboutPanel, CommunityStats } from '../../c/-ui/details.tsx';
 import type { CommunityPanel } from '../-types.ts';
 
 /**
- * The chosen community, what its moderators ask first and its rules, as its own page draws them: in the rail beside
- * the form, and in the info button's panel where the rail gives way. `idPrefix` is for the second copy (RulesPanel).
+ * The chosen community, what its moderators ask first and its whole description, as its own page draws it: in the rail
+ * beside the form, and in the info button's panel where the rail gives way. `idPrefix` names the copy (AboutPanel).
  */
-export function CommunityRules({
+export function CommunityAbout({
   panel,
   without,
   idPrefix,
@@ -20,7 +20,7 @@ export function CommunityRules({
   panel: CommunityPanel | null;
   /** Why there is no panel: none is chosen, it is on its way, or it did not arrive. */
   without: 'choose' | 'loading' | 'failed';
-  idPrefix?: string;
+  idPrefix: string;
 }) {
   const { t } = useTranslate();
   const heading = useId();
@@ -50,11 +50,6 @@ export function CommunityRules({
             <Handle prefix="!" handle={panel.handle} />
           </Text>
         </div>
-        {panel.about && (
-          <Text as="p" size="sm">
-            <BidiText text={panel.about} />
-          </Text>
-        )}
         <CommunityStats stats={panel.stats} />
       </RailPanel>
       {panel.warning && (
@@ -64,7 +59,7 @@ export function CommunityRules({
           </Text>
         </RailPanel>
       )}
-      <RulesPanel rules={panel.rules} idPrefix={idPrefix} />
+      <AboutPanel about={panel.about} idPrefix={idPrefix} />
     </>
   );
 }

@@ -10,7 +10,7 @@ export const operation = defineOperation({
   path: '/communities/{id}',
   scope: 'read',
   summary:
-    "A community as its page shows it: sidebar, rules, figures and flags (the post count is the page's). A flagged community only with nsfw=true and the account's 16+ declaration.",
+    "A community as its page shows it: sidebar, figures and flags (the post count is the page's). A flagged community only with nsfw=true and the account's 16+ declaration.",
   params: type({ '+': 'reject', id: Id }),
   query: NsfwQuery,
   response: Community,

@@ -15,8 +15,7 @@ import { negotiateLocale } from '../../i18n/negotiate.ts';
 import { clientIp, pageSession, principalOf, sameOrigin } from '../../server/auth.ts';
 import { createMarkdownRenderer, type MarkdownRenderer } from '../../server/markdown.ts';
 import { readsOnly } from '../../shell/kept-pages.ts';
-import { plainAbout } from '../-cards/cards.ts';
-import { communityDetails } from '../c/-details.ts';
+import { aboutHtml, communityDetails } from '../c/-details.ts';
 import { postMedia } from '../post/-page-data.ts';
 import { httpUrl, isUploaded } from './-fields.ts';
 import { readFlash } from './-flash.ts';
@@ -40,19 +39,15 @@ async function panelFor(communityId: string, viewer: SessionView, renderer: Mark
   const [community, moderated] = await Promise.all([communityAside(actor, { actorId: viewer.actorId, siteRole: viewer.siteRole }), staff]);
   if (!community || community.blocked) return null;
   const content = { kind: 'actor', id: actor.id, apId: actor.apId } as const;
-  const { title, initial, stats, rules } = communityDetails(community, {
-    renderer,
-    locale: negotiateLocale(getRequestHeader('accept-language')),
-  });
+  const { title, initial, stats } = communityDetails(community, negotiateLocale(getRequestHeader('accept-language')));
   return {
     id: actor.id,
     handle: actor.handle,
     title,
     initial,
     picture: renderer.image(community.iconUrl, content, { avatar: true }),
-    about: plainAbout(community.about, content, renderer),
+    about: aboutHtml(community.about, content, renderer),
     stats,
-    rules,
     warning: seen.postingWarning,
     // An NSFL community marks every post sensitive too (createPost).
     sensitive: seen.sensitive || seen.nsfl,

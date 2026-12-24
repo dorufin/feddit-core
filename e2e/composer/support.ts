@@ -53,7 +53,7 @@ export const composeIn = (handle: string) => `/submit?${new URLSearchParams({ co
 export const title = (page: Page) => page.getByRole('textbox', { name: 'Title' });
 export const text = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 export const post = (page: Page) => page.getByRole('button', { name: 'Post', exact: true });
-export const rules = (page: Page) => page.getByRole('complementary', { name: 'Community rules' });
+export const about = (page: Page) => page.getByRole('complementary', { name: 'About this community' });
 export const published = /\/post\/[0-9a-f-]{36}$/;
 
 /** The community the post goes to: one pill, named by it once it is chosen. */
@@ -86,7 +86,7 @@ export async function choose(page: Page, handle: string) {
   await page.keyboard.type(`!${handle}`);
   await community(page, handle).click();
   await expect(chooser(page)).toHaveCount(0);
-  await expect(rules(page).or(page.locator('.cmp__info')).filter({ visible: true }).first()).toBeVisible();
+  await expect(about(page).or(page.locator('.cmp__info')).filter({ visible: true }).first()).toBeVisible();
 }
 
 /** Pastes `words` where the focus is, as the browser hands a paste to a page; whether the page took it as something else than text. */

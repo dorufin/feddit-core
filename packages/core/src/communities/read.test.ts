@@ -26,7 +26,7 @@ async function setup() {
 }
 
 describe('readCommunity', () => {
-  test('a community by id or by name in any case, with rules in order, languages sorted, the warning and the Markdown source', async () => {
+  test('a community by id or by name in any case, with languages sorted, the warning and the Markdown source', async () => {
     const { people, create } = await setup();
     const news = await create('news', { ...sampleCommunity, sensitive: true, postingRestrictedToMods: true });
     for (const follower of [people.user, people.member]) {
@@ -55,12 +55,6 @@ describe('readCommunity', () => {
       languages: ['de', 'en'],
     });
     expect(byId?.summaryHtml).toContain('<strong>matters</strong>');
-    expect(byId?.rules.map(({ position, title }) => ({ position, title }))).toEqual([
-      { position: 1, title: 'Be civil' },
-      { position: 2, title: 'Stay on topic' },
-      { position: 3, title: 'No spam' },
-    ]);
-    expect(byId?.rules[0]?.bodyHtml).toContain('<em>dogpiling</em>');
   });
 
   test('an imported community keeps the ap_id it was stored with; a remote one reads by id with a name@host handle', async () => {
@@ -78,7 +72,6 @@ describe('readCommunity', () => {
       summaryMd: null,
       iconUrl: 'https://feddit.test/pictrs/icon.png',
       bannerUrl: null,
-      rules: [],
       languages: [],
     });
     expect(await readCommunity({ id: technology.id })).toMatchObject({
@@ -126,11 +119,10 @@ describe('readCommunity', () => {
   test('reads what an update just wrote', async () => {
     const { admin, create } = await setup();
     const news = await create('news', sampleCommunity);
-    await updateCommunityAs(admin, news.id, { postingRestrictedToMods: true, rules: [{ title: 'Only rule' }], languages: ['fr'] });
+    await updateCommunityAs(admin, news.id, { postingRestrictedToMods: true, languages: ['fr'] });
     expect(await readCommunity({ id: news.id })).toMatchObject({
       postingRestrictedToMods: true,
       languages: ['fr'],
-      rules: [{ position: 1, title: 'Only rule', bodyMd: null, bodyHtml: null }],
     });
   });
 });

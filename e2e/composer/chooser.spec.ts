@@ -2,12 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { contrast } from '../support/contrast.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { choose, community, openChooser, pill, rules, seed, type Seed, signedIn, title } from './support.ts';
+import { about, choose, community, openChooser, pill, seed, type Seed, signedIn, title } from './support.ts';
 
 // Which community a post goes to: one pill that opens a searchable list, the person's own communities first, then the
 // rest, then the directory; whole by keyboard; what is not there for this person is not there at all.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
-// The rules are beside the form from 1289px (side-state.ts WIDE_AT).
+// The community is beside the form from 1289px (side-state.ts WIDE_AT).
 test.use({ viewport: { width: 1440, height: 900 } });
 
 let world: Seed;
@@ -68,7 +68,7 @@ test('it is chosen by keyboard: typing finds by name or handle, Enter takes the 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(pill(page)).toHaveAccessibleName('Community: Kettle Watchers');
   await expect(pill(page)).toBeFocused();
-  await expect(rules(page)).toContainText(`!${named.handle}`);
+  await expect(about(page)).toContainText(`!${named.handle}`);
   await page.keyboard.press('Enter');
   await page.keyboard.type(`!${open.handle}`);
   await expect(community(page, open.handle)).toBeVisible();
@@ -101,17 +101,38 @@ test('while the scripts are slow the pill is in its place, to be pressed once th
   await page.close();
 });
 
-test('the chosen community and its rules stand beside the form, and behind an info button where the rail gives way', async () => {
+test('the chosen community and its whole description stand beside the form, and behind an info button where the rail gives way', async () => {
   const page = await start(poster);
-  await expect(rules(page)).toHaveText('Choose a community to see its rules.');
+  await expect(about(page)).toHaveText('Choose a community to see its description and rules.');
   await choose(page, world.communities.open.handle);
-  await expect(rules(page).getByRole('heading', { level: 2 })).toHaveText([world.communities.open.handle, 'Before you post', 'Rules']);
-  await expect(rules(page)).toContainText('Read the rules before you post.');
-  await expect(rules(page).getByRole('listitem')).toHaveText([/Be civil.*No harassment, slurs or dogpiling\./s, 'Stay on topic']);
+  await expect(about(page).getByRole('heading')).toHaveText([world.communities.open.handle, 'Before you post', 'Rules']);
+  await expect(about(page)).toContainText('Read the rules before you post.');
+  await expect(about(page)).toContainText('Local news that matters to the fediverse.');
+  await expect(about(page).getByText('No harassment, slurs or dogpiling.')).toBeVisible();
   await page.setViewportSize({ width: 1100, height: 900 });
-  await expect(rules(page)).toBeHidden();
-  await page.getByRole('button', { name: 'Community rules' }).click();
-  await expect(page.getByRole('dialog', { name: 'Community rules' })).toContainText('Be civil');
+  await expect(about(page)).toBeHidden();
+  await page.getByRole('button', { name: 'About this community' }).click();
+  const info = page.getByRole('dialog', { name: 'About this community' });
+  await expect(info).toContainText('Be civil');
+  // The rail's hidden copy has the same footnote: each copy's link goes to its own note.
+  const note = (await info.locator('.footnote-ref a').getAttribute('href'))!;
+  await expect(page.locator(`[id="${note.slice(1)}"]`)).toHaveCount(1);
+  await expect(info.locator(`[id="${note.slice(1)}"]`)).toContainText('Many on one.');
+  await page.close();
+});
+
+test('a remote community’s own description shows beside the form, as safe as on its page', async () => {
+  const page = await start(poster);
+  await choose(page, world.communities.remote.handle);
+  const panel = about(page).locator('.cm-about');
+  await expect(panel).toContainText('Gadgets, old and new.');
+  await expect(panel.getByRole('heading', { name: 'Rules' })).toBeVisible();
+  await expect(panel.getByRole('listitem')).toHaveText(['No sales.', 'Say what broke.']);
+  await expect(panel.locator('script')).toHaveCount(0);
+  await expect(panel.locator('[src^="https://pictures.test"]')).toHaveCount(0);
+  const shown = await panel.innerText();
+  await gotoHydrated(page, `/c/${world.communities.remote.handle}`);
+  expect(await page.locator('.cm-about').innerText()).toBe(shown);
   await page.close();
 });
 

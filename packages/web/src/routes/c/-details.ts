@@ -1,20 +1,19 @@
 import type { CommunityPage } from '@feddit-core/core/communities/page';
+import type { ImageContent } from '@feddit-core/core/media/image-src';
+import type { PostBody } from '@feddit-core/core/posts/read';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import { translate, type MessageKey } from '../../i18n/translate.ts';
 import type { MarkdownRenderer } from '../../server/markdown.ts';
 
 /** What core reads of a community for its page and for its posts' pages (communities/page.ts, communities/aside.ts). */
-type Held = Pick<CommunityPage, 'actor' | 'home' | 'subscribers' | 'rules' | 'moderators'> & { postCount: number | null };
+type Held = Pick<CommunityPage, 'actor' | 'home' | 'subscribers' | 'moderators'> & { postCount: number | null };
 
 /**
  * What a community's page and its posts' pages both say of it in the aside: its name, its numbers (of one from another
- * server, its subscribers here alone), its home, its rules rendered once and its moderators with how far to trust each.
- * Numbers are text made here, in the request's locale, so hydration formats nothing.
+ * server, its subscribers here alone), its home and its moderators with how far to trust each. Numbers are text made
+ * here, in the request's locale, so hydration formats nothing.
  */
-export function communityDetails(
-  { actor, home, subscribers, postCount, rules, moderators }: Held,
-  { renderer, locale }: { renderer: Pick<MarkdownRenderer, 'render'>; locale: string },
-) {
+export function communityDetails({ actor, home, subscribers, postCount, moderators }: Held, locale: string) {
   const text = (key: MessageKey<'communities'>) => translate(locale, 'communities', key);
   const count = new Intl.NumberFormat(locale);
   const remote = !actor.local;
@@ -33,13 +32,6 @@ export function communityDetails(
     ],
     /** Of a community from another server, its home and its page there. */
     remote: remote ? { home, open: /^https?:\/\//.test(actor.apId) ? actor.apId : null } : null,
-    rules: rules.map((rule) => ({
-      title: rule.title,
-      html: rule.bodyMd
-        ? renderer.render(rule.bodyMd, { idPrefix: `rule-${rule.position}`, content: { kind: 'actor', id: actor.id, apId: actor.apId } })
-            .html
-        : null,
-    })),
     moderators: moderators.map(({ actor: person, role, state }) => ({
       handle: person.handle,
       initial: avatarInitial(person.handle, '?'),
@@ -51,3 +43,11 @@ export function communityDetails(
 }
 
 export type CommunityDetails = ReturnType<typeof communityDetails>;
+
+/** The community's whole description as HTML to print, for its own page and the panel beside Create post (AboutPanel). */
+export function aboutHtml(about: PostBody | null, content: ImageContent, renderer: Pick<MarkdownRenderer, 'render' | 'sanitize'>) {
+  if (!about) return null;
+  return about.kind === 'markdown'
+    ? renderer.render(about.source, { content }).html
+    : renderer.sanitize(about.html, { baseUrl: about.baseUrl, content }).html;
+}

@@ -15,7 +15,7 @@ import { createMarkdownRenderer, siteMarkdown } from '../../server/markdown.ts';
 import { communityPath } from '../../shell/paths.ts';
 import type { SlotViewer } from '../-actions/props.ts';
 import { feedItem } from '../index/-feed/items.ts';
-import { communityDetails } from './-details.ts';
+import { aboutHtml, communityDetails } from './-details.ts';
 import { languageName } from './-format.ts';
 import { gateData, requestNsfw } from './-gate.ts';
 import { removedData } from './-removed.ts';
@@ -65,10 +65,10 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       },
       viewer,
     );
-    const sidebar = page.summaryMd
-      ? renderer.render(page.summaryMd, { content: community }).html
+    const about = page.summaryMd
+      ? ({ kind: 'markdown', source: page.summaryMd } as const)
       : page.summaryHtml
-        ? renderer.sanitize(page.summaryHtml, { baseUrl: actor.apId, content: community }).html
+        ? ({ kind: 'html', html: page.summaryHtml, baseUrl: actor.apId } as const)
         : null;
     const slotViewer: SlotViewer | null = session
       ? { actorId: session.view.actorId, moderator: page.canModerate, admin: session.view.siteRole === 'admin' }
@@ -79,7 +79,7 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       /** As the address names it: the forms post here. */
       handle: data.handle,
       actor: actor satisfies ActorRef,
-      ...communityDetails(page, { renderer, locale }),
+      ...communityDetails(page, locale),
       /** The full handle, name@home, without the `!`. */
       address: `${actor.name}@${page.home}`,
       nsfw: page.sensitive,
@@ -102,7 +102,7 @@ export const loadCommunityPage = createServerFn({ method: 'GET' })
       viewer: slotViewer,
       /** How many people here a removal would take out of it, for the site admin it is offered to. */
       membersHere: slotViewer?.admin ? await followersHere(id) : null,
-      about: sidebar,
+      about: aboutHtml(about, community, renderer),
       languages: page.languages.map((code) =>
         code === 'und' ? translate(locale, 'communities', 'page.language.und') : languageName(locale, code),
       ),

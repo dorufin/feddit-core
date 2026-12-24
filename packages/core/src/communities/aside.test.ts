@@ -13,7 +13,6 @@ import { seedActor, seedInstance } from '../testing/seed.ts';
 import { readCommunityAside } from './aside.ts';
 import { hideNsfw, showNsfw, type NsfwChoice } from './gate.ts';
 import { readCommunityPage } from './page.ts';
-import { communityRules } from './tables.ts';
 
 // What a post's page says of its community: the community page's answers for the same viewer, and nothing of a
 // community that page or the gate would hold back.
@@ -30,7 +29,6 @@ async function world() {
   const news = await seedActor(local, 'Group', 'news', { displayName: 'The news', summaryMd: 'The **news**.' });
   const lab = await seedActor(lemmy, 'Group', 'lab', { summaryHtml: '<p>The remote lab.</p>' });
   await seedModerator(news, author, { role: 'owner' });
-  await writer().insert(communityRules).values({ communityId: news.id, position: 1, title: 'Be civil', bodyMd: 'No *harassment*.' });
   const post = await seedPost(local, news, author);
   const far = await seedPost(local, lab, author);
   return { local, lemmy, viewer, author, news, lab, post, far };
@@ -67,13 +65,12 @@ describe('readCommunityAside', () => {
         postCount: community === w.news ? 1 : null,
         home: page.home,
         indexable: page.indexable,
-        rules: page.rules,
         moderators: page.moderators,
         follow: page.followState,
       });
       expect(page.postCount).toBe(1);
     }
-    expect(await aside(w.post.id, as(w.viewer))).toMatchObject({ subscribers: 1, follow: 'accepted', rules: [{ title: 'Be civil' }] });
+    expect(await aside(w.post.id, as(w.viewer))).toMatchObject({ subscribers: 1, follow: 'accepted' });
   });
 
   test('a community the viewer blocks, or whose instance they block: its name and handle alone', async () => {

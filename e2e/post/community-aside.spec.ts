@@ -71,8 +71,7 @@ test('the aside starts with the community: its name over its address with Join b
   await expect(lab.getByRole('link').first()).toHaveAttribute('href', `/c/${seed.communities.remote.handle}`);
 
   await gotoHydrated(page, `/post/${seed.posts.plain}`);
-  await expect(aside(page).getByRole('heading')).toHaveText([`Open ${seed.suffix}`, 'In this thread', 'Rules', 'Moderators']);
-  await expect(aside(page).getByRole('region', { name: 'Rules' })).toContainText('Be civil');
+  await expect(aside(page).getByRole('heading')).toHaveText([`Open ${seed.suffix}`, 'In this thread', 'Moderators']);
   await expectAccessible(page);
 });
 
@@ -145,13 +144,8 @@ test('where the aside gives way the info button has the same sections without Mo
     await gotoHydrated(page, `/post/${seed.posts.plain}`);
     await page.getByRole('button', { name: 'About this post', exact: true }).click();
     // A sheet has a title of its own over the sections.
-    await expect(info(page).getByRole('region')).toHaveCount(4);
-    await expect(info(page).getByRole('region').getByRole('heading')).toHaveText([
-      `Open ${seed.suffix}`,
-      'In this thread',
-      'Rules',
-      'Moderators',
-    ]);
+    await expect(info(page).getByRole('region')).toHaveCount(3);
+    await expect(info(page).getByRole('region').getByRole('heading')).toHaveText([`Open ${seed.suffix}`, 'In this thread', 'Moderators']);
     await expectAccessible(page);
     const [press, then] = width === 1000 ? ['Join', 'Joined, Leave this community'] : ['Joined, Leave this community', 'Join'];
     await info(page).getByRole('button', { name: press, exact: true }).click();

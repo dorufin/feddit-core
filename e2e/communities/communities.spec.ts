@@ -236,7 +236,9 @@ test.describe('the NSFW gate', () => {
 });
 
 test.describe('the community page', () => {
-  test('a local community for a member: header, feed, the About card with the counts held here, rules and hydration', async ({ page }) => {
+  test('a local community for a member: header, feed, the About card with the counts held here, the whole description and hydration', async ({
+    page,
+  }) => {
     const log = recordConsole(page);
     // Wide enough for the rail, which holds the charter.
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -261,14 +263,14 @@ test.describe('the community page', () => {
       ['.pb-facts--stats', '.pb-facts--rows'].map(async (part) => (await about.locator(part).boundingBox())!),
     );
     expect(facts!.y - numbers!.y - numbers!.height).toBeCloseTo(24, 0);
-    await expect(page.locator('.cm-rules > li')).toContainText(['Be civil', 'Stay on topic']);
+    await expect(own.getByRole('heading', { name: 'Rules' })).toBeVisible();
+    await expect(own.getByRole('listitem')).toHaveText(['Be civil. No harassment.', 'Stay on topic.']);
     await expect(page.locator('.cm-mod__note')).toHaveText(['owner', 'moderator']);
     await expect(rail.getByRole('link', { name: 'Modlog for this community' })).toHaveAttribute('href', /\/modlog\?community=/);
-    // The aside's body text is a step below the page's: the description and a rule's text match the Modlog line (Text size="sm").
+    // The aside's body text is a step below the page's: the description matches the Modlog line (Text size="sm").
     const fontSize = (locator: Locator) => locator.evaluate((node) => getComputedStyle(node).fontSize);
     const small = await fontSize(page.locator('.cm-modlog'));
     expect(await fontSize(page.locator('.cm-about p').first())).toBe(small);
-    expect(await fontSize(page.locator('.cm-rule-body p').first())).toBe(small);
     expect(await fontSize(page.locator('body'))).not.toBe(small);
     await page.waitForLoadState('networkidle');
     expect(log.hydrationProblems()).toEqual([]);
@@ -529,7 +531,7 @@ test.describe('the community page', () => {
     // Beside the page, the removal is the aside's Admin panel, after Moderation, and the menu leaves both to it.
     await admin.setViewportSize({ width: 1440, height: 900 });
     await gotoHydrated(admin, community(open.handle));
-    await expect(admin.locator('.cm-rail').getByRole('heading').nth(2)).toHaveText('Admin');
+    await expect(admin.locator('.cm-rail .pb-panel__title').nth(2)).toHaveText('Admin');
     await expect(await openMenu(admin)).toHaveText(own);
     await admin.keyboard.press('Escape');
     await admin.getByRole('region', { name: 'Admin', exact: true }).getByRole('button', { name: 'Remove from this site' }).click();
@@ -585,12 +587,11 @@ test.describe('the community page', () => {
     await plain.context().close();
   });
 
-  test('rule texts read without JavaScript', async ({ browser }) => {
+  test('the description reads without JavaScript', async ({ browser }) => {
     // In the rail; where it gives way, the About tab (below) holds them.
     const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1440, height: 900 } })).newPage();
     await plain.goto(community(seed.communities.open.handle));
-    await expect(plain.locator('.cm-rules > li').first()).toContainText('Be civil');
-    await expect(plain.getByText('No harassment.')).toBeVisible();
+    await expect(plain.locator('.cm-about').getByText('No harassment.')).toBeVisible();
     await plain.context().close();
   });
 
@@ -663,7 +664,7 @@ test.describe('the community page', () => {
         await gotoHydrated(page, `${community(handle)}?tab=about`);
         await expect(page.locator('.cm-posts')).toBeVisible();
         await expect(charter(page)).toBeVisible();
-        await expect(page.getByRole('region', { name: 'Rules', includeHidden: true })).toHaveCount(1);
+        await expect(page.locator('.cm-about')).toHaveCount(1);
         continue;
       }
       await expect(charter(page)).toBeHidden();
@@ -672,8 +673,8 @@ test.describe('the community page', () => {
       const about = charter(page);
       await expect(about).toBeVisible();
       expect(await afterMain(page)).toBe(true);
-      await expect(page.getByRole('region', { name: 'Rules', includeHidden: true })).toHaveCount(1);
-      await expect(about.getByRole('region', { name: 'Rules' })).toContainText('Be civil');
+      await expect(page.locator('.cm-about')).toHaveCount(1);
+      await expect(about.locator('.cm-about')).toContainText('Be civil');
       await expect(page.locator('.cm-posts')).toBeHidden();
       await expect(tabs.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
       await tabs.getByRole('link', { name: 'Posts' }).click();
@@ -743,7 +744,6 @@ test.describe('the community form', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('New community');
     await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link')).toHaveText([
       'Basics',
-      'Rules',
       'Content and posting',
       'Visibility',
     ]);
@@ -763,22 +763,44 @@ test.describe('the community form', () => {
     const name = `made_${seed.suffix}`;
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.locator('textarea[name="description"]').fill('A **fresh** sidebar.');
-    await page.getByRole('textbox', { name: 'Rule 1', exact: true }).fill('Be kind');
-    await page.getByRole('button', { name: 'Add rule' }).click();
-    await page.getByRole('textbox', { name: 'Rule 2', exact: true }).fill('No spam');
-    await page.getByRole('button', { name: 'Move rule 2 up' }).click();
-    await expect(page.getByText('2 of 15.')).toBeVisible();
+    await page.getByRole('button', { name: 'Add rules' }).click();
+    await page.keyboard.type('Be kind');
     await page.getByText('German', { exact: true }).click();
     await page.getByText('Posting restricted to moderators', { exact: true }).click();
     await page.getByRole('button', { name: 'Create community' }).click();
     await page.waitForURL(`**${community(name)}`);
     await page.locator('html[data-hydrated="1"]').waitFor({ state: 'attached' });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('A new place');
-    await expect(page.locator('.cm-rules > li')).toHaveText(['No spam', 'Be kind']);
     await expect(page.locator('.pb-rail')).toContainText('fresh');
+    await expect(page.locator('.cm-about h2')).toHaveText('Rules');
+    await expect(page.locator('.cm-about li')).toHaveText(['Be kind']);
     await expect(page.locator('.pb-rail')).toContainText('German');
     // A site admin posts in a restricted community; the header still says it is restricted.
     await expect(page.locator('.cm-address')).toContainText('Only moderators can post here');
+  });
+
+  test('Add rules starts them at the end of the description, from Preview too, and goes while the description has them', async ({
+    browser,
+  }) => {
+    const page = await adminPage(browser);
+    await gotoHydrated(page, '/c/new');
+    const text = page.locator('textarea[name="description"]');
+    const add = page.getByRole('button', { name: 'Add rules' });
+    await add.click();
+    await expect(text).toHaveValue('## Rules\n\n1. ');
+    await expect(add).toHaveCount(0);
+    await text.fill('About tea.\n\n#### RULES\n\nNone.');
+    await expect(add).toHaveCount(0);
+
+    await text.fill('About tea.\n');
+    await page.getByRole('radio', { name: 'Preview' }).click();
+    await expect(page.locator('.pb-md__preview')).toContainText('About tea.');
+    await add.click();
+    await expect(text).toBeFocused();
+    await page.keyboard.type('Be kind');
+    await expect(text).toHaveValue('About tea.\n\n## Rules\n\n1. Be kind');
+    await expect(add).toHaveCount(0);
+    await page.context().close();
   });
 
   test('a duplicate name without JavaScript comes back as ?error=name.taken and loses what was typed', async ({ browser }) => {
@@ -804,7 +826,7 @@ test.describe('the community form', () => {
     await expect(page.getByLabel('Title')).toHaveValue(`Notices ${seed.suffix}`);
     await expect(page.getByRole('checkbox', { name: 'Posting restricted to moderators' })).toBeChecked();
     await page.getByLabel('Title').fill('Renamed notices');
-    await page.getByRole('textbox', { name: 'Rule 1', exact: true }).fill('Read first');
+    await page.locator('textarea[name="description"]').fill('Read first.');
     await page.getByText('Posting restricted to moderators', { exact: true }).click();
     await expect(page.getByText('Unsaved changes')).toBeVisible();
     await expectAccessible(page);
@@ -812,7 +834,7 @@ test.describe('the community form', () => {
     await page.waitForURL(`**${community(restricted.handle)}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Renamed notices');
     await expect(page.getByRole('link', { name: 'Create a post', exact: true })).toBeVisible();
-    await expect(page.locator('.cm-rules > li')).toHaveText(['Read first']);
+    await expect(page.locator('.cm-about')).toHaveText('Read first.');
     await gotoHydrated(page, `/c/${restricted.handle}/edit`);
     await expect(page.getByLabel('Title')).toHaveValue('Renamed notices');
     await expect(page.getByRole('checkbox', { name: 'Posting restricted to moderators' })).not.toBeChecked();
@@ -826,11 +848,13 @@ test.describe('the community form', () => {
     ).newPage();
     await plain.goto(`/c/${restricted.handle}/edit`);
     await plain.getByLabel('Title').fill('Edited without script');
-    await plain.getByRole('textbox', { name: 'Rule 1', exact: true }).fill('Plain rule');
+    // Add rules needs scripts: without them it is not there.
+    await expect(plain.getByRole('button', { name: 'Add rules' })).toHaveCount(0);
+    await plain.locator('textarea[name="description"]').fill('Plain words.');
     await plain.getByRole('button', { name: 'Save changes' }).click();
     await plain.waitForURL(`**${community(restricted.handle)}`);
     await expect(plain.getByRole('heading', { level: 1 })).toHaveText('Edited without script');
-    await expect(plain.locator('.cm-rules > li')).toHaveText(['Plain rule']);
+    await expect(plain.locator('.cm-about')).toHaveText('Plain words.');
     await plain.context().close();
   });
 });

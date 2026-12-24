@@ -28,7 +28,7 @@ for (const width of [1440, 1000, 390]) {
     await expect(modlog).toBeVisible();
     const charter = page.getByRole('complementary', { name: /^About / });
     await expect(charter).toBeVisible();
-    await expect(charter.getByRole('region', { name: 'Rules' })).toBeVisible();
+    await expect(charter.getByRole('region', { name: 'Moderators' })).toBeVisible();
     if (width === 1440) {
       await expect(page.locator('.cm-posts')).toBeVisible();
     } else {
@@ -51,6 +51,6 @@ test('without scripts the About tab shows the charter once too', async ({ browse
   const page = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1000, height: 900 } })).newPage();
   await page.goto(`/c/${handle}?tab=about`);
   await expect(page.locator('.cm-modlog')).toHaveCount(1);
-  await expect(page.getByRole('complementary', { name: /^About / }).getByRole('region', { name: 'Rules' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: /^About / }).getByRole('region', { name: 'Moderators' })).toBeVisible();
   await page.context().close();
 });

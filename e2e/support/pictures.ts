@@ -7,6 +7,9 @@ import { gotoHydrated } from './route-marker.ts';
 
 export interface PictureSeed {
   suffix: string;
+  /** The community the posts are in, with a picture in its description, and an account to sign in with. */
+  community: string;
+  reader: { name: string; password: string };
   /** An image post; one with alt text; a post whose text has pictures; a post with a comment that has one; that comment. */
   image: string;
   described: string;
@@ -26,8 +29,8 @@ const sizes: Record<string, [width: number, height: number, fill: string]> = {
   emoji: [20, 20, '#fc0'],
 };
 
-/** Opens a seeded post, its pictures answered here (`missing` fails). */
-export async function openPost(page: Page, id: string) {
+/** Opens a page of the seed's, its pictures answered here (`missing` fails). */
+export async function openWithPictures(page: Page, path: string) {
   await page.context().route(/\/media\/[a-z]+\.svg$/, (route) => {
     const size = sizes[/([a-z]+)\.svg$/.exec(route.request().url())![1]!];
     if (!size) return route.fulfill({ status: 404 });
@@ -37,8 +40,10 @@ export async function openPost(page: Page, id: string) {
       body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="${fill}"/></svg>`,
     });
   });
-  await gotoHydrated(page, `/post/${id}`);
+  await gotoHydrated(page, path);
 }
+
+export const openPost = (page: Page, id: string) => openWithPictures(page, `/post/${id}`);
 
 export const viewer = (page: Page) => page.locator('.pb-viewer');
 

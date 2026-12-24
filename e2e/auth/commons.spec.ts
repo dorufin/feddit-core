@@ -17,7 +17,7 @@ const compositions: Record<string, string[]> = {
   'form-actions': ['rest', 'disabled', 'pending', 'hover', 'focus', 'pressed'],
   'settings-tabs': ['rest', 'selected', 'hover', 'focus', 'pressed'],
   'settings-appearance': ['rest', 'selected', 'disabled', 'hover', 'focus', 'pressed'],
-  'community-rules': ['selected', 'pending'],
+  'community-about': ['selected', 'pending'],
 };
 
 test.describe('gallery', () => {
