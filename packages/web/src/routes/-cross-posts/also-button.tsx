@@ -6,7 +6,7 @@ import { LayersIcon } from '@feddit-core/ui/components/icons';
 import { Popover } from '@feddit-core/ui/components/popover';
 import { RailPanel } from '@feddit-core/ui/components/rail-panel';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
-import { useRef, useState, type ComponentType, type MouseEvent } from 'react';
+import { useRef, useState, type ComponentType } from 'react';
 import { translatePlural } from '../../i18n/translate.ts';
 import { useTranslate } from '../../i18n/use-translate.ts';
 import { postPath } from '../../shell/paths.ts';
@@ -33,7 +33,9 @@ export function AlsoButton({ id, count = 0, row }: { id: string; count: number |
   const phone = usePhone();
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<{ List: ComponentType<Parameters<typeof AlsoList>[0]>; found: Discussions } | null>(null);
-  const asked = useRef(false);
+  const asking = useRef<Promise<boolean>>(null);
+  const opened = useRef(false);
+  const shown = useRef(false);
   if (count === 0) return null;
 
   const name = translatePlural(locale, 'posts', 'also.in', count);
@@ -60,40 +62,38 @@ export function AlsoButton({ id, count = 0, row }: { id: string; count: number |
       </ButtonLink>
     );
 
-  async function ready() {
-    if (asked.current) return;
-    asked.current = true;
-    try {
-      const [{ AlsoList: List }, { found }] = await Promise.all([import('./also-list.tsx'), loadCrossPosts({ data: { id } })]);
-      if (!found) throw new Error('the post cannot be read');
-      setList({ List, found });
-    } catch {
-      // The next press asks again.
-      asked.current = false;
-      return 'failed';
-    }
-  }
+  /** Asks for the list and the code that draws it, once for each opening; false when either does not come. */
+  const ask = () =>
+    (asking.current ??= Promise.all([import('./also-list.tsx'), loadCrossPosts({ data: { id } })]).then(
+      ([{ AlsoList: List }, { found }]) => {
+        if (found) setList({ List, found });
+        return found !== null;
+      },
+      () => false,
+    ));
   const change = (next: boolean) => {
     setOpen(next);
-    if (next) void ready().then((failed) => failed && window.location.assign(inPageHref(id)));
-    // Asked again the next time: comments come in, and what the reader may see changes.
-    else if (list) asked.current = false;
+    shown.current = next;
+    if (!next) return;
+    // Again for a second opening: comments come in, and what the reader may see changes. The last answer shows meanwhile.
+    if (list && opened.current) asking.current = null;
+    opened.current = true;
+    void ask().then((there) => {
+      if (there) return;
+      asking.current = null;
+      if (shown.current) window.location.assign(inPageHref(id));
+    });
   };
   const trigger = (
-    <Button {...look} onPointerEnter={() => void ready()} onFocus={() => void ready()}>
+    <Button {...look} onPointerEnter={() => void ask()} onFocus={() => void ask()}>
       {words}
     </Button>
   );
-  const body = (
-    // A choice shuts it, also the post one is on already; a new tab leaves it open.
-    <div
-      onClick={(event: MouseEvent) => {
-        const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
-        if (plain && event.target instanceof Element && event.target.closest('a')) setOpen(false);
-      }}
-    >
-      {list ? <list.List id={id} found={list.found} /> : <CommunityListSkeleton view="list" rows={Math.min(count + 1, placeholderRows)} />}
-    </div>
+  // A choice shuts it, also the post one is on already.
+  const body = list ? (
+    <list.List id={id} found={list.found} onChoose={() => setOpen(false)} />
+  ) : (
+    <CommunityListSkeleton view="list" rows={Math.min(count + 1, placeholderRows)} />
   );
   return phone ? (
     <Dialog presentation="sheet" title={name} trigger={trigger} open={open} onOpenChange={change}>

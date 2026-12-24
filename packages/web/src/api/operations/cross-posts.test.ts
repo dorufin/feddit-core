@@ -11,7 +11,8 @@ vi.mock('../../server/markdown.ts', async () => (await import('./_read-testing.t
 const { operation } = await import('./list-cross-posts.ts');
 const { commentId, mira, postId, postView } = await import('./_read-testing.ts');
 
-const call = (query: Record<string, string> = {}) => callOperation(operation, { caller: tokenCaller(['read']), params: { id: postId }, query });
+const call = (query: Record<string, string> = {}) =>
+  callOperation(operation, { caller: tokenCaller(['read']), params: { id: postId }, query });
 
 test('the other discussions, in pages, read as a member and under the account’s own NSFW choice', async () => {
   const others = [postView({ id: commentId, crossPosts: 2 }), postView({ crossPosts: 2 })];

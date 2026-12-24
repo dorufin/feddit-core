@@ -83,7 +83,9 @@ describe.skipIf(!process.env.FEDDIT_CORE_FEED_PERF)('cross-post performance', ()
           await countCrossPosts(db(), rows, viewer, showNsfw);
           if (run > 0) timings.push(performance.now() - began);
         }
-        report.push(`${label.padEnd(32)} p50 ${p95(timings.slice(0, 10)).toFixed(1)} ms  p95 ${p95(timings).toFixed(1)} ms`);
+        report.push(
+          `${label.padEnd(32)} p50 ${[...timings].sort((a, b) => a - b)[runs / 2]!.toFixed(1)} ms  p95 ${p95(timings).toFixed(1)} ms`,
+        );
         if (p95(timings) >= budgetMs[name]) slow.push(report.at(-1)!);
         const { sql: text, params } = db()
           .select({ id: sql`id` })

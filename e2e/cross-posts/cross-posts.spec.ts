@@ -99,6 +99,26 @@ for (const view of ['card', 'compact'] as const)
     await page.close();
   });
 
+test('a list that does not come: the press leads to it in the page, also when the pointer asked for it before', async ({ page }) => {
+  await gotoHydrated(page, `/post/${seed.posts.quiet.id}`);
+  // The pointer's own question is answered, with a failure, only once the button is pressed.
+  let fail = () => {};
+  const pressed = new Promise<void>((resolve) => (fail = resolve));
+  await page.route(
+    (address) => address.pathname.startsWith('/_serverFn/'),
+    async (route) => {
+      await pressed;
+      await route.abort();
+    },
+  );
+  await button(page).hover();
+  await button(page).click();
+  await expect(page.getByRole('dialog', { name: 'Also in 3 communities' })).toBeVisible();
+  fail();
+  await expect(page).toHaveURL(`/post/${seed.posts.quiet.id}?also=1#also`);
+  await expect(list(page).getByRole('listitem')).toHaveText(discussions);
+});
+
 test('on a phone: the number alone, and the list in a sheet', async ({ page }) => {
   await page.setViewportSize(phone);
   await gotoHydrated(page, `/post/${seed.posts.quiet.id}`);

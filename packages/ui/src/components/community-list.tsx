@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { avatarKey } from './avatar.tsx';
 import { Card } from './card.tsx';
 import { Link } from './link.tsx';
@@ -30,6 +30,8 @@ export interface CommunityListItem {
   about?: ReactNode;
   /** Small print under it (where a copy comes from). */
   note?: ReactNode;
+  /** Runs as the identity link is pressed, before it leads on: for a list that stands in something to shut. */
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   /** The identity link's id, which the row's action names as its description. */
   linkId?: string;
   /** At the row's end, or a card's foot: Join. */
@@ -39,7 +41,7 @@ export interface CommunityListItem {
 /** One link for the community: its icon, its title, and the handle line. The whole block is the target. */
 function Identity({ item }: { item: CommunityListItem }) {
   return (
-    <Link href={item.href} id={item.linkId} className="pb-clist__link pb-link-quiet">
+    <Link href={item.href} id={item.linkId} onClick={item.onClick} className="pb-clist__link pb-link-quiet">
       <RowAvatar
         size="md"
         className="pb-clist__icon"

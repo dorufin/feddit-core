@@ -1,7 +1,6 @@
 import { postTitleMaxLength } from '@feddit-core/core/posts/input';
 import type { PostBody, PostPage } from '@feddit-core/core/posts/read';
 import { markdownMaxLength } from '@feddit-core/schema/markdown';
-import type { ActorRef } from '@feddit-core/schema/views';
 import { actorName, handleHost, neutraliseBidi } from '@feddit-core/ui/components/handle';
 import type { Kept } from './-types.ts';
 
