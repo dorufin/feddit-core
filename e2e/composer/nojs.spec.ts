@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { choose, chooseType, seed, type Seed } from './support.ts';
+import { choose, composeIn, seed, type Seed, text } from './support.ts';
 
-// The composer without JavaScript: a plain form post to /submit. The post types switch their
-// fields by CSS alone, a post lands on its page, and a refusal comes back as a 303 to the form
-// with the reason in the URL and everything that was typed kept.
+// The composer without JavaScript: a plain form post to /submit with every field in sight, in the page's order. What is
+// filled in decides what the post is; it lands on its page, and a refusal comes back as a 303 to the form with the
+// reason in the URL and everything that was typed kept.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.use({ javaScriptEnabled: false });
 
@@ -20,68 +20,87 @@ async function signIn(page: Page, name: string) {
   await page.waitForURL('/');
 }
 
-test('a text post, a link post and the type switch work without JavaScript', async ({ page }) => {
+const link = (page: Page) => page.getByRole('textbox', { name: 'Link' });
+
+test('a text post and a link post with text go out from the same form, and what needs scripts is not shown', async ({ page }) => {
   await signIn(page, world.people.poster);
   await page.goto('/submit');
-  // The enhancements wait for JavaScript, which is not coming.
-  await expect(page.getByRole('radio', { name: 'Preview' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Bold' })).toBeDisabled();
-  await expect(page.getByRole('radio', { name: 'Image' })).toBeDisabled();
-  // Text: the address field is hidden; Link: the body is.
-  await expect(page.getByLabel('URL')).toBeHidden();
-  await chooseType(page, 'Link');
-  await expect(page.getByLabel('URL')).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toBeHidden();
-  await chooseType(page, 'Text');
-  await expect(page.getByLabel('URL')).toBeHidden();
+  for (const name of ['Choose community', 'Drafts', 'Bold', 'Discard', 'Save draft', 'NSFW'])
+    await expect(page.getByRole('button', { name })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Preview' })).toHaveCount(0);
+  // In the page's order; Mux UI hides a checkbox's own input, so NSFW is asked for by itself.
+  await expect(page.getByRole('checkbox', { name: 'NSFW' })).toBeAttached();
+  const order = await page
+    .locator('form.cmp :is(select, input, textarea)')
+    .filter({ visible: true })
+    .evaluateAll((fields) => fields.map((field) => field.getAttribute('name')));
+  expect(order.filter((name) => name !== 'image' && name !== 'alt')).toEqual(['community', 'title', 'url', 'body']);
 
   await choose(page, world.communities.open.handle);
   await page.getByLabel('Title').fill('Posted without JavaScript');
-  await page.getByRole('textbox', { name: 'Body', exact: true }).fill('Line one\n\nLine **two**');
+  await text(page).fill('Line one\n\nLine **two**');
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posted without JavaScript');
   await expect(page.locator('.post-text strong')).toHaveText('two');
 
-  await page.goto('/submit');
-  await choose(page, world.communities.open.handle);
-  await chooseType(page, 'Link');
+  await page.goto(composeIn(world.communities.open.handle));
   await page.getByLabel('Title').fill('A link without JavaScript');
-  await page.getByLabel('URL').fill('https://example.test/no-js');
+  await link(page).fill('https://example.test/no-js');
+  await text(page).fill('And why');
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('link', { name: 'example.test' })).toHaveAttribute('href', 'https://example.test/no-js');
+  await expect(page.locator('.post-text')).toHaveText('And why');
+
+  await page.goto(composeIn(world.communities.open.handle));
+  await page.getByLabel('Title').fill('Marked without JavaScript');
+  await page.getByRole('checkbox', { name: 'NSFW' }).locator('xpath=ancestor::label[1]').click();
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await expect(page.locator('main')).toContainText('NSFW');
+});
+
+test('a broken link comes back at its field with what was typed', async ({ page }) => {
+  await signIn(page, world.people.poster);
+  await page.goto(composeIn(world.communities.open.handle));
+  await page.getByLabel('Title').fill('Broken');
+  await link(page).fill('not a link');
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.waitForURL(/\/submit\?.*error=url\.invalid/);
+  await expect(link(page)).toHaveValue('not a link');
+  await expect(link(page)).toHaveAccessibleDescription(/Enter a full web address/);
 });
 
 test('a refusal comes back to the form by its reason, with what was typed', async ({ page }) => {
   await signIn(page, world.people.banned);
-  await page.goto('/submit');
-  await choose(page, world.communities.closed.handle);
+  // The list keeps it closed to someone it banned; the one a form starts in can be sent, and is refused.
+  await page.goto(composeIn(world.communities.closed.handle));
   await page.getByLabel('Title').fill('Turned away');
-  await page.getByRole('textbox', { name: 'Body', exact: true }).fill('Still here\n\nafter the refusal');
+  await text(page).fill('Still here\n\nafter the refusal');
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.waitForURL(/\/submit\?.*error=community\.banned/);
   await expect(page.getByRole('alert')).toHaveText('You are banned from this community.');
   await expect(page.getByLabel('Title')).toHaveValue('Turned away');
-  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue('Still here\n\nafter the refusal');
-  await expect(page.locator('input[name="community"]:checked')).toHaveValue(world.communities.closed.id);
+  await expect(text(page)).toHaveValue('Still here\n\nafter the refusal');
+  await expect(page.getByRole('combobox', { name: 'Community' })).toHaveValue(world.communities.closed.id);
   // The community chosen is the one the rules aside shows.
   await expect(page.getByRole('complementary', { name: 'Community rules' })).toContainText(world.communities.closed.handle);
 });
 
 test('a long body is kept through a refusal, and the words are not in the URL', async ({ page }) => {
   await signIn(page, world.people.banned);
-  await page.goto('/submit');
-  await choose(page, world.communities.closed.handle);
+  // The list keeps it closed to someone it banned; the one a form starts in can be sent, and is refused.
+  await page.goto(composeIn(world.communities.closed.handle));
   await page.getByLabel('Title').fill('Turned away again');
   // Far more than a URL carries.
   const long = Array.from({ length: 1_500 }, (_, index) => `line ${index} with a few words`).join('\n');
-  await page.getByRole('textbox', { name: 'Body', exact: true }).fill(long);
+  await text(page).fill(long);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.waitForURL(/\/submit\?.*error=community\.banned/);
   expect(page.url()).not.toContain('line');
   expect(page.url().length).toBeLessThan(300);
-  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(long);
+  await expect(text(page)).toHaveValue(long);
 });
 
 test('a refused edit comes back with what was typed over the saved post', async ({ page }) => {
@@ -89,7 +108,7 @@ test('a refused edit comes back with what was typed over the saved post', async 
   await page.goto('/submit');
   await choose(page, world.communities.open.handle);
   await page.getByLabel('Title').fill('Saved title');
-  await page.getByRole('textbox', { name: 'Body', exact: true }).fill('Saved body');
+  await text(page).fill('Saved body');
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').at(-1)!;
@@ -99,21 +118,37 @@ test('a refused edit comes back with what was typed over the saved post', async 
   const tooLong = 'T'.repeat(201);
   const edited = Array.from({ length: 400 }, (_, index) => `edit ${index}`).join(' ');
   await page.getByLabel('Title').fill(tooLong);
-  await page.getByRole('textbox', { name: 'Body', exact: true }).fill(edited);
+  await text(page).fill(edited);
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForURL(/\/submit\?.*error=title\.too_long/);
   expect(new URL(page.url()).searchParams.get('edit')).toBe(id);
   await expect(page.getByLabel('Title')).toHaveValue(tooLong);
-  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue(edited);
+  await expect(text(page)).toHaveValue(edited);
   // The saved post is untouched.
   await page.goto(`/post/${id}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Saved title');
 });
 
+test('the text beside a link is edited in the same form', async ({ page }) => {
+  await signIn(page, world.people.poster);
+  await page.goto(composeIn(world.communities.open.handle));
+  await page.getByLabel('Title').fill('A link to edit');
+  await link(page).fill('https://example.test/no-js-edit');
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await page.goto(`/submit?edit=${page.url().split('/').at(-1)}`);
+  await expect(link(page)).toHaveValue('https://example.test/no-js-edit');
+  await text(page).fill('Written afterwards');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
+  await expect(page.locator('.post-text')).toHaveText('Written afterwards');
+  await expect(page.getByRole('link', { name: 'example.test' })).toHaveAttribute('href', 'https://example.test/no-js-edit');
+});
+
 test('someone else does not get the words from a refusal link', async ({ page, browser, baseURL }) => {
   await signIn(page, world.people.banned);
-  await page.goto('/submit');
-  await choose(page, world.communities.closed.handle);
+  // The list keeps it closed to someone it banned; the one a form starts in can be sent, and is refused.
+  await page.goto(composeIn(world.communities.closed.handle));
   await page.getByLabel('Title').fill('Private title');
   await page.getByRole('button', { name: 'Post', exact: true }).click();
   await page.waitForURL(/\/submit\?.*error=community\.banned/);
@@ -132,7 +167,7 @@ test("a community's rules can be read without JavaScript", async ({ page }) => {
   await signIn(page, world.people.poster);
   await page.goto(`/submit?community=${world.communities.open.handle}`);
   const aside = page.getByRole('complementary', { name: 'Community rules' });
-  await expect(aside.getByRole('heading', { level: 2 })).toContainText(world.communities.open.handle);
+  await expect(aside.getByRole('heading', { level: 2 }).first()).toContainText(world.communities.open.handle);
   // A rule's title and its text are both on the page, not behind a control that needs scripts.
   await expect(aside.getByText('Be civil')).toBeVisible();
   await expect(aside.getByText('No harassment, slurs or')).toBeVisible();

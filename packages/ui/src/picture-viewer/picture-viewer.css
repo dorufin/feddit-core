@@ -10,13 +10,18 @@
     touch-action: none;
   }
 
+  /* Opened from a dialog or a popover: over it. React Aria writes a popover's 100000 on the popover itself. */
+  .pb-viewer[data-over-dialog] {
+    z-index: 100001;
+  }
+
   .pb-viewer__dim {
     position: absolute;
     inset: 0;
     background: rgb(0 0 0 / 0.94);
   }
 
-  /* Laid out at its open size. Behind a transparent picture is the fill of its box in the feed (post-row.css), over the page's own. */
+  /* Laid out at its open size. Behind a transparent picture is the fill of a picture's box in the feed (post-row.css), over the page's own. */
   .pb-viewer__picture {
     position: absolute;
     inset-block-start: 0;

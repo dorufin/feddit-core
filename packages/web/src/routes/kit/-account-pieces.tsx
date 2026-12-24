@@ -10,8 +10,9 @@ import { GoogleButton } from '../auth/-ui/google-button.tsx';
 import { FormActions } from '../auth/-ui/page.tsx';
 import settingsCss from '../settings/-ui/settings.css?url';
 import { AppearanceChoice } from '../settings/account/-appearance.tsx';
+import detailsCss from '../c/-ui/details.css?url';
 import submitCss from '../submit/-ui/submit.css?url';
-import { CommunityRules } from '../submit/-ui/community-aside.tsx';
+import { CommunityRules } from '../submit/-ui/community-rules.tsx';
 import type { CommunityPanel } from '../submit/-types.ts';
 import type { Composition } from './-states.tsx';
 
@@ -24,6 +25,7 @@ function Styled({ page, children }: { page: 'auth-page' | 'settings' | 'cmp-page
     <div className={page}>
       <link rel="stylesheet" href={authCss} precedence="default" />
       <link rel="stylesheet" href={settingsCss} precedence="default" />
+      <link rel="stylesheet" href={detailsCss} precedence="default" />
       <link rel="stylesheet" href={submitCss} precedence="default" />
       {children}
     </div>
@@ -105,12 +107,14 @@ function Appearance({ initial = 'system', disabled }: { initial?: Scheme; disabl
 const panel: CommunityPanel = {
   id: 'sample',
   handle: 'bushwalking',
-  href: '/c/bushwalking',
-  summary: 'Tracks, huts and weather in the ranges.',
+  title: 'Bushwalking',
+  initial: 'B',
+  picture: null,
+  about: 'Tracks, huts and weather in the ranges.',
+  stats: [{ key: 'subscribers', label: 'Subscribers', value: '1,204' }],
   warning: 'Name the track, not your camp.',
   sensitive: false,
-  restricted: false,
-  canPost: true,
+  closed: null,
   rules: [
     { title: 'Be civil', html: '<p>Argue the point, not the person.</p>' },
     { title: 'Stay on topic', html: null },
@@ -120,8 +124,8 @@ const panel: CommunityPanel = {
 function Rules({ loading }: { loading?: boolean }) {
   return (
     <Styled page="cmp-page">
-      <aside className="pb-panels" aria-label={`Community rules, ${loading ? 'loading' : 'chosen'}`} aria-busy={loading}>
-        <CommunityRules panel={loading ? null : panel} loading={Boolean(loading)} />
+      <aside className="pb-panels cm-rail" aria-label={`Community rules, ${loading ? 'loading' : 'chosen'}`} aria-busy={loading}>
+        <CommunityRules panel={loading ? null : panel} without="loading" />
       </aside>
     </Styled>
   );
@@ -150,6 +154,7 @@ export const accountPieces: Readonly<Record<string, Composition>> = {
   },
   'community-rules': {
     name: 'Community rules on Create post',
-    states: { rest: () => <Rules />, pending: () => <Rules loading /> },
+    // Nothing in it to press: no `rest`, which the state specs would hover and focus.
+    states: { selected: () => <Rules />, pending: () => <Rules loading /> },
   },
 };

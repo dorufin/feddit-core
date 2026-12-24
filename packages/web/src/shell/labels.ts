@@ -101,9 +101,18 @@ export function useDensityLabels(): Record<Density | 'group', string> {
 
 /** Prose's one string; the root provides it (ProseLabelsProvider), so every page that renders content has it. */
 export function useProseLabels(): ProseLabels {
-  const { t } = useTranslate();
-  const revealSpoiler = t('ui', 'prose.spoiler');
-  return useMemo(() => ({ revealSpoiler }), [revealSpoiler]);
+  const { locale } = useTranslate();
+  // Kept as one object: new labels start every body over (prose.tsx).
+  return useMemo(
+    () => ({
+      revealSpoiler: translate(locale, 'ui', 'prose.spoiler'),
+      viewPicture: (alt) =>
+        alt ? translate(locale, 'ui', 'post.picture.view', { title: alt }) : translate(locale, 'ui', 'prose.picture.view'),
+      picture: translate(locale, 'ui', 'prose.picture'),
+      closePicture: translate(locale, 'ui', 'post.picture.close'),
+    }),
+    [locale],
+  );
 }
 
 /** What a form field says when the browser refuses its value; the root provides it (FieldLabelsProvider), so every field has it. */

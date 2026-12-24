@@ -7,6 +7,20 @@
     "reason": "The open reply bar tells the frame two measured lengths, its own height and a phone keyboard's, which no stylesheet can know; shell.css reads them."
   },
   {
+    "file": "packages/ui/src/composer/bare-text-area.tsx",
+    "rule": "raw-element",
+    "match": "<textarea>",
+    "anchor": "BareTextArea",
+    "reason": "Create post is written on the page itself: a title and a text without a box, as tall as what is in them. Mux UI's TextArea has a box and one height, and neither can be asked away. It goes when Mux UI has one."
+  },
+  {
+    "file": "packages/ui/src/composer/use-keyboard-room.ts",
+    "rule": "inline-style",
+    "match": ".style.setProperty(...)",
+    "anchor": "useKeyboardRoom",
+    "reason": "Create post tells the frame how much of the window a phone's keyboard covers, a measured length no stylesheet can know, as the open reply bar does; shell.css and submit.css read it."
+  },
+  {
     "file": "packages/ui/src/components/prose.tsx",
     "rule": "raw-html",
     "match": "<div dangerouslySetInnerHTML>",
@@ -35,10 +49,17 @@
     "reason": "A leaf spoiler inside the sanitised HTML becomes its own reveal button; no React component can be rendered there."
   },
   {
+    "file": "packages/ui/src/components/prose.tsx",
+    "rule": "widget-role",
+    "match": "setAttribute('role', 'button')",
+    "anchor": "dressPictures",
+    "reason": "A picture inside the sanitised HTML becomes the button that opens it in the viewer; no React component can be rendered there."
+  },
+  {
     "file": "packages/ui/src/components/prose.css",
     "rule": "css-element-selector",
     "match": ".pb-prose ",
-    "count": 25,
+    "count": 29,
     "reason": "Prose's stylesheet styles the elements of the sanitised Markdown HTML, which are plain HTML by design (see the prose.tsx exceptions)."
   },
   {

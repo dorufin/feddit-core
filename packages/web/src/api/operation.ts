@@ -69,6 +69,8 @@ type Spec<S extends OperationScope, C, P, Q, B, R> = {
    * erring toward true when it cannot tell. Left out, no request fetches.
    */
   outbound?: true | ((input: { params: P; query: Q; body: B }) => boolean);
+  /** The most bytes this operation's body may have, where BODY_LIMIT (dispatch.ts) is too little: a file in base64. */
+  bodyLimit?: number;
 } & Answer<C, P, Q, B, R>;
 
 export type OperationSchemas = { [K in InputPart]?: JsonSchema } & { response?: JsonSchema };
@@ -90,6 +92,8 @@ export type ApiOperation = {
   outbound: (input: RawInput) => boolean;
   /** Whether it declares `outbound` at all: the operations that can ever fetch (operations.test.ts pins them). */
   mayFetch: boolean;
+  /** Its own body limit in bytes; without one, the dispatcher's BODY_LIMIT. */
+  bodyLimit?: number;
   /** The response validator, for the tests' output check (api/testing.ts); none on a 204. */
   response?: Type<unknown>;
   /** Each validator as JSON Schema; throws for one that cannot export (api/operations.test.ts checks them all). */
@@ -175,6 +179,7 @@ export function defineOperation(spec: Spec<OperationScope, ApiCaller | null, unk
       }
     },
     mayFetch: decide !== undefined,
+    bodyLimit: spec.bodyLimit,
     response: spec.response,
     schemas,
     run: async (input, caller, { request, operations }) => {

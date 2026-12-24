@@ -35,7 +35,7 @@ import { problem, type ApiCode } from './problem.ts';
 // 4. The budget (and, for a write, any method but GET and HEAD, the account's write budget too), the
 //    operation and method, the scope and the admin check.
 // 5. One of the caller's places (limits.ts cap.perCaller), held until the handler ends, or 503.
-// 6. The body (JSON, 256 KiB at most), within a site-wide bound on reads at once (503 past it),
+// 6. The body (JSON, 256 KiB at most unless the operation sets its own `bodyLimit`), within a site-wide bound on reads at once (503 past it),
 //    which must arrive in full within BODY_DEADLINE_MS. An answer sent once the body is opened but
 //    before it is read to its end closes the connection (`leaveUnread`); so does one sent before it
 //    is opened, when the body is declared over the limit or comes without a length (`closeIfUnbounded`).
@@ -177,9 +177,9 @@ const opening = new WeakSet<Request>();
 const hasBody = (request: Request) => withBody.has(request.method) && request.body !== null;
 
 /** The JSON body, read up to the limit whatever Content-Length claims, and only while the deadline lasts. */
-async function readBody(request: Request): Promise<Body> {
+async function readBody(request: Request, limit: number): Promise<Body> {
   if (!withBody.has(request.method) || !request.body) return { ok: true, value: undefined };
-  if (Number(request.headers.get('content-length') ?? 0) > BODY_LIMIT) return { ok: false, code: 'api.body_too_large', unread: true };
+  if (Number(request.headers.get('content-length') ?? 0) > limit) return { ok: false, code: 'api.body_too_large', unread: true };
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -196,7 +196,7 @@ async function readBody(request: Request): Promise<Body> {
       }
       if (read.done) break;
       size += read.value.byteLength;
-      if (size > BODY_LIMIT) {
+      if (size > limit) {
         reader.cancel().catch(() => {});
         return { ok: false, code: 'api.body_too_large', unread: true };
       }
@@ -280,7 +280,7 @@ async function serve(request: Request, address: string, operations: readonly Api
     if (!reading) return leaveUnread(request, finish(busy(), budget));
     let body: Body;
     try {
-      body = await readBody(request);
+      body = await readBody(request, operation.bodyLimit ?? BODY_LIMIT);
     } finally {
       reading();
     }

@@ -592,16 +592,11 @@ test.describe('a viewer', () => {
     await expect(page.locator('.muxui-toast')).toHaveCount(0);
   });
 
-  test('on a narrow phone the views are a menu away, one with the sorts beside the site name, and nothing scrolls sideways', async ({
-    page,
-  }) => {
+  test('on a narrow phone the views are a menu away, and nothing scrolls sideways', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await gotoHydrated(page, '/');
-    // The site's name leaves the bar room for one menu, Sort holding the views; a brand pack's mark leaves room for
-    // both (feed.css).
-    const named = (await page.locator('.pb-frame-vh .pb-bar-brand > .muxui-text').count()) > 0;
-    if (named) await expect(page.getByRole('button', { name: /^View: / })).toHaveCount(0);
-    const menu = page.getByRole('button', { name: named ? 'Sort: Hot; View: Card' : 'View: Card' });
+    // Beside the site's name the sorts and views are one menu (e2e/shell/bar-name.serial.spec.ts).
+    const menu = page.getByRole('button', { name: 'View: Card' });
     const box = (await menu.boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(24);
     await menu.click();

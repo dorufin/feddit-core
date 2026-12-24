@@ -404,6 +404,33 @@ test('the body is JSON of at most 256 KiB, whatever Content-Length says', async 
   expect(await code(await post(`/echo/${id}`, huge, { 'content-length': '12' }))).toEqual([413, 'api.body_too_large']);
 });
 
+test('an operation with its own body limit reads up to that and no further, whatever Content-Length says', async () => {
+  tokens.lookup.mockResolvedValue(caller(['posts:write']));
+  const limit = BODY_LIMIT * 2;
+  const file = defineOperation({
+    method: 'POST',
+    path: '/file',
+    scope: 'posts:write',
+    summary: 'File.',
+    body: type({ '+': 'reject', data: 'string' }),
+    bodyLimit: limit,
+    response: type({ size: 'number' }),
+    handle: async ({ body }) => ({ size: body.data.length }),
+  });
+  const send = (size: number, headers: Record<string, string> = {}) =>
+    handleApi(
+      new Request('https://feddit.test/api/v1/file', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${good}`, 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ data: 'x'.repeat(size) }),
+      }),
+      [file],
+    );
+  expect(await (await send(BODY_LIMIT + 1)).json()).toEqual({ size: BODY_LIMIT + 1 });
+  expect(await code(await send(limit))).toEqual([413, 'api.body_too_large']);
+  expect(await code(await send(limit, { 'content-length': '12' }))).toEqual([413, 'api.body_too_large']);
+});
+
 /** The headers the contract promises on every answer, and Retry-After on a 429 or 503. */
 function expectPromisedHeaders(response: Response) {
   const { headers } = response;

@@ -1,6 +1,6 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { ActorRef } from '@feddit-core/schema/views';
-import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { freshModerator } from '../authz/roles.ts';
 import { blockOf } from '../blocks/predicate.ts';
 import { db as readDb, type Queryable } from '../db/read.ts';
@@ -109,18 +109,23 @@ export async function pageModerators(communityId: Uuid, q: Queryable): Promise<P
 }
 
 /** Whether the person is banned from the community now. */
-export async function bannedFrom(communityId: Uuid, actorId: Uuid, q: Queryable): Promise<boolean> {
+export const bannedFrom = async (communityId: Uuid, actorId: Uuid, q: Queryable): Promise<boolean> =>
+  (await bannedAmong(actorId, [communityId], q)).size > 0;
+
+/** Which of `communityIds` ban the actor now, in one query (the composer's list of communities). */
+export async function bannedAmong(actorId: Uuid, communityIds: readonly Uuid[], q: Queryable = readDb()): Promise<Set<Uuid>> {
+  if (communityIds.length === 0) return new Set();
   const rows = await q
-    .select({ actorId: communityBans.actorId })
+    .select({ communityId: communityBans.communityId })
     .from(communityBans)
     .where(
       and(
-        eq(communityBans.communityId, communityId),
+        inArray(communityBans.communityId, [...communityIds]),
         eq(communityBans.actorId, actorId),
         sql`(${communityBans.expiresAt} is null or ${communityBans.expiresAt} > now())`,
       ),
     );
-  return rows.length > 0;
+  return new Set(rows.map(({ communityId }) => communityId));
 }
 
 /**

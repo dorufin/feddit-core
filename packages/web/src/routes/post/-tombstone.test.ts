@@ -108,7 +108,7 @@ const session = (who: ActorRef): { view: SessionView } => ({
 /** The post and thread parts of the loader's answer, for a viewer and whether they moderate here, as JSON. */
 async function payload(view: PostView, viewer: ActorRef | null, moderator = false) {
   const renderer = await createMarkdownRenderer(site);
-  const page: PostPage = { view, body: null, gate: 'none', moderator };
+  const page: PostPage = { view, body: null, altText: null, gate: 'none', moderator };
   const thread: Thread = { postId: view.id, sort: 'top', comments, focus: null, moderator, next: null, previousVisitAt: null, newCount: 0 };
   const data = {
     post: postForViewer(page, viewer?.id ?? null),

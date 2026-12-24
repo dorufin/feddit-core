@@ -87,6 +87,14 @@ test("a link post spends the link-preview budget after the precheck, then takes 
     urlContentType: preview.urlContentType,
   });
 
+  // Its text goes beside the link.
+  await callOperation(create, { caller, body: { communityId, url: link, body: 'Why\r\nit matters' } });
+  expect(core.createPostAs).toHaveBeenLastCalledWith(
+    caller.principal,
+    communityId,
+    expect.objectContaining({ title: 'How to steep', url: link, bodyMd: 'Why\nit matters', thumbnailUrl: preview.thumbnailUrl }),
+  );
+
   // With previews switched off the post goes ahead without one; without a title of its own it cannot.
   core.fetchLinkPreview.mockResolvedValue({ ok: false, reason: 'site.disabled' });
   await callOperation(create, { caller, body: { communityId, url: link, title: 'Mine' } });
@@ -112,14 +120,13 @@ test("core's refusal is the answer, before any fetch: a banned member, a removed
   expect(core.createPostAs).toHaveBeenCalledTimes(1);
 });
 
-test('bad input is a 422 before core: a long title, an address with credentials, a body on a link post, a preview field', async () => {
+test('bad input is a 422 before core: a long title, an address with credentials, a preview field', async () => {
   for (const body of [
     { communityId, title: 'é'.repeat(201) },
     { communityId, title: 'x'.repeat(801) },
     { communityId, title: '   ' },
     { communityId, url: 'https://name:secret@tea.example/' },
     { communityId, url: 'ftp://tea.example/' },
-    { communityId, title: 'Hi', url: link, body: 'words' },
     { communityId, title: 'Hi', url: link, thumbnailUrl: 'https://tea.example/x.png' },
     { title: 'Hi' },
   ]) {
@@ -159,18 +166,24 @@ test("an edit changes the fields sent; a link post's new address gets its previe
   await callOperation(update, { caller, params: { id: postId }, body: { url: link, title: 'Renamed' } });
   expect(core.fetchLinkPreview).toHaveBeenCalledTimes(1);
   expect(core.updatePostAs).toHaveBeenLastCalledWith(caller.principal, postId, { url: link, title: 'Renamed' });
+  // Its text is edited like a text post's, alone or with a new address.
+  await callOperation(update, { caller, params: { id: postId }, body: { body: '' } });
+  expect(core.updatePostAs).toHaveBeenLastCalledWith(caller.principal, postId, { bodyMd: '' });
+  await callOperation(update, { caller, params: { id: postId }, body: { url: 'https://tea.example/b', body: 'Words' } });
+  expect(core.updatePostAs).toHaveBeenLastCalledWith(
+    caller.principal,
+    postId,
+    expect.objectContaining({ url: 'https://tea.example/b', bodyMd: 'Words', thumbnailUrl: preview.thumbnailUrl }),
+  );
 });
 
 test("an edit that would change the post's kind is core's post.kind_fixed, with nothing fetched", async () => {
   core.updatePostAs.mockResolvedValue({ ok: false, reason: 'post.kind_fixed' });
   const answer = await callOperation(update, { caller, params: { id: postId }, body: { url: link } });
   expect([answer.status, (answer.body as { code: string }).code]).toEqual([422, 'post.kind_fixed']);
-  core.readPost.mockResolvedValue(page({ url: link }));
-  const bodied = await callOperation(update, { caller, params: { id: postId }, body: { url: 'https://tea.example/b', body: 'Words' } });
-  expect((bodied.body as { code: string }).code).toBe('post.kind_fixed');
   expect(core.fetchLinkPreview).not.toHaveBeenCalled();
   expect((await callOperation(update, { caller, params: { id: postId }, body: { title: 'x'.repeat(201) } })).status).toBe(422);
-  expect(core.updatePostAs).toHaveBeenCalledTimes(2);
+  expect(core.updatePostAs).toHaveBeenCalledTimes(1);
 });
 
 test('delete answers 204, restore the post; their refusals are passed on', async () => {

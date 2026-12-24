@@ -31,6 +31,7 @@ async function setup() {
       thumbnailUrl: `https://example.test/${secret}.png`,
       bodyMd: `${secret} body`,
       contentHtml: `<p>${secret} body</p>`,
+      altText: `${secret} alt`,
       ...extra,
     });
   return { world, secret, plain: await body({}), sensitive: await body({ sensitive: true }), nsfl: await body({ nsfl: true }) };
@@ -221,7 +222,7 @@ describe('the sensitive-content gate', () => {
       expect(withheld(page!.view)).toEqual({ title: '', url: null, thumbnailUrl: null, excerpt: null, contentHtml: null });
       expect(JSON.stringify(page)).not.toContain(secret);
     }
-    expect(await readPost(plain.id, null)).toMatchObject({ gate: 'none', view: { title: `${secret} title` } });
+    expect(await readPost(plain.id, null)).toMatchObject({ gate: 'none', view: { title: `${secret} title` }, altText: `${secret} alt` });
     expect((await readPost(sensitive.id, null))?.view).toMatchObject({ sensitive: true });
     expect((await readPost(nsfl.id, null))?.view).toMatchObject({ nsfl: true });
   });

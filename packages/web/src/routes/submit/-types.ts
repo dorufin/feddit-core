@@ -1,4 +1,5 @@
 import type { MessageKey } from '../../i18n/translate.ts';
+import type { CommunityDetails } from '../c/-details.ts';
 
 // The composer's data and its error codes, shared by the server (the loader, the form handler)
 // and the browser. Plain data only: nothing here imports server code.
@@ -6,35 +7,51 @@ import type { MessageKey } from '../../i18n/translate.ts';
 export const postTypes = ['text', 'link', 'image'] as const;
 export type PostType = (typeof postTypes)[number];
 
-/** A community the picker lists. Remote ones are those the person follows. */
+/** Why a community does not take the person's post: it is open to its moderators alone, or it banned them. */
+export type Closed = 'mods' | 'banned';
+
+/** A community the picker lists. Remote ones are those the person follows, and one the form was asked to start in. */
 export interface PickerCommunity {
   id: string;
   /** `name` for a local community, `name@host` for a remote one. */
   handle: string;
-  displayName: string | null;
-  local: boolean;
+  /** Its display name, or its short name without one. */
+  name: string;
+  /** What its avatar shows without a picture, made on the server (avatar-initial.ts). */
+  initial: string;
   /** Null where this instance does not know (a remote community). */
   subscribers: number | null;
-  /** False when posting is restricted to moderators and the person is none. */
-  canPost: boolean;
-  restricted: boolean;
+  /** Set for one that does not take this person's post: shown with the reason, not chosen. */
+  closed: Closed | null;
+}
+
+/** What the chooser adds to a community once it opens (loadChooser): too much for every visit to the page. */
+export interface ChooserLine {
+  /** Where its picture loads from: this instance or the image proxy, never the remote address. */
+  picture: string | null;
+  /** Its description as one plain line. */
+  about: string | null;
 }
 
 /** What the page beside the form shows about the chosen community. */
-export interface CommunityPanel {
+export interface CommunityPanel extends Pick<CommunityDetails, 'title' | 'initial' | 'stats' | 'rules'> {
   id: string;
   handle: string;
-  /** The community's page (its full rules and age policy). */
-  href: string;
+  picture: string | null;
   /** The first lines of the sidebar text, as plain text. */
-  summary: string | null;
+  about: string | null;
   /** Local communities only: what the moderators ask posters to read first. */
   warning: string | null;
-  rules: { title: string; html: string | null }[];
   /** Every post in it is marked sensitive. */
   sensitive: boolean;
-  restricted: boolean;
-  canPost: boolean;
+  closed: Closed | null;
+}
+
+/** What the page a link names says of itself, for its card while the post is written. */
+export interface LinkCardData {
+  title: string | null;
+  /** Its picture through the image proxy, never the remote address. */
+  picture: string | null;
 }
 
 /** The post being edited, as its author sees it. */
@@ -42,8 +59,11 @@ export interface EditTarget {
   id: string;
   community: string;
   title: string;
-  /** Set for a link post. */
+  /** Set for a link post and for a picture post, whose picture it is. */
   url: string | null;
+  /** The link's picture, and the picture of a post uploaded here, whose address is not the author's to change. */
+  thumbnail: string | null;
+  image: string | null;
   bodyMd: string;
   sensitive: boolean;
 }
@@ -72,17 +92,15 @@ export type ComposerData =
       status: 'ready';
       /** The viewer's actor id: what browser-kept drafts are scoped to. */
       actorId: string;
-      /** `@name@host`, for "Posting as". */
-      me: string;
       communities: PickerCommunity[];
       /** More communities exist than the picker lists (200): the person's own follows and the chosen one are kept first. */
       pickerTruncated: boolean;
       /** The community chosen to start with, or null. */
       selected: string | null;
       panel: CommunityPanel | null;
-      /** uploads.enabled: the Image type is offered only while it is on. */
+      /** uploads.enabled: a picture is offered only while it is on. */
       uploads: boolean;
-      /** remote_media.enabled: while it is off a link post goes out without a preview, and the URL field says so. */
+      /** remote_media.enabled: while it is off a link's card is its address alone, so nothing is asked for it. */
       previews: boolean;
       edit: EditTarget | null;
       /** What the form had when it was refused without JavaScript; it wins over the saved post and the empty form. */
@@ -96,6 +114,8 @@ export const composerErrors = [
   'title.too_long',
   'url.required',
   'url.invalid',
+  // The form without scripts can hold a link and a picture at once.
+  'attachment.one',
   'body.too_long',
   'image.required',
   'alt.too_long',
@@ -140,8 +160,10 @@ export function asComposerError(code: string | undefined | null): ComposerError 
   return known.has(code) ? (code as ComposerError) : 'generic';
 }
 
-/** The form control a code is about, so the message sits beside it. Null codes show above the buttons. */
-export function errorField(code: ComposerError): 'community' | 'title' | 'url' | 'body' | 'image' | 'alt' | null {
+export type ErrorField = 'community' | 'title' | 'url' | 'body' | 'image' | 'alt';
+
+/** The form control a code is about, so the message sits beside it. Null codes show over the writing. */
+export function errorField(code: ComposerError): ErrorField | null {
   switch (code) {
     case 'community.required':
       return 'community';
@@ -150,6 +172,7 @@ export function errorField(code: ComposerError): 'community' | 'title' | 'url' |
       return 'title';
     case 'url.required':
     case 'url.invalid':
+    case 'attachment.one':
       return 'url';
     case 'body.too_long':
       return 'body';

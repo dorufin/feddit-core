@@ -18,7 +18,7 @@ export const operation = defineOperation({
   scope: 'posts:write',
   outbound: ({ body }) => sendsLink(body),
   summary:
-    "Edit one's own post: only the fields sent change, and the post keeps its kind. A link post's new address gets that page's preview (this spends the link-preview budget).",
+    "Edit one's own post: only the fields sent change, and the post keeps its kind: a link post keeps a link, a text post takes none, and either's text can change. A link post's new address gets that page's preview (this spends the link-preview budget).",
   params: type({ '+': 'reject', id: Id }),
   body: PostEdit,
   response: PostDetail,
@@ -34,10 +34,10 @@ export const operation = defineOperation({
       { bodyMd: 'body' },
     );
     await precheck(caller, { postId: params.id });
-    // Only a link post that now points somewhere else is fetched. A text post sent a link, or a
-    // link post sent a body, is core's post.kind_fixed, so neither costs a fetch.
+    // Only a link post that now points somewhere else is fetched. A text post sent a link
+    // is core's post.kind_fixed, so it costs no fetch.
     const saved = await savedLink(caller, params.id);
-    const moved = sendsLink(body) && saved !== null && !fields.bodyMd && fields.url !== undefined && fields.url !== saved;
+    const moved = sendsLink(body) && saved !== null && fields.url !== undefined && fields.url !== saved;
     const preview = moved && fields.url ? await previewOf(caller, fields.url) : null;
     const edit = checkedBy(
       CoreEdit,

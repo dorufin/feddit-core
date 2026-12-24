@@ -138,7 +138,7 @@ export async function checkFirstVisit(route: PayloadRoute, browser: Browser, bas
     all.filter((transfer) => transfer !== themeSheet && hasThemeRules(transfer.text ?? '')).map(({ path }) => path),
     'no stylesheet carries themes.css rules',
   ).toEqual([]);
-  // A brand pack's sheets, when site.brand names one: its theme's rules and the wordmark only (budget.ts), their size in the log.
+  // A brand pack's sheets, when site.brand names one: its theme's rules and what Mux does not carry, only (budget.ts), their size in the log.
   const packSheet = sent(packHref);
   if (pack) {
     expect(themeSheet, "the brand pack's theme stylesheet loads").toBeDefined();

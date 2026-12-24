@@ -1,5 +1,6 @@
 import { type } from 'arktype';
 import { Uuid } from '../ids.ts';
+import { siteImageSlots } from '../site-images.ts';
 import { siteSettings } from '../site-settings.ts';
 
 // Owned by lane ADM (wave 3).
@@ -22,6 +23,14 @@ export const events = {
   }),
   /** The sidebar's layout was saved or restored to the default (core settings/sidebar.ts); the modlog row (public: false) holds it before and after. */
   'settings.sidebar_changed': type({ type: "'settings.sidebar_changed'", v: '1', actorId: Uuid, modlogId: Uuid }),
+  /** The site's logo, dark logo or favicon was set or cleared (core settings/site-images.ts); the modlog row (public: false) holds the picture's hash, type and size before and after. */
+  'settings.site_images_changed': type({
+    type: "'settings.site_images_changed'",
+    v: '1',
+    slot: type.enumerated(...siteImageSlots),
+    actorId: Uuid,
+    modlogId: Uuid,
+  }),
   /** A CMS page's draft was saved, or its live revision was published or withdrawn; revisionId is null unless published. */
   'page.changed': type({
     type: "'page.changed'",

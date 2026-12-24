@@ -39,9 +39,6 @@ export async function signedIn(browser: Browser, baseURL: string, name: string, 
 export const coldContext = async (browser: Browser, baseURL: string, context: BrowserContext) =>
   browser.newContext({ baseURL, storageState: await context.storageState() });
 
-/** The page a locator is on, or the page itself. */
-const pageOf = (within: Page | Locator): Page => ('page' in within && typeof within.page === 'function' ? within.page() : (within as Page));
-
 /** `text` as a pattern that matches it literally. */
 const literally = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -52,83 +49,104 @@ const literally = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 export const composeIn = (handle: string) => `/submit?${new URLSearchParams({ community: handle })}`;
 
-/** Create post's community field (Mux ComboBox), on the page or inside the sheet. */
-export const communityField = (within: Pick<Locator, 'getByRole'>) => within.getByRole('combobox', { name: 'Community' });
+/** The form's own parts. */
+export const title = (page: Page) => page.getByRole('textbox', { name: 'Title' });
+export const text = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
+export const post = (page: Page) => page.getByRole('button', { name: 'Post', exact: true });
+export const rules = (page: Page) => page.getByRole('complementary', { name: 'Community rules' });
+export const published = /\/post\/[0-9a-f-]{36}$/;
 
-/** Opens the field's list (it opens on focus, and with the arrows when focused already), which shows every community when nothing is typed. */
-export async function openCommunities(within: Page | Locator) {
-  const field = communityField(within);
-  await field.click();
-  if ((await field.getAttribute('aria-expanded')) !== 'true') await field.press('ArrowDown');
-  await expect(field).toHaveAttribute('aria-expanded', 'true');
+/** The community the post goes to: one pill, named by it once it is chosen. */
+export const pill = (page: Page) => page.getByRole('button', { name: /^(Choose community|Community: )/ });
+const chooser = (page: Page) => page.getByRole('dialog', { name: 'Choose community' });
+
+/** Opens the list of communities, with its pictures and descriptions there. */
+export async function openChooser(page: Page): Promise<Locator> {
+  await pill(page).click();
+  await expect(chooser(page).getByRole('searchbox', { name: 'Search communities' })).toBeFocused();
+  return chooser(page);
 }
 
-/** A community's row in the field's open list: a popover on the page, outside the sheet when the field is in it. */
-export const community = (within: Page | Locator, handle: string) =>
-  pageOf(within)
-    .getByRole('listbox')
-    .getByRole('option', { name: new RegExp(`^!${literally(handle)}(,| |$)`) });
+/** A community's row in the open list, by its handle. */
+export const community = (page: Page, handle: string) =>
+  page
+    .getByRole('listbox', { name: 'Communities' })
+    .getByRole('option')
+    .filter({ has: page.getByText(new RegExp(`^!${literally(handle.split('@')[0]!)}$`)) });
+
+/** Chooses the community: from the list as a person does, or, without scripts, in the plain select. */
+export async function choose(page: Page, handle: string) {
+  const select = page.getByRole('combobox', { name: 'Community' });
+  await expect(pill(page).or(select).filter({ visible: true })).toHaveCount(1);
+  if (await select.isVisible()) {
+    const option = select.locator('option').filter({ hasText: `(!${handle})` });
+    return void (await select.selectOption(await option.getAttribute('value')));
+  }
+  await openChooser(page);
+  await page.keyboard.type(`!${handle}`);
+  await community(page, handle).click();
+  await expect(chooser(page)).toHaveCount(0);
+  await expect(rules(page).or(page.locator('.cmp__info')).filter({ visible: true }).first()).toBeVisible();
+}
+
+/** Pastes `words` where the focus is, as the browser hands a paste to a page; whether the page took it as something else than text. */
+export const paste = (page: Page, words: string) =>
+  page.evaluate((words) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', words);
+    const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true });
+    (document.activeElement ?? document.body).dispatchEvent(event);
+    return event.defaultPrevented;
+  }, words);
 
 /**
- * Waits until the field's list has finished opening and nothing in it moves: Mux UI fades the list in by script, through
- * an opacity on its popover that it removes once the list is in place, and a row's highlight eases in by transition.
- * A colour read before then is not the one at rest, and a click on a row that is still moving fails Playwright's
- * stability check: its later attempts scroll the row to the window's top (scrollIntoView with block 'start'), which
- * scrolls the page, and the list, placed on the page, shuts (React Aria shuts it on a page scroll) or, under the
- * sheet's fixed field, moves out from under the pointer.
+ * Answers the page's question about `url` with a title and a picture: the lane's server reaches no page to read them
+ * from. `after` holds the answer back. Returns how often it was asked.
  */
-export const listSettled = (page: Page) =>
-  expect
-    .poll(() =>
-      page
-        .locator('.muxui-combo-box__popover')
-        .evaluate(
-          (popover: HTMLElement) =>
-            popover.style.opacity === '' && popover.getAnimations({ subtree: true }).every(({ playState }) => playState !== 'running'),
-        ),
-    )
-    .toBe(true);
+export async function answerCard(page: Page, url: string, card: { title: string | null; picture: string | null }, after?: Promise<void>) {
+  const asked = { times: 0 };
+  // The value as the server functions write one (seroval): 1 a string, 2 null.
+  const value = (part: string | null) => JSON.stringify(part === null ? { t: 2, s: 0 } : { t: 1, s: part });
+  await page.route(
+    (address) => address.pathname.startsWith('/_serverFn/'),
+    async (route) => {
+      const words = JSON.stringify(url).slice(1, -1);
+      if (!route.request().postData()?.includes(`"${words}"`)) return route.fallback();
+      asked.times++;
+      const real = await route.fetch();
+      await after;
+      const body = (await real.text()).replace(
+        /("k":\["title","picture"\],"v":)\[.*?\](?=\},)/,
+        `$1[${value(card.title)},${value(card.picture)}]`,
+      );
+      await route.fulfill({ response: real, body }).catch(() => undefined);
+    },
+  );
+  return asked;
+}
 
-/** The community's radio in the list a browser without scripts gets. */
-export const communityRadio = (within: Pick<Locator, 'getByRole'>, handle: string) =>
-  within.getByRole('radio', { name: new RegExp(`^!${literally(handle)}`) });
+/** The person's drafts in this browser, as {title or address: community name}. */
+export const drafts = (page: Page) =>
+  page.evaluate(() => {
+    const own = `feddit-core.draft:${localStorage.getItem('pb-viewer')}:draft-`;
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(own))
+      .map((name) => {
+        const { title, url, community } = JSON.parse(localStorage.getItem(name)!) as {
+          title: string;
+          url: string;
+          community: { name: string } | null;
+        };
+        return `${title || url} / ${community?.name ?? 'none'}`;
+      })
+      .toSorted();
+  });
+
+/** The same session in a browser that has stored nothing yet: no draft another test left behind. */
+export async function freshBrowser(browser: Browser, baseURL: string, context: BrowserContext) {
+  const { cookies } = await context.storageState();
+  return browser.newContext({ baseURL, storageState: { cookies, origins: [] } });
+}
 
 /** The label around a radio. Mux UI draws its own radio and hides the native one, so a click goes to the label, as a person's does. */
 export const radioLabel = (radio: Locator) => radio.locator('xpath=ancestor::label[1]');
-
-/** Clicks the radio's label and checks the radio took the choice (what `check()` would have verified). */
-async function pick(radio: Locator) {
-  await radioLabel(radio).click();
-  await expect(radio).toBeChecked();
-}
-
-/**
- * Chooses the community: types its handle into the field and takes its row, as a person does; without scripts
- * (the field hidden) clicks its radio.
- */
-export async function choose(within: Page | Locator, handle: string) {
-  const field = communityField(within);
-  const radio = communityRadio(within, handle);
-  // The sheet loads its form after it opens: wait for whichever control this browser shows (Mux hides the native
-  // radio and draws its own in the label).
-  await expect(field.or(radioLabel(radio)).filter({ visible: true })).toHaveCount(1);
-  if (!(await field.isVisible())) return pick(radio);
-  // A click that retried can leave the field under the sticky header bands (Playwright's later attempts scroll the
-  // row to the window's top). Typing there scrolls the page clear of them, and React Aria shuts the list on any page
-  // scroll, putting the chosen community back. So the field comes clear first, while its list is shut, and the
-  // scroll's event goes by before typing.
-  await field.evaluate(
-    (input) =>
-      new Promise((done) => {
-        input.scrollIntoView({ block: 'nearest' });
-        requestAnimationFrame(() => requestAnimationFrame(done));
-      }),
-  );
-  await field.fill(handle);
-  await listSettled(pageOf(within));
-  await community(within, handle).click();
-  await expect(field).toHaveValue(`!${handle}`);
-}
-
-/** Chooses a post type (Text, Link, Image) by its label. */
-export const chooseType = (within: Pick<Locator, 'getByRole'>, name: string) => pick(within.getByRole('radio', { name, exact: true }));

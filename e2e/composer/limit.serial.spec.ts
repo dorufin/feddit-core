@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoHydrated } from '../support/route-marker.ts';
 import { postLimitBaseline, setPostLimit } from './limit.ts';
-import { choose, composeIn, seed, type Seed, signedIn } from './support.ts';
+import { composeIn, seed, type Seed, signedIn } from './support.ts';
 
 // The post limit on Create post: a wait between posts and a number an hour, per account, set in the admin
 // settings. A refusal says in how many minutes the next post can be made, with scripts and without. It saves
@@ -22,7 +22,6 @@ test.afterAll(() => {
 async function post(page: Page, title: string, scripts = true) {
   const path = composeIn(world.communities.open.handle);
   await (scripts ? gotoHydrated(page, path) : page.goto(path));
-  await choose(page, world.communities.open.handle);
   await page.getByLabel('Title').fill(title);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
 }

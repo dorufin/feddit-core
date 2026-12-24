@@ -55,6 +55,8 @@
     "density.card": "Card",
     "density.compact": "Compact",
     "prose.spoiler": "Reveal spoiler",
+    "prose.picture": "Picture",
+    "prose.picture.view": "View picture",
     "thread.blocked": "Hidden: you blocked this person.",
     "field.required": "Fill in this field.",
     "field.requiredCheck": "Tick this box to continue.",

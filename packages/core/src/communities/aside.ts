@@ -44,8 +44,15 @@ export async function readCommunityAside(
   viewer: Viewer,
   q: Queryable = readDb(),
 ): Promise<CommunityAside | null> {
-  if (gate !== 'none') return null;
-  const { id, local } = view.community;
+  return gate === 'none' ? communityAside(view.community, viewer, q) : null;
+}
+
+/** The same, for a community the caller already knows this viewer may see (the composer's, communities/start.ts). */
+export async function communityAside(
+  { id, local }: Pick<ActorRef, 'id' | 'local'>,
+  viewer: Viewer,
+  q: Queryable = readDb(),
+): Promise<CommunityAside | null> {
   const [[row], rules, moderators, banned, follow] = await Promise.all([
     q
       .select({

@@ -9,3 +9,9 @@ test("the footnote back link's arrow becomes one the Latin font slice holds, and
   expect(html).toContain('<a href="#fnref1" class="footnote-backref">↑</a>');
   expect(html).toContain('Text ↩ stays.');
 });
+
+test('pictures and spoilers are plain on the server: what makes them buttons is added once mounted', () => {
+  const body =
+    '<p><img src="/media/a.png" alt="A cat" loading="lazy"> <span class="spoiler"><img src="/media/b.png" alt="" loading="lazy"></span></p>';
+  expect(renderToStaticMarkup(<Prose html={body} />)).toBe(`<div class="pb-prose">${body}</div>`);
+});

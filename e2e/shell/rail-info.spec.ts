@@ -3,7 +3,8 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // The view header's info button (shell/rail-info.tsx): where the rail gives way it opens the rail's panels, in a
 // popover on a computer and in a bottom sheet on a phone; beside the rail, and without scripts, it is not drawn.
-// The post page's is detail.spec.ts's, which has a seeded thread.
+// The post page's is detail.spec.ts's, which has a seeded thread; beside a site name in a narrow phone's bar it gives
+// way (bar-name.serial.spec.ts).
 
 const info = (name: string) => ({ name, exact: true });
 
@@ -61,21 +62,6 @@ test('on a phone the directory’s info button opens a bottom sheet, which its c
   await expect(sheet).toBeHidden();
   await expect(button).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(600);
-});
-
-test('on a narrow phone whose bar shows the site’s name, the info button gives way so the page’s name stays whole', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await gotoHydrated(page, '/communities');
-  const name = page.locator('.pb-bar-brand > .muxui-text');
-  await expect(name).toBeVisible();
-  const title = page.getByRole('heading', { level: 1, name: 'Communities' });
-  // Names set on purpose, not the test host's: one as long as a test instance's host (CI's), and one too long for the bar.
-  for (const text of ['ci.feddit-core.test', 'A community site with a very long name indeed']) {
-    await name.evaluate((element, value) => (element.textContent = value), text);
-    await expect(page.getByRole('button', info('About the directory')), text).toBeHidden();
-    expect((await title.boundingBox())!.height, text).toBeLessThan(30);
-    expect(await title.evaluate((heading) => heading.scrollWidth <= heading.clientWidth), text).toBe(true);
-  }
 });
 
 test.describe('without scripts', () => {

@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { choose, chooseType, composeIn, seed as seedComposer, signedIn as composerSession } from '../composer/support.ts';
+import { composeIn, seed as seedComposer, signedIn as composerSession } from '../composer/support.ts';
 import { seedWorld, signedIn, signedInAdmin, type World } from '../modlog/support.ts';
 import { toFinish } from '../auth/sign-up-support.ts';
 import { unique } from '../auth/support.ts';
@@ -200,13 +200,13 @@ for (const locale of SUPPORTED_LOCALES) {
       const page = await pageAs(browser, poster, locale);
       const sent = posts(page, '/submit');
       await gotoHydrated(page, composeIn(composerCommunity));
-      await choose(page, composerCommunity);
-      await chooseType(page, 'Link');
-      const url = page.locator('input[name="url"]');
+      await page.getByRole('button', { name: 'Link', exact: true }).click();
+      const url = page.getByRole('textbox', { name: 'Link' });
       await url.fill('not a link');
-      await page.locator('form button[type="submit"]').click();
-      // The composer checks on its own (noValidate) and leaves focus on its button.
-      await expectExplained(page, url, text.composerUrl, { focused: false });
+      await page.getByRole('textbox', { name: 'Title' }).fill('A link');
+      await page.getByRole('button', { name: 'Post', exact: true }).click();
+      // The composer checks on its own (noValidate).
+      await expectExplained(page, url, text.composerUrl);
       expect(sent()).toBe(0);
       await url.fill('https://example.test/article');
       await expectCleared(page, url, text.composerUrl);

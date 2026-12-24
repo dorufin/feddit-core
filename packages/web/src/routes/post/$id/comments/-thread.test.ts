@@ -75,7 +75,7 @@ function pageOf(extra: Partial<PostView>, moderator = false): PostPage {
     myVote: 0,
     ...extra,
   };
-  return { view, body: null, gate: 'none', moderator };
+  return { view, body: null, altText: null, gate: 'none', moderator };
 }
 
 // Every comment here is a tombstone or has no text, so nothing is rendered.

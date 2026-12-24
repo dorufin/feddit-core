@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { landed, signIn, signOut } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
-import { choose, seed, type Seed } from './support.ts';
+import { choose, pill, seed, type Seed, text, title } from './support.ts';
 
 // A composer left open in one tab while another tab of the same browser changes who is signed in
 // (shell/viewer-sync.ts reloads the tab's data when it is shown again): the words of the first
-// person never reach the second person's form, their drafts or their sheet.
+// person never reach the second person's form or their drafts.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
 let world: Seed;
@@ -35,6 +35,8 @@ async function recordedViewer(page: Page, not?: string): Promise<string> {
     .toBe(true);
   return (await page.evaluate(() => localStorage.getItem('pb-viewer')))!;
 }
+
+const createPost = (page: Page) => page.getByRole('banner').getByRole('link', { name: 'Create post' });
 
 const draftsHolding = (page: Page, words: string) =>
   page.evaluate(
@@ -69,51 +71,69 @@ async function switchAccountBehind(page: Page, open: (tab: Page) => Promise<void
   return { other, was, now };
 }
 
-test('the composer page shows the new person an empty form, and the saved draft of the first person stays theirs', async ({ page }) => {
+test('the form is the new person’s and empty, and what the first person wrote is kept as their draft alone', async ({ page }) => {
   const words = 'Typed by the first person';
   const { other, was, now } = await switchAccountBehind(page, async (tab) => {
     await gotoHydrated(tab, '/submit');
     await choose(tab, world.communities.open.handle);
-    await tab.getByLabel('Title').fill(words);
-    await tab.getByRole('textbox', { name: 'Body', exact: true }).fill(`${words}, in the body`);
-    await tab.getByRole('button', { name: 'Save draft' }).click();
-    await expect(tab.getByRole('status')).toHaveText('Draft saved in this browser.');
+    await title(tab).fill(words);
+    await text(tab).fill(`${words}, in the text`);
   });
 
-  // The same tab, now the second person's form: nothing typed, nothing chosen, no restored draft.
-  await expect(page.getByText(`Posting as @${world.people.moderator}@`)).toBeVisible();
-  await expect(page.getByLabel('Title')).toHaveValue('');
-  await expect(page.getByRole('textbox', { name: 'Body', exact: true })).toHaveValue('');
-  await expect(page.locator('input[name="community"]:checked')).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveText('');
+  // The same tab, now the second person's form: nothing typed, nothing chosen, and no drafts of theirs.
+  await expect(title(page)).toHaveValue('');
+  await expect(text(page)).toHaveValue('');
+  await expect(pill(page)).toHaveText('Choose community');
   expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
-  // The saved draft stays the first person's: it is under their key, and the second person's form did not restore it.
-  expect(await draftsHolding(page, words)).toEqual([`feddit-core.draft:${was}:${world.communities.open.id}`]);
+  await page.getByRole('button', { name: 'Drafts' }).click();
+  await expect(page.getByText('No drafts in this browser.')).toBeVisible();
+  // Nobody pressed Save draft: the form going kept it, under the first person's key.
+  expect(await draftsHolding(page, words)).toEqual([expect.stringMatching(new RegExp(`^feddit-core\\.draft:${was}:draft-`))]);
   expect(await page.evaluate((id) => Object.keys(localStorage).filter((name) => name.includes(id)), now)).toEqual([]);
   await other.close();
 });
 
-test('the sheet reloads for the new person: an empty form, and the first person words only in their own draft', async ({ page }) => {
-  const words = 'Half a thought in the sheet';
-  const sheet = (tab: Page) => tab.getByRole('dialog', { name: 'Create post' });
+test('the page the router kept for the first person is not drawn for the second, and leaves their drafts alone', async ({ page }) => {
+  const { handle } = world.communities.open;
+  const words = 'Carried by the first person';
   const { other, was, now } = await switchAccountBehind(page, async (tab) => {
-    await tab.getByRole('link', { name: 'Create post' }).click();
-    await expect(sheet(tab).getByText(`Posting as @${world.people.poster}@`)).toBeVisible();
-    await choose(sheet(tab), world.communities.open.handle);
-    await sheet(tab).getByLabel('Title').fill(words);
-    await sheet(tab).getByRole('textbox', { name: 'Body', exact: true }).fill(`${words}, again`);
+    await gotoHydrated(tab, `/c/${handle}`);
+    await createPost(tab).click();
+    await expect(pill(tab)).toHaveAccessibleName(`Community: ${handle}`);
+    await tab.goBack();
+    await expect(pill(tab)).toHaveCount(0);
+    await tab.evaluate(
+      (title) =>
+        localStorage.setItem(
+          `feddit-core.draft:${localStorage.getItem('pb-viewer')}:draft-carried`,
+          JSON.stringify({ community: null, title, url: '', body: '', nsfw: false, savedAt: null, reopen: true }),
+        ),
+      words,
+    );
   });
-
-  // Still open, and now the second person's: their data, an empty form, no draft of theirs restored.
-  await expect(sheet(page)).toBeVisible();
-  await expect(sheet(page).getByText(`Posting as @${world.people.moderator}@`)).toBeVisible();
-  await expect(sheet(page).getByLabel('Title')).toHaveValue('');
-  await expect(sheet(page).getByRole('textbox', { name: 'Body', exact: true })).toHaveValue('');
-  await expect(sheet(page).locator('input[name="community"]:checked')).toHaveCount(0);
-  await expect(sheet(page).getByRole('status')).toHaveText('');
-  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
-  // What the first person wrote waits in their own draft (an Escape would have kept it too), and nowhere the second can read.
-  expect(await draftsHolding(page, words)).toEqual([`feddit-core.draft:${was}:${world.communities.open.id}`]);
-  expect(await page.evaluate((id) => Object.keys(localStorage).filter((name) => name.includes(id)), now)).toEqual([]);
+  await expect(page.getByRole('banner')).toContainText(`Account: ${world.people.moderator}`);
+  // The answer for the second person is slow, so what is drawn before it can be seen.
+  let release!: () => void;
+  const later = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (address) => address.pathname.startsWith('/_serverFn/'),
+    async (route) => {
+      await later;
+      await route.continue();
+    },
+  );
+  await createPost(page).click();
+  await page.waitForURL('**/submit?*');
+  await expect(page.locator('main.cmp-page')).toHaveAttribute('aria-busy', 'true');
+  await expect(title(page)).toHaveCount(0);
+  release();
+  await expect(title(page)).toHaveValue('');
+  await title(page).fill('By the second person');
+  await page.goBack();
+  await expect(title(page)).toHaveCount(0);
+  expect(await draftsHolding(page, 'By the second person')).toEqual([expect.stringContaining(`:${now}:draft-`)]);
+  // Still marked to open for the first person.
+  expect(await draftsHolding(page, words)).toEqual([`feddit-core.draft:${was}:draft-carried`]);
+  expect(await draftsHolding(page, '"reopen":true')).toEqual([`feddit-core.draft:${was}:draft-carried`]);
   await other.close();
 });

@@ -32,36 +32,24 @@ export interface MarkdownToolsProps {
   compact: boolean;
 }
 
-/** The Markdown editor's buttons and its Write and Preview pair. Its own module, so the comment box can load it as it opens. */
-export function MarkdownTools({ labels, insertSpoiler, view, onView, apply, disabled, readOnly, compact }: MarkdownToolsProps) {
+type BarProps = Omit<MarkdownToolsProps, 'onView' | 'compact'> & { heading: boolean; plain: boolean; className?: string };
+
+/** The formatting buttons. In Preview they are off. */
+export function MarkdownBar({ labels, insertSpoiler, view, apply, disabled, readOnly, heading: withHeading, plain, className }: BarProps) {
   const actions: { label: string; icon: ReactNode; shortcut?: string; insert: Insert }[] = [
     { label: labels.bold, icon: <BoldIcon />, shortcut: 'Ctrl+B', insert: wrap('**') },
     { label: labels.italic, icon: <ItalicIcon />, shortcut: 'Ctrl+I', insert: wrap('*') },
     { label: labels.strikethrough, icon: <StrikethroughIcon />, insert: wrap('~~') },
+    ...(withHeading ? [{ label: labels.heading, icon: <HeadingIcon />, insert: heading }] : []),
     { label: labels.link, icon: <LinkIcon />, shortcut: 'Ctrl+K', insert: link({ text: labels.linkText, url: labels.linkUrl }) },
     { label: labels.quote, icon: <QuoteIcon />, insert: quote },
     { label: labels.code, icon: <CodeIcon />, insert: code },
     { label: labels.bulletList, icon: <BulletListIcon />, insert: bulletList },
     { label: labels.numberedList, icon: <NumberedListIcon />, insert: numberedList },
-    ...(compact ? [] : [{ label: labels.heading, icon: <HeadingIcon />, insert: heading }]),
     { label: labels.spoiler, icon: <SpoilerIcon />, insert: insertSpoiler },
   ];
-  const views = (
-    <ToggleButtonGroup
-      aria-label={labels.view}
-      selectionMode="single"
-      disallowEmptySelection
-      size="sm"
-      selectedIds={[view]}
-      onSelectionChange={([next]) => (next === 'write' || next === 'preview') && onView(next)}
-      disabled={disabled}
-    >
-      <ToggleButton id="write">{labels.write}</ToggleButton>
-      <ToggleButton id="preview">{labels.preview}</ToggleButton>
-    </ToggleButtonGroup>
-  );
-  const bar = (compact || view === 'write') && (
-    <Toolbar aria-label={labels.toolbar} variant={compact ? 'plain' : 'contained'} className="pb-md__bar">
+  return (
+    <Toolbar aria-label={labels.toolbar} variant={plain ? 'plain' : 'contained'} className={className}>
       {actions.map(({ label: name, icon, shortcut, insert }) => (
         <Tooltip
           key={name}
@@ -75,15 +63,40 @@ export function MarkdownTools({ labels, insertSpoiler, view, onView, apply, disa
       ))}
     </Toolbar>
   );
+}
+
+/** The Write and Preview pair. */
+export function MarkdownViews({ labels, view, onView, disabled }: Pick<MarkdownToolsProps, 'labels' | 'view' | 'onView' | 'disabled'>) {
+  return (
+    <ToggleButtonGroup
+      aria-label={labels.view}
+      selectionMode="single"
+      disallowEmptySelection
+      size="sm"
+      selectedIds={[view]}
+      onSelectionChange={([next]) => (next === 'write' || next === 'preview') && onView(next)}
+      disabled={disabled}
+    >
+      <ToggleButton id="write">{labels.write}</ToggleButton>
+      <ToggleButton id="preview">{labels.preview}</ToggleButton>
+    </ToggleButtonGroup>
+  );
+}
+
+/** The Markdown editor's buttons and its Write and Preview pair. Its own module, so the comment box can load it as it opens. */
+export function MarkdownTools({ onView, compact, ...bar }: MarkdownToolsProps) {
+  const { labels, view, disabled } = bar;
+  const views = <MarkdownViews labels={labels} view={view} onView={onView} disabled={disabled} />;
+  const buttons = (compact || view === 'write') && <MarkdownBar {...bar} heading={!compact} plain={compact} className="pb-md__bar" />;
   return compact ? (
     <>
-      {bar}
+      {buttons}
       {views}
     </>
   ) : (
     <>
       {views}
-      {bar}
+      {buttons}
     </>
   );
 }

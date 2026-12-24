@@ -1,135 +1,411 @@
-/* The composer's layout: in the sheet, the form beside the community's rules; on Create post's page
-   (Commons), the form flat in the frame's centre column and the rules in its right rail, or under the
-   community picker where the rail gives way. Colours, radii and type come from Mux UI's tokens and
-   components. */
+/* Create post and the author's edit (composer.tsx), one tree for a computer and a phone. Layout only: colours, radii and
+   type come from Mux UI's tokens and components. */
+@import '@feddit-core/ui/composer/bare-text-area.css';
+
 @layer app {
-  .cmp-page__body {
-    display: grid;
-    gap: var(--muxui-semantic-layout-group-gap);
-    padding-block: var(--muxui-semantic-layout-inset-large) var(--muxui-semantic-layout-inset-xlarge);
-  }
-
-  .cmp-page__body > :where(.muxui-text) {
-    margin: 0;
-  }
-
-  /* The page's form is one column: its rules are in the rail. */
-  .cmp.cmp--page {
-    grid-template-columns: minmax(0, 1fr);
-    padding-top: 0;
-  }
-
-  /* The rules under the picker, only where the rail is not beside the form (the frame drops the rail
-     where the page is narrower than 62rem, shell.css). */
-  .cmp-page__rules {
-    display: none;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-
-  @container page (width < 62rem) {
-    .cmp-page__rules {
-      display: block;
-    }
-  }
-
-  /* The same below WIDE_AT (side-state.ts, 1289px), where shell.css drops the rail too. */
-  @media (width < 1289px) {
-    .cmp-page__rules {
-      display: block;
-    }
-  }
-
-  /* A community name or a rule title has no spaces to break at: it wraps anywhere in the rail too. */
-  .cmp__panel {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .cmp__panel > :where(.muxui-text, .cmp__rules) {
-    margin: 0;
-  }
-
-  /* The link to the full rules is a 24px target (WCAG 2.2, 2.5.8). */
-  .cmp__more > .muxui-link {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 24px;
-  }
-
-  /* The end of the page's form, over a rule (the mock's form actions). */
-  .cmp--page .cmp__actions {
-    padding-block-start: var(--muxui-semantic-layout-group-gap);
-    border-block-start: 1px solid var(--muxui-semantic-border-faint);
-  }
-
   .cmp {
-    display: grid;
-    /* 280px is the rules column's layout width. */
-    grid-template-columns: minmax(0, 1fr) 280px;
-    gap: var(--muxui-semantic-layout-content-gap);
-    padding-top: var(--muxui-semantic-layout-inset-tiny);
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-inset-medium);
+    min-inline-size: 0;
+    padding-block: var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-inset-xlarge);
   }
 
-  .cmp__form {
-    display: grid;
-    gap: var(--muxui-semantic-layout-section-gap);
-    min-width: 0;
+  .cmp__page,
+  .cmp__foot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-inset-medium);
+    min-inline-size: 0;
   }
 
-  .cmp__field {
+  .cmp__top,
+  .cmp__tools,
+  .cmp__end,
+  .cmp__attach,
+  .cmp__wide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    min-inline-size: 0;
+  }
+
+  /* One row whatever the name's length: the pill gives way. */
+  .cmp__top {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .cmp__top > :not(.cmp__community, .cmp__editing, .cmp-plain, .cmp__gap) {
+    flex: none;
+  }
+
+  .cmp__gap {
+    flex: 1;
+  }
+
+  .cmp__flat,
+  .cmp__wrong {
+    margin: 0;
+  }
+
+  .cmp__wrong {
+    color: var(--muxui-semantic-feedback-invalid);
+  }
+
+  .cmp__community {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--muxui-semantic-layout-description-gap);
+    justify-items: start;
+    min-inline-size: 0;
+  }
+
+  .cmp__pill {
+    max-inline-size: 100%;
+  }
+
+  /* Mux gap: a button's label keeps its text's width, so a long name could not be cut. */
+  .cmp__pill > .muxui-button__label {
+    min-inline-size: 0;
+  }
+
+  .cmp__cut {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The info button, as tall as the pill beside it, whatever its own target; an edit has its words in the pill's place. */
+  .cmp__info,
+  .cmp__editing {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--muxui-semantic-control-size-sm);
+  }
+
+  .cmp__info {
+    block-size: var(--muxui-semantic-control-size-sm);
+  }
+
+  .cmp__writing {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--muxui-semantic-layout-inset-small);
+    min-inline-size: 0;
+  }
+
+  .cmp__body {
+    --pb-bare-min: 12rem;
+    min-block-size: 12rem;
+  }
+
+  /* Under a card there is less to keep room for. */
+  .cmp__writing:has(.post-link, .cmp__picture) .cmp__body {
+    --pb-bare-min: 5rem;
+    min-block-size: 5rem;
+  }
+
+  .cmp__attachment {
     display: grid;
     gap: var(--muxui-semantic-layout-description-gap);
-    min-width: 0;
+    min-inline-size: 0;
   }
 
-  .cmp__editing,
-  .cmp__status {
-    margin: 0;
-  }
-
-  /* Each post type's fields are shown by the checked radio (or an edit's fixed type), so they
-     switch without JavaScript too. */
-  .cmp__only-link,
-  .cmp__only-image {
+  .cmp__attachment:empty {
     display: none;
   }
 
-  .cmp:has([name='type'][value='link']:checked) .cmp__only-link,
-  .cmp[data-type='link'] .cmp__only-link,
-  .cmp:has([name='type'][value='image']:checked) .cmp__only-image {
-    display: grid;
-    gap: var(--muxui-semantic-layout-section-gap);
+  .cmp__linking {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--muxui-semantic-layout-tight-gap);
+    max-inline-size: 32rem;
   }
 
-  .cmp:has([name='type']:not([value='text']):checked) .cmp__only-text,
-  .cmp[data-type='link'] .cmp__only-text {
-    display: none;
+  .cmp__linking > :first-child {
+    flex: 1;
   }
 
-  /* The options are a Mux UI outlined Card that scrolls; the group's error sits below it, in
-     sight. 220px is the box's layout height, padding and border included (border-box: Mux UI
-     rc.7 gives its own parts the browser's content-box). */
-  .cmp__picker .cmp__options {
+  /* No link, in line with the field under its label. */
+  .cmp__linking > :nth-child(2) {
+    margin-block-start: calc(var(--muxui-semantic-typography-label-s-line-height) + var(--muxui-semantic-layout-description-gap));
+  }
+
+  /* The picture in the link card's frame (post/-ui/link-card.css), its own shape kept. */
+  .cmp__picture {
     box-sizing: border-box;
-    max-height: 220px;
-    overflow: auto;
+    max-inline-size: calc(32rem + 2px);
+    overflow: hidden;
+    border: 1px solid var(--muxui-semantic-border-subtle);
+    border-radius: var(--muxui-semantic-shape-container-radius);
   }
 
-  .cmp__row[hidden] {
+  .cmp__picture-image {
+    display: block;
+    inline-size: 100%;
+    max-block-size: 20rem;
+    object-fit: contain;
+    background: var(--muxui-semantic-surface-subtle);
+  }
+
+  .cmp__picture > .cmp__picture-said {
+    padding: 0 var(--muxui-semantic-layout-inset-medium) var(--muxui-semantic-layout-inset-small);
+  }
+
+  /* Over the writing while a file is dragged across the window, in the look of Mux UI's DropZone as it takes one. */
+  .cmp__drop {
+    position: absolute;
+    inset: calc(-1 * var(--muxui-semantic-layout-inset-tiny));
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--muxui-semantic-selection-track);
+    border-radius: var(--muxui-semantic-shape-container-radius);
+    background: var(--muxui-semantic-surface-background);
+    pointer-events: none;
+  }
+
+  .cmp__tools {
+    gap: var(--muxui-semantic-layout-group-gap);
+    padding-block: var(--muxui-semantic-layout-inset-tiny);
+    border-block-end: 1px solid var(--muxui-semantic-border-faint);
+  }
+
+  .cmp__views {
+    margin-inline-start: auto;
+  }
+
+  /* Under the tools' line, as in the row they explain. */
+  .cmp__off {
+    order: 1;
+  }
+
+  .cmp__end {
+    order: 2;
+  }
+
+  .cmp__bar,
+  .cmp__phone {
     display: none;
   }
 
-  /* Mux UI's drop zone centres one child in a row; here it stacks the file field (full width) and the progress bar. */
-  .cmp__drop {
+  /* The community beside its name and handle, in the rail and the info button's panel. */
+  .cmp-who {
     display: grid;
-    justify-content: stretch;
-    gap: var(--muxui-semantic-layout-control-gap);
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--muxui-semantic-layout-group-gap);
+    align-items: center;
   }
 
-  /* The browser's own file button (the field must post without scripts, which Mux UI's
-     FileTrigger cannot), in Mux UI's neutral button colours. */
-  .cmp__file::file-selector-button {
+  .cmp-who > .cmp-who__picture {
+    grid-row: 1 / 3;
+  }
+
+  .cmp-who > .muxui-text {
+    grid-column: 2;
+    overflow-wrap: anywhere;
+  }
+
+  /* The chooser's and the drafts' rows. */
+  .cmp-row {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-inline-size: 0;
+    text-align: start;
+  }
+
+  .cmp-row > *,
+  .cmp-row__facts > [data-line] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cmp-row__facts,
+  .cmp-row__facts > [data-line] {
+    display: block;
+  }
+
+  .cmp-row__facts > [data-line='open'] {
+    color: var(--muxui-semantic-content-default);
+  }
+
+  .cmp-drafts {
+    inline-size: 22rem;
+    max-inline-size: 100%;
+  }
+
+  /* Mux gap: a bottom sheet as tall as the window lets it be, and a palette's list that takes what is left of it. */
+  .cmp-chooser {
+    block-size: 100%;
+  }
+
+  .cmp-chooser__content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+
+  .cmp-chooser__content .muxui-command-palette__content {
+    flex: 1;
+  }
+
+  .cmp-chooser__content .muxui-command-palette__listbox {
+    max-block-size: none;
+  }
+
+  /* The shell takes this button out of a narrow phone's top bar (shell.css); in this row there is room for it. */
+  @media (max-width: 359.98px) {
+    .cmp__info > .pb-rail-info {
+      display: contents;
+    }
+  }
+
+  /* A phone: the form fills the window, Close and Post over the writing and the tools under it, on the keyboard. */
+  @media (max-width: 859.98px) {
+    .pb-app:has(.cmp) .pb-app__tabs,
+    .cmp-page > .pb-app__banner--view,
+    .cmp-page:has(> .cmp) > .pb-frame-vh,
+    .cmp__wide {
+      display: none;
+    }
+
+    .cmp-page.pb-page:has(> .cmp) {
+      padding-block: 0;
+    }
+
+    .cmp {
+      gap: 0;
+      min-block-size: 100dvh;
+      padding-block: 0;
+    }
+
+    .cmp__bar,
+    .cmp__foot {
+      position: sticky;
+      z-index: 2;
+      margin-inline: calc(-1 * var(--muxui-semantic-layout-inset-medium));
+      background: var(--muxui-semantic-surface-background);
+    }
+
+    .cmp__bar {
+      inset-block-start: 0;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      min-block-size: 3.5rem; /* layout */
+      padding-inline: var(--muxui-semantic-layout-inset-small);
+      border-block-end: 1px solid var(--muxui-semantic-border-faint);
+    }
+
+    .cmp__close {
+      justify-self: start;
+    }
+
+    .cmp__name {
+      margin: 0;
+    }
+
+    .cmp__send {
+      justify-self: end;
+    }
+
+    .cmp__phone {
+      display: block;
+    }
+
+    .cmp__page {
+      flex: 1;
+      padding-block: var(--muxui-semantic-layout-inset-small) var(--muxui-semantic-layout-inset-large);
+    }
+
+    .cmp__writing {
+      flex: 1;
+    }
+
+    /* One row of what is asked for most; the formatting, asked for, a row of its own over it. */
+    .cmp__foot {
+      inset-block-end: var(--pb-keyboard);
+      flex-flow: row wrap;
+      align-items: center;
+      gap: var(--muxui-semantic-layout-tight-gap);
+      padding: var(--muxui-semantic-layout-inset-tiny) var(--muxui-semantic-layout-inset-medium)
+        max(var(--muxui-semantic-layout-inset-tiny), env(safe-area-inset-bottom)); /* layout */
+      border-block-start: 1px solid var(--muxui-semantic-border-faint);
+    }
+
+    .cmp__tools,
+    .cmp__end {
+      display: contents;
+    }
+
+    .cmp__off,
+    .cmp__tools .cmp__format {
+      order: -1;
+      flex-basis: 100%;
+    }
+
+    .cmp__tools:not([data-formatting]) .cmp__format {
+      display: none;
+    }
+
+    .cmp__views {
+      order: 3;
+    }
+
+    .cmp__end > .cmp__gap {
+      display: none;
+    }
+
+    /* What has focus stays clear of both bars, and of the keyboard. */
+    :root:has(.cmp) {
+      scroll-padding-block: 4rem calc(4rem + var(--pb-keyboard)); /* layout */
+    }
+  }
+
+  /* Without scripts: the plain controls (plain.tsx) in place of the ones that need them. */
+  .cmp-plain {
+    display: none;
+  }
+
+  @media (scripting: none) {
+    .cmp .cmp-scripted {
+      display: none;
+    }
+
+    .cmp-plain {
+      display: block;
+    }
+
+    .cmp-plain__community,
+    .cmp-plain__fields {
+      display: grid;
+      gap: var(--muxui-semantic-layout-inset-small);
+      min-inline-size: 0;
+      max-inline-size: 32rem;
+    }
+
+    .cmp-plain__community {
+      flex: 1;
+    }
+  }
+
+  /* A phone without scripts has its Post at the top, and no tools. */
+  @media (scripting: none) and (max-width: 859.98px) {
+    .cmp__foot {
+      display: none;
+    }
+  }
+
+  /* The browser's own file button (the field must post without scripts, which Mux UI's FileTrigger cannot), in Mux UI's
+     neutral button colours. */
+  .cmp-plain__file::file-selector-button {
     margin-inline-end: var(--muxui-semantic-layout-control-gap);
     padding: var(--muxui-semantic-layout-dense-gap) var(--muxui-semantic-layout-inset-small);
     border: 0;
@@ -140,63 +416,7 @@
     cursor: pointer;
   }
 
-  .cmp__file::file-selector-button:hover {
+  .cmp-plain__file::file-selector-button:hover {
     background: var(--muxui-semantic-action-neutral-background-hover);
-  }
-
-  .cmp__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--muxui-semantic-layout-action-gap);
-  }
-
-  .cmp__spacer {
-    flex: 1;
-  }
-
-  .cmp__aside {
-    min-width: 0;
-  }
-
-  /* A community name or a rule title has no spaces to break at: it wraps anywhere rather than
-     running past the Card, which clips what overflows it. */
-  .cmp__aside .muxui-card__header,
-  .cmp__aside-body {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .cmp__aside-body {
-    display: grid;
-    gap: var(--muxui-semantic-layout-control-gap);
-  }
-
-  .cmp__aside-body > * {
-    margin: 0;
-  }
-
-  .cmp__rules {
-    display: grid;
-    gap: var(--muxui-semantic-layout-dense-gap);
-    margin: 0;
-    /* Room for the list's numbers, as Mux UI's Markdown indents its lists. */
-    padding-inline-start: var(--muxui-semantic-layout-content-indent);
-  }
-
-  .cmp__rule {
-    display: grid;
-    gap: var(--muxui-semantic-layout-description-gap);
-  }
-
-  .cmp__rule > * {
-    margin: 0;
-  }
-
-  @media (max-width: 860px) {
-    .cmp {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--muxui-semantic-layout-section-gap);
-    }
   }
 }
