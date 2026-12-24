@@ -119,8 +119,8 @@ importers:
         specifier: workspace:*
         version: link:../schema
       '@muxui/react':
-        specifier: 0.0.10
-        version: 0.0.10(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        specifier: 0.0.11
+        version: 0.0.11(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
       lucide-react:
         specifier: 1.89.0
         version: 1.89.0(@types/react@19.2.17)(react@19.2.9)
@@ -950,8 +950,8 @@ packages:
   '@multiformats/base-x@4.0.1':
     resolution: {integrity: sha512-eMk0b9ReBbV23xXU693TAIrLyeO5iTgBZGSJfpqriG8UkYvr/hC9u9pyMlAakDNHWmbhMZCDs6KQO0jzKD8OTw==}
 
-  '@muxui/react@0.0.10':
-    resolution: {integrity: sha512-QXIskrVqBl4uqh7M/dZWY/FQr10/+ZirMqVQ8et04owKVMbC35Gn/0tQWTWHwZNJ9rX1h0XFcyEUVfzrFNkTxQ==}
+  '@muxui/react@0.0.11':
+    resolution: {integrity: sha512-9rIeo4ev01qmKhhygz6GQjhJtT+VHkne8T33OhpkM/yVCUGbKTnhHH2SMUObzBCyGAsWhaLzxEfri8TBsXQfIg==}
     engines: {node: '>=24.19.0 <27'}
     peerDependencies:
       react: '>=19.2.0 <20'
@@ -3559,7 +3559,7 @@ snapshots:
 
   '@multiformats/base-x@4.0.1': {}
 
-  '@muxui/react@0.0.10(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@muxui/react@0.0.11(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
     dependencies:
       '@internationalized/date': 3.12.4
       '@tiptap/core': 3.35.2(@tiptap/pm@3.35.2)

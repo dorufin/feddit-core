@@ -872,10 +872,10 @@ test("a pack's theme sheet skips the CSS rules only while its header vouches for
 
 test("the feddit theme sheet is Mux UI's output for its theme.json at the installed release", () => {
   const build = muxBuild();
-  // 0.0.10 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
+  // 0.0.11 records the commit it was built from (Mux UI's main); its token source is the one theme:css hashed.
   expect(build).toEqual({
-    tokenSource: '6ae9d3ccc86e041adc003d1333955007aed3eb464305777258ef1ff8f2bfd696',
-    commit: '45d8716c69410b37e30ee1e8e58678b3d1843cdc',
+    tokenSource: 'fcb27beaa5edc6241064b84cd0bf0a9a8f17ea7fc4e0a4838d3d00b9d1e2432b',
+    commit: '00f3a6aca69081a4b7819b261e02e12e0d179156',
   });
   const file = 'packages/ui/src/brand/feddit/theme.css';
   const read = (path: string) => readFileSync(join(import.meta.dirname, '..', path), 'utf8');
@@ -1013,9 +1013,10 @@ test('the Mux token list comes from the installed package', () => {
   // `--muxui-navigation-drawer-lift`. 0.0.7 has 1353: Avatar's eleven colours (a ground and a foreground each), Toast's
   // four, the Sidebar picture's two, `component-menu-danger-foreground` and `--muxui-item-icon-size`, less
   // `--muxui-tabs-segment-inset`. 0.0.8 has 1354: `component-button-outline-border`. 0.0.10 has
-  // 1377: the striped Banner's twenty colours, and `--muxui-banner-deep`, `-deepest` and `-stripe`.
+  // 1377: the striped Banner's twenty colours, and `--muxui-banner-deep`, `-deepest` and `-stripe`. 0.0.11 has 1379:
+  // the xs control's size, semantic and its short name.
   // Count again whenever the Mux UI release changes.
-  expect(tokens.size).toBe(1377);
+  expect(tokens.size).toBe(1379);
   expect(tokens.has('--muxui-semantic-content-default')).toBe(true);
   expect(tokens.has('--muxui-semantic-content-danger')).toBe(false);
   expect(muxTokens()).toBe(tokens);
