@@ -1,9 +1,20 @@
-/* EdgeToggle (edge-toggle.tsx) is Mux's outline IconButton. Its fill is see-through, and it sits on the sidebar's line,
-   so the page's ground stands behind it, in the button's own shape. */
+/* EdgeToggle (edge-toggle.tsx): a round ghost IconButton in a hairline ring on the page's surface, its
+   icon muted until hovered. The default size reads Mux's button radius token, set here to a pill.
+   Its shape and lighter line are a design decision (2026-12-24), kept over Mux's outline button. */
 @layer app {
   .pb-edge-toggle {
+    --muxui-component-button-radius: var(--muxui-semantic-shape-pill-radius);
     display: inline-flex;
-    border-radius: var(--muxui-component-button-radius);
+    border: 1px solid var(--muxui-semantic-border-default);
+    border-radius: var(--muxui-semantic-shape-pill-radius);
     background: var(--muxui-semantic-surface-background);
+  }
+
+  .pb-edge-toggle .muxui-icon-button {
+    color: var(--muxui-semantic-content-muted);
+  }
+
+  .pb-edge-toggle .muxui-icon-button:is(:hover, [data-muxui-state-hovered], [data-muxui-state-pressed]) {
+    color: var(--muxui-semantic-content-strong);
   }
 }

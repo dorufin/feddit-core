@@ -376,7 +376,7 @@
     padding-block-start: 0;
   }
 
-  /* Folded, the rail's list starts below the fold's toggle on the edge, so no row passes under it. */
+  /* Folded, the rail's list starts below the round toggle on the edge, so no row passes under it. */
   .pb-side[data-muxui-collapsed] .muxui-sidebar__nav-list {
     margin-block-start: calc(
       var(--muxui-semantic-layout-inset-medium) + var(--muxui-semantic-control-size-md) + var(--muxui-semantic-layout-inset-tight)
@@ -384,7 +384,7 @@
     padding-block-start: 0;
   }
 
-  /* The fold's toggle rides the sidebar's edge beside the first row, on the sidebar's own clock. */
+  /* The fold's round toggle rides the sidebar's edge beside the first row, on the sidebar's own clock. */
   .pb-app__fold {
     position: absolute;
     inset-block-start: var(--muxui-semantic-layout-inset-medium);
