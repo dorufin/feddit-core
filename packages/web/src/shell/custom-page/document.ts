@@ -72,12 +72,18 @@ function look(brand: SiteBrand): string {
 /**
  * Runs before the page's code. In the site's frame it tells the page's height, a script's error and a link that was
  * pressed, which the site opens (or, for a place on this page, scrolls to), and takes the viewer's scheme when it
- * changes. Alone in the window it tells nothing; it only keeps a link that asks for a new tab in this one, since a tab
- * opened from here would be sealed too, and most sites break so. On the window, so a page's own handlers come first.
+ * changes. There the page's focus() waits for a press in the page: one that focuses a field as it starts would take
+ * what is being typed on the site, in the editor above all (use-opening.ts gives back what is taken all the same).
+ * Alone in the window it tells nothing; it only keeps a link that asks for a new tab in this one, since a tab opened
+ * from here would be sealed too, and most sites break so. On the window, so a page's own handlers come first.
  */
 const script = `{
 const framed = parent !== window, root = document.documentElement;
 const tell = (told) => framed && parent.postMessage({ feddit: told }, { targetOrigin: '*', includeUserActivation: true });
+const focus = HTMLElement.prototype.focus;
+if (framed) HTMLElement.prototype.focus = function (options) {
+  if (navigator.userActivation?.hasBeenActive) focus.call(this, options);
+};
 const tellHeight = () => tell({ height: Math.ceil(root.getBoundingClientRect().height) });
 const failed = (message, line) => tell({ error: String(message).replace(/^Uncaught (\\w*Error: )?/, ''), line });
 addEventListener('error', (event) => event.message && failed(event.message, event.filename === location.href ? event.lineno : 0));

@@ -236,20 +236,32 @@ addEventListener('pointerdown', () => { window.pressed = true; });
   await expect(code()).toBeFocused();
   await page.getByRole('button', { name: 'Publish' }).click();
   await expect(said()).toHaveText('Published.');
+  // It keeps taking the focus and asking. A press on the site around it does not count as one in it, and what is typed
+  // there stays there. The mouse goes by position and nothing is looked up meanwhile: Playwright's look-ups are user
+  // gestures to Chromium, which would let the page open what it asks for.
   await gotoHydrated(page, '/events');
-  await expect(sealed(page, 'Winter events').getByRole('button', { name: 'Ask' })).toBeVisible();
-  // It keeps taking the focus and asking, and a press on the site around it does not count as one in it,
-  // nor does it get what is typed there.
-  await page.getByRole('heading', { level: 1, name: 'Winter events' }).click();
+  const title = (await page.getByRole('heading', { level: 1, name: 'Winter events' }).boundingBox())!;
+  const ask = (await sealed(page, 'Winter events').getByRole('button', { name: 'Ask' }).boundingBox())!;
+  await page.goto('/events');
+  await page.evaluate(() => {
+    const field = Object.assign(document.createElement('input'), { id: 'own' });
+    field.style.cssText = 'position: fixed; inset: 0 0 auto auto; z-index: 9; block-size: 30px';
+    setTimeout(() => document.body.append(field), 2_000);
+  });
   await page.waitForTimeout(6_000);
-  await page.evaluate(() => document.querySelector('main')!.prepend(document.createElement('input')));
-  await page.locator('main > input').click();
-  await page.keyboard.type('low tide', { delay: 60 });
-  await expect(page.locator('main > input')).toHaveValue('low tide');
-  await expect(page).toHaveURL('/events');
+  await page.mouse.click(title.x + 5, title.y + 5);
+  await page.waitForTimeout(6_000);
+  expect(page.url()).toMatch(/\/events$/);
+  await page.mouse.click(page.viewportSize()!.width - 60, 15);
+  await page.keyboard.type('low tide', { delay: 100 });
+  await page.waitForTimeout(6_000);
+  expect(page.url()).toMatch(/\/events$/);
   expect(page.context().pages()).toHaveLength(1);
-  // The same request after a press in it opens, once the last key on the site can no longer be the press that counts.
-  await sealed(page, 'Winter events').getByRole('button', { name: 'Ask' }).click();
+  await expect(page.locator('#own')).toHaveValue('low tide');
+  // The same request after a press in it is a link like any other.
+  await page.goto('/events');
+  await page.waitForTimeout(6_000);
+  await page.mouse.click(ask.x + 5, ask.y + 5);
   await expect(page).toHaveURL('/local', { timeout: 10_000 });
 });
 

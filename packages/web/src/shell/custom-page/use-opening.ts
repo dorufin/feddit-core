@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 
-/** How long a press lets a page open something: the browsers' own time for one (Chromium and Firefox: 5 s). */
-const PRESS_MS = 5_000;
+/**
+ * How long a press lets a page open something: the browsers' own 5 s, and a margin, as theirs start and end a few
+ * milliseconds after ours and a page that asks all the time would find the gap.
+ */
+const PRESS_MS = 5_250;
 /** Everything that counts as a press: a mouse as it goes down, a finger as it leaves, and any key. */
 const presses = ['pointerdown', 'pointerup', 'touchend', 'keydown'] as const;
 const textFields = 'input, textarea, [contenteditable]';
@@ -43,12 +46,14 @@ export function useOpening(frame: RefObject<HTMLIFrameElement | null>) {
       field.current = target instanceof HTMLElement && target.matches(textFields) ? target : null;
     };
     const focus = ({ target }: FocusEvent) => hold(target);
-    // The focus left the site's own window: into the frame, or out of the browser.
-    const left = () => {
+    const giveBack = () => {
+      if (!field.current?.isConnected || !frame.current || document.activeElement !== frame.current) return;
       const now = performance.now();
-      if (!frame.current || document.activeElement !== frame.current || !field.current?.isConnected) return;
       const pressed = pressCounts() && (now - at.site >= PRESS_MS || at.over > at.typed || matchMedia('(hover: none)').matches);
-      if (pressed || now - at.tab < 1_000) return;
+      if (pressed || now - at.tab < 1_000) {
+        field.current = null;
+        return;
+      }
       at.used = now;
       field.current.focus({ preventScroll: true });
     };
@@ -59,12 +64,17 @@ export function useOpening(frame: RefObject<HTMLIFrameElement | null>) {
     for (const press of presses) window.addEventListener(press, note, true);
     window.addEventListener('pointerover', point, true);
     window.addEventListener('focusin', focus, true);
+    // Chromium tells of it by the window's blur, and only after that event does the field really take the focus again.
+    // Firefox tells of it by the field's own focusout, and only within it.
+    const left = () => setTimeout(giveBack);
     window.addEventListener('blur', left);
+    window.addEventListener('focusout', giveBack, true);
     return () => {
       for (const press of presses) window.removeEventListener(press, note, true);
       window.removeEventListener('pointerover', point, true);
       window.removeEventListener('focusin', focus, true);
       window.removeEventListener('blur', left);
+      window.removeEventListener('focusout', giveBack, true);
       clearTimeout(waiting.current);
     };
   }, [frame]);
@@ -81,8 +91,8 @@ export function useOpening(frame: RefObject<HTMLIFrameElement | null>) {
           return;
         }
         open();
-        // A new tab uses the press up in the browser itself, so one that counts after it is another.
-        if (pressCounts()) last.current.used = performance.now();
+        // Also after a new tab, which uses a press up: in Chromium the mouse's release then counts as another.
+        last.current.used = performance.now();
       };
       attempt((event as MessageEvent & { userActivation?: UserActivation | null }).userActivation?.isActive === true);
     },
