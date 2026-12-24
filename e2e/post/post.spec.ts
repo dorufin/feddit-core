@@ -447,9 +447,9 @@ test.describe('the author', () => {
     await signIn(page, `@${seed.author.name}`, seed.password);
     await page.waitForURL('/');
     await page.goto(url(seed.posts.deletable));
-    // The menu's Edit and Delete as buttons under the post: Edit a link drawn as one, Delete the form's submit button carrying the intent.
+    // Share's Cross-post, then the menu's Edit and Delete as buttons under the post: Edit a link drawn as one, Delete the form's submit button carrying the intent.
     const fallback = page.locator('.post-menu-fallback');
-    await expect(fallback.getByRole('link').or(fallback.getByRole('button'))).toHaveText(['Save', 'Edit', 'Delete']);
+    await expect(fallback.getByRole('link').or(fallback.getByRole('button'))).toHaveText(['Cross-post', 'Save', 'Edit', 'Delete']);
     await expect(fallback.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', `/submit?edit=${seed.posts.deletable}`);
     await expect(fallback.getByRole('link', { name: 'Edit' })).toHaveAttribute('data-muxui-variant', 'neutral');
     const remove = fallback.getByRole('button', { name: 'Delete' });

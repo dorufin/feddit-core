@@ -33,6 +33,7 @@ import {
   type ErrorField,
   type PostType,
 } from '../-types.ts';
+import { AlreadyNotice } from './already.tsx';
 import { AttachButtons, LinkAttached, LinkField, PictureAttached } from './attachment.tsx';
 import { CommunityPill, type Chosen } from './community-pill.tsx';
 import { CommunityAbout } from './community-about.tsx';
@@ -53,6 +54,7 @@ import { useEditorLabels } from './labels.ts';
 import { Leaving, type Keeps } from './leaving.tsx';
 import { pastedIn, pictureAmong, type Found } from './pasted.ts';
 import { PlainAttachments, PlainCommunity, PlainNsfw } from './plain.tsx';
+import { useAlready } from './use-already.ts';
 import { useLinkCard } from './use-link-card.ts';
 
 const Answer = type({ 'redirect?': 'string', 'error?': 'string', 'minutes?': 'number' });
@@ -134,7 +136,7 @@ const linked = (url: string): Pick<Form, 'link' | 'linking'> => {
   return { link: whole, linking: whole === null && url !== '' ? url : null };
 };
 
-/** What the form starts with: the post being edited or nothing, under what was typed before a refusal without JavaScript. */
+/** What the form starts with: the post being edited or nothing, under what was typed before a refusal without JavaScript or a post to cross-post. */
 function startingForm({ edit, kept, selected, panel, communities }: ReadyData): Form {
   const row = communities.find(({ id }) => id === selected);
   const community = row ? { ...row, picture: panel?.picture ?? null } : panel && { ...panel, name: panel.title };
@@ -239,6 +241,8 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
       change({ title });
     },
   });
+  // An edit's own community has its link: that is the post itself.
+  const already = useAlready(edit ? null : form.link, kept && data.already && { url: kept.url.trim(), found: data.already });
   const text = useMarkdownText({
     value: form.body,
     onChange: (body) => change({ body }),
@@ -284,6 +288,9 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
 
   // ---------- drafts ----------
 
+  /** A cross-post as it was opened: the words are the other post's, so there is nothing of the person's to keep. */
+  const untouched = () => data.crossPosted && !typed.current;
+
   /** Whether everything written is already in this form's own draft, as it stands in the browser now. */
   const isKept = (last: Form) =>
     last.picture === null &&
@@ -305,7 +312,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
    */
   function keepLeaving(): 'kept' | 'lost' | 'picture' | null {
     const last = latest.current;
-    if (edit || posted.current || finished.current) return null;
+    if (edit || posted.current || finished.current || untouched()) return null;
     if (!hasWords(last)) return last.picture && 'picture';
     if (isKept(last)) return null;
     if (!keep(last)) return 'lost';
@@ -418,7 +425,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     event.preventDefault();
     // On its way: like Back, it is kept in case the post is refused.
     if (sending.current) move(null);
-    else if (started(form) && !isKept(form)) ask();
+    else if (started(form) && !isKept(form) && !untouched()) ask();
     else go(null);
   }
 
@@ -512,6 +519,8 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
 
   // ---------- sending ----------
 
+  /** The link is a cross-posted picture, whose alt text came with it. */
+  const describes = Boolean(kept?.alt) && form.link !== null && form.link === kept?.url.trim();
   const kind: PostType = form.picture ? 'image' : form.link !== null || form.linking !== null || edit?.url ? 'link' : 'text';
   const url = form.link ?? form.linking?.trim() ?? '';
 
@@ -559,6 +568,7 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
     if (kind === 'link') body.set('url', url);
     body.set('body', form.body);
     if (form.nsfw || panel?.sensitive) body.set('nsfw', 'on');
+    if (describes) body.set('alt', form.alt);
     if (form.picture) {
       body.set('alt', form.alt);
       body.set('image', form.picture.file);
@@ -671,12 +681,14 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                       loadPanel(community.id);
                     }}
                     onBrowse={browse}
+                    already={already}
                   />
                   {!hydrated && (
                     <PlainCommunity
                       communities={communities}
                       truncated={data.pickerTruncated}
                       value={form.community?.id ?? null}
+                      already={already}
                       error={says('community')}
                     />
                   )}
@@ -713,6 +725,8 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                 </Notice>
               )
             )}
+
+            {!closed && <AlreadyNotice community={form.community?.id} already={already} />}
 
             <div className="cmp__writing">
               <BareTextArea
@@ -753,7 +767,14 @@ export function Composer({ data, header, error: initialError, minutes: initialMi
                 />
               ) : (
                 <div className="cmp__attachment cmp-scripted">
-                  {form.link !== null && <LinkAttached url={form.link} {...card} onRemove={detach} />}
+                  {form.link !== null && (
+                    <LinkAttached
+                      url={form.link}
+                      {...card}
+                      alt={describes ? { value: form.alt, error: altError, onChange: (alt) => change({ alt }) } : undefined}
+                      onRemove={detach}
+                    />
+                  )}
                   {form.linking !== null && (
                     <LinkField
                       value={form.linking}

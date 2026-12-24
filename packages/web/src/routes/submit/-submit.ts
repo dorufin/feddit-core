@@ -3,6 +3,7 @@ import { attempt } from '@feddit-core/core/identity/throttle';
 import { fetchLinkPreview, type LinkPreview } from '@feddit-core/core/links/preview';
 import { localHandles } from '@feddit-core/core/identity/handles';
 import { maxUploadBytes } from '@feddit-core/core/media/save';
+import { isImageContentType } from '@feddit-core/core/media/image-src';
 import { uploadImage } from '@feddit-core/core/media/upload';
 import { createPostAs, updatePostAs } from '@feddit-core/core/posts/actions';
 import { countPost } from '@feddit-core/core/posts/limit';
@@ -226,6 +227,8 @@ async function made(who: Who, communityId: Uuid, input: Submission, deps: Deps):
     bodyMd: input.body,
     ...(input.type === 'link' && { url: input.url }),
     ...(preview && { thumbnailUrl: preview.thumbnailUrl, urlContentType: preview.urlContentType }),
+    // A cross-posted picture is a link to it, with the alt text it had.
+    ...(input.type === 'link' && isImageContentType(preview?.urlContentType) && input.alt && { altText: input.alt }),
     ...(image && { url: image.url, urlContentType: image.contentType, altText: input.alt || null }),
   });
   if (checked instanceof type.errors) return { ok: false, error: 'generic' };

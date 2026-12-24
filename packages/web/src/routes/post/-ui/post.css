@@ -73,6 +73,11 @@
     font: inherit;
   }
 
+  /* What a label gives way to on a phone, where there is something shorter to say (also-button.tsx). */
+  .post-pill__short {
+    display: none;
+  }
+
   .post-share__status:empty {
     display: none;
   }
@@ -221,7 +226,7 @@
     }
   }
 
-  /* The phone: Share's word gives way to its icon (its name stays). */
+  /* The phone: Share's word gives way to its icon (its name stays), the other discussions' to their number. */
   @media (max-width: 859.98px) {
     .post-pill {
       justify-content: center;
@@ -229,6 +234,11 @@
 
     .post-pill__label {
       display: none;
+    }
+
+    .post-pill__short {
+      display: inline;
+      font-variant-numeric: tabular-nums;
     }
   }
 }

@@ -74,7 +74,7 @@ function ProfileComment({
   const { view, post, community, replyTo } = entry;
   const slot = slotOf(entry, data, path);
   const href = commentPath(post.id, view.id);
-  const { share, more: link } = useRowShare(href, post.title, density, true);
+  const { share, more: link } = useRowShare(href, post.title, density, { comment: true });
   const more = useReportBlock(
     { target: { kind: 'comment', id: view.id }, author: data.person, removed: false, deleted: false },
     `${path}#comment-${view.id}`,

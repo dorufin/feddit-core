@@ -86,17 +86,21 @@ test('with remote media paused a link’s card is its address, nothing is asked 
   remoteMedia('off');
   try {
     await gotoHydrated(page, composeIn(world.communities.open.handle));
-    let asked = 0;
-    page.on('request', (request) => {
-      if (request.url().includes('/_serverFn/') && request.postData()?.includes('example.test')) asked++;
+    // The page asks which communities have the link, which this server knows by itself; never for the link's card.
+    const answers: Promise<string>[] = [];
+    page.on('response', (response) => {
+      const request = response.request();
+      if (request.url().includes('/_serverFn/') && request.postData()?.includes('example.test')) answers.push(response.text());
     });
     await title(page).fill('Previews are off');
     await paste(page, 'https://example.test/off');
     await expect(page.locator('.post-link')).toContainText('example.test/off');
     await expect(page.locator('.cmp__attached')).toHaveAttribute('aria-busy', 'false');
+    await expect.poll(() => answers.length).toBe(1);
+    expect(await answers[0]).not.toContain('"picture"');
     await post(page).click();
     await page.waitForURL(/\/post\/[0-9a-f-]{36}$/);
-    expect(asked).toBe(0);
+    expect(answers).toHaveLength(1);
   } finally {
     remoteMedia('on');
     await page.close();

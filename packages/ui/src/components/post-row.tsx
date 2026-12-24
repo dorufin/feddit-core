@@ -103,7 +103,7 @@ export interface PostRowProps {
   voteDisabled?: boolean;
   /** Shows Share when given, whose menu has these: `name` is the menu's, with the post in it. */
   share?: RowShare;
-  /** More controls at the end of the action row (a Saved row's Unsave). */
+  /** More controls at the end of the action row, after Share (where else the post's link is discussed). */
   actions?: ReactNode;
   /** The row's menu, in its top right corner at the meta line's end. */
   corner?: ReactNode;

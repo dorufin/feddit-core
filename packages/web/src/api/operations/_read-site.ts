@@ -102,6 +102,7 @@ export async function readSite(renderer?: MarkdownRenderer) {
       downvotes: view.counts.downvotes,
       myVote: view.myVote,
       commentCount: view.counts.comments,
+      crossPostCount: view.crossPosts ?? 0,
       permalink: view.permalink,
     });
   };

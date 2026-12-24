@@ -1,20 +1,18 @@
 import type { Uuid } from '@feddit-core/schema/ids';
 import type { Page, PostView } from '@feddit-core/schema/views';
-import { and, asc, desc, eq, inArray, isNull, lte, sql, type SQL } from 'drizzle-orm';
-import { freshModerator } from '../authz/roles.ts';
+import { and, asc, desc, eq, inArray, lte, sql, type SQL } from 'drizzle-orm';
 import { db, type Queryable } from '../db/read.ts';
-import { actors } from '../db/tables/actors.ts';
 import { follows } from '../db/tables/follows.ts';
 import { posts } from '../db/tables/content.ts';
-import { communityModerators } from '../db/tables/moderation.ts';
 import type { NsfwChoice } from '../communities/gate.ts';
 import { homeFeedCommunities } from '../home/feed.ts';
-import { communityRemovals } from '../moderation/tables.ts';
 import { shownByChoice } from '../posts/feed-predicate.ts';
 import { postViews, type PostRow, type Viewer } from '../posts/read.ts';
-import { feedPredicates } from '../registry/feed-predicates.gen.ts';
 import { decodeCursor, encodeCursor, periodMs, type Cursor } from './cursor.ts';
 import { defaultPageSize, defaultPeriod, maxDepth, type FeedName, type Period, type Sort } from './input.ts';
+import { msToInstant, visible, type FeedScope } from './visible.ts';
+
+export { shownTo, visible, type FeedScope } from './visible.ts';
 
 // The feed read model (D01 feeds, D02 Hot, D04 New and Old, D05 Top by period). One query
 // finds the page's keys (id and sort key, no wide columns), the posts are fetched by id, and
@@ -50,8 +48,6 @@ export type FeedRequest = {
   pinned?: boolean;
 };
 
-export type FeedScope = { communityId: Uuid } | { authorId: Uuid };
-
 /** A post found by a feed query: enough to order it, to cut the page and to continue after it. */
 export type Key = {
   id: Uuid;
@@ -65,7 +61,6 @@ export type Key = {
 /** Lemmy ranks the posts of the last week and gives every older one a rank of zero. */
 const hotWindowMs = 7 * 24 * 3_600_000;
 
-const msToInstant = (ms: number) => sql`('epoch'::timestamptz + ${ms}::bigint * interval '1 millisecond')`;
 const microsToInstant = (micros: number) => sql`('epoch'::timestamptz + ${micros}::bigint * interval '1 microsecond')`;
 
 // The date index is `published_at desc nulls last`; Postgres only walks it for an ORDER BY that says the same
@@ -105,47 +100,6 @@ export async function followedCommunities(q: Queryable, viewer: NonNullable<View
     .from(follows)
     .where(and(eq(follows.followerId, viewer.actorId), eq(follows.state, 'accepted')));
   return rows.map(({ id }) => id);
-}
-
-/**
- * The predicates every feed applies for this viewer, whatever else it asks: the registered
- * feedPredicates (the age gate, the viewer's blocks, peer controls). Part of `visible`; exported
- * for a count over posts whose community is already known to be open (the directory's).
- */
-export function shownTo(viewer: Viewer): SQL[] {
-  return feedPredicates.flatMap((predicate) => predicate.where(viewer && { actorId: viewer.actorId }) ?? []);
-}
-
-/**
- * What every feed shows: live posts of open communities, published by the page's clock, past the
- * predicates. `among` narrows it to those communities: Subscribed needs followedCommunities, and Home, while
- * admins choose what it shows, takes homeFeedCommunities (communitiesOf). Without it 'all' is every open
- * community, as the lists that share this rule but are not Home want it (a profile, the saved posts).
- */
-export function visible(feed: FeedName, viewer: Viewer, asOf: number, scope?: FeedScope, among?: readonly Uuid[]): SQL[] {
-  const conditions: SQL[] = [
-    isNull(posts.deletedAt),
-    isNull(posts.removedAt),
-    lte(posts.publishedAt, msToInstant(asOf)),
-    sql`exists (
-      select 1 from ${actors} as open_community
-      where open_community.id = ${posts.communityId} and open_community.kind = 'Group' and open_community.deleted_at is null
-        ${feed === 'local' ? sql`and open_community.local` : sql``}
-    )`,
-    sql`not exists (select 1 from ${communityRemovals} where ${communityRemovals.communityId} = ${posts.communityId})`,
-  ];
-  if (viewer && feed === 'subscribed' && !among) throw new TypeError('visible: the Subscribed feed needs the followed communities');
-  if (among) conditions.push(sql`${posts.communityId} = any(${sql.param(among)}::uuid[])`);
-  if (viewer && feed === 'moderating')
-    conditions.push(
-      sql`exists (
-        select 1 from ${communityModerators}
-        where ${communityModerators.moderatorId} = ${viewer.actorId} and ${communityModerators.communityId} = ${posts.communityId} and ${freshModerator}
-      )`,
-    );
-  if (scope) conditions.push('communityId' in scope ? eq(posts.communityId, scope.communityId) : eq(posts.authorId, scope.authorId));
-  conditions.push(...shownTo(viewer));
-  return conditions;
 }
 
 /**
@@ -314,7 +268,7 @@ function cursorAfter(key: Key, sort: Sort, period: Period, asOf: number): Cursor
  */
 export async function readFeed(request: FeedRequest, viewer: Viewer, q: Queryable = db()): Promise<Page<PostView>> {
   const { items, next } = await readFeedRows(request, viewer, q);
-  return { items: items.length === 0 ? [] : await postViews(items, viewer, q), next };
+  return { items: items.length === 0 ? [] : await postViews(items, viewer, q, request.nsfw), next };
 }
 
 /** readFeed's rows before they become views, in the page's order: for a reader that describes them another way (postPages). */
@@ -409,6 +363,7 @@ export async function readPostsById(ids: readonly Uuid[], viewer: Viewer, q: Que
     asked.flatMap((id) => byId.get(id) ?? []),
     viewer,
     q,
+    null,
   );
 }
 

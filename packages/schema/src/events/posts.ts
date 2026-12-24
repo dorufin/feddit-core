@@ -16,4 +16,6 @@ export const events = {
   'post.deleted': type({ type: "'post.deleted'", ...base }),
   /** The author's undo of their delete. */
   'post.restored': type({ type: "'post.restored'", ...base }),
+  /** The worker gave posts the link key their address has (core links/fill.ts); no post changed for anyone. */
+  'post.link_keys_filled': type({ type: "'post.link_keys_filled'", v: '1', rows: 'number.integer > 0' }),
 };

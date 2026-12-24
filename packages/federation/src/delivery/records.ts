@@ -295,7 +295,7 @@ function mentionsOf(named: readonly Named[]): Mentions {
 
 /**
  * The people and communities a Markdown body names (`@name@host`, `!name@host`), up to the
- * renderer's cap. A mention whose actor we do not hold stays text: we do not guess a remote
+ * renderer's cap, those in a quote left out. A mention whose actor we do not hold stays text: we do not guess a remote
  * actor's id, and nothing is fetched while a consumer holds its transaction.
  */
 async function namedIn(db: Queryable, origin: string, source: string | null): Promise<Named[]> {

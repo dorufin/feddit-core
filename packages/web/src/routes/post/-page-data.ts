@@ -3,7 +3,7 @@ import type { PostPage } from '@feddit-core/core/posts/read';
 import type { ActorRef, PostView } from '@feddit-core/schema/views';
 import { avatarInitial } from '@feddit-core/ui/components/avatar-initial.ts';
 import type { ResolvedAvatar } from '@feddit-core/ui/components/author-link';
-import { actorName } from '@feddit-core/ui/components/handle';
+import { actorName } from '@feddit-core/ui/components/names.ts';
 import type { MarkdownRenderer } from '../../server/markdown.ts';
 import { isWithheld } from './-withheld.ts';
 

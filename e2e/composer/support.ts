@@ -112,13 +112,13 @@ export async function answerCard(page: Page, url: string, card: { title: string 
     async (route) => {
       const words = JSON.stringify(url).slice(1, -1);
       if (!route.request().postData()?.includes(`"${words}"`)) return route.fallback();
-      asked.times++;
       const real = await route.fetch();
+      const answer = await real.text();
+      // Another question about the same address (which communities have it already) keeps its own answer.
+      if (!answer.includes('"k":["title","picture"]')) return route.fulfill({ response: real, body: answer }).catch(() => undefined);
+      asked.times++;
       await after;
-      const body = (await real.text()).replace(
-        /("k":\["title","picture"\],"v":)\[.*?\](?=\},)/,
-        `$1[${value(card.title)},${value(card.picture)}]`,
-      );
+      const body = answer.replace(/("k":\["title","picture"\],"v":)\[.*?\](?=\},)/, `$1[${value(card.title)},${value(card.picture)}]`);
       await route.fulfill({ response: real, body }).catch(() => undefined);
     },
   );

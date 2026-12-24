@@ -67,7 +67,9 @@ test('a text post is created as core takes it and answered 201 in the read shape
     sensitive: true,
     bodyMd: 'Steep it\nshort.',
   });
-  expect(core.readPost).toHaveBeenCalledWith(postId, expect.anything(), undefined, { always: true, once: [] });
+  // The other discussions of its link are counted under the default choice.
+  const [show, hide] = [true, false].map((always) => ({ always, once: [] }));
+  expect(core.readPost).toHaveBeenCalledWith(postId, expect.anything(), undefined, show, hide);
   expect(core.attempt).not.toHaveBeenCalled();
 });
 

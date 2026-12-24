@@ -1,4 +1,5 @@
 import type { MessageKey } from '../../i18n/translate.ts';
+import type { AlreadyThere } from '../-cross-posts/discussions.ts';
 import type { CommunityDetails } from '../c/-details.ts';
 
 // The composer's data and its error codes, shared by the server (the loader, the form handler)
@@ -103,8 +104,15 @@ export type ComposerData =
       /** remote_media.enabled: while it is off a link's card is its address alone, so nothing is asked for it. */
       previews: boolean;
       edit: EditTarget | null;
-      /** What the form had when it was refused without JavaScript; it wins over the saved post and the empty form. */
+      /**
+       * What the form starts with in place of the saved post or nothing: what it had when it was refused without
+       * JavaScript, or the post being cross-posted.
+       */
       kept: Kept | null;
+      /** `kept` is a post being cross-posted: nothing the person wrote, until they do. */
+      crossPosted: boolean;
+      /** Which communities have `kept`'s link already; null without one. */
+      already: AlreadyThere | null;
     };
 
 /** The codes the composer has a message for: field problems, refusals a post can meet, and the web's own. */

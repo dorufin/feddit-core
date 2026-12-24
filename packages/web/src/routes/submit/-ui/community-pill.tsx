@@ -7,6 +7,7 @@ import { Text } from '@feddit-core/ui/components/text';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
+import type { AlreadyThere } from '../../-cross-posts/discussions.ts';
 import { loadChooser } from '../-load.ts';
 import type { ChooserLine, PickerCommunity } from '../-types.ts';
 import { Chooser } from './chooser.tsx';
@@ -26,6 +27,7 @@ export function CommunityPill({
   error,
   onChoose,
   onBrowse,
+  already,
   ref,
 }: {
   communities: readonly PickerCommunity[];
@@ -35,6 +37,8 @@ export function CommunityPill({
   error: ReactNode;
   onChoose: (community: Chosen) => void;
   onBrowse: () => void;
+  /** Which communities have the attached link. */
+  already: AlreadyThere | null;
   ref?: Ref<HTMLButtonElement>;
 }) {
   const { t } = useTranslate();
@@ -92,6 +96,7 @@ export function CommunityPill({
           lines={lines}
           onChoose={(community) => onChoose({ ...community, picture: lines?.[community.id]?.picture ?? null })}
           onBrowse={onBrowse}
+          already={already}
           onClose={() => setOpen(false)}
         />
       )}

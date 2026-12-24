@@ -41,10 +41,8 @@ test('a post with its body, handles in full and the picture through the proxy, a
     body: { markdown: 'Steep it **short**.', html: '<p>Steep it **short**.</p>' },
     myVote: 1,
   });
-  expect(core.readPost).toHaveBeenCalledWith(postId, { actorId: mira.id, siteRole: 'user', asMember: true }, undefined, {
-    always: false,
-    once: [],
-  });
+  const hide = { always: false, once: [] };
+  expect(core.readPost).toHaveBeenCalledWith(postId, { actorId: mira.id, siteRole: 'user', asMember: true }, undefined, hide, hide);
 });
 
 test("a deleted post names no author to someone who is neither its author nor the community's staff", async () => {
@@ -66,7 +64,8 @@ test('a post behind the sensitive-content gate, or none at all, answers 404', as
 test('nsfw=true asks core for the post as Show always would; core still asks for the declaration', async () => {
   core.readPost.mockResolvedValue(page());
   await callOperation(operation, { caller: tokenCaller(['read']), params: { id: postId }, query: { nsfw: 'true' } });
-  expect(core.readPost).toHaveBeenLastCalledWith(postId, expect.anything(), undefined, { always: true, once: [] });
+  const show = { always: true, once: [] };
+  expect(core.readPost).toHaveBeenLastCalledWith(postId, expect.anything(), undefined, show, show);
   const bad = await callOperation(operation, { caller: tokenCaller(['read']), params: { id: postId }, query: { nsfw: 'yes' } });
   expect(bad.body).toMatchObject({ code: 'form.invalid', errors: [{ path: 'query.nsfw' }] });
 });
@@ -142,7 +141,7 @@ test("read always asks core for a member's view; mod:read asks for the moderator
   const shown = await callOperation(modOperation, { caller: tokenCaller(['mod:read']), params: { id: postId } });
   expect(shown.status).toBe(200);
   expect(shown.body).toMatchObject({ removed: true, title: 'Green tea', author: { handle: 'oak@lemmy.example' } });
-  expect(core.readPost).toHaveBeenLastCalledWith(postId, moderator, undefined, expect.anything());
+  expect(core.readPost).toHaveBeenLastCalledWith(postId, moderator, undefined, expect.anything(), expect.anything());
 
   core.readThread.mockResolvedValue(
     thread([{ view: commentView({ removed: true, permalink: undefined }), body: null, removal: { reason: null } }]),

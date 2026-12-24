@@ -77,6 +77,8 @@ export const PostView = type({
   'saved?': 'boolean',
   /** The viewer follows the thread (owner-only). */
   'watching?': 'boolean',
+  /** In how many other communities the viewer may see the post's link discussed; left out where there is none. */
+  'crossPosts?': 'number.integer > 0',
   /** The post's place in a series, or null when it is in none. */
   'series?': SeriesPosition.or('null'),
 });

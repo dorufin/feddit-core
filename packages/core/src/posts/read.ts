@@ -4,6 +4,7 @@ import type { ActorRef, AuthorBadge, PostView } from '@feddit-core/schema/views'
 import { and, eq, inArray } from 'drizzle-orm';
 import { freshModerator } from '../authz/roles.ts';
 import { gateOf, hideNsfw, showNsfw, shows, type Gate, type NsfwChoice } from '../communities/gate.ts';
+import { countCrossPosts } from '../cross-posts/find.ts';
 import { db, type Queryable } from '../db/read.ts';
 import { localInstance } from '../db/local-instance.ts';
 import { actors } from '../db/tables/actors.ts';
@@ -72,17 +73,20 @@ type Context = {
   /** The viewer's own saves and thread follows among these posts (saves.ts, watches.ts). */
   saved: ReadonlySet<Uuid>;
   watching: ReadonlySet<Uuid>;
+  /** In how many other communities the viewer may see each post's link discussed (cross-posts/find.ts). */
+  crossPosts: ReadonlyMap<string, number>;
 };
 
 const pair = (communityId: Uuid, actorId: Uuid) => `${communityId}:${actorId}`;
 
-async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Promise<Context> {
+/** `counted`: the Hide NSFW choice the other discussions are counted under, or null not to ask for them. */
+async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer, counted: NsfwChoice | null): Promise<Context> {
   const authorIds = [...new Set(rows.map((row) => row.authorId))];
   const communityIds = [...new Set(rows.map((row) => row.communityId))];
   const postIds = rows.map((row) => row.id);
   const empty = rows.length === 0;
   const viewerId = viewer?.actorId ?? null;
-  const [instance, people, removals, admins, moderators, mine, declaration, viewerRoles, saved, watching] = await Promise.all([
+  const [instance, people, removals, admins, moderators, mine, declaration, viewerRoles, saved, watching, crossPosts] = await Promise.all([
     localInstance(q),
     empty
       ? []
@@ -150,6 +154,7 @@ async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Pro
       : [],
     savedAmong(viewerId, postIds, q),
     watchingAmong(viewerId, postIds, q),
+    counted ? countCrossPosts(q, rows, viewer, counted) : new Map<string, number>(),
   ]);
   return {
     origin: instance.origin,
@@ -176,6 +181,7 @@ async function load(q: Queryable, rows: readonly PostRow[], viewer: Viewer): Pro
     mine: new Map(mine.flatMap(({ postId, value }) => (postId ? [[postId, value === 1 ? 1 : -1] as const] : []))),
     saved,
     watching,
+    crossPosts,
   };
 }
 
@@ -239,6 +245,8 @@ function describe(row: PostRow, c: Context, nsfw: NsfwChoice): PostPage {
       ...(show ? { permalink: postPermalink(c.origin, row.id) } : {}),
       saved: c.saved.has(row.id),
       watching: c.watching.has(row.id),
+      // Not of a withheld post: that its link is elsewhere would say it had one.
+      ...(show && c.crossPosts.has(row.id) ? { crossPosts: c.crossPosts.get(row.id) } : {}),
     },
     body,
     altText: show ? row.altText : null,
@@ -253,10 +261,17 @@ function describe(row: PostRow, c: Context, nsfw: NsfwChoice): PostPage {
  * null: feeds show `excerpt`, and the post page renders the body from readPost. A post in a
  * deleted or removed community is left out for every viewer, so the result can be shorter than
  * `rows`: match by `view.id`, not by position (a feed query that joins the community keeps its
- * pages full).
+ * pages full). Each says in how many other communities its link is discussed, counted under
+ * `counted`: the choice the list itself is narrowed by (the API's), or null for a reader that shows
+ * no such count.
  */
-export async function postViews(rows: readonly PostRow[], viewer: Viewer, q: Queryable = db()): Promise<PostView[]> {
-  return (await postPages(rows, viewer, q, showNsfw)).map(({ view }) => view);
+export async function postViews(
+  rows: readonly PostRow[],
+  viewer: Viewer,
+  q: Queryable = db(),
+  counted: NsfwChoice | null = showNsfw,
+): Promise<PostView[]> {
+  return (await postPages(rows, viewer, q, showNsfw, counted)).map(({ view }) => view);
 }
 
 /**
@@ -269,8 +284,9 @@ export async function postPages(
   viewer: Viewer,
   q: Queryable = db(),
   nsfw: NsfwChoice = hideNsfw,
+  counted: NsfwChoice | null = null,
 ): Promise<PostPage[]> {
-  const context = await load(q, rows, viewer);
+  const context = await load(q, rows, viewer, counted);
   return rows.filter((row) => !context.closed.has(row.communityId)).map((row) => describe(row, context, nsfw));
 }
 
@@ -279,12 +295,18 @@ export async function postPages(
  * is deleted or removed. A deleted post is a tombstone (view.deleted, content withheld) and a
  * removed one is withheld from all but moderators; the page answers 200 for both and still
  * lists the comments. `nsfw` is the browser's Hide NSFW choice (default: hide); a page passes
- * the one its cookies carry.
+ * the one its cookies carry. `counted` asks for the count of other discussions too, as in postViews.
  */
-export async function readPost(id: string, viewer: Viewer, q: Queryable = db(), nsfw: NsfwChoice = hideNsfw): Promise<PostPage | null> {
+export async function readPost(
+  id: string,
+  viewer: Viewer,
+  q: Queryable = db(),
+  nsfw: NsfwChoice = hideNsfw,
+  counted: NsfwChoice | null = null,
+): Promise<PostPage | null> {
   if (!Uuid.allows(id)) return null;
   const [row] = await q.select().from(posts).where(eq(posts.id, id));
   if (!row) return null;
-  const context = await load(q, [row], viewer);
+  const context = await load(q, [row], viewer, counted);
   return context.closed.has(row.communityId) ? null : describe(row, context, nsfw);
 }

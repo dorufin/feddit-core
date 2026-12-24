@@ -56,10 +56,11 @@ test("saved posts in the posts' shape, flagged ones only when asked; core's curs
   expect(core.readSaved).toHaveBeenLastCalledWith(expect.objectContaining({ actorId: reader.principal.actorId }), {
     cursor: undefined,
     limit: 25,
+    counted: { always: false, once: [] },
   });
   expect(((await callOperation(list, { caller: reader, query: { nsfw: 'true' } })).body as { items: unknown[] }).items).toHaveLength(2);
   await callOperation(list, { caller: reader, query: { cursor: page.nextCursor } });
-  expect(core.readSaved).toHaveBeenLastCalledWith(expect.anything(), { cursor: 'core-2', limit: 25 });
+  expect(core.readSaved).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ cursor: 'core-2', limit: 25 }));
   const calls = core.readSaved.mock.calls.length;
   expect((await callOperation(list, { caller: reader, query: { cursor: encode('not-from-core') } })).status).toBe(422);
   expect(core.readSaved.mock.calls.length).toBe(calls);

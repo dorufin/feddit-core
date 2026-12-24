@@ -220,3 +220,5 @@ export { CollapseIcon, ExpandIcon } from './icons-expand.tsx';
 export { BanIcon, FlagIcon, ShieldBanIcon } from './icons-cards.tsx';
 // A post's More menu (post-menu.tsx): the author's Edit and Delete.
 export { PencilIcon, Trash2Icon } from './icons-own.tsx';
+// Where else a post's link is discussed, and Cross-post in a Share menu.
+export { LayersIcon, LayersPlusIcon } from './icons-cross-posts.tsx';

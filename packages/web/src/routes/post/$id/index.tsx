@@ -21,7 +21,7 @@ import { headTitle, ownTitle } from '../../../shell/title.ts';
 // hydrated. Moderation is MODF's slot (-ui/actions/moderate.tsx), which posts elsewhere.
 
 // ?removed=1 opens "Removed by moderators", ?edit=<id> the author's field in a comment's row and ?delete=<id> its question
-// (for a browser without JavaScript; the thread section reads them).
+// (for a browser without JavaScript; the thread section reads them). ?also=1 draws where else its link is discussed in the page.
 const Search = type({
   'error?': 'string',
   'removed?': 'unknown',
@@ -29,6 +29,7 @@ const Search = type({
   'after?': 'unknown',
   'edit?': 'unknown',
   'delete?': 'unknown',
+  'also?': 'unknown',
 });
 const Body = type({ intent: "'delete' | 'restore'" });
 
@@ -38,9 +39,15 @@ export const Route = createFileRoute('/post/$id/')({
   // reply posted) draws the page the reader is on. Not loaderDeps: a sort change keeps this match and its drafts.
   loader: async ({ params, location }) => {
     const search = Search(location.search);
-    const { sort, after } = search instanceof type.errors ? {} : search;
+    const { sort, after, also } = search instanceof type.errors ? {} : search;
     const data = await loadPost({
-      data: { id: params.id, ...(typeof sort === 'string' && { sort }), ...(typeof after === 'string' && { after }) },
+      // The router reads ?also=1 as the number 1.
+      data: {
+        id: params.id,
+        ...(Number(also) === 1 && { also: true }),
+        ...(typeof sort === 'string' && { sort }),
+        ...(typeof after === 'string' && { after }),
+      },
     });
     if (!data) throw notFound();
     return data;

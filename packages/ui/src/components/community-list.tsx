@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { avatarKey } from './avatar.tsx';
 import { Card } from './card.tsx';
 import { Link } from './link.tsx';
@@ -30,6 +30,8 @@ export interface CommunityListItem {
   about?: ReactNode;
   /** Small print under it (where a copy comes from). */
   note?: ReactNode;
+  /** Runs as the identity link is pressed, before it leads on: for a list that stands in something to shut. */
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   /** The identity link's id, which the row's action names as its description. */
   linkId?: string;
   /** At the row's end, or a card's foot: Join. */
@@ -39,7 +41,7 @@ export interface CommunityListItem {
 /** One link for the community: its icon, its title, and the handle line. The whole block is the target. */
 function Identity({ item }: { item: CommunityListItem }) {
   return (
-    <Link href={item.href} id={item.linkId} className="pb-clist__link pb-link-quiet">
+    <Link href={item.href} id={item.linkId} onClick={item.onClick} className="pb-clist__link pb-link-quiet">
       <RowAvatar
         size="md"
         className="pb-clist__icon"
@@ -119,9 +121,10 @@ const titleWidths: readonly Width[] = [50, 40, 60, 30, 50, 40];
 
 /**
  * The directory while it loads, in the view chosen: rows or cards in the list's own classes, so the
- * communities replace them in place. The shapes are hidden; `label` is the one status.
+ * communities replace them in place. The shapes are hidden; `label` is the one status. A list known to be shorter gives
+ * its `rows`, which have nothing at their end.
  */
-export function CommunityListSkeleton({ view, label }: { view: CommunityView; label?: string }) {
+export function CommunityListSkeleton({ view, label, rows }: { view: CommunityView; label?: string; rows?: number }) {
   return (
     <div className="pb-skeleton" data-skeleton="">
       {label && (
@@ -130,7 +133,7 @@ export function CommunityListSkeleton({ view, label }: { view: CommunityView; la
         </Text>
       )}
       <ul aria-hidden="true" className="pb-skeleton__shapes pb-clist" data-view={view}>
-        {titleWidths.map((width, index) => (
+        {titleWidths.slice(0, rows).map((width, index) => (
           <li key={index} className={view === 'cards' ? 'pb-clist__item' : 'pb-clist__item pb-clist__row'}>
             <div className={view === 'cards' ? 'pb-clist__card pb-clist__card--skeleton' : 'pb-clist__main'}>
               <div className="pb-clist__link">
@@ -143,7 +146,7 @@ export function CommunityListSkeleton({ view, label }: { view: CommunityView; la
               {view === 'cards' && <SkelLine kind="meta" width={90} />}
               {view === 'cards' && <SkelPill size="sm" />}
             </div>
-            {view === 'list' && <SkelPill size="sm" />}
+            {view === 'list' && rows === undefined && <SkelPill size="sm" />}
           </li>
         ))}
       </ul>

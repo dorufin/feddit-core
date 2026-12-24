@@ -143,3 +143,45 @@ test('0017 does nothing where its index was built by hand beforehand, and builds
     await rm(before, { recursive: true, force: true });
   }
 });
+
+test(
+  'the link keys’ migration does nothing where its column and index were made by hand beforehand, as its header says',
+  migrating,
+  async () => {
+    const before = await mkdtemp(join(tmpdir(), 'feddit-core-link-keys-'));
+    try {
+      const journal = JSON.parse(await readFile(join(migrationsFolder, 'meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] };
+      const at = journal.entries.findIndex(({ tag }) => tag.endsWith('_post_link_keys'));
+      const entries = journal.entries.slice(0, at);
+      await mkdir(join(before, 'meta'));
+      await writeFile(join(before, 'meta/_journal.json'), JSON.stringify({ ...journal, entries }));
+      for (const { tag } of entries) await copyFile(join(migrationsFolder, `${tag}.sql`), join(before, `${tag}.sql`));
+      // The very statements the header gives, each on its own.
+      const header = await readFile(join(migrationsFolder, `${journal.entries[at]!.tag}.sql`), 'utf8');
+      const byHand = [...header.matchAll(/^-- {3}(.+;)$/gm)].map((line) => line[1]!);
+      expect(byHand).toHaveLength(3);
+
+      await recreateDatabase(url, { migrate: false });
+      await runMigrations(url.href, { folder: before });
+      const client = postgres(url.href, { max: 1, onnotice: () => {} });
+      try {
+        for (const statement of byHand) await client.unsafe(statement);
+        const made = () => client`
+        select i.indexrelid, i.indisvalid, pg_relation_filenode(i.indexrelid) as file, pg_get_indexdef(i.indexrelid) as def,
+               (select attnum from pg_attribute where attrelid = 'posts'::regclass and attname = 'link_key') as column
+        from pg_index i where i.indexrelid = 'posts_link_key'::regclass`;
+        const [mine] = await made();
+        expect(mine).toMatchObject({
+          indisvalid: true,
+          def: expect.stringMatching(/btree \(link_key, published_at DESC NULLS LAST\) WHERE/),
+        });
+        await expect(runMigrations(url.href)).resolves.toBeUndefined();
+        expect((await made())[0]).toEqual(mine);
+      } finally {
+        await client.end();
+      }
+    } finally {
+      await rm(before, { recursive: true, force: true });
+    }
+  },
+);

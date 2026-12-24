@@ -5,10 +5,11 @@ import { useToast } from '@feddit-core/ui/components/toast';
 import { useRef } from 'react';
 import { useTranslate } from '../../../i18n/use-translate.ts';
 import { usePostCardLabels } from '../../../shell/labels.ts';
-import { communityPath, postPath } from '../../../shell/paths.ts';
+import { communityPath, crossPostHref, postPath } from '../../../shell/paths.ts';
 import { sourceOf } from '../../post/-ui/actions/menu-actions.ts';
 import { castVoteFn } from '../../post/-vote.ts';
 import { useRowSave } from '../../saved/-ui/use-row-save.ts';
+import { AlsoButton } from '../../-cross-posts/also-button.tsx';
 import type { FeedItem } from './items.ts';
 import { RowJoin } from './row-join.tsx';
 import { useReportBlock, useRowShare } from './row-menu.ts';
@@ -22,7 +23,7 @@ export type Row = FeedItem & { now: string };
 
 /**
  * One row: the post, its vote (a refusal or a failed request says so, then throws, which puts the
- * arrows and the score back), Share and its menu, and the More menu with Open at source (a post from another
+ * arrows and the score back), Share and its menu, where else its link is discussed, and the More menu with Open at source (a post from another
  * server), Save, Report and Block (row-menu.ts). With none of these (signed out, a post of this site) there is no More.
  */
 export function FeedRow({
@@ -44,8 +45,11 @@ export function FeedRow({
   const postLabels = { ...usePostCardLabels(), voteOn: (title: string) => t('posts', 'vote.on', { title }) };
   const save = useRowSave(post);
   const more = useReportBlock({ target: { kind: 'post', id: post.id }, author: post.author, removed: post.removed, deleted: post.deleted });
-  const source = sourceOf(post, post.deleted || post.removed);
-  const { share, more: link } = useRowShare(postPath(post.id), post.title, density);
+  const gone = post.deleted || post.removed;
+  const source = sourceOf(post, gone);
+  const { share, more: link } = useRowShare(postPath(post.id), post.title, density, {
+    crossPost: signedIn && !gone ? crossPostHref(post.id) : undefined,
+  });
   return (
     <PostRow
       post={post}
@@ -71,6 +75,7 @@ export function FeedRow({
       communityInitial={communityInitial}
       savedMarker={save.saved && <SavedMarker label={t('saves', 'action.saved')} confirm={save.mark?.saved === true} />}
       share={share}
+      actions={<AlsoButton id={post.id} count={post.crossPosts} row={density === 'compact' ? 'ghost' : 'neutral'} />}
       // Only where the page sent a standing: signed in, and not Subscribed, Moderating or the community's own page.
       join={standing && <RowJoin community={post.community} standing={standing} />}
       corner={

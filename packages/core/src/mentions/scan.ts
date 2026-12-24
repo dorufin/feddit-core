@@ -9,7 +9,7 @@ import { renderMarkdown } from '../markdown/render.ts';
 
 // Who a post or comment mentions, among the people of this instance. Two sources: the
 // `@name@host` references in our own Markdown (the renderer finds them; only the full form
-// counts at launch, as in Lemmy, a bare `@name` is text), and the Mention tags in a peer's
+// counts at launch, as in Lemmy, a bare `@name` is text; one inside a quote calls nobody), and the Mention tags in a peer's
 // document, kept in `raw`. Remote people are not notified from here, so a mention of one is
 // dropped.
 

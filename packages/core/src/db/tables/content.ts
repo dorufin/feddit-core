@@ -31,6 +31,11 @@ export const posts = pgTable(
       .references(() => actors.id),
     title: text('title').notNull(),
     url: text('url'),
+    /**
+     * The key of the link `url` is (links/key.ts): posts of one link share it. Null without one, and on a post from
+     * before the column until the worker gets to it (links/fill.ts). Set wherever `url` is.
+     */
+    linkKey: uuid('link_key'),
     /** MIME type of what url points at, such as image/png for an image post (Lemmy's url_content_type). */
     urlContentType: text('url_content_type'),
     /** Alt text of an image post's image. */
@@ -61,6 +66,10 @@ export const posts = pgTable(
     index('posts_community_published').on(t.communityId, t.publishedAt.desc()),
     index('posts_author_published').on(t.authorId, t.publishedAt.desc()),
     index('posts_published').on(t.publishedAt.desc()),
+    // The other live posts of a link, newest first (cross-posts/find.ts).
+    index('posts_link_key')
+      .on(t.linkKey, t.publishedAt.desc())
+      .where(sql`${t.linkKey} is not null and ${t.deletedAt} is null and ${t.removedAt} is null`),
     // The few pinned posts that lead a first page (feeds/read.ts readPinned): Home and Local's, and a community's.
     index('posts_featured_local')
       .on(t.publishedAt.desc())

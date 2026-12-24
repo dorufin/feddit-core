@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import type { ButtonProps } from './button.tsx';
-import { CopyLinkIcon, ShareIcon } from './icons.tsx';
+import { CopyLinkIcon, LayersPlusIcon, ShareIcon } from './icons.tsx';
 import { Menu } from './menu.tsx';
 import { canShareNatively } from './share-link.ts';
 
@@ -14,6 +14,8 @@ export interface ShareChoice {
 export interface ShareChoices {
   /** "Copy post link", "Copy link to comment". */
   copy: ShareChoice;
+  /** "Cross-post": Create post, filled in from this post. A link, for whoever may post. */
+  cross?: { label: string; href: string };
   /** "Share via…", the browser's own share sheet: shown only where there is one. */
   via: ShareChoice;
 }
@@ -23,12 +25,18 @@ export interface ShareChoices {
  * Compact on a phone. Each runs as it is pressed, not once the menu has closed: a browser may refuse to open its share
  * sheet later than the press. Only inside a menu that opens in the browser, since the server has no share sheet to ask for.
  */
-export function ShareItems({ copy, via }: Partial<ShareChoices>) {
+export function ShareItems({ copy, cross, via }: Partial<ShareChoices>) {
   return (
     <>
       {copy && (
         <Menu.Item id="copy" icon={<CopyLinkIcon />} textValue={copy.label} onAction={copy.run}>
           {copy.label}
+        </Menu.Item>
+      )}
+      {cross && (
+        // Mux's Menu.Item is an anchor with an `href`, which its types leave out (feed-row-actions.tsx PostSourceItem).
+        <Menu.Item id="cross" icon={<LayersPlusIcon />} textValue={cross.label} {...{ href: cross.href }}>
+          {cross.label}
         </Menu.Item>
       )}
       {via && canShareNatively() && (

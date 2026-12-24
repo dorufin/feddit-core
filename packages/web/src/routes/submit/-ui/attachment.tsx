@@ -23,21 +23,31 @@ function Remove({ what, onRemove }: { what: 'link' | 'picture'; onRemove: () => 
   );
 }
 
-/** The attached link. An edited post's link is taken off to give it another. */
+/** The attached link. An edited post's link is taken off to give it another. `alt` is a cross-posted picture's alt text. */
 export function LinkAttached({
   url,
   picture,
   loading,
+  alt,
   onRemove,
 }: {
   url: string;
   picture: string | null;
   loading: boolean;
+  alt?: { value: string; error: ReactNode; onChange: (alt: string) => void } | undefined;
   onRemove: () => void;
 }) {
+  const { t } = useTranslate();
   return (
     <div className="cmp__attached" aria-busy={loading}>
       <LinkCardFrame url={url} domain={domainOf(url)} thumbnail={picture} action={<Remove what="link" onRemove={onRemove} />} />
+      {alt && (
+        <Input.Root value={alt.value} onChange={alt.onChange} invalid={Boolean(alt.error)}>
+          <Input.Label>{t('composer', 'alt.label')}</Input.Label>
+          <Input.Input placeholder={t('composer', 'alt.placeholder')} data-field="alt" />
+          {alt.error && <Input.Error role="alert">{alt.error}</Input.Error>}
+        </Input.Root>
+      )}
     </div>
   );
 }

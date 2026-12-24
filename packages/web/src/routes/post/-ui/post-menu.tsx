@@ -287,11 +287,14 @@ export function PostMenuFallback({
   post,
   actions,
   withheld,
+  crossPost,
   saveBack,
 }: {
   post: PostView;
   actions: ContentActionProps | null;
   withheld: boolean;
+  /** Where Cross-post leads, for whoever has it. */
+  crossPost?: string | undefined;
   saveBack: string;
 }) {
   const hydrated = useHydrated();
@@ -304,6 +307,12 @@ export function PostMenuFallback({
       {source && (
         <ButtonLink href={source} rel="noopener noreferrer nofollow ugc" variant="neutral" size="sm">
           {t('posts', 'action.source')}
+        </ButtonLink>
+      )}
+      {crossPost && (
+        // Share's own needs scripts.
+        <ButtonLink href={crossPost} variant="neutral" size="sm">
+          {t('posts', 'share.cross')}
         </ButtonLink>
       )}
       {actions && (
