@@ -168,7 +168,7 @@ export const vocabulary: Vocabulary[] = [
     paths: ['url', '**.url'],
     changes: ['dropped'],
     note: 'PieFed sends the object or actor id again as url (the human page)',
-    schema: none('ap_ids are the human pages (contract 6)'),
+    schema: none("a peer's page is not read; feddit-core sends its own objects' pages (pageUrl in mapping/records.ts)"),
   },
   {
     key: 'piefed.moderators',

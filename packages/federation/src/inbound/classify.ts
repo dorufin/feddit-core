@@ -9,7 +9,7 @@ import { asWithdrawal, withdrawnId, type Held } from './withdrawal.ts';
 // fails and is never retried). This step sorts out what is not malformed but is not ours to
 // map: a type we do not read, a poll, an Announce of a bare IRI, and it rewrites what the
 // mapping cannot read yet but we decided how to store: a Note that replies to nothing
-// (a microblog post to a community), an Accept that names its Follow by IRI only (skipped) and a Reject that does (given its Follow).
+// (a microblog post to a community; skipped when no community here is named), an Accept that names its Follow by IRI only (skipped) and a Reject that does (given its Follow).
 
 const handledTypes = new Set([
   'Create',
@@ -52,6 +52,8 @@ export interface ClassifyEnv {
 export type Item = { json: JsonObject; rewritten?: true } | { skipped: Skipped } | { failed: string };
 
 const isObject = (value: unknown): value is JsonObject => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** A Note that starts a thread (a microblog post) rather than answers one. */
+const repliesToNothing = ({ type, inReplyTo }: JsonObject): boolean => type === 'Note' && (inReplyTo === undefined || inReplyTo === null);
 const idOf = (value: unknown): string | null =>
   typeof value === 'string' ? value : isObject(value) && typeof value.id === 'string' ? value.id : null;
 
@@ -82,7 +84,7 @@ async function contentObject(json: JsonObject, env: ClassifyEnv): Promise<Item> 
   // Before a Note is made a post: what is not public is not ours to store (visibility.ts).
   const hidden = notPublic(json);
   if (hidden) return { skipped: hidden };
-  if (type !== 'Note' || (object.inReplyTo !== undefined && object.inReplyTo !== null)) return { json };
+  if (!repliesToNothing(object)) return { json };
   // A microblog post: only a community here makes it a post.
   for (const address of addressesOf(object)) {
     if (await env.isLocalCommunity(address)) return { json: { ...json, object: noteAsPage(object, address) }, rewritten: true };
@@ -135,6 +137,8 @@ async function classifyOne(json: unknown, env: ClassifyEnv, depth: number): Prom
       if (typeof object.type === 'string' && contentTypes.has(object.type)) {
         const hidden = notPublic(object, json);
         if (hidden) return { skipped: hidden };
+        // As the same Note inside a Create: only a community here makes a post of one, and this announcer is elsewhere.
+        if (repliesToNothing(object)) return { skipped: skip('note.no_local_community', idOf(object) ?? undefined) };
       }
       if (object.type === 'Question') return { skipped: skip('type.question', idOf(object) ?? undefined) };
       return { json };

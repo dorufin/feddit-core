@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { db } from '@feddit-core/core/db/read';
 import { actorKeys, actors } from '@feddit-core/core/db/tables/actors';
-import { posts, votes } from '@feddit-core/core/db/tables/content';
+import { comments, posts, votes } from '@feddit-core/core/db/tables/content';
 import { joinAgainAs } from '@feddit-core/core/home/service';
 import { activities, inboxDedupe, inboxRaw } from '@feddit-core/core/db/tables/federation';
 import { follows } from '@feddit-core/core/db/tables/follows';
@@ -568,6 +568,49 @@ describe('what a remote author may post', () => {
       to: [PUBLIC],
     });
     expect(stranger.stored?.error).toMatch(/^note\.no_local_community/);
+  });
+
+  test('a Note that replies to nothing, announced bare by its community, is skipped, not failed', async () => {
+    const note = {
+      id: `${lemmy}/note/n8`,
+      type: 'Note',
+      attributedTo: lemmyuser,
+      content: '<p>No title</p>',
+      to: [lab, PUBLIC],
+      inReplyTo: null,
+    };
+    const { stored } = await deliver(announceBy(lab, note));
+    expect(stored).toEqual({ state: 'skipped', error: `note.no_local_community ${note.id}` });
+    // What is not public says so first, and a reply is a comment as before.
+    expect((await deliver(announceBy(lab, { ...note, to: [lab] }))).stored?.error).toBe(`content.not_public ${note.id}`);
+    expect((await deliver(announceBy(lab, { ...note, inReplyTo: world.t2.apId }))).stored).toEqual({ state: 'applied', error: null });
+  });
+
+  test('a picture on a reply is kept in the comment, and the followers get the Note as it came', async () => {
+    const attachment = [{ type: 'Document', mediaType: 'image/jpeg', url: 'https://files.test/cat.jpg', name: 'My cat' }];
+    const note = {
+      id: `${lemmy}/comment/n9`,
+      type: 'Note',
+      attributedTo: lemmyuser,
+      inReplyTo: t1,
+      content: '<p>Look</p>',
+      attachment,
+      to: [PUBLIC],
+      cc: [spike],
+    };
+    const create = { id: activityId(lemmy, 'create'), type: 'Create', actor: lemmyuser, object: note, to: [PUBLIC], cc: [spike] };
+    expect((await deliver(create)).stored).toEqual({ state: 'applied', error: null });
+    const [comment] = await db().select().from(comments).where(eq(comments.apId, note.id));
+    expect(comment?.contentHtml).toBe('<p>Look</p><p><img src="https://files.test/cat.jpg" alt="My cat" loading="lazy"></p>');
+    const [relayed] = await db().select().from(deliveries);
+    expect(JSON.parse(relayed!.body)).toMatchObject({ type: 'Announce', object: { object: { content: '<p>Look</p>', attachment } } });
+  });
+
+  test('a number among the addresses (NodeBB) does not refuse a vote, nor make a post public', async () => {
+    const like = { id: activityId(lemmy, 'like'), type: 'Like', actor: lemmyuser, object: world.t2.apId, to: [PUBLIC], cc: [1] };
+    expect((await deliver(announceBy(lab, like))).stored).toEqual({ state: 'applied', error: null });
+    const hidden = createPage('n10', spike, { to: [1, spike] });
+    expect((await deliver(hidden)).stored?.error).toMatch(/^content\.not_public/);
   });
 
   test('an author deletes their post, and the moderator who removed it restores it', async () => {

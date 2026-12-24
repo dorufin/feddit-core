@@ -120,9 +120,10 @@ of the body); `inbound.ts` finds the key (stored, or the actor fetched when the 
 or fails) and returns the key's owner or a typed failure. An actor is fetched for its key at
 most once a minute, successful or not, by an attempt log kept per process and bounded
 (`refreshAttempts`, which holds a SHA-256 of the key id, since the sender chose the string),
-because `fetched_at` only moves when a fetch works. A key id with no fragment whose document is
-a key naming an `owner` on its own origin (GoToSocial's `actor/main-key`) is resolved through
-that owner; the key itself is still taken from the owner's document. A local actor's key is
+because `fetched_at` only moves when a fetch works. A key id with no fragment whose document
+names an `owner` on its own origin (GoToSocial's `actor/main-key`, a small copy of the actor
+with the key in `publicKey`) is resolved through that owner; the key itself is still taken from
+the owner's document. A local actor's key is
 never accepted for an inbound request.
 
 ## Remote actors and every outbound fetch
