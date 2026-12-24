@@ -8,11 +8,17 @@
     line-height: var(--muxui-semantic-typography-text-m-line-height);
   }
 
-  .pb-prose > :first-child {
+  /* What a text or a quote starts and ends with has no space of its own there: a quote's padding is the space around its
+     words. A list's own first and last paragraphs count too, as some servers wrap every item in one. */
+  .pb-prose > :first-child,
+  .pb-prose blockquote > :first-child,
+  .pb-prose blockquote li:first-child > p:first-child {
     margin-block-start: 0;
   }
 
-  .pb-prose > :last-child {
+  .pb-prose > :last-child,
+  .pb-prose blockquote > :last-child,
+  .pb-prose blockquote li:last-child > p:last-child {
     margin-block-end: 0;
   }
 
