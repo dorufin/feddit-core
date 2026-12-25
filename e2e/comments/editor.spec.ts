@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { replyTo } from './reply-box.ts';
 
-// The compact Markdown editor in the reply bar and in a comment being edited, on the lane database: its tools and the server's
+// The compact Markdown editor in the reply bar and in the box a comment is answered and edited in, on the lane database: its tools and the server's
 // preview, and a draft that is there again after Cancel. Without scripts the bar is in thread.spec.ts and comments.spec.ts.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 
@@ -21,20 +22,13 @@ test.beforeAll(() => {
 
 const row = (page: Page, id: string) => page.locator(`#comment-${id}`);
 
-test('Reply opens the bar; a tool, Preview, Cancel and back, and Send; then the same editor edits the comment', async ({ page }) => {
+test('Reply opens a box; a tool, Preview, Cancel and back, and Send; then the same editor edits the comment', async ({ page }) => {
   await gotoHydrated(page, '/auth/sign-in');
   await signIn(page, `@${seed.replier.name}`, seed.password);
   await landed(page, '/');
   await gotoHydrated(page, `/post/${seed.posts.thread}`);
-  const bar = page.getByRole('form', { name: 'Reply' });
-  const field = bar.getByRole('textbox', { name: 'Reply' });
-  const bold = bar.getByRole('button', { name: 'Bold' });
-  await expect(field).toHaveAttribute('placeholder', 'Add a comment');
-  await expect(bold).toHaveCount(0);
-
-  const reply = row(page, seed.comments.second)
-    .locator('> .pb-comment__main > .pb-comment__actions')
-    .getByRole('button', { name: 'Reply' });
+  const { button: reply, box, field, cancel } = replyTo(page, seed.comments.second);
+  const bold = box.getByRole('button', { name: 'Bold' });
   await reply.click();
   await expect(field).toBeFocused();
   await page.keyboard.type(`Half ${seed.suffix} `);
@@ -44,22 +38,18 @@ test('Reply opens the bar; a tool, Preview, Cancel and back, and Send; then the 
   await expect(field).toHaveValue(`Half ${seed.suffix} **done**`);
 
   // The server's rendering; the tools wait, as there is no text to use them on.
-  await bar.getByRole('radio', { name: 'Preview' }).click();
-  await expect(bar.getByRole('region', { name: 'Preview' }).locator('strong')).toHaveText('done');
+  await box.getByRole('radio', { name: 'Preview' }).click();
+  await expect(box.getByRole('region', { name: 'Preview' }).locator('strong')).toHaveText('done');
   await expect(bold).toBeDisabled();
 
-  // Cancel closes to a line that still holds the draft, and focus is back at the comment's Reply.
-  await bar.getByRole('button', { name: 'Cancel' }).click();
+  // Cancel closes it with the draft kept, and focus is back at the comment's Reply, which says so.
+  await cancel.click();
   await expect(reply).toBeFocused();
-  await expect(bold).toHaveCount(0);
-  await expect(bar.getByRole('button')).toHaveCount(0);
+  await expect(reply).toHaveText('Continue reply');
+  await reply.click();
   await expect(field).toHaveValue(`Half ${seed.suffix} **done**`);
-  // Pressed, it opens on the text and still answers the same comment.
-  await field.click();
-  await expect(bold).toBeVisible();
-  await expect(bar).toContainText('Replying to');
   await field.press('ControlOrMeta+Enter');
-  await expect(bar).toHaveAttribute('aria-busy', 'true');
+  await expect(box).toHaveAttribute('aria-busy', 'true');
   const sent = row(page, seed.comments.second)
     .locator('.pb-comment', { hasText: `Half ${seed.suffix}` })
     .last();
@@ -67,9 +57,7 @@ test('Reply opens the bar; a tool, Preview, Cancel and back, and Send; then the 
   // By its address: while it is edited its text is in the field, where a text filter does not look.
   const mine = page.locator(`[id="${await sent.getAttribute('id')}"]`);
   await expect(mine.locator('strong')).toHaveText('done');
-  await expect(field).toHaveValue('');
-  await expect(field).toBeFocused();
-  await expect(bold).toHaveCount(0);
+  await expect(box).toHaveCount(0);
 
   // The comment's own Edit is the same editor, and an edit closed without saving is there again.
   const more = mine.getByRole('button', { name: 'More actions' });

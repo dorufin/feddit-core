@@ -313,6 +313,15 @@
     user-select: all;
   }
 
+  .pb-comment-box {
+    padding-block: var(--muxui-semantic-layout-description-gap);
+  }
+
+  /* A reply being written stands between the comment's actions and its replies: the line to them runs on beside it. */
+  .pb-comment__main:has(> .pb-comment__answer)::after {
+    grid-row-end: 4;
+  }
+
   /* The levels under a comment sit in a column beside its spine. */
   .pb-comment__kids {
     --pb-comment-parent-line: var(--pb-comment-line);
@@ -353,8 +362,8 @@
     }
   }
 
-  /* Without scripts the fold, Reply (which chooses the comment the docked bar answers) and the comment
-     menu cannot work: they give way, the fold button keeping its place so the levels stay aligned. */
+  /* Without scripts the fold, Reply (which opens its box; the page has a link in its place) and the
+     comment menu cannot work: they give way, the fold button keeping its place so the levels stay aligned. */
   @media (scripting: none) {
     .pb-comment__fold {
       visibility: hidden;
@@ -369,6 +378,34 @@
   /* The phone: past the third level the replies stop stepping in (each names the comment it answers instead), so a deep
      branch keeps a readable measure. */
   @media (max-width: 859.98px) {
+    /* A reply is written as wide as the thread, out of the comment's indent (three steps at the most, as below). On the
+       page's ground, so the lines beside the comment stop at it and go on under it. */
+    .pb-comment {
+      --pb-comment-steps: 3;
+    }
+
+    .pb-comment[data-level='0'] {
+      --pb-comment-steps: 0;
+    }
+
+    .pb-comment[data-level='1'] {
+      --pb-comment-steps: 1;
+    }
+
+    .pb-comment[data-level='2'] {
+      --pb-comment-steps: 2;
+    }
+
+    .pb-comment__answer {
+      grid-column: 1 / -1;
+      position: relative;
+      z-index: 1;
+      margin-inline-start: calc(
+        -1 * var(--pb-comment-steps) * (var(--pb-comment-rail) / 2 + var(--muxui-semantic-layout-tight-gap))
+      ); /* layout */
+      background: var(--muxui-semantic-surface-background);
+    }
+
     .pb-comment:is(
       [data-level='3'],
       [data-level='4'],

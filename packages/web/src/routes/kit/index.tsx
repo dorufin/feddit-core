@@ -250,9 +250,7 @@ function KitPage() {
             authorHref={(comment) => userPath(comment.author)}
             labels={threadLabels}
             locale={locale}
-            onReply={(comment) =>
-              setReplyTarget({ handle: `@${comment.author.handle}`, excerpt: comment.contentHtml?.replace(/<[^>]+>/g, '') ?? '' })
-            }
+            onReply={() => undefined}
             onShare={() => toast.add(t('feeds', 'row.copied'), { variant: 'success' })}
             linkOf={(comment) => commentPath(posts.link.id, comment.id)}
             now={now}

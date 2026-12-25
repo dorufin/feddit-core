@@ -310,3 +310,17 @@ test("the comment being edited draws the page's editor in place of its text and 
   // Never on a tombstone.
   expect(draw([comment('a', null, 0, { deleted: true, contentHtml: null })], () => null, { editing })).not.toContain('Edit your comment');
 });
+
+test('a reply being written stands between its comment and the replies, and one kept is named on its Reply', () => {
+  const list = [comment('a', null, 1), comment('b', 'a', 0), comment('c', null, 0)];
+  const html = draw(list, () => null, {
+    labels: { ...labels, continueReply: 'Continue reply' } as CommentThreadProps['labels'],
+    onReply: () => undefined,
+    replying: { id: 'a', box: <i>the box</i>, kept: new Set(['a', 'c']) },
+  });
+  expect(html.match(/the box/g)).toHaveLength(1);
+  expect(html.match(/Continue reply/g)).toHaveLength(1);
+  expect(html.indexOf('the box')).toBeGreaterThan(html.indexOf('text of a'));
+  expect(html.indexOf('the box')).toBeLessThan(html.indexOf('text of b'));
+  expect(html.indexOf('Continue reply')).toBeGreaterThan(html.indexOf('text of c'));
+});

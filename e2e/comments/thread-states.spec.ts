@@ -11,22 +11,29 @@ test.setTimeout(180_000);
 
 const driven = ['hover', 'focus', 'pressed'];
 
-const compositions: Record<string, { states: string[] }> = {
+/**
+ * `cancelOff`: Cancel is off while the text is sent, and a control that is off is exempt from the contrast rule. The rest of
+ * the sample's text is the other states', which are measured.
+ */
+const compositions: Record<string, { states: string[]; cancelOff?: true }> = {
   // At rest, a permalink's own comment (selected) and signed out (disabled).
   'comment-tree': { states: ['rest', 'selected', 'disabled', ...driven] },
   'comment-tombstones': { states: ['rest', ...driven] },
-  // Answering a comment (selected), a locked post's reason in its place (disabled), sending, and refused.
+  // Open and empty, closed with a text in it (selected), sending, and refused.
+  'reply-box': { states: ['rest', 'selected', 'pending', 'invalid', ...driven], cancelOff: true },
+  // Answering a comment on its own page (selected), a locked post's reason in its place (disabled), sending, and refused.
   'reply-dock': { states: ['rest', 'selected', 'disabled', 'pending', 'invalid', ...driven] },
   // Voted on (selected) and signed out (disabled).
   'post-pills': { states: ['rest', 'selected', 'disabled', ...driven] },
 };
 
-for (const [composition, { states }] of Object.entries(compositions)) {
+for (const [composition, { states, cancelOff }] of Object.entries(compositions)) {
   test(`/kit/${composition}: every state, scheme and condition passes`, async ({ browser, baseURL }) => {
     const checks = await galleryStates(browser, baseURL!, `/kit/${composition}`);
     expect([...new Set(checks.map(({ state }) => state))]).toEqual(states);
     expect(checks).toHaveLength(states.length * 2 * 4);
-    expect(stateProblems(checks)).toEqual([]);
+    const held = checks.map((check) => (cancelOff && check.state === 'pending' ? { ...check, text: undefined } : check));
+    expect(stateProblems(held)).toEqual([]);
   });
 }
 

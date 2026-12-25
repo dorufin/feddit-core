@@ -5,6 +5,7 @@ import { expect, test, type Browser, type Page, type Request } from '@playwright
 import { landed, signIn } from '../auth/support.ts';
 import { cookieHeader } from '../support/cookies.ts';
 import { pickSort } from '../support/kit.ts';
+import { replyTo } from '../comments/reply-box.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
 
 // "New since your last visit" on the lane database: a later visit marks the comments that arrived since (not the
@@ -659,10 +660,10 @@ test('a later page brought forward is reloaded as that page, and a reply begun o
     .locator('#comments .pb-comment')
     .evaluateAll((rows) => rows.map((found) => found.id.replace(/^comment-/, '')));
   const hold = await holdFirstReload(tab, seed.posts.seen);
-  await row(tab, parent).locator('> .pb-comment__main .pb-comment__reply').click();
-  const dock = tab.getByRole('form', { name: 'Reply' });
+  const { button, field, send } = replyTo(tab, parent);
+  await button.click();
   const body = `From page two ${Math.random().toString(36).slice(2, 8)}`;
-  await dock.getByRole('textbox', { name: 'Reply' }).fill(body);
+  await field.fill(body);
 
   await show(tab);
   await hold.held;
@@ -673,11 +674,12 @@ test('a later page brought forward is reloaded as that page, and a reply begun o
   const posted = tab.waitForResponse(
     (response) => response.url().endsWith(`/post/${seed.posts.seen}/comments`) && response.request().method() === 'POST',
   );
-  await dock.getByRole('button', { name: 'Reply', exact: true }).click();
+  await send.click();
   expect((await posted).ok()).toBe(true);
   // The server stored the reply under the comment it answered, not as a top-level comment.
   expect(storedParent(body)).toBe(parent);
 
+  await expect(row(tab, parent).locator('.pb-comment__text', { hasText: body })).toBeVisible();
   hold.release();
   await visits.first;
   await settled(tab);
@@ -709,29 +711,29 @@ test('a later page brought forward is reloaded as that page and sort, and its vi
   await expect(tab.locator('#comments .pb-comment')).toHaveCount(pageTwo.length + 1);
 });
 
-test('a reply keeps the comment it was begun on when that comment leaves the list (another sort)', async ({ page }) => {
+test('a reply begun on a comment that leaves the list (another sort) is there again with it, and is sent to it', async ({ page }) => {
   // Its seeding is 21 comments, three processes at a time.
   test.setTimeout(90_000);
   seed = JSON.parse(run('e2e')) as Seed;
   await sayAll(seed.posts.seen, seed.reader.name, 21);
   await signedIn(page);
   await gotoHydrated(page, `/post/${seed.posts.seen}?sort=old`);
-  await row(page, seed.comments.old).locator('> .pb-comment__main .pb-comment__reply').click();
-  const dock = page.getByRole('form', { name: 'Reply' });
+  const { button, box, field, send } = replyTo(page, seed.comments.old);
+  await button.click();
   const body = `Across sorts ${Math.random().toString(36).slice(2, 8)}`;
-  await dock.getByRole('textbox', { name: 'Reply' }).fill(body);
-  await expect(dock.getByRole('button', { name: 'View comment' })).toBeVisible();
-  // Newest first, the oldest comment is on the second page.
+  await field.fill(body);
+  // Newest first, the oldest comment is on the second page, and its box with it: the docked reply is there meanwhile.
   await pickSort(page, 'New');
   await expect(page).toHaveURL(/sort=new/);
   await expect(row(page, seed.comments.old)).toHaveCount(0);
-  await expect(dock.getByRole('textbox', { name: 'Reply' })).toHaveValue(body);
-  // It is not here to be scrolled to.
-  await expect(dock.getByRole('button', { name: 'View comment' })).toHaveCount(0);
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'Reply' })).toBeVisible();
+  await pickSort(page, 'Old');
+  await expect(field).toHaveValue(body);
   const posted = page.waitForResponse(
     (response) => response.url().endsWith(`/post/${seed.posts.seen}/comments`) && response.request().method() === 'POST',
   );
-  await dock.getByRole('button', { name: 'Reply', exact: true }).click();
+  await send.click();
   expect((await posted).ok()).toBe(true);
   expect(storedParent(body)).toBe(seed.comments.old);
 });
@@ -744,11 +746,11 @@ test('a reload when brought forward keeps the reader’s scroll, focus, folds an
   const visits = await watchVisits(tab, seed.posts.seen);
   await gotoHydrated(tab, `/post/${seed.posts.seen}`);
   await row(tab, seed.comments.old).locator('> .pb-comment__head .pb-comment__fold').click();
-  await row(tab, seed.comments.first).locator('> .pb-comment__main .pb-comment__reply').click();
-  const field = tab.getByRole('form', { name: 'Reply' }).getByRole('textbox', { name: 'Reply' });
+  const { button, field } = replyTo(tab, seed.comments.first);
+  await button.click();
   await field.fill('A draft in waiting');
-  // The bar is at rest: as it opens the page brings the comment clear of it.
-  await expect(tab.locator('.pb-reply__to')).not.toHaveAttribute('style');
+  // The page is at rest: as the box opens it is brought into view.
+  await expect.poll(() => tab.evaluate(() => document.getAnimations().length)).toBe(0);
   await tab.evaluate(() => window.scrollTo(0, 200));
   const scrolled = await tab.evaluate(() => window.scrollY);
   expect(scrolled).toBeGreaterThan(0);

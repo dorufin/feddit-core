@@ -20,7 +20,8 @@ import { headTitle, ownTitle } from '../../../shell/title.ts';
 // The author's actions are plain form posts to this URL: 303 back to the page, or JSON once
 // hydrated. Moderation is MODF's slot (-ui/actions/moderate.tsx), which posts elsewhere.
 
-// ?removed=1 opens "Removed by moderators", ?edit=<id> the author's field in a comment's row and ?delete=<id> its question
+// ?removed=1 opens "Removed by moderators", ?edit=<id> the author's field in a comment's row, ?delete=<id> its question and
+// ?reply=<id> the box to answer it
 // (for a browser without JavaScript; the thread section reads them). ?also=1 draws where else its link is discussed in the page.
 const Search = type({
   'error?': 'string',
@@ -29,6 +30,7 @@ const Search = type({
   'after?': 'unknown',
   'edit?': 'unknown',
   'delete?': 'unknown',
+  'reply?': 'unknown',
   'also?': 'unknown',
 });
 const Body = type({ intent: "'delete' | 'restore'" });

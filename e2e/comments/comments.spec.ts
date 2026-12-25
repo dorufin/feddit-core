@@ -5,10 +5,11 @@ import { expectAccessible, landed, signIn } from '../auth/support.ts';
 import { pickSort, sortedBy } from '../support/kit.ts';
 import { postedEarlier } from '../support/posted-earlier.ts';
 import { gotoHydrated, recordConsole } from '../support/route-marker.ts';
+import { replyTo } from './reply-box.ts';
 
 // Lane D end to end, on the built server and the lane database: the thread under a post, its
-// sorts and pages, the permalink page that continues a deep thread, tombstones, replying through the
-// docked bar with and without JavaScript, the author's edit, delete and restore, and what the page draws of a
+// sorts and pages, the permalink page that continues a deep thread, tombstones, replying with and without
+// JavaScript (the box under a comment is replying.spec.ts's), the author's edit, delete and restore, and what the page draws of a
 // 500-comment thread (its time budget is thread-budget.serial.spec.ts). The steps share seeded posts, so they run
 // in order.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
@@ -338,49 +339,59 @@ test.describe('a 500-comment thread that reaches level 50', () => {
 });
 
 test.describe('a signed-in person', () => {
-  test('replies to a comment through the docked bar, hydrated; "Reply to post instead" sends the next one to the post', async ({
-    page,
-  }) => {
+  test('replies to a comment in the box under it, and to the post through the docked bar', async ({ page }) => {
     await signedIn(page, seed.replier.name);
     await gotoHydrated(page, postUrl(seed.posts.thread));
-    const bar = page.getByRole('form', { name: 'Reply' });
-    const text = bar.getByRole('textbox', { name: 'Reply' });
-    await expect(bar).toBeVisible();
-    await expect(bar.getByText('Replying to')).toHaveCount(0);
-
-    await page
-      .locator(`#comment-${seed.comments.third} > .pb-comment__main > .pb-comment__actions`)
-      .getByRole('button', { name: 'reply' })
-      .click();
-    await expect(bar.getByText('Replying to')).toBeVisible();
-    await expect(bar).toContainText(`@${seed.replier.name}`);
-    await expect(bar).toContainText(`Third comment ${seed.suffix}`);
-    await expect(text).toBeFocused();
-    await text.fill(`A reply to the third ${seed.suffix}`);
-    await bar.getByRole('button', { name: 'Reply', exact: true }).click();
+    const { button, field, send } = replyTo(page, seed.comments.third);
+    await button.click();
+    await expect(field).toBeFocused();
+    await expectAccessible(page);
+    await field.fill(`A reply to the third ${seed.suffix}`);
+    await send.click();
     const under = page.locator(`#comment-${seed.comments.third}`);
-    await expect(under.getByText(`A reply to the third ${seed.suffix}`)).toBeVisible();
+    await expect(under.locator('li .pb-comment__text').first()).toHaveText(`A reply to the third ${seed.suffix}`);
     await expect(page.getByRole('link', { name: '12 comments' })).toBeVisible();
-    await expect(text).toHaveValue('');
     // The author's own upvote: a comment starts at a score of 1.
     await expect(under.locator('li .pb-vote__score').first()).toHaveText('1');
 
-    // A second reply goes to the post: top level, after "Reply to post instead".
-    await page
-      .locator(`#comment-${seed.comments.first} > .pb-comment__main > .pb-comment__actions`)
-      .getByRole('button', { name: 'reply' })
-      .click();
-    // Once the bar is at rest: until then the page is still bringing the comment clear of it.
-    await expect(bar.locator('.pb-reply__to')).not.toHaveAttribute('style');
-    await bar.getByRole('button', { name: 'Reply to post instead' }).click();
+    const bar = page.getByRole('form', { name: 'Reply' });
+    const text = bar.getByRole('textbox', { name: 'Reply' });
+    await text.click();
     await expect(bar.getByText('Replying to')).toHaveCount(0);
     await text.fill(`A top-level comment ${seed.suffix}`);
     await bar.getByRole('button', { name: 'Reply', exact: true }).click();
     await expect(page.getByRole('link', { name: '13 comments' })).toBeVisible();
     expect(await topLevel(page)).toContain(`A top-level comment ${seed.suffix}`);
+    await expect(text).toHaveValue('');
     // Closed, and at rest.
     await expect(bar.getByRole('button')).toHaveCount(0);
-    await expectAccessible(page);
+  });
+
+  test("on a comment's own page the docked bar answers that comment, or the post instead", async ({ page }) => {
+    await signedIn(page, seed.replier.name);
+    await gotoHydrated(page, commentUrl(seed.posts.thread, seed.comments.third));
+    const bar = page.getByRole('form', { name: 'Reply' });
+    const text = bar.getByRole('textbox', { name: 'Reply' });
+    await text.click();
+    await expect(bar).toContainText('Replying to');
+    await expect(bar).toContainText(`@${seed.replier.name}`);
+    await expect(bar).toContainText(`Third comment ${seed.suffix}`);
+    await text.fill(`From its own page ${seed.suffix}`);
+    await bar.getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(page.locator(`#comment-${seed.comments.third} li`).getByText(`From its own page ${seed.suffix}`)).toBeVisible();
+    // Closed again, once its spinner has shown for long enough.
+    await expect(text).toHaveValue('');
+
+    await text.click();
+    // Once the bar is at rest.
+    await expect(bar.locator('.pb-reply__to')).not.toHaveAttribute('style');
+    await bar.getByRole('button', { name: 'Reply to post instead' }).click();
+    await expect(bar.getByText('Replying to')).toHaveCount(0);
+    await text.fill(`To the post after all ${seed.suffix}`);
+    await bar.getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(text).toHaveValue('');
+    await gotoHydrated(page, postUrl(seed.posts.thread));
+    expect(await topLevel(page)).toContain(`To the post after all ${seed.suffix}`);
   });
 
   test('votes on a comment, and the server keeps it', async ({ page }) => {
@@ -780,7 +791,7 @@ test.describe('a moderator', () => {
 });
 
 test.describe('the hydrated thread', () => {
-  test('folding a comment re-renders that comment alone, and choosing one to answer or report re-renders none', async ({ page }) => {
+  test('folding a comment re-renders that comment alone, and answering or reporting one re-renders none', async ({ page }) => {
     // A stand-in for React DevTools' hook, installed before React loads, so each commit can be
     // read. A function component that renders gets new hook objects (its fiber's memoizedState);
     // one that skips rendering keeps them. So a comment row rendered in a commit exactly when
@@ -860,11 +871,14 @@ test.describe('the hydrated thread', () => {
     expect(below.length).toBeGreaterThan(0);
     expect(opened).toEqual([seed.comments.second, ...below].sort());
 
-    // Choosing a comment to answer changes the reply bar only.
+    // Opening the box under a comment, writing in it and closing it changes no row.
     expect(
       await renderedAfter(async () => {
-        await row(seed.comments.first).locator('> .pb-comment__main > .pb-comment__actions').getByRole('button', { name: 'Reply' }).click();
-        await expect(page.getByText('Replying to')).toBeVisible();
+        const { button, box, field } = replyTo(page, seed.comments.first);
+        await button.click();
+        await field.pressSequentially('Written');
+        await field.press('Escape');
+        await expect(box).toHaveCount(0);
       }),
     ).toEqual([]);
 

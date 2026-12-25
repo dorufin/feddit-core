@@ -6,7 +6,8 @@ import { gotoHydrated } from '../support/route-marker.ts';
 
 // The thread's docked reply on the lane database: a refused reply can be sent again, by Send and by
 // Ctrl+Enter, while an empty one is still held back; and moving into the dock by keyboard keeps the
-// reader where they are in the thread.
+// reader where they are in the thread. A comment is answered in a box under it (comments/replying.spec.ts); on its own page the
+// dock answers it.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -28,6 +29,8 @@ test.beforeAll(() => {
 });
 
 const postUrl = (id: string) => `/post/${id}`;
+/** The second comment's own page, where the dock answers it. */
+const secondUrl = () => `/post/${seed.posts.thread}/comments/${seed.comments.second}`;
 
 async function signedIn(page: Page) {
   await gotoHydrated(page, '/auth/sign-in');
@@ -83,28 +86,23 @@ test('a refused reply can be sent again, by Send and by Ctrl+Enter; an empty one
   expect(sent).toBe(3);
 });
 
-test('moving into the dock by keyboard keeps the reader’s place in the thread; Reply still puts the caret there', async ({
-  browser,
-  baseURL,
-}) => {
+test('moving into the dock by keyboard keeps the reader’s place in the thread, and so does writing in it', async ({ browser, baseURL }) => {
   // A window shorter than the thread, so the dock is stuck to its bottom while the thread runs on below.
-  const context = await browser.newContext({ viewport: { width: 1280, height: 560 }, baseURL });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 480 }, baseURL });
   const page = await context.newPage();
   await signedIn(page);
-  await gotoHydrated(page, postUrl(seed.posts.thread));
+  await gotoHydrated(page, secondUrl());
   const dock = page.getByRole('form', { name: 'Reply' });
   const field = dock.getByRole('textbox', { name: 'Reply' });
-  const reply = page.locator(`#comment-${seed.comments.second} > .pb-comment__main > .pb-comment__actions`).getByRole('button', {
-    name: 'Reply',
-  });
-  await reply.scrollIntoViewIfNeeded();
-  await page.evaluate(() => scrollBy(0, 120));
-  const y = await page.evaluate(() => scrollY);
+  // Far enough down that the open dock has room to rise over the thread, which still runs on below the window.
   const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-  expect(end - y, 'the thread runs on below the window').toBeGreaterThan(200);
+  await page.evaluate((to) => scrollTo(0, to), end - 150);
+  const y = await page.evaluate(() => scrollY);
+  expect(y).toBeGreaterThan(200);
 
-  // Reply points the dock at the comment and puts the caret there, the page where it was.
-  await reply.click();
+  // By the mouse itself: Playwright's click scrolls a stuck field into view first.
+  const box = (await field.boundingBox())!;
+  await page.mouse.click(box.x + 40, box.y + box.height / 2);
   await expect(field).toBeFocused();
   await expect(dock).toContainText('Replying to');
   expect(await page.evaluate(() => scrollY)).toBe(y);
@@ -134,16 +132,9 @@ test('an on-screen keyboard does not cover the open dock: it stands on the keybo
   await signedIn(page);
   await gotoHydrated(page, postUrl(seed.posts.thread));
   const dock = page.getByRole('form', { name: 'Reply' });
-  const reply = page.locator(`#comment-${seed.comments.second} > .pb-comment__main > .pb-comment__actions`).getByRole('button', {
-    name: 'Reply',
-  });
-  await reply.click();
+  await dock.getByRole('textbox', { name: 'Reply' }).tap();
   await expect(dock.getByRole('button', { name: 'Bold' })).toBeVisible();
   await expect.poll(async () => Math.round((await dock.boundingBox())!.y + (await dock.boundingBox())!.height)).toBe(508);
-  // The comment being answered stays in view, above it, once the dock has its height.
-  await expect(dock.locator('.pb-md__foot')).not.toHaveAttribute('style');
-  expect((await reply.boundingBox())!.y + (await reply.boundingBox())!.height).toBeLessThanOrEqual((await dock.boundingBox())!.y + 1);
-  expect((await reply.boundingBox())!.y).toBeGreaterThan(0);
   await context.close();
 });
 
@@ -151,26 +142,24 @@ for (const viewport of [
   { width: 1280, height: 560 },
   { width: 390, height: 700 },
 ])
-  test(`View comment brings back the comment being answered, folded or not, and keeps the draft, at ${viewport.width}`, async ({
+  test(`on a comment’s own page View comment brings it back, folded or not, and keeps the draft, at ${viewport.width}`, async ({
     browser,
     baseURL,
   }) => {
     const context = await browser.newContext({ viewport, baseURL });
     const page = await context.newPage();
     await signedIn(page);
-    await gotoHydrated(page, postUrl(seed.posts.thread));
+    await gotoHydrated(page, secondUrl());
     const dock = page.getByRole('form', { name: 'Reply' });
     const field = dock.getByRole('textbox', { name: 'Reply' });
     const view = dock.getByRole('button', { name: 'View comment' });
-    // The first reply under the second comment, whose own fold hides it.
-    const [parent, answered] = seed.comments.chain.map((id) => page.locator(`#comment-${id}`));
-    await answered!.locator('> .pb-comment__main > .pb-comment__actions').getByRole('button', { name: 'Reply' }).click();
+    const answered = page.locator(`#comment-${seed.comments.second}`);
     await field.fill('A draft');
-    // Once the dock is at rest: until then the page is still bringing the comment clear of it.
+    // Once the dock is at rest.
     await expect(dock.locator('.pb-reply__to')).not.toHaveAttribute('style');
 
     const away = () => page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-    const head = answered!.locator('> .pb-comment__head');
+    const head = answered.locator('> .pb-comment__head');
     /** The page comes to rest with the author line just under the sticky bars (the root's scroll padding), clear of the dock. */
     const inView = async () => {
       await expect(async () => {
@@ -191,24 +180,14 @@ for (const viewport of [
     await away();
     await expect(field).toBeFocused();
     await view.dispatchEvent('click');
-    // Marked for a moment, once.
-    await expect(answered!).toHaveAttribute('data-marked', '');
-    await inView();
-    await expect(answered!).not.toHaveAttribute('data-marked');
-
-    // Folded itself, then hidden by the fold of the comment it stands under.
-    const foldOf = (row: typeof answered) => row!.locator('> .pb-comment__head > .pb-comment__fold');
-    await foldOf(answered).click();
-    await expect(answered!.locator('> .pb-comment__main')).toHaveCount(0);
-    await away();
-    await view.click();
-    await expect(foldOf(answered)).toHaveAttribute('aria-expanded', 'true');
+    // Its band is there already: it is the page's own comment.
     await inView();
 
-    await foldOf(parent).click();
-    await expect(answered!).toHaveCount(0);
-    await away();
+    const fold = answered.locator('> .pb-comment__head > .pb-comment__fold');
+    await fold.click();
+    await expect(answered.locator('> .pb-comment__main')).toHaveCount(0);
     await view.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
     await inView();
     await context.close();
   });

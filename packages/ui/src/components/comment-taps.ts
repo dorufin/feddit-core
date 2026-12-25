@@ -53,7 +53,7 @@ export function createCommentTaps() {
       // While something is being written the tap only puts the keyboard away, also where the browser leaves the focus.
       if (from.writing) return from.writing.blur();
       // An open editor would go with the fold, and its draft from view.
-      if (from.row.querySelector('.pb-comment__editor')) return;
+      if (from.row.querySelector('.pb-comment-box')) return;
       foldedAt = event.timeStamp;
       folds.get(from.row)?.();
     },
