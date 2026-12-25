@@ -117,16 +117,19 @@ export interface TimeProps {
  * visitor's zone by `localTimesScript`: React leaves that text alone as it hydrates (suppressHydrationWarning), then
  * renders again in the same zone. An age also carries the exact date as hidden text, so it is
  * in what assistive technology reads ("3 weeks ago, Nov 3, 2026, 11:30 PM UTC"), which `title` is not;
- * the title stays for a pointer's hover.
+ * the title stays for a pointer's hover. Browsers write the exact date in their own way too ("Nov 3, 2026 at 11:30 PM
+ * UTC" in Safari), which without suppressHydrationWarning has React draw the row that holds it again.
  */
 export function Time({ iso, locale, format = 'age', now }: TimeProps) {
   const zone = useTimeZone();
   const title = timeText(iso, 'date-time', locale, zone);
   if (format === 'age')
     return (
-      <time dateTime={iso} title={title}>
+      <time dateTime={iso} title={title} suppressHydrationWarning>
         <span suppressHydrationWarning>{ageInWords(iso, now ?? clock(), locale)}</span>
-        <Text className="pb-sr">, {title}</Text>
+        <Text className="pb-sr" suppressHydrationWarning>
+          , {title}
+        </Text>
       </time>
     );
   return (
