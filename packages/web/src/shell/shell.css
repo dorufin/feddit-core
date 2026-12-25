@@ -35,6 +35,8 @@
     /* A phone's keyboard over the window's foot, and the open reply bar's height: reply-bar.tsx sets both. */
     --pb-keyboard: 0px;
     --pb-reply-height: 0px;
+    /* The room at a thread's end for its last comment's box to rise over that keyboard (comment-box.tsx). */
+    --pb-room: 0px;
     /* Keyboard focus and in-page jumps stop clear of the sticky bands (WCAG 2.4.11). */
     scroll-padding-block: calc(var(--pb-top-h) + var(--pb-bar-h)) var(--pb-dock-end);
   }
@@ -672,6 +674,12 @@
      stuck bar means carrying the page to the thread's end, away from the comment being answered. */
   :root:has(.pb-reply:not(.pb-reply--inline):focus-within) {
     scroll-padding-block-end: 0;
+  }
+
+  /* While a comment is edited or answered in the thread the bar is not there: its box, and the caret in it, stop clear of
+     what covers the window's foot. */
+  :root:has(.th-thread .pb-comment .pb-comment-box) {
+    scroll-padding-block-end: calc(max(var(--pb-dock-end), var(--pb-keyboard)) + var(--muxui-semantic-layout-inset-small));
   }
 
   .pb-app__tab-avatar.muxui-avatar {

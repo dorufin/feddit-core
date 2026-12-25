@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { replyTo } from './reply-box.ts';
 
 // Motion that moves what follows a change (packages/ui/src/motion): with motion on, a fold, an Unsave and an Unblock end with
 // everything back in its place and nothing left inline, and a fold pressed again midway turns back. The other specs
@@ -95,17 +96,20 @@ test.describe('the comment fold', () => {
     await signIn(page, `@${seed.replier.name}`, seed.password);
     await landed(page, '/');
     await gotoHydrated(page, `/post/${seed.posts.thread}`);
-    const bar = page.getByRole('form', { name: 'Reply' });
-    await page
-      .locator(`#comment-${seed.comments.third} > .pb-comment__main > .pb-comment__actions`)
-      .getByRole('button', { name: 'reply' })
-      .click();
-    await bar.getByRole('textbox', { name: 'Reply' }).fill(`An arriving reply ${seed.suffix}`);
-    await bar.getByRole('button', { name: 'Reply', exact: true }).click();
-    const reply = page.locator('.pb-comment', { hasText: `An arriving reply ${seed.suffix}` }).last();
+    const { button, field, send } = replyTo(page, seed.comments.third);
+    await button.click();
+    // The box, and what made room for it, come to rest.
+    expect(
+      await leftInline(page, page.locator('main .pb-comment, main .pb-comment *:not(form *), .th-thread > *, .post-page > *')),
+    ).toEqual([]);
+    await field.fill(`An arriving reply ${seed.suffix}`);
+    await send.click();
+    const reply = page.locator(`#comment-${seed.comments.third} li.pb-comment`).first();
     await expect(reply).toHaveAttribute('data-arrived', '');
     await expect(reply).not.toHaveAttribute('data-arrived');
-    expect(await leftInline(page, page.locator('.pb-thread *'))).toEqual([]);
+    expect(
+      await leftInline(page, page.locator('main .pb-comment, main .pb-comment *:not(form *), .th-thread > *, .post-page > *')),
+    ).toEqual([]);
     await expect(reply).toHaveCSS('opacity', '1');
   });
 });

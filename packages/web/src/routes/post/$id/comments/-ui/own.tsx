@@ -1,20 +1,22 @@
 import { Button } from '@feddit-core/ui/components/button';
 import { ButtonLink } from '@feddit-core/ui/components/button-link';
+import { CommentBox } from '@feddit-core/ui/components/comment-box';
 import type { CommentMenuItem, CommentMenuSection } from '@feddit-core/ui/components/comment-thread';
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
-import { CompactMarkdownEditor } from '@feddit-core/ui/composer/compact-markdown-editor';
+import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter } from '@tanstack/react-router';
-import { type } from 'arktype';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import { useMarkdownHelp } from '../../../../../shell/markdown-help.ts';
 import { held } from '../../../-ui/held.ts';
 import type { ThreadData } from '../-thread.ts';
-import { asCommentError, errorKey, type CommentError } from './errors.ts';
+import { errorKey, type CommentError } from './errors.ts';
+import { sendComment } from './send.ts';
+import type { useWriting } from './writing.ts';
 
 // The author's own Edit, Delete and Restore in the thread (items 13 and 18, mock A). Edit and Delete sit in the
 // comment's More actions menu under "Your comment": Edit opens the field in the row, in place of the text, and
@@ -22,114 +24,17 @@ import { asCommentError, errorKey, type CommentError } from './errors.ts';
 // /post/<id>/comments (intent edit, delete or restore, the comment in the address), so without scripts the row
 // has Edit and Delete as links instead: ?edit=<id> renders the field open, ?delete=<id> the question in the row.
 // Once hydrated the forms post by fetch, the buttons pending for at least MIN_PENDING_MS, and what happened is
-// said politely. While the field is open the docked reply bar steps aside (comments.css).
+// said politely. The field is the box a reply is written in too (CommentBox), one of them open at a time (writing.ts).
 
-const Answer = type({ 'ok?': 'boolean', 'error?': 'string' });
-
-/** The page's address with `edit` or `delete` set to `id`, or neither, keeping the sort and page; at the comment. */
-export function ownHref(here: string, search: { sort: string; after: string | null }, set: { edit?: string; delete?: string }, id: string) {
+/** The page's address with `edit`, `delete` or `reply` set to `id`, or none of them, keeping the sort and page; at the comment. */
+export function ownHref(
+  here: string,
+  search: { sort: string; after: string | null },
+  set: { edit?: string; delete?: string; reply?: string },
+  id: string,
+) {
   const params = new URLSearchParams({ sort: search.sort, ...(search.after && { after: search.after }), ...set });
   return `${here}?${params}#comment-${id}`;
-}
-
-/** Posts an intent for one comment the way the forms do, read as JSON: null when done, else what to say. */
-async function send(address: string, body: Record<string, string>): Promise<CommentError | null> {
-  try {
-    const response = await fetch(address, { method: 'POST', body: new URLSearchParams(body), headers: { accept: 'application/json' } });
-    const answer = Answer(await response.json());
-    if (answer instanceof type.errors) return 'generic';
-    return answer.ok ? null : (asCommentError(answer.error) ?? 'generic');
-  } catch {
-    return 'network';
-  }
-}
-
-/**
- * The Markdown editor in the row: a plain form that saves without scripts, and by fetch (`onSave`) once hydrated. Cancel and
- * Escape close it; what was changed and not saved is told to `onDraft`, and is there when Edit opens it again.
- */
-function CommentEditor({
-  id,
-  action,
-  bodyMd,
-  onDraft,
-  saving,
-  error,
-  cancelHref,
-  onSave,
-  onCancel,
-}: {
-  id: string;
-  action: string;
-  bodyMd: string;
-  onDraft: (body: string) => void;
-  saving: boolean;
-  error: string | undefined;
-  cancelHref: string;
-  onSave: (body: string) => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslate();
-  const hydrated = useHydrated();
-  const markdownHelp = useMarkdownHelp();
-  const [body, setBody] = useState(bodyMd);
-  function keys(event: KeyboardEvent<HTMLFormElement>) {
-    if (!(event.target instanceof HTMLTextAreaElement) || event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      event.currentTarget.requestSubmit();
-    } else if (event.key === 'Escape' && !saving) {
-      event.preventDefault();
-      onCancel();
-    }
-  }
-  return (
-    <form
-      className="th-edit"
-      method="post"
-      action={action}
-      aria-label={t('comments', 'own.editLabel')}
-      aria-busy={saving || undefined}
-      data-comment={id}
-      onKeyDown={keys}
-      onSubmit={(event) => {
-        if (!hydrated) return;
-        event.preventDefault();
-        if (!saving) onSave(body);
-      }}
-    >
-      <CompactMarkdownEditor
-        {...markdownHelp}
-        name="body"
-        label={t('comments', 'own.editLabel')}
-        value={body}
-        onChange={(next) => {
-          setBody(next);
-          onDraft(next);
-        }}
-        readOnly={saving}
-        required
-        invalid={Boolean(error)}
-        errorMessage={error}
-        actions={
-          <>
-            {hydrated ? (
-              <Button variant="ghost" size="sm" disabled={saving} onActivate={onCancel}>
-                {t('modlog', 'panel.cancel')}
-              </Button>
-            ) : (
-              <ButtonLink href={cancelHref} variant="ghost" size="sm">
-                {t('modlog', 'panel.cancel')}
-              </ButtonLink>
-            )}
-            <Button type="submit" variant="primary" size="sm" pending={saving} showTextWhileLoading aria-busy={saving || undefined}>
-              {t('comments', 'own.save')}
-            </Button>
-          </>
-        }
-      />
-    </form>
-  );
 }
 
 /**
@@ -140,20 +45,24 @@ function CommentEditor({
 export function useOwnComments({
   data,
   here,
-  search,
+  asked,
+  writing,
 }: {
   data: ThreadData;
   /** This page's path, for the links without scripts. */
   here: string;
-  /** The `edit` and `delete` of the address: the field or the question open as the page loads. */
-  search: { edit: string | null; delete: string | null };
+  /** The comment whose question is open as the page loads (?delete=, without scripts). */
+  asked: string | null;
+  writing: ReturnType<typeof useWriting>;
 }) {
   const { t, locale } = useTranslate();
   const router = useRouter();
+  const toast = useToast();
+  const markdown = useMarkdownHelp();
   const hydrated = useHydrated();
   const { postId, own } = data;
   const focusId = data.focus?.id ?? null;
-  const [editing, setEditing] = useState(search.edit);
+  const editing = writing.now?.kind === 'edit' ? writing.now.id : null;
   const [saving, setSaving] = useState(false);
   // What an edit closed without saving held, by comment, for as long as the page is open.
   const drafts = useRef(new Map<string, string>());
@@ -165,18 +74,18 @@ export function useOwnComments({
   const [rowError, setRowError] = useState<{ id: string; error: CommentError } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [status, setStatus] = useState('');
-  // Where focus goes once the page shows what an action did: the field, the row's menu button or its Restore.
-  const [focusNext, setFocusNext] = useState<{ id: string; target: 'field' | 'menu' | 'restore' } | null>(null);
+  // Where focus goes once the page shows what an action did: the row's menu button or its Restore.
+  const [focusNext, setFocusNext] = useState<{ id: string; target: 'menu' | 'restore' } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   // Runs again when the data comes back, so a row that has only now become a tombstone is found.
   useEffect(() => {
     if (!focusNext) return;
-    const selector = { field: 'textarea', menu: '.pb-comment__menu', restore: '.th-restore button' }[focusNext.target];
+    const selector = { menu: '.pb-comment__menu', restore: '.th-restore button' }[focusNext.target];
     const found = document.querySelector<HTMLElement>(`#comment-${CSS.escape(focusNext.id)} > .pb-comment__main ${selector}`);
     if (!found) return;
-    found.focus({ preventScroll: focusNext.target !== 'field' });
+    found.focus({ preventScroll: true });
     setFocusNext(null);
   }, [focusNext, data]);
 
@@ -200,35 +109,24 @@ export function useOwnComments({
     [here, data.sort, data.after],
   );
 
-  /** Drops ?edit= or ?delete= from the address once the field or the question is closed, so a reload does not open it again. */
-  const settle = () => {
-    if (!search.edit && !search.delete) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('edit');
-    url.searchParams.delete('delete');
-    void router.navigate({ href: `${url.pathname}${url.search}${url.hash}`, replace: true, resetScroll: false });
-  };
-
-  const close = (id: string) => {
-    setEditing(null);
-    setEditError(undefined);
-    setFocusNext({ id, target: 'menu' });
-    settle();
-  };
-
   async function save(id: string, body: string) {
     setSaving(true);
     setEditError(undefined);
-    const error = await held(send(address('edit', id), { body }));
-    if (error) {
-      setEditError(error);
-      setSaving(false);
-      return;
+    writing.hold(true);
+    const answer = await held(sendComment(address('edit', id), { body }));
+    if ('error' in answer) {
+      setEditError(answer.error);
+      if (!writing.drawn()) toast.add(t('comments', errorKey(answer.error)), { variant: 'danger' });
+    } else {
+      drafts.current.delete(id);
+      // It is saved, also when the page cannot be loaded again just now.
+      await router.invalidate().catch(() => undefined);
     }
-    drafts.current.delete(id);
-    await router.invalidate();
     setSaving(false);
-    close(id);
+    writing.hold(false);
+    if ('error' in answer) return;
+    writing.done();
+    setFocusNext({ id, target: 'menu' });
     setSaved(id);
     tell(t('comments', 'own.saved'));
   }
@@ -238,16 +136,16 @@ export function useOwnComments({
     const id = asking;
     setDeleting(true);
     setDeleteError(undefined);
-    const error = await held(send(address('delete', id), {}));
-    if (error) {
-      setDeleteError(error);
+    const answer = await held(sendComment(address('delete', id), {}));
+    if ('error' in answer) {
+      setDeleteError(answer.error);
       setDeleting(false);
       return;
     }
     await router.invalidate();
     setDeleting(false);
     setAsking(null);
-    if (editing === id) setEditing(null);
+    if (editing === id) writing.done();
     setFocusNext({ id, target: 'restore' });
     tell(t('comments', 'own.deleted'));
   }
@@ -256,9 +154,9 @@ export function useOwnComments({
     if (restoring) return;
     setRestoring(id);
     setRowError(null);
-    const error = await held(send(address('restore', id), {}));
-    if (error) {
-      setRowError({ id, error });
+    const answer = await held(sendComment(address('restore', id), {}));
+    if ('error' in answer) {
+      setRowError({ id, error: answer.error });
       setRestoring(null);
       return;
     }
@@ -269,17 +167,21 @@ export function useOwnComments({
   }
 
   const open = (id: string) => {
-    setEditing(id);
     setEditError(undefined);
-    setFocusNext({ id, target: 'field' });
+    // The menu runs this as it closes, in an effect, where the page cannot be drawn at once.
+    queueMicrotask(() => writing.open({ kind: 'edit', id }));
+  };
+  const cancel = (id: string) => {
+    setEditError(undefined);
+    void writing.close(() => setFocusNext({ id, target: 'menu' }));
   };
   const ask = (id: string) => {
     setDeleteError(undefined);
     setAsking(id);
   };
   // The menu's items and the rows' Restore call the latest of these, so what the rows draw keeps its identity (their memo).
-  const actions = useRef({ open, ask, restore });
-  actions.current = { open, ask, restore };
+  const actions = useRef({ open, ask, restore, save, cancel });
+  actions.current = { open, ask, restore, save, cancel };
 
   const live = (comment: CommentView) => comment.mine === true && !comment.deleted && !comment.removed;
 
@@ -311,21 +213,25 @@ export function useOwnComments({
         ? {
             id: editing,
             editor: (
-              <CommentEditor
-                id={editing}
+              <CommentBox
+                key={editing}
+                label={t('comments', 'own.editLabel')}
+                text={() => drafts.current.get(editing) ?? bodyMd}
+                onText={(text) => drafts.current.set(editing, text)}
+                markdown={markdown}
+                submit={t('comments', 'own.save')}
+                cancel={t('modlog', 'panel.cancel')}
+                onSend={(body) => void actions.current.save(editing, body)}
+                onCancel={() => actions.current.cancel(editing)}
                 action={address('edit', editing)}
-                bodyMd={drafts.current.get(editing) ?? bodyMd}
-                onDraft={(body) => drafts.current.set(editing, body)}
-                saving={saving}
-                error={shownError}
                 cancelHref={`${here}?${new URLSearchParams({ sort: data.sort, ...(data.after && { after: data.after }) })}#comment-${editing}`}
-                onSave={(body) => void save(editing, body)}
-                onCancel={() => close(editing)}
+                pending={saving}
+                error={shownError}
               />
             ),
           }
         : null,
-    // The field's callbacks read this render's state; it changes only with these.
+    // The words are the locale's.
     // oxlint-disable-next-line react/exhaustive-deps
     [editing, bodyMd, saving, shownError, address, here, data.sort, data.after],
   );
@@ -362,7 +268,7 @@ export function useOwnComments({
         );
       }
       // The question without scripts (?delete=): Delete a plain post, Cancel a link back.
-      if (search.delete === comment.id)
+      if (asked === comment.id)
         return (
           <form className="th-ask" method="post" action={address('delete', comment.id)}>
             <Text size="sm" variant="label">
@@ -400,7 +306,7 @@ export function useOwnComments({
       );
     },
     // oxlint-disable-next-line react/exhaustive-deps
-    [own, restoring, rowError, saved, search.delete, hydrated, address, plainHref, locale],
+    [own, restoring, rowError, saved, asked, hydrated, address, plainHref, locale],
   );
 
   const overlays = (

@@ -15,17 +15,21 @@ export interface LeaveOptions {
   still?: string;
 }
 
+/** Fades `row` out (Mux's dismiss) and holds it so, for it to be taken out. */
+export async function fadeOut(row: HTMLElement): Promise<void> {
+  const fade = timing('dismiss', row);
+  if (!fade || !row.isConnected) return;
+  const from = Number(getComputedStyle(row).opacity);
+  await play(row, { opacity: [Number.isFinite(from) ? from : 1, 0] }, fade.tween, fade.settle, true);
+}
+
 /**
  * Fades `row` out (Mux's dismiss), then runs `remove`, which must take the row out of the DOM before it returns
  * (React's flushSync, as useGone's `hide` does), and glides what follows into the gap. Under reduced motion `remove`
  * runs at once. A row the page keeps after `remove` shows again. Resolves once everything is at rest.
  */
 export async function leave(row: HTMLElement, remove: () => void, { refocus, within, still }: LeaveOptions = {}): Promise<void> {
-  const fade = timing('dismiss', row);
-  if (fade && row.isConnected) {
-    const from = Number(getComputedStyle(row).opacity);
-    await play(row, { opacity: [Number.isFinite(from) ? from : 1, 0] }, fade.tween, fade.settle, true);
-  }
+  await fadeOut(row);
   const held = row.contains(document.activeElement);
   const moved = glide(row.isConnected ? following(row, within === undefined ? row.closest('main') : within, still) : [], remove);
   if (row.isConnected) settle(row);

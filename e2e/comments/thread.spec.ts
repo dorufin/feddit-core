@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { landed, signIn } from '../auth/support.ts';
 import { gotoHydrated } from '../support/route-marker.ts';
+import { replyTo } from './reply-box.ts';
 
 // The Commons thread end to end on the lane database: a fold keeps focus and lasts the visit, a tombstone shows no
 // author, a refused reply says why, the docked reply never covers what has focus, the comment menu copies and shares
 // a comment's address, a phone's targets are at least 24px, a finger's tap on a comment folds it on a phone, and without
-// scripts the controls that need them are gone while the reply form stays. The tree's and the dock's states are in thread-states.spec.ts.
+// scripts the controls that need them are gone while the reply form stays (Reply is a link: replying.spec.ts). The tree's and the dock's states are in thread-states.spec.ts.
 test.skip(Boolean(process.env.BASE_URL), 'needs the lane database for its seed (DATABASE_URL)');
 test.describe.configure({ mode: 'serial' });
 
@@ -254,7 +255,7 @@ test.describe('a tap on a comment', () => {
     await page.touchscreen.tap(x, y);
     await page.touchscreen.tap(x, y);
     await isOpen(page, first, false);
-    await expect(page.locator('.pb-thread [aria-expanded="false"]')).toHaveCount(1);
+    await expect(page.locator('.pb-comment__fold[aria-expanded="false"]')).toHaveCount(1);
     await context.close();
   });
 
@@ -279,15 +280,17 @@ test.describe('a tap on a comment', () => {
     await text(page, third).locator('pre').tap();
     await isOpen(page, third, true);
 
-    await actions(page, first).getByRole('button', { name: 'Reply' }).tap();
-    const field = page.getByRole('form', { name: 'Reply' }).getByRole('textbox', { name: 'Reply' });
+    const { button, box, field, cancel } = replyTo(page, first);
+    await button.tap();
     await expect(field).toBeFocused();
     await isOpen(page, first, true);
-    // Clear of the opening dock.
-    await apart(page);
     await text(page, first).tap();
     await expect(field).not.toBeFocused();
+    // Nor while the box is open: its text would go from view.
+    await text(page, first).tap();
     await isOpen(page, first, true);
+    await cancel.tap();
+    await expect(box).toHaveCount(0);
     await text(page, first).tap();
     await isOpen(page, first, false);
 
@@ -380,6 +383,7 @@ test('without scripts the controls that need them are gone, and the reply form s
   await expect(page.getByText(`First comment ${seed.suffix}`)).toBeVisible();
   await expect(fold(page, seed.comments.first)).toBeHidden();
   await expect(actions(page, seed.comments.first).getByRole('button', { name: 'Reply' })).toBeHidden();
+  await expect(actions(page, seed.comments.first).getByRole('link', { name: 'Reply', exact: true })).toBeVisible();
   await expect(actions(page, seed.comments.first).getByRole('button', { name: 'More actions' })).toBeHidden();
   await expect(page.locator('.post-share')).toHaveCount(1);
   await expect(page.locator('.post-share')).toBeHidden();

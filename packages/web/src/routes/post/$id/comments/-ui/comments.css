@@ -4,6 +4,8 @@
   .th-thread {
     margin-block-start: var(--muxui-semantic-layout-inset-small);
     scroll-margin-block-start: var(--muxui-semantic-layout-inset-medium);
+    /* The room a phone's keyboard needs at the thread's end (comment-box.tsx). */
+    padding-block-end: var(--pb-room); /* layout */
   }
   .th-head {
     display: flex;
@@ -38,14 +40,8 @@
     padding-inline-start: var(--muxui-semantic-layout-content-indent);
   }
 
-  /* The author's field in a comment's row (own.tsx), in place of its text and actions (the thread lines it up
-     with them). */
-  .th-edit {
-    padding-block: var(--muxui-semantic-layout-description-gap);
-  }
-
-  /* While the field is open the docked reply bar steps aside (kept, with what was typed in it). */
-  .th-thread:has(.pb-comment[data-editing]) > .pb-reply {
+  /* While a comment is edited or answered in the thread, the docked reply bar steps aside (kept, with what was typed in it). */
+  .th-thread:has(.pb-comment-box) > .pb-reply {
     display: none;
   }
 

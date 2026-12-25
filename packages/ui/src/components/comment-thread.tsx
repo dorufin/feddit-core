@@ -83,6 +83,8 @@ export interface CommentTreeLabels extends CommentThreadLabels {
   inReplyTo?: string;
   /** The mark on a comment that arrived since the viewer's last visit (CommentView.isNew): "New". */
   isNew?: string;
+  /** Reply's word on a comment whose reply was closed with a text in it: "Continue reply". */
+  continueReply?: string;
   /** The viewer's own deleted comment's tombstone (CommentView.mine): "Deleted by you". */
   deletedMine?: string;
   /** The note under a removed comment for those told why (CommentView.removalReason): "Reason: Rule 3". */
@@ -106,6 +108,15 @@ export interface CommentMenuSection {
   id: string;
   title: string;
   items: readonly CommentMenuItem[];
+}
+
+/** The reply being written in the thread, for CommentThread. */
+export interface ThreadReply {
+  /** The comment it answers, and the box, which its row draws under its actions. */
+  id: string | null;
+  box: ReactNode;
+  /** The comments whose reply was closed with a text in it. */
+  kept: ReadonlySet<string>;
 }
 
 export interface CommentThreadProps {
@@ -150,6 +161,8 @@ export interface CommentThreadProps {
    * replies stay. Every row re-renders when this changes, so the page keeps it while the editor is open.
    */
   editing?: { id: string; editor: ReactNode } | null;
+  /** With it Reply opens a box in the thread, and says so. Only what shows it is drawn again when it changes, not the rows. */
+  replying?: ThreadReply | null;
   /** The comment a permalink page starts from: it always opens unfolded, whatever its score or an earlier fold. */
   focusId?: string | null;
   /**
@@ -277,6 +290,29 @@ function RowNote({ id, notes }: { id: string; notes: RowNotes }) {
 
 /** CommentThread's `busyId`, which only the More actions buttons read: in RowContext it would re-render every row. */
 const BusyComment = createContext<string | null>(null);
+
+/** CommentThread's `replying`, which only a row's Reply and the box's place read: in RowContext it would re-render every row. */
+const Replying = createContext<ThreadReply | null>(null);
+
+/** `quiet`: a comment that takes no reply (isQuiet) has it only while it leads to a text written before it went. */
+function ReplyButton({ id, quiet, labels, onReply }: { id: string; quiet: boolean; labels: CommentTreeLabels; onReply: () => void }) {
+  const replying = useContext(Replying);
+  const open = replying?.id === id;
+  const kept = !open && replying?.kept.has(id) === true;
+  if (quiet && !kept) return null;
+  return (
+    <Button variant="ghost" size="xs" className="pb-comment__reply" aria-expanded={replying ? open : undefined} onActivate={onReply}>
+      <CommentsIcon />
+      {(kept && labels.continueReply) || labels.reply}
+    </Button>
+  );
+}
+
+/** Where the reply to comment `id` is written. */
+function ReplyPlace({ id }: { id: string }) {
+  const replying = useContext(Replying);
+  return replying?.id === id && replying.box ? <div className="pb-comment__answer">{replying.box}</div> : null;
+}
 
 /** The More actions button that opens a comment's menu beside itself. */
 function MoreButton({ id, label, onOpen }: { id: string; label: string; onOpen: (opener: HTMLElement) => void }) {
@@ -603,17 +639,15 @@ const CommentRow = memo(function CommentRowBody({
                   locale={ctx.locale}
                 />
               )}
-              {ctx.canReply && !quiet && (
-                <Button variant="ghost" size="xs" className="pb-comment__reply" onActivate={() => ctx.events.current.onReply?.(comment)}>
-                  <CommentsIcon />
-                  {labels.reply}
-                </Button>
+              {ctx.canReply && (
+                <ReplyButton id={comment.id} quiet={quiet} labels={labels} onReply={() => ctx.events.current.onReply?.(comment)} />
               )}
               {menu && labels.more && <MoreButton id={comment.id} label={labels.more} onOpen={(opener) => ctx.openMenu(comment, opener)} />}
               {ctx.renderActions?.(comment)}
               {ctx.hasMenu && !quiet && <RowNote id={comment.id} notes={ctx.notes} />}
             </div>
           )}
+          <ReplyPlace id={comment.id} />
           {kids && (
             <div className="pb-comment__kids">
               <ul className="pb-comment__list">
@@ -652,7 +686,7 @@ const CommentRow = memo(function CommentRowBody({
  * out, because the depth cap cuts the branch or the server cut a branch it only partly sent. Each comment
  * shown has its vote, Reply and a More actions button for the thread's one menu (Copy link, Share, then the page's
  * Report and Block and its `moreItems` sections, which a tombstone's menu holds alone), and the comment being `editing` the page's
- * editor in place of its text and actions. It fetches nothing: the page passes the list and
+ * editor in place of its text and actions; the one being answered (`replying`) has the reply's box under its actions. It fetches nothing: the page passes the list and
  * the callbacks.
  *
  * Pass `now` (the server's clock, sent with the data) so the server and the browser print the same ages.
@@ -677,6 +711,7 @@ export const CommentThread = memo(function CommentThread({
   busyId = null,
   moreItems,
   editing = null,
+  replying = null,
   focusId = null,
   arrivingId = null,
   maxDepth = 6,
@@ -794,9 +829,11 @@ export const CommentThread = memo(function CommentThread({
     <div ref={box} className="pb-thread" onPointerDown={onPointerDown} onClick={onClick}>
       <ul className="pb-comment__list" aria-label={labels.section}>
         <BusyComment value={busyId}>
-          {roots.map((root) => (
-            <CommentRow key={root.comment.id} node={root} level={0} parentAuthor={null} ctx={ctx} />
-          ))}
+          <Replying value={replying}>
+            {roots.map((root) => (
+              <CommentRow key={root.comment.id} node={root} level={0} parentAuthor={null} ctx={ctx} />
+            ))}
+          </Replying>
         </BusyComment>
       </ul>
       {/* Mounted only while open, so a thread at rest renders no menu; whether there is a share sheet is the browser's to say. */}

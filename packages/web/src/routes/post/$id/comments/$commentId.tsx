@@ -17,13 +17,14 @@ import { headTitle, ownTitle } from '../../../../shell/title.ts';
 // under it. The page is personal like the post's (the gate, tombstones and the author's forms
 // depend on who looks), so the server function sets cache-control: no-store through pageSession.
 // ?sort= picks the order of the replies and ?after= (a cursor the page handed out) the page of
-// them; ?edit=<id> opens the author's field in a comment's row, ?delete=<id> asks there, and ?removed= opens the list of removed comments (for a browser without JavaScript; the thread section reads them); ?commentError= carries a refusal of a form without JavaScript, ?error= one of the NSFW gate's.
+// them; ?edit=<id> opens the author's field in a comment's row, ?delete=<id> asks there, ?reply=<id> opens the box to answer it, and ?removed= opens the list of removed comments (for a browser without JavaScript; the thread section reads them); ?commentError= carries a refusal of a form without JavaScript, ?error= one of the NSFW gate's.
 
 const Search = type({
   'sort?': 'unknown',
   'after?': 'unknown',
   'edit?': 'unknown',
   'delete?': 'unknown',
+  'reply?': 'unknown',
   'removed?': 'unknown',
   'commentError?': 'unknown',
   'error?': 'unknown',

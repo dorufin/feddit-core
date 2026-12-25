@@ -9,7 +9,7 @@ import { forbidden, formSession, principalOf, readForm, sameOrigin } from '../..
 
 // The comment forms' endpoint (server only): POST /post/<id>/comments with an intent. Like the
 // post page and lane A's pages, a plain form post works without JavaScript and answers 303 back
-// to the page (with ?commentError=<code> on a refusal); once hydrated the reply bar posts by
+// to the page (with ?commentError=<code> on a refusal); once hydrated the forms post by
 // fetch with Accept: application/json and reads { ok } or { error }.
 //
 // intent reply: body, and parent (a comment id; empty replies to the post);
@@ -52,7 +52,7 @@ export async function handleCommentPost(request: Request, postId: string): Promi
   if (!sameOrigin(request)) return forbidden();
   const { session } = await formSession(request);
   const cookies = session?.setCookies ?? [];
-  // A plain form names its comment and page in the address (the reply bar's `fields`, the permalink forms) and the rest in the body, which wins.
+  // A plain form names its comment and page in the address (the reply bar's `fields`, the box under a comment, the permalink forms) and the rest in the body, which wins.
   const form = Form({ ...Object.fromEntries(new URL(request.url).searchParams), ...(await readForm(request)) });
   const focus = form instanceof type.errors || !form.focus || !Uuid.allows(form.focus) ? null : form.focus;
   // The post id is the address's: nothing is built from it, least of all a redirect, until it is known to be an id.

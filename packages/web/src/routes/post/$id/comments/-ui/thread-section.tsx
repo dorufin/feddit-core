@@ -2,11 +2,12 @@ import { commentMaxLength } from '@feddit-core/core/comments/input';
 import { threadDisplayDepth } from '@feddit-core/core/comments/limits';
 import { parseSort, type ThreadSort } from '@feddit-core/core/comments/sort';
 import { sorts } from '@feddit-core/core/feeds/input';
+import { ButtonLink } from '@feddit-core/ui/components/button-link';
 import { pageFold, setFold } from '@feddit-core/ui/components/comment-folds.ts';
 import { CommentThread, type CommentTreeLabels } from '@feddit-core/ui/components/comment-thread';
 import type { Vote } from '@feddit-core/ui/components/vote-control';
 import { Handle, neutraliseBidi } from '@feddit-core/ui/components/handle';
-import { LockIcon } from '@feddit-core/ui/components/icons';
+import { CommentsIcon, LockIcon } from '@feddit-core/ui/components/icons';
 import { Link } from '@feddit-core/ui/components/link';
 import { LinkedDisclosure } from '@feddit-core/ui/components/linked-disclosure';
 import { Notice } from '@feddit-core/ui/components/notice';
@@ -44,23 +45,25 @@ import { replyTargetName } from '../../../-withheld.ts';
 import commentsCss from './comments.css?url';
 import { asCommentError, errorKey, type CommentError } from './errors.ts';
 import { NewSince } from './new-since.tsx';
-import { useOwnComments } from './own.tsx';
+import { ownHref, useOwnComments } from './own.tsx';
+import { useReplies } from './replies.tsx';
 import { useRowMod } from './row-mod.tsx';
+import { sendComment } from './send.ts';
 import { voteOnComment } from './vote.ts';
+import { useWriting } from './writing.ts';
 
 // The thread under a post, and the whole of a permalink page (Commons' Comments.tsx): the heading
 // with the sort choice, the comment tree (CommentThread, with Copy link, Share, Report and Block in its menu, then the
-// viewer's own Edit and Delete or a moderator's tools, row-mod.tsx), and
-// the docked reply bar, or where it would be, why there is none. It draws the data it was given. A
+// viewer's own Edit and Delete or a moderator's tools, row-mod.tsx; Reply opens a box under the comment, replies.tsx), and
+// the docked reply bar for the post (on a comment's own page, for that comment), or where it would be, why there is none. It draws the data it was given. A
 // sort or a page (?after=) other than the one the page was loaded with is fetched once the page
 // has hydrated; before that (and without JavaScript) the sort choice is a plain GET form, the
 // pages are plain links, and the server renders the sort and page the document asks for. A
 // reply is a plain form post too, to /post/<id>/comments. "Removed by moderators" is a
 // LinkedDisclosure: without JavaScript it is a link to this page with ?removed=1, which the
 // server renders open. The viewer's own comments have Edit and Delete in their menu, and Restore
-// once deleted (own.tsx); ?edit= and ?delete= open them without JavaScript.
+// once deleted (own.tsx); ?edit=, ?delete= and ?reply= open them without JavaScript.
 
-const Answer = type({ 'ok?': 'boolean', 'id?': 'string', 'error?': 'string' });
 const Search = type({
   'sort?': 'unknown',
   'after?': 'unknown',
@@ -68,6 +71,7 @@ const Search = type({
   'removed?': 'unknown',
   'edit?': 'unknown',
   'delete?': 'unknown',
+  'reply?': 'unknown',
 });
 
 /** Plain text for the reply bar from a comment's rendered HTML; only displayed, and React escapes it. */
@@ -95,6 +99,7 @@ export function useTreeLabels(): CommentTreeLabels {
     linkCopied: t('feeds', 'row.copied'),
     copyFailed: t('comments', 'share.failed'),
     inReplyTo: t('comments', 'inReplyTo'),
+    continueReply: t('comments', 'reply.continue'),
     isNew: t('visits', 'marker'),
     deletedMine: t('ui', 'thread.deletedMine'),
     removalReason: (reason) => `${t('modlog', 'panel.reason')}: ${reason ?? t('comments', 'removed.noReason')}`,
@@ -104,6 +109,9 @@ export function useTreeLabels(): CommentTreeLabels {
   // oxlint-disable-next-line react/exhaustive-deps
   return useMemo(() => fresh, [locale]);
 }
+
+/** A comment the reader sees the author and text of, as the thread offers Reply on (comment-thread.tsx). */
+const takesReply = (comment: CommentView) => !comment.removed && !comment.deleted && comment.blocked !== true;
 
 const vote = (comment: CommentView, value: Vote) => voteOnComment(comment.id, value);
 
@@ -133,10 +141,10 @@ export function ThreadSection({
   const urlError = asCommentError(search instanceof type.errors ? undefined : search.commentError);
   // The router reads ?removed=1 as the number 1.
   const removedOpen = !(search instanceof type.errors) && (search.removed === 1 || search.removed === '1');
-  // The comment whose field (?edit=) or question (?delete=) is open as the page loads, without JavaScript.
+  // The comment whose field (?edit=, ?reply=) or question (?delete=) is open as the page loads, without JavaScript.
   const opened = (value: unknown) => (typeof value === 'string' && value !== '' ? value : null);
-  const openedEdit = search instanceof type.errors ? null : opened(search.edit);
-  const openedDelete = search instanceof type.errors ? null : opened(search.delete);
+  const [openedEdit, openedDelete, openedReply] =
+    search instanceof type.errors ? [null, null, null] : [opened(search.edit), opened(search.delete), opened(search.reply)];
 
   // The sort and page the page was loaded with are the data; any other is fetched, and shown until then as before.
   // `loaded` is a dependency: a reply invalidates the router, and the fresh load must fetch the other view again.
@@ -174,13 +182,10 @@ export function ThreadSection({
   const labels = useTreeLabels();
   const replyLabels = useReplyBarLabels();
   const markdownHelp = useMarkdownHelp();
-  // The comment being answered: on a permalink page the one it starts from, else the post. The reply goes to
-  // the comment chosen when the editor opened, whatever the list shows meanwhile (a refresh, another sort or
-  // page): it is never sent to the post instead, and a parent gone from the server is refused there.
-  const pageTarget = loaded.focus ? { id: loaded.focus.id, comment: null } : null;
-  const [choice, setChoice] = useState<{ id: string; comment: CommentView | null } | null>(pageTarget);
-  const targetId = choice?.id ?? null;
-  const target = data.comments.find((comment) => comment.id === targetId) ?? choice?.comment ?? null;
+  // The docked bar answers the post, and on a permalink page the comment it starts from until the reader chooses the post.
+  const [toPost, setToPost] = useState(false);
+  const targetId = toPost ? null : (loaded.focus?.id ?? null);
+  const target = data.comments.find((comment) => comment.id === targetId);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<CommentError>();
   // "Reply posted.", read out politely once a reply is in: the field stays focused, and the comment lands in the tree.
@@ -190,36 +195,34 @@ export function ThreadSection({
   // The reply just posted, which comes into the tree once the reloaded data draws it.
   const [arrivingId, setArrivingId] = useState<string | null>(null);
 
+  const tellPosted = () => {
+    clearTimeout(postedTimer.current);
+    setPosted(t('comments', 'reply.posted'));
+    postedTimer.current = setTimeout(() => setPosted(''), 4000);
+  };
+
   async function reply(body: string) {
     setPending(true);
     setError(undefined);
     const shown = shownLongEnough();
     try {
-      const form = new URLSearchParams({ intent: 'reply', parent: targetId ?? '', body, ...(data.focus && { focus: data.focus.id }) });
-      const response = await fetch(`/post/${data.postId}/comments`, {
-        method: 'POST',
-        body: form,
-        headers: { accept: 'application/json' },
+      const answer = await sendComment(`/post/${data.postId}/comments`, {
+        intent: 'reply',
+        parent: targetId ?? '',
+        body,
+        ...(data.focus && { focus: data.focus.id }),
       });
-      const answer = Answer(await response.json());
-      if (answer instanceof type.errors) throw new Error('unreadable answer');
-      if (!answer.ok) {
+      if ('error' in answer) {
         await shown;
-        setError(asCommentError(answer.error) ?? 'generic');
+        setError(answer.error);
+        // The reply bar keeps what was typed when this rejects.
         throw new Error(answer.error);
       }
-      setArrivingId(answer.id ?? null);
+      setArrivingId(answer.id);
       // The comment comes in at once; the bar closes once its spinner has shown for long enough.
       await Promise.all([router.invalidate(), shown]);
-      setChoice(pageTarget);
-      clearTimeout(postedTimer.current);
-      setPosted(t('comments', 'reply.posted'));
-      postedTimer.current = setTimeout(() => setPosted(''), 4000);
-    } catch (failure) {
-      await shown;
-      // The reply bar keeps what was typed when this rejects.
-      setError((current) => current ?? 'network');
-      throw failure;
+      setToPost(false);
+      tellPosted();
     } finally {
       setPending(false);
     }
@@ -245,7 +248,30 @@ export function ThreadSection({
         : null,
     [actions, focusId, postId],
   );
-  const own = useOwnComments({ data, here, search: { edit: openedEdit, delete: openedDelete } });
+  const limit = {
+    max: commentMaxLength,
+    over: (count: number) =>
+      translatePlural(locale, 'comments', 'reply.tooLong', count, { max: new Intl.NumberFormat(locale).format(commentMaxLength) }),
+  };
+  const canReply = data.reply === 'yes';
+  const writing = useWriting(
+    openedEdit !== null
+      ? { kind: 'edit', id: openedEdit }
+      : canReply && data.comments.some((comment) => comment.id === openedReply && takesReply(comment))
+        ? { kind: 'reply', id: openedReply! }
+        : null,
+  );
+  const own = useOwnComments({ data, here, asked: openedDelete, writing });
+  const replies = useReplies({
+    data,
+    here,
+    writing,
+    limit,
+    onPosted: (id) => {
+      setArrivingId(id);
+      tellPosted();
+    },
+  });
   const { rowActions, sectionOf: ownSection } = own;
   const hydrated = useHydrated();
   const renderActions = useMemo(
@@ -255,6 +281,15 @@ export function ThreadSection({
         const props = propsOf(comment);
         return (
           <>
+            {/* Without scripts Reply cannot open its box: a link to this page with it open. */}
+            {!hydrated && canReply && takesReply(comment) && (
+              <span className="th-row-fallback">
+                <ButtonLink href={ownHref(here, data, { reply: comment.id }, comment.id)} variant="ghost" size="xs">
+                  <CommentsIcon />
+                  {t('comments', 'action.reply')}
+                </ButtonLink>
+              </span>
+            )}
             {rowActions(comment)}
             {props && (
               <>
@@ -272,7 +307,9 @@ export function ThreadSection({
           </>
         );
       }),
-    [actions, propsOf, focusId, focusActions, rowActions, hydrated],
+    // The words are the locale's, and the address changes with the data.
+    // oxlint-disable-next-line react/exhaustive-deps
+    [actions, propsOf, focusId, focusActions, rowActions, hydrated, canReply, data, locale],
   );
   // Report and Block in the menu, for the whole thread at once, and the comment they were last chosen on. Both come back
   // to this page as the reader has it, at the comment. The rows call this while they render, so it calls the latest
@@ -325,25 +362,13 @@ export function ThreadSection({
   // A comment's own address, for Copy link and Share, built when one is pressed (the page's origin).
   const linkOf = useCallback((comment: CommentView) => absoluteUrl(commentPath(postId, comment.id)), [postId]);
 
-  // Reply on a comment points the docked bar at it and puts the caret there, which opens it, without scrolling: the bar is
-  // in view, and a stuck bar scrolled into view would carry the page to the thread's end, away from the
-  // comment being answered. The thread calls its latest onReply, so this needs no stable identity.
-  const startReply = (comment: CommentView) => {
-    setChoice({ id: comment.id, comment });
-    document.querySelector<HTMLTextAreaElement>('.pb-reply textarea')?.focus({ preventScroll: true });
-  };
-
-  // Back to the comment being answered, opened first with every comment it stands under. Only while the page shown holds it:
-  // another sort or page may not. A permalink's own parents are on another page, whose folds stay as they are.
+  // Back to the comment the docked bar answers, opened first.
   const viewTarget = () => {
-    const shown = (id: string | null) => data.comments.find((comment) => comment.id === id);
-    flushSync(() => {
-      for (let on = shown(targetId); on; on = shown(on.parentId)) setFold(on.id === focusId ? pageFold(on.id) : on.id, false);
-    });
-    const row = document.getElementById(`comment-${targetId}`);
+    if (!focusId) return;
+    flushSync(() => setFold(pageFold(focusId), false));
+    const row = document.getElementById(`comment-${focusId}`);
     if (row) bringTo(row);
   };
-  const targetHere = data.comments.some((comment) => comment.id === targetId);
 
   // The menu a list of posts has, its sorts in the same order.
   const sorting: ListSort<ThreadSort> = { sorts, sort: wanted, href: (sort) => `${here}?sort=${sort}#comments` };
@@ -393,12 +418,13 @@ export function ThreadSection({
           linkOf={linkOf}
           focusId={focusId}
           arrivingId={arrivingId}
-          {...(data.reply === 'yes' && { onReply: startReply })}
+          {...(canReply && { onReply: replies.open })}
           {...(renderActions && { renderActions })}
           reportBlock={reportBlock}
           busyId={busy ? acting : null}
           {...(moreItems && { moreItems })}
           editing={own.editing}
+          replying={replies.replying}
         />
       )}
       {moderates && mod.dialogs(modTarget ? propsOf(modTarget) : null)}
@@ -440,26 +466,23 @@ export function ThreadSection({
         <ReplyBar
           // A deleted comment is answered as the tombstone its row shows, whoever is looking.
           target={
-            target && {
-              handle: replyTargetName(target, labels, (raw) => `@${neutraliseBidi(raw)}`),
-              excerpt: excerptOf(target.contentHtml),
-            }
+            target
+              ? {
+                  handle: replyTargetName(target, labels, (raw) => `@${neutraliseBidi(raw)}`),
+                  excerpt: excerptOf(target.contentHtml),
+                }
+              : null
           }
           labels={replyLabels}
           markdown={markdownHelp}
           action={`/post/${data.postId}/comments`}
           fields={{ intent: 'reply', parent: targetId ?? '', ...(data.focus && { focus: data.focus.id }) }}
           onSubmit={reply}
-          {...(targetHere && { onViewTarget: viewTarget })}
-          onPostInstead={() => setChoice(null)}
-          onCancel={() => setChoice(pageTarget)}
+          {...(loaded.focus && { onViewTarget: viewTarget, onPostInstead: () => setToPost(true) })}
+          onCancel={() => setToPost(false)}
           pending={pending}
           {...(error && { error: t('comments', errorKey(error)) })}
-          limit={{
-            max: commentMaxLength,
-            over: (count) =>
-              translatePlural(locale, 'comments', 'reply.tooLong', count, { max: new Intl.NumberFormat(locale).format(commentMaxLength) }),
-          }}
+          limit={limit}
         />
       ) : (
         <ReplyNotice className="th-notice" icon={data.reply === 'locked' && <LockIcon />}>

@@ -125,17 +125,18 @@ export function play(el: HTMLElement, frames: Frames, options: AnimationOptions,
  * What lies after `el` on the page: its later siblings and those of each ancestor, up to (not including) `within`'s.
  * The elements a change to `el`'s size moves. Elements matching `still` (a bar docked to the viewport) are left
  * out, and so is any element holding one, whose other children are taken instead: a transform on it would carry
- * the docked bar along.
+ * the docked bar along. `before` takes what lies before `el` instead.
  */
-export function following(el: Element, within: Element | null = el.closest('main'), still?: string): HTMLElement[] {
+export function following(el: Element, within: Element | null = el.closest('main'), still?: string, before = false): HTMLElement[] {
   const out: HTMLElement[] = [];
+  const side = before ? 'previousElementSibling' : 'nextElementSibling';
   const take = (next: Element) => {
     if (!(next instanceof HTMLElement) || (still && next.matches(still))) return;
     if (still && next.querySelector(still)) [...next.children].forEach(take);
     else out.push(next);
   };
   for (let node: Element | null = el; node && node !== within; node = node.parentElement)
-    for (let next = node.nextElementSibling; next; next = next.nextElementSibling) take(next);
+    for (let next = node[side]; next; next = next[side]) take(next);
   return out;
 }
 

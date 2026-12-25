@@ -55,6 +55,8 @@
     "share.copy": "Copy link to comment",
     "share.failed": "Copy this link:",
     "inReplyTo": "in reply to",
+    "reply.to": "Reply to {name}",
+    "reply.continue": "Continue reply",
     "reply.posted": "Reply posted.",
     "reply.tooLong.one": "{count} character over the limit of {max}. Shorten the reply to send it.",
     "reply.tooLong.other": "{count} characters over the limit of {max}. Shorten the reply to send it."

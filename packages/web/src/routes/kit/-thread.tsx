@@ -1,4 +1,5 @@
 import type { ActorRef, CommentView } from '@feddit-core/schema/views';
+import { CommentBox } from '@feddit-core/ui/components/comment-box';
 import { CommentThread } from '@feddit-core/ui/components/comment-thread';
 import { LockIcon } from '@feddit-core/ui/components/icons';
 import { ReplyBar, ReplyNotice } from '@feddit-core/ui/components/reply-bar';
@@ -16,8 +17,8 @@ import type { Composition } from './-states.tsx';
 import threadCss from './-thread.css?url';
 
 // The thread's state pages (/kit/<key>), registered in -states.tsx: the comment tree (folds, the
-// permalink's focus, signed out), its tombstones, a deep branch, the docked reply and the post's pill
-// row. Sample content is invented; the pieces' words come from the area's catalogues.
+// permalink's focus, signed out), its tombstones, a deep branch, the box a comment is answered in, the docked reply and the
+// post's pill row. Sample content is invented; the pieces' words come from the area's catalogues.
 
 /** A sample that takes the gallery row's width, with the styles its pieces need beyond the app's own. */
 function Sample({ className, styles = [], children }: { className: string; styles?: string[]; children: ReactNode }) {
@@ -122,6 +123,54 @@ function Tree({ list, signedOut, focusId, maxDepth }: { list: CommentView[]; sig
   );
 }
 
+/** A reply being written under a comment that has one already; `kept`, closed again with a text in it. */
+function Replying({ state, kept, pending = false, error }: { state: string; kept?: boolean; pending?: boolean; error?: boolean }) {
+  const { t, locale } = useTranslate();
+  const markdown = useMarkdownHelp();
+  const list = comments(state, [
+    ['a', null, '<p>Mbin already accepts both forms.</p>'],
+    ['b', 'a', '<p>Pinned the test checklist in the sidebar.</p>', { author: people.mira }],
+  ]);
+  const id = list[0]!.id;
+  const text = kept || pending || error ? 'Does it send **both** as well?' : '';
+  return (
+    <Sample className="kit-tree th-thread" styles={[commentsCss]}>
+      <CommentThread
+        comments={list}
+        postAuthorId={null}
+        continueHref={(comment) => commentPath(posts.link.id, comment.id)}
+        authorHref={(comment) => userPath(comment.author)}
+        labels={useTreeLabels()}
+        locale={locale}
+        now={now}
+        onVote={() => undefined}
+        onReply={() => undefined}
+        replying={{
+          id: kept ? null : id,
+          kept: new Set(kept ? [id] : []),
+          box: (
+            <CommentBox
+              label={t('comments', 'reply.to', { name: 'kofi' })}
+              placeholder={t('comments', 'reply.to', { name: 'kofi' })}
+              text={() => text}
+              onText={() => undefined}
+              markdown={markdown}
+              submit={t('ui', 'reply.submit')}
+              cancel={t('ui', 'reply.cancel')}
+              onSend={() => undefined}
+              onCancel={() => undefined}
+              action="#"
+              cancelHref="#"
+              pending={pending}
+              error={error ? t('comments', 'error.rate.limited') : undefined}
+            />
+          ),
+        }}
+      />
+    </Sample>
+  );
+}
+
 function Dock({ open, target, pending, error }: { open?: boolean; target?: boolean; pending?: boolean; error?: boolean }) {
   const { t } = useTranslate();
   const kofi: ActorRef = people.kofi;
@@ -181,11 +230,21 @@ export const threadPieces: Readonly<Record<string, Composition>> = {
     name: 'Comment tree, eight levels',
     states: { rest: () => <Tree list={deep('rest')} maxDepth={8} /> },
   },
+  'reply-box': {
+    name: 'Reply under a comment',
+    states: {
+      rest: () => <Replying state="rest" />,
+      // Closed with a text in it: Reply says so.
+      selected: () => <Replying state="selected" kept />,
+      pending: () => <Replying state="pending" pending />,
+      invalid: () => <Replying state="invalid" error />,
+    },
+  },
   'reply-dock': {
     name: 'Docked reply',
     states: {
       rest: () => <Dock />,
-      // Answering a comment.
+      // On a comment's own page, answering it.
       selected: () => <Dock open target />,
       // Where the dock would be on a locked post.
       disabled: Locked,
