@@ -4,7 +4,7 @@ import { following, settle as stopMotion } from '@feddit-core/ui/motion/core.ts'
 import { around, giveWay } from '@feddit-core/ui/motion/give-way.ts';
 import { fadeOut } from '@feddit-core/ui/motion/leave.ts';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 /** The text being written in the thread: an edit of the viewer's own comment `id`, or a reply to it. */
@@ -52,10 +52,11 @@ export function useWriting(initial: Writing | null) {
     remove();
     after?.();
   }
-  useEffect(() => dropKeyboardRoom, []);
 
   return {
     now,
+    /** Whether the open text's box is on the page: a fold or another sort may have taken it away. */
+    drawn: () => boxNow() !== null,
     /** Marks that the open text is on its way: until it is answered no other opens. */
     hold(on: boolean) {
       sending.current = on;
@@ -91,8 +92,8 @@ export function useWriting(initial: Writing | null) {
       const box = boxNow();
       settle();
       if (box && closing?.kind === 'reply') await fadeOut(placeOf(box));
-      // Opened again, or another in its place, while it faded.
-      if (latest.current !== closing) return box?.isConnected ? stopMotion(placeOf(box)) : undefined;
+      // Opened again, another in its place, or sent after all while it faded.
+      if (latest.current !== closing || sending.current) return box?.isConnected ? stopMotion(placeOf(box)) : undefined;
       const focused = !box || box.contains(document.activeElement);
       end(box);
       if (focused) back();

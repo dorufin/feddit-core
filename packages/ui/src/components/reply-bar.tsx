@@ -212,24 +212,16 @@ export function ReplyBar({
     const bar = form.current;
     if (!docked || !open || !bar) return;
     const opened = performance.now();
-    let keyboard = 0;
-    let covered = 0;
     let told: ReturnType<typeof setTimeout>;
-    // A phone's address bar changes the window too, as the reader scrolls, and they may go up to read the post again: the
-    // page moves only as the box opens or grows and as the keyboard comes up, which covers far more than that bar.
-    const settle = (grown: boolean) => {
+    // The reader may go up to read the post again: the page moves only as the box opens or grows and as the keyboard comes up.
+    const settle = (moves: boolean) => {
       // Once it is at rest: on the root it has the whole page's styles read again, too much for each frame of an opening.
       clearTimeout(told);
       told = setTimeout(() => tellFrame('--pb-reply-height', bar.offsetHeight), 100);
       const below = bar.getBoundingClientRect().bottom - (window.innerHeight - parseFloat(getComputedStyle(bar).insetBlockEnd));
-      const moves = grown || performance.now() - opened < 800 || keyboard - covered > 100;
-      covered = moves ? keyboard : Math.min(covered, keyboard);
-      if (moves && below > 1) window.scrollBy(0, below);
+      if ((moves || performance.now() - opened < 800) && below > 1) window.scrollBy(0, below);
     };
-    const unwatch = watchKeyboard((now) => {
-      keyboard = now;
-      settle(false);
-    });
+    const unwatch = watchKeyboard((_keyboard, coming) => settle(coming));
     const sized = new ResizeObserver(() => settle(true));
     sized.observe(bar);
     return () => {

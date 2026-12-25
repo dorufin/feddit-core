@@ -6,7 +6,7 @@ import { useToast } from '@feddit-core/ui/components/toast';
 import { bringTo } from '@feddit-core/ui/motion/mark.ts';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslate } from '../../../../../i18n/use-translate.ts';
 import { useMarkdownHelp } from '../../../../../shell/markdown-help.ts';
 import { commentPath } from '../../../../../shell/paths.ts';
@@ -21,12 +21,21 @@ import { rowOf, type useWriting } from './writing.ts';
 // comment by itself: Cancel, a reply or an edit elsewhere, a fold and another sort all leave it, and the comment's Reply then
 // says "Continue reply". Without scripts Reply leads to ?reply=<id>, the page with the box open, a plain form.
 
-const actionsOf = (id: string) => rowOf(id)?.querySelector(':scope > .pb-comment__main > .pb-comment__actions');
+/** What has focus once the reply to comment `id` is closed: its Reply, or its fold button where it takes none any more. */
+const backOf = (id: string) => {
+  const row = rowOf(id);
+  return (
+    row?.querySelector<HTMLElement>(':scope > .pb-comment__main > .pb-comment__actions > .pb-comment__reply') ??
+    row?.querySelector<HTMLElement>(':scope > .pb-comment__head > .pb-comment__fold')
+  );
+};
 
-/** All of `row`'s own part (its author line, text and actions) is clear of the frame's bars. */
+/** All of `row`, a new reply, is seen: under the frame's bars and over the docked reply, or whatever else is at the window's foot. */
 function inSight(row: HTMLElement): boolean {
   const root = getComputedStyle(document.documentElement);
-  const foot = window.innerHeight - (parseFloat(root.scrollPaddingBlockEnd) || 0);
+  // Not drawn while another box is open.
+  const dock = document.querySelector('.th-thread > .pb-reply')?.getBoundingClientRect();
+  const foot = Math.min(window.innerHeight, dock?.height ? dock.top : window.innerHeight - (parseFloat(root.scrollPaddingBlockEnd) || 0));
   const { top, bottom } = row.getBoundingClientRect();
   return top >= (parseFloat(root.scrollPaddingBlockStart) || 0) && bottom <= foot;
 }
@@ -55,26 +64,50 @@ export function useReplies({
   const texts = useRef(new Map<string, string>());
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ id: string; code: CommentError }>();
-  /** The reply just posted, until the page has drawn it or turns out not to; `from` is the data without it. */
-  const [landing, setLanding] = useState<{ id: string; parent: string; from: ThreadData; focus: boolean } | null>(null);
+  /** The reply just posted, until the page has drawn it or turns out not to; `from` is the data before the reload that holds it. */
+  const [landing, setLanding] = useState<{ id: string; parent: string; from: ThreadData } | null>(null);
+  const latestData = useRef(data);
+  useLayoutEffect(() => {
+    latestData.current = data;
+  });
 
-  /** Takes the reader to the reply they posted, or tells them where it is when this page does not show it. */
-  const land = ({ id, parent, focus }: { id: string; parent: string; focus: boolean }) => {
+  // The reader has scrolled since they sent it: where they are is where they want to be.
+  const wandered = useRef(false);
+  const underWay = pending || landing !== null;
+  useEffect(() => {
+    if (!underWay) return;
+    const scrolls = () => {
+      wandered.current = true;
+    };
+    window.addEventListener('wheel', scrolls, { passive: true });
+    window.addEventListener('touchmove', scrolls, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', scrolls);
+      window.removeEventListener('touchmove', scrolls);
+    };
+  }, [underWay]);
+
+  /**
+   * Takes the reader to the reply they posted, unless they have gone on elsewhere (the box that had focus is gone, so nothing
+   * else may have it), or tells them where it is when this page does not show it.
+   */
+  const land = ({ id, parent }: { id: string; parent: string }) => {
     const row = rowOf(id);
+    const free = document.activeElement === null || document.activeElement === document.body;
     if (!row) {
-      if (focus) actionsOf(parent)?.querySelector<HTMLElement>('.pb-comment__reply')?.focus({ preventScroll: true });
+      if (free) backOf(parent)?.focus({ preventScroll: true });
       toast.add(
         <>
           {t('comments', 'reply.posted')} <Link href={commentPath(postId, id)}>{t('notifications', 'reply.view')}</Link>
         </>,
         { variant: 'success', duration: 10_000 },
       );
-    } else if (focus) {
+    } else if (free && !wandered.current) {
       if (!inSight(row)) bringTo(row);
       row.querySelector<HTMLElement>('.pb-comment__menu')?.focus({ preventScroll: true });
     }
   };
-  // The view of another sort or page is fetched after the reload, so the reply can come in later.
+  // The router draws its reloaded data after invalidate() resolves, and another sort or page is fetched after that.
   useEffect(() => {
     if (!landing || data === landing.from) return;
     setLanding(null);
@@ -84,30 +117,31 @@ export function useReplies({
   }, [landing, data]);
 
   async function send(parent: string, body: string) {
+    wandered.current = false;
     setPending(true);
     writing.hold(true);
     setError(undefined);
     const answer = await held(
       sendComment(`/post/${postId}/comments`, { intent: 'reply', parent, body, ...(focusId && { focus: focusId }) }),
     );
+    const from = latestData.current;
     if ('error' in answer) {
       setError({ id: parent, code: answer.error });
+      if (!writing.drawn()) toast.add(t('comments', errorKey(answer.error)), { variant: 'danger' });
     } else {
       texts.current.delete(parent);
       onPosted(answer.id);
-      await router.invalidate();
+      // It is posted, also when the page cannot be loaded again just now.
+      await router.invalidate().catch(() => undefined);
     }
     setPending(false);
     writing.hold(false);
     if ('error' in answer) return;
-    // A reader who has gone on elsewhere meanwhile keeps their place.
-    const on = document.activeElement;
-    const focus = on === document.body || on?.closest('.pb-comment-box') != null;
     writing.done(() => {
       if (!answer.id) return;
-      const posted = { id: answer.id, parent, focus };
+      const posted = { id: answer.id, parent };
       if (rowOf(answer.id)) land(posted);
-      else setLanding({ ...posted, from: data });
+      else setLanding({ ...posted, from });
     });
   }
   // The box's callbacks call the latest of these, so typing and a reload keep its identity.
@@ -117,7 +151,7 @@ export function useReplies({
     cancel: () => {
       const id = writing.now?.id;
       setError(undefined);
-      void writing.close(() => id && actionsOf(id)?.querySelector<HTMLElement>('.pb-comment__reply')?.focus({ preventScroll: true }));
+      void writing.close(() => id && backOf(id)?.focus({ preventScroll: true }));
     },
   };
 

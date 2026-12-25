@@ -5,6 +5,7 @@ import type { CommentMenuItem, CommentMenuSection } from '@feddit-core/ui/compon
 import { Dialog } from '@feddit-core/ui/components/dialog';
 import { Notice } from '@feddit-core/ui/components/notice';
 import { Text } from '@feddit-core/ui/components/text';
+import { useToast } from '@feddit-core/ui/components/toast';
 import { useHydrated } from '@feddit-core/ui/composer/use-hydrated.ts';
 import type { CommentView } from '@feddit-core/schema/views';
 import { useRouter } from '@tanstack/react-router';
@@ -56,6 +57,7 @@ export function useOwnComments({
 }) {
   const { t, locale } = useTranslate();
   const router = useRouter();
+  const toast = useToast();
   const markdown = useMarkdownHelp();
   const hydrated = useHydrated();
   const { postId, own } = data;
@@ -114,9 +116,11 @@ export function useOwnComments({
     const answer = await held(sendComment(address('edit', id), { body }));
     if ('error' in answer) {
       setEditError(answer.error);
+      if (!writing.drawn()) toast.add(t('comments', errorKey(answer.error)), { variant: 'danger' });
     } else {
       drafts.current.delete(id);
-      await router.invalidate();
+      // It is saved, also when the page cannot be loaded again just now.
+      await router.invalidate().catch(() => undefined);
     }
     setSaving(false);
     writing.hold(false);

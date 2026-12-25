@@ -294,13 +294,16 @@ const BusyComment = createContext<string | null>(null);
 /** CommentThread's `replying`, which only a row's Reply and the box's place read: in RowContext it would re-render every row. */
 const Replying = createContext<ThreadReply | null>(null);
 
-function ReplyButton({ id, labels, onReply }: { id: string; labels: CommentTreeLabels; onReply: () => void }) {
+/** `quiet`: a comment that takes no reply (isQuiet) has it only while it leads to a text written before it went. */
+function ReplyButton({ id, quiet, labels, onReply }: { id: string; quiet: boolean; labels: CommentTreeLabels; onReply: () => void }) {
   const replying = useContext(Replying);
   const open = replying?.id === id;
+  const kept = !open && replying?.kept.has(id) === true;
+  if (quiet && !kept) return null;
   return (
     <Button variant="ghost" size="xs" className="pb-comment__reply" aria-expanded={replying ? open : undefined} onActivate={onReply}>
       <CommentsIcon />
-      {!open && replying?.kept.has(id) && labels.continueReply ? labels.continueReply : labels.reply}
+      {(kept && labels.continueReply) || labels.reply}
     </Button>
   );
 }
@@ -636,8 +639,8 @@ const CommentRow = memo(function CommentRowBody({
                   locale={ctx.locale}
                 />
               )}
-              {ctx.canReply && !quiet && (
-                <ReplyButton id={comment.id} labels={labels} onReply={() => ctx.events.current.onReply?.(comment)} />
+              {ctx.canReply && (
+                <ReplyButton id={comment.id} quiet={quiet} labels={labels} onReply={() => ctx.events.current.onReply?.(comment)} />
               )}
               {menu && labels.more && <MoreButton id={comment.id} label={labels.more} onOpen={(opener) => ctx.openMenu(comment, opener)} />}
               {ctx.renderActions?.(comment)}

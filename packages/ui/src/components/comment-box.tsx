@@ -139,18 +139,18 @@ export function CommentBox({
       if (grown && box.contains(document.activeElement)) bringIntoSight(box, 'instant');
     });
     sized.observe(box);
-    // A phone's address bar changes the window too, as the reader scrolls: the keyboard covers far more than that bar.
-    let last = 0;
-    const unwatch = watchKeyboard((keyboard) => {
-      const came = keyboard - last > 100;
-      last = keyboard;
-      if (!came) return;
+    const unwatch = watchKeyboard((keyboard, coming) => {
+      if (!coming) return;
       setKeyboardRoom(Math.max(keyboardRoom, keyboard));
       if (box.contains(document.activeElement)) bringIntoSight(box);
     });
     return () => {
       sized.disconnect();
       unwatch();
+      // Gone by a fold, or with its comment to another sort or page. Not when another box takes its place, which is there by then.
+      queueMicrotask(() => {
+        if (!document.querySelector('.pb-comment-box')) dropKeyboardRoom();
+      });
     };
   }, []);
 

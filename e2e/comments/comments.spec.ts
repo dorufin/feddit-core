@@ -363,8 +363,10 @@ test.describe('a signed-in person', () => {
     await expect(page.getByRole('link', { name: '13 comments' })).toBeVisible();
     expect(await topLevel(page)).toContain(`A top-level comment ${seed.suffix}`);
     await expect(text).toHaveValue('');
-    // Closed, and at rest.
+    // Closed, and at rest, once Mux has said that Reply was busy: the words are the button's own, which went with its box.
     await expect(bar.getByRole('button')).toHaveCount(0);
+    await expect(page.locator('[role="log"] [aria-labelledby]')).toHaveCount(0, { timeout: 10_000 });
+    await expectAccessible(page);
   });
 
   test("on a comment's own page the docked bar answers that comment, or the post instead", async ({ page }) => {
